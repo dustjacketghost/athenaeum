@@ -94,9 +94,9 @@ describe('SeriesReviewService', () => {
         5,
         {
           seriesMemberships: [
-            { seriesName: 'Wisdom', seriesIndex: '2', seriesId: 42 },
+            { seriesName: 'Wisdom', seriesIndex: '2', unit: null, volumeIndex: null, seriesId: 42 },
             { seriesName: 'Cosmere', seriesIndex: undefined, seriesId: 8 },
-            { seriesName: 'Shared', seriesIndex: undefined },
+            { seriesName: 'Shared', seriesIndex: undefined, unit: null, volumeIndex: null },
           ],
         },
         user,
@@ -110,7 +110,7 @@ describe('SeriesReviewService', () => {
       await service.resolveWaiting(user, { bookId: 5, displayOrder: 2, newSeries: true });
 
       const [, dto] = bookService.updateMetadata.mock.calls[0] as [number, { seriesMemberships: unknown[] }];
-      expect(dto.seriesMemberships[2]).toEqual({ seriesName: 'Shared', seriesIndex: undefined, newSeries: true });
+      expect(dto.seriesMemberships[2]).toEqual({ seriesName: 'Shared', seriesIndex: undefined, unit: null, volumeIndex: null, newSeries: true });
     });
 
     it('needs exactly one of a series or a new series', async () => {

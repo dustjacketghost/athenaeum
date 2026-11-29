@@ -136,7 +136,8 @@ function seriesMembershipsFromBook(book: BookDetail): EditableSeriesMembership[]
           seriesName: entry.seriesName,
           seriesIndex: entry.seriesIndex,
           expectedBookCount: null,
-          ...(entry.displayOrder === 0 ? { unit: book.seriesUnit ?? null, volumeIndex: book.seriesVolumeIndex ?? null } : {}),
+          unit: entry.unit ?? (entry.displayOrder === 0 ? (book.seriesUnit ?? null) : null),
+          volumeIndex: entry.volumeIndex ?? (entry.displayOrder === 0 ? (book.seriesVolumeIndex ?? null) : null),
         },
       })),
     ].sort((a, b) => a.order - b.order)

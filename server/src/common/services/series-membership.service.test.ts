@@ -99,7 +99,7 @@ describe('SeriesMembershipService', () => {
 
   it('keeps a picked series when it still carries the name, without matching by name', async () => {
     const identity = makeSeriesIdentity({ legacy: 'pending' });
-    const { db, insertValues } = fakeDb([[], [{ id: 6 }]]);
+    const { db, insertValues } = fakeDb([[], [], [{ id: 6 }]]);
     const service = new SeriesMembershipService(db, identity as never);
 
     const result = await service.replaceForBook(10, [{ seriesName: 'Legacy', seriesIndex: '2', seriesId: 6 }], db);
@@ -152,7 +152,9 @@ describe('SeriesMembershipService', () => {
     expect(insertValues).toHaveBeenNthCalledWith(1, [
       { bookId: 10, seriesId: 7, seriesIndex: '3', seriesUnit: null, seriesVolumeIndex: null, displayOrder: 0 },
     ]);
-    expect(insertValues).toHaveBeenNthCalledWith(2, [{ bookId: 10, seriesName: 'Legacy', seriesIndex: '1', displayOrder: 0 }]);
+    expect(insertValues).toHaveBeenNthCalledWith(2, [
+      { bookId: 10, seriesName: 'Legacy', seriesIndex: '1', seriesUnit: null, seriesVolumeIndex: null, displayOrder: 0 },
+    ]);
     expect(updateSet).toHaveBeenNthCalledWith(1, {
       seriesId: null,
       seriesName: 'Legacy',
@@ -170,7 +172,9 @@ describe('SeriesMembershipService', () => {
 
     await service.replaceForBook(10, [{ seriesName: 'Berserk', seriesIndex: '12', unit: 'chapter', volumeIndex: '3' }], db);
 
-    expect(insertValues).toHaveBeenCalledWith([{ bookId: 10, seriesName: 'Berserk', seriesIndex: '12', displayOrder: 0 }]);
+    expect(insertValues).toHaveBeenCalledWith([
+      { bookId: 10, seriesName: 'Berserk', seriesIndex: '12', seriesUnit: 'chapter', seriesVolumeIndex: '3', displayOrder: 0 },
+    ]);
     expect(updateSet).toHaveBeenNthCalledWith(1, {
       seriesId: null,
       seriesName: 'Berserk',
@@ -179,6 +183,53 @@ describe('SeriesMembershipService', () => {
       seriesVolumeIndex: '3',
       updatedAt: expect.any(Date),
     });
+  });
+
+  it('keeps the unit of a held extra series in its waiting row', async () => {
+    const identity = makeSeriesIdentity({ main: 7, berserk: 'pending' });
+    const { db, insertValues } = fakeDb();
+    const service = new SeriesMembershipService(db, identity as never);
+
+    await service.replaceForBook(
+      10,
+      [
+        { seriesName: 'Main', seriesIndex: '1' },
+        { seriesName: 'Berserk', seriesIndex: '12', unit: 'chapter', volumeIndex: '3' },
+      ],
+      db,
+    );
+
+    expect(insertValues).toHaveBeenNthCalledWith(2, [
+      { bookId: 10, seriesName: 'Berserk', seriesIndex: '12', seriesUnit: 'chapter', seriesVolumeIndex: '3', displayOrder: 1 },
+    ]);
+  });
+
+  it('keeps a waiting series unit when a save omits it, and carries it once the series is picked', async () => {
+    const identity = makeSeriesIdentity({ main: 7, berserk: 'pending' });
+    const waiting = [{ bookId: 10, seriesName: 'Berserk', seriesIndex: '12', unit: 'issue', volumeIndex: null, displayOrder: 1 }];
+    const held = fakeDb([[], waiting]);
+    await new SeriesMembershipService(held.db, identity as never).replaceForBook(
+      10,
+      [
+        { seriesName: 'Main', seriesIndex: '1' },
+        { seriesName: 'Berserk', seriesIndex: '12' },
+      ],
+      held.db,
+    );
+    expect(held.insertValues).toHaveBeenNthCalledWith(2, [
+      { bookId: 10, seriesName: 'Berserk', seriesIndex: '12', seriesUnit: 'issue', seriesVolumeIndex: null, displayOrder: 1 },
+    ]);
+
+    const picked = fakeDb([[], waiting, [{ id: 9 }]]);
+    const result = await new SeriesMembershipService(picked.db, identity as never).replaceForBook(
+      10,
+      [
+        { seriesName: 'Main', seriesIndex: '1' },
+        { seriesName: 'Berserk', seriesIndex: '12', seriesId: 9 },
+      ],
+      picked.db,
+    );
+    expect(result[1]).toMatchObject({ seriesId: 9, unit: 'issue', volumeIndex: null });
   });
 
   it('keeps the stored unit when a save omits it, as released iOS builds do', async () => {

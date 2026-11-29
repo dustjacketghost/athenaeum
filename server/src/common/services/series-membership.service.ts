@@ -31,6 +31,8 @@ export type SeriesMembershipInput = {
 export type SeriesPendingRef = {
   seriesName: string;
   seriesIndex: string | null;
+  unit: SeriesUnit | null;
+  volumeIndex: string | null;
   /** Position among everything the book named; 0 is its main series. */
   displayOrder: number;
 };
@@ -47,8 +49,7 @@ export type SeriesMembershipRef = {
 
 type CurrentUnit = { unit: SeriesUnit | null; volumeIndex: string | null };
 type CurrentUnits = { bySeries: Map<number, CurrentUnit>; primary: CurrentUnit | undefined };
-/** Fork: book_series_pending stores no unit, so a held series carries it only for the main series metadata. */
-type PendingMembership = SeriesPendingRef & Partial<CurrentUnit>;
+type PendingMembership = SeriesPendingRef;
 
 @Injectable()
 export class SeriesMembershipService {
@@ -63,7 +64,8 @@ export class SeriesMembershipService {
     executor: SeriesMembershipExecutor = this.db,
   ): Promise<SeriesMembershipRef[]> {
     const current = await this.findByBookId(bookId, executor);
-    const { resolved, pending } = await this.resolveMemberships(bookId, memberships ?? [], current, executor);
+    const currentPending = await this.findPendingByBookId(bookId, executor);
+    const { resolved, pending } = await this.resolveMemberships(bookId, memberships ?? [], current, currentPending, executor);
 
     await executor.delete(bookSeriesMemberships).where(eq(bookSeriesMemberships.bookId, bookId));
     await executor.delete(bookSeriesPending).where(eq(bookSeriesPending.bookId, bookId));
@@ -81,9 +83,16 @@ export class SeriesMembershipService {
       );
     }
     if (pending.length > 0) {
-      await executor
-        .insert(bookSeriesPending)
-        .values(pending.map((entry) => ({ bookId, seriesName: entry.seriesName, seriesIndex: entry.seriesIndex, displayOrder: entry.displayOrder })));
+      await executor.insert(bookSeriesPending).values(
+        pending.map((entry) => ({
+          bookId,
+          seriesName: entry.seriesName,
+          seriesIndex: entry.seriesIndex,
+          seriesUnit: entry.unit,
+          seriesVolumeIndex: entry.volumeIndex,
+          displayOrder: entry.displayOrder,
+        })),
+      );
     }
 
     await this.syncPrimaryMetadata(bookId, resolved, executor, pending);
@@ -201,6 +210,8 @@ export class SeriesMembershipService {
         bookId: bookSeriesPending.bookId,
         seriesName: bookSeriesPending.seriesName,
         seriesIndex: bookSeriesPending.seriesIndex,
+        unit: bookSeriesPending.seriesUnit,
+        volumeIndex: bookSeriesPending.seriesVolumeIndex,
         displayOrder: bookSeriesPending.displayOrder,
       })
       .from(bookSeriesPending)
@@ -264,9 +275,13 @@ export class SeriesMembershipService {
     bookId: number,
     memberships: readonly SeriesMembershipInput[],
     current: readonly SeriesMembershipRef[],
+    currentPending: readonly SeriesPendingRef[],
     executor: SeriesResolveExecutor,
   ): Promise<{ resolved: SeriesMembershipRef[]; pending: PendingMembership[] }> {
     const units = this.currentUnits(current);
+    const waitingUnits = new Map(
+      currentPending.map((entry) => [this.seriesIdentity.normalizeName(entry.seriesName), { unit: entry.unit, volumeIndex: entry.volumeIndex }]),
+    );
     const resolved: SeriesMembershipRef[] = [];
     const pending: PendingMembership[] = [];
     const seenIds = new Set<number>();
@@ -284,7 +299,7 @@ export class SeriesMembershipService {
       if (seriesId === 'pending') {
         if (seenPending.has(normalizedName)) continue;
         seenPending.add(normalizedName);
-        const pendingUnits = this.pickUnits(membership, position === 0 ? units.primary : undefined);
+        const pendingUnits = this.pickUnits(membership, waitingUnits.get(normalizedName) ?? (position === 0 ? units.primary : undefined));
         pending.push({ seriesName: displayName, seriesIndex, displayOrder: position, ...pendingUnits });
         position += 1;
         continue;
@@ -293,7 +308,7 @@ export class SeriesMembershipService {
 
       seenIds.add(seriesId);
       // The unit describes the book's file, so a renamed primary series keeps the primary's unit.
-      const kept = units.bySeries.get(seriesId) ?? (position === 0 ? units.primary : undefined);
+      const kept = units.bySeries.get(seriesId) ?? waitingUnits.get(normalizedName) ?? (position === 0 ? units.primary : undefined);
       resolved.push({
         seriesId,
         seriesName: displayName,

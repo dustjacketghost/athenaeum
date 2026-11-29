@@ -209,6 +209,8 @@ export function getBookMediaProfile(files: readonly BookMediaFile[]): BookMediaP
 export type BookPendingSeries = {
   seriesName: string;
   seriesIndex: SeriesIndex | null;
+  unit?: SeriesUnit | null;
+  volumeIndex?: string | null;
   /** Position among the book's series; 0 is its main series. */
   displayOrder: number;
 };

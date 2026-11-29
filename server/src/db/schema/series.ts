@@ -106,10 +106,19 @@ export const bookSeriesPending = pgTable(
       .references(() => books.id, { onDelete: 'cascade' }),
     seriesName: varchar('series_name', { length: 500 }).notNull(),
     seriesIndex: varchar('series_index', { length: 20 }),
+    seriesUnit: varchar('series_unit', { length: 10 }).$type<SeriesUnit>(),
+    seriesVolumeIndex: varchar('series_volume_index', { length: 20 }),
     displayOrder: integer('display_order').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.bookId, t.displayOrder] })],
+  (t) => [
+    primaryKey({ columns: [t.bookId, t.displayOrder] }),
+    check('book_series_pending_series_unit_chk', sql`${t.seriesUnit} is null or ${t.seriesUnit} in ('volume', 'chapter', 'issue')`),
+    check(
+      'book_series_pending_series_volume_index_format_chk',
+      sql`${t.seriesVolumeIndex} is null or ${t.seriesVolumeIndex} ~ '^[0-9]+([.][0-9]+)?$'`,
+    ),
+  ],
 );
 
 export type BookSeriesPending = typeof bookSeriesPending.$inferSelect;
