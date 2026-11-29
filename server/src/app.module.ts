@@ -81,6 +81,7 @@ import { ReadingStateModule } from './modules/reading-state/reading-state.module
 import { UserBookStatusModule } from './modules/user-book-status/user-book-status.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { MigrationModule } from './modules/migration/migration.module';
+import { ReadHistoryImportModule } from './modules/read-history-import/read-history-import.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { SeriesModule } from './modules/series/series.module';
 import { SeriesReviewModule } from './modules/series-review/series-review.module';
@@ -221,6 +222,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     UserBookStatusModule,
     AuditModule,
     MigrationModule,
+    ReadHistoryImportModule,
     NotificationModule,
     SeriesModule,
     SeriesReviewModule,

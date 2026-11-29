@@ -19582,5 +19582,59 @@
         "email": "Email"
       }
     }
+  },
+  "readHistoryImport": {
+    "action": "Import",
+    "title": "Import reading history",
+    "description": "Bring over what you have read from StoryGraph or Audiobookshelf. Only reading history is imported, never files or book details.",
+    "source": "Import from",
+    "check": "Check what will import",
+    "storygraph": {
+      "name": "StoryGraph",
+      "steps": "In StoryGraph, open Manage Account, choose Export StoryGraph Library, then download the CSV file it makes and choose it here.",
+      "carries": "Brings over read, currently reading, did not finish and to-read statuses, the dates you read each book, and your star ratings rounded to whole stars. StoryGraph's export has no progress percentages.",
+      "choose": "Choose the StoryGraph CSV file",
+      "tooLarge": "This file is too large to be a StoryGraph export."
+    },
+    "audiobookshelf": {
+      "name": "Audiobookshelf",
+      "steps": "Enter your Audiobookshelf address and an API key from an admin account (in Audiobookshelf: Settings, then API Keys). The key is used for this import only and is not saved.",
+      "carries": "Brings over finished and in-progress books with the dates you started and finished, and exact progress for books you are still on.",
+      "serverUrl": "Audiobookshelf address",
+      "apiKey": "API key"
+    },
+    "summary": {
+      "willUpdate": "Ready to import",
+      "needsReview": "Check these",
+      "upToDate": "Already up to date",
+      "unmatched": "Not in your library"
+    },
+    "preview": {
+      "hint": "Books matched only by title and author are listed first and are not ticked. Tick any that are the right book.",
+      "nothing": "Nothing new to import. Your BookOrbit library already has all of this.",
+      "apply": "{count, plural, one {Import # book} other {Import # books}}",
+      "showMore": "{count, plural, one {Show # more} other {Show # more}}",
+      "showUnmatched": "{count, plural, one {Show # book not found in your library} other {Show # books not found in your library}}",
+      "hideUnmatched": "{count, plural, one {Hide # book not found in your library} other {Hide # books not found in your library}}",
+      "andMore": "{count, plural, one {and # more} other {and # more}}"
+    },
+    "row": {
+      "finished": "finished {date}",
+      "started": "started {date}",
+      "rating": "{stars} stars (was {source})",
+      "matchedAs": "Matched to \"{title}\"."
+    },
+    "result": {
+      "title": "{count, plural, one {Imported # book} other {Imported # books}}",
+      "statuses": "{count, plural, one {# reading status set} other {# reading statuses set}}",
+      "progress": "{count, plural, one {# progress position set} other {# progress positions set}}",
+      "ratings": "{count, plural, one {# rating added} other {# ratings added}}",
+      "failed": "{count, plural, one {# book could not be imported} other {# books could not be imported}}",
+      "toast": "{count, plural, one {Imported reading history for # book} other {Imported reading history for # books}}",
+      "someFailed": "{count, plural, one {Import finished, but # book could not be imported} other {Import finished, but # books could not be imported}}"
+    },
+    "errors": {
+      "generic": "The import could not be completed. Check the file or connection details and try again."
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 
 import { BadRequestException, ConflictException, Injectable, NotFoundException, PreconditionFailedException } from '@nestjs/common';
@@ -173,6 +173,37 @@ export class AudiobookService {
       revision: saved.revision,
       manifestRevision,
     };
+  }
+
+  /**
+   * Seeds a listening position brought from another app. Only a book with no position yet is touched,
+   * and only when every track has a measured duration, since the position has to be placed in a track.
+   */
+  async importPlaybackPosition(bookId: number, absoluteSeconds: number, user: RequestUser): Promise<boolean> {
+    const context = await this.loadManifestContext(bookId, user);
+    if (!context.hasCompleteDurations || (await this.repo.findPlaybackState(user.id, bookId))) return false;
+    const totalDurationMs = context.manifest.totalDurationMs;
+    const absoluteMs = Math.max(0, Math.min(Math.round(absoluteSeconds * 1000), totalDurationMs));
+    let elapsedMs = 0;
+    let fileIndex = context.manifest.assets.length - 1;
+    for (let index = 0; index < context.manifest.assets.length; index += 1) {
+      const durationMs = context.manifest.assets[index]!.durationMs ?? 0;
+      if (absoluteMs < elapsedMs + durationMs) {
+        fileIndex = index;
+        break;
+      }
+      if (index < context.manifest.assets.length - 1) elapsedMs += durationMs;
+    }
+    const saved = await this.repo.createPlaybackState(user.id, bookId, {
+      currentFileId: context.files[fileIndex]!.id,
+      positionSeconds: (absoluteMs - elapsedMs) / 1000,
+      percentage: totalDurationMs > 0 ? Math.min(100, (absoluteMs / totalDurationMs) * 100) : 0,
+      capturedAt: new Date(),
+      operationId: randomUUID(),
+      manifestRevision: context.manifest.revision,
+    });
+    if (saved) this.achievementEvents.emit(AUDIOBOOK_PROGRESS_CHANGED_EVENT, { userId: user.id, bookId });
+    return saved !== null;
   }
 
   async deletePlaybackState(bookId: number, user: RequestUser): Promise<void> {

@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { refDebounced } from '@vueuse/core'
 import { toast } from 'vue-sonner'
-import { Download, History, Image } from '@lucide/vue'
-import type { ReadingAttemptOutcome, ReadingHistorySort } from '@bookorbit/types'
+import { Download, History, Image, Upload } from '@lucide/vue'
+import { Permission, type ReadingAttemptOutcome, type ReadingHistorySort } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import HistoryCoverWall from '../components/HistoryCoverWall.vue'
 import HistoryList from '../components/HistoryList.vue'
@@ -14,6 +14,8 @@ import HistoryRail from '../components/HistoryRail.vue'
 import HistoryReadPanel from '../components/HistoryReadPanel.vue'
 import HistoryToolbar from '../components/HistoryToolbar.vue'
 import ExportHistoryDialog from '../components/ExportHistoryDialog.vue'
+import ImportHistoryDialog from '../components/ImportHistoryDialog.vue'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import ShareImageDialog from '../components/ShareImageDialog.vue'
 import { updateReadRating, type ReadingHistoryListParams } from '../api/reading-history.api'
 import { useReadingHistoryFilters, type ReadingHistoryView } from '../composables/useReadingHistoryFilters'
@@ -45,6 +47,9 @@ const openId = ref<number | null>(null)
 const ratingBusyId = ref<number | null>(null)
 const shareOpen = ref(false)
 const exportOpen = ref(false)
+const importOpen = ref(false)
+const { hasPermission } = usePermissions()
+const canImport = computed(() => hasPermission(Permission.StorygraphSync) || hasPermission(Permission.ManageAppSettings))
 const listView = ref<InstanceType<typeof HistoryList> | null>(null)
 const wallView = ref<InstanceType<typeof HistoryCoverWall> | null>(null)
 let lastRange: [number, number] | null = null
@@ -176,6 +181,15 @@ function handleOpenExport() {
   exportOpen.value = true
 }
 
+function handleOpenImport() {
+  importOpen.value = true
+}
+
+function handleImported() {
+  list.refresh()
+  refreshSummary()
+}
+
 function handleRetry() {
   list.refresh()
   refreshSummary()
@@ -212,6 +226,16 @@ function handleRetry() {
             @click="handleOpenExport"
           >
             <Download class="size-3.5" aria-hidden="true" /><span class="max-sm:hidden">{{ t('readingHistory.actions.export') }}</span>
+          </button>
+          <button
+            v-if="canImport"
+            type="button"
+            class="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-foreground transition-colors hover:bg-accent max-sm:size-8 max-sm:justify-center max-sm:px-0"
+            :aria-label="t('readHistoryImport.action')"
+            data-testid="open-import"
+            @click="handleOpenImport"
+          >
+            <Upload class="size-3.5" aria-hidden="true" /><span class="max-sm:hidden">{{ t('readHistoryImport.action') }}</span>
           </button>
         </div>
       </template>
@@ -313,6 +337,7 @@ function handleRetry() {
 
     <ShareImageDialog v-model:open="shareOpen" :year="filters.year ?? currentYear" :quarter="filters.quarter" />
     <ExportHistoryDialog v-model:open="exportOpen" :params="listParams" :period-label="periodLabel" :total="list.total.value" />
+    <ImportHistoryDialog v-model:open="importOpen" @imported="handleImported" />
   </div>
 </template>
 

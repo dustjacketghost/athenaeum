@@ -413,9 +413,10 @@ export class ReadingAttemptService {
   async importExternalRead(
     userId: number,
     bookId: number,
-    input: { provider: 'hardcover'; externalId: string; startedOn: string | null; endedOn: string | null },
+    input: { provider: 'hardcover' | 'storygraph' | 'audiobookshelf'; externalId: string; startedOn: string | null; endedOn: string | null },
   ): Promise<void> {
     this.validateDates(input.startedOn, input.endedOn);
+    const origin = input.provider === 'hardcover' ? 'hardcover' : 'migration';
     const changed = await this.repo.transaction(async (tx) => {
       const existing = await this.repo.findByExternal(tx, userId, input.provider, input.externalId);
       if (existing?.deletedAt) return false;
@@ -433,7 +434,7 @@ export class ReadingAttemptService {
           userId,
           bookId,
           startedOn: input.startedOn,
-          origin: 'hardcover',
+          origin,
           externalProvider: input.provider,
           externalId: input.externalId,
         });
@@ -444,7 +445,7 @@ export class ReadingAttemptService {
           startedOn: input.startedOn,
           endedOn: input.endedOn,
           outcome: input.endedOn ? 'completed' : 'abandoned',
-          origin: 'hardcover',
+          origin,
           externalProvider: input.provider,
           externalId: input.externalId,
         });
