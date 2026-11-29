@@ -1,12 +1,12 @@
 {
-  "totalRoutes": 778,
+  "totalRoutes": 782,
   "byPermission": {
     "(none)": 287,
     "Permission.ManageMetadataConfig": 50,
     "Permission.EmailSend": 34,
     "Permission.LibraryEditMetadata": 69,
     "Permission.BookDockAccess": 19,
-    "Permission.ManageAppSettings": 95,
+    "Permission.ManageAppSettings": 97,
     "Permission.ManageLibraries": 37,
     "Permission.ManageUsers": 23,
     "Permission.ManageEmail": 8,
@@ -24,7 +24,7 @@
     "Permission.ManageIcons": 1,
     "Permission.HardcoverSync": 1,
     "Permission.ReadwiseSync": 1,
-    "Permission.StorygraphSync": 1,
+    "Permission.StorygraphSync": 3,
     "Permission.BookRequestAccess": 35,
     "Permission.ManageBookRequests": 30,
     "Permission.BookRequestSelfFulfill": 18,
@@ -47,6 +47,7 @@
     "routes-07.json",
     "routes-08.json",
     "routes-09.json",
-    "routes-10.json"
+    "routes-10.json",
+    "routes-fork-read-history-import.json"
   ]
 }

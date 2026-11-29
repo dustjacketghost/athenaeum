@@ -1,0 +1,54 @@
+[
+  {
+    "file": "server/src/modules/read-history-import/read-history-import.controller.ts",
+    "className": "ReadHistoryImportController",
+    "methodName": "previewStorygraph",
+    "httpMethod": "POST",
+    "path": "/read-history-import/storygraph/preview",
+    "permissions": ["Permission.StorygraphSync"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/read-history-import/read-history-import.controller.ts",
+    "className": "ReadHistoryImportController",
+    "methodName": "applyStorygraph",
+    "httpMethod": "POST",
+    "path": "/read-history-import/storygraph/apply",
+    "permissions": ["Permission.StorygraphSync"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/read-history-import/read-history-import.controller.ts",
+    "className": "ReadHistoryImportController",
+    "methodName": "previewAudiobookshelf",
+    "httpMethod": "POST",
+    "path": "/read-history-import/audiobookshelf/preview",
+    "permissions": ["Permission.ManageAppSettings"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/read-history-import/read-history-import.controller.ts",
+    "className": "ReadHistoryImportController",
+    "methodName": "applyAudiobookshelf",
+    "httpMethod": "POST",
+    "path": "/read-history-import/audiobookshelf/apply",
+    "permissions": ["Permission.ManageAppSettings"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  }
+]
