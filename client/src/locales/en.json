@@ -12548,7 +12548,10 @@
       "missing": "Missing",
       "grabbed": "Grabbed",
       "auto": "Automatic (from release date)",
-      "autoWith": "{status} (automatic)"
+      "autoWith": "{status} (automatic)",
+      "autoHint": "Set automatically by your tracking rules",
+      "groupAuto": "Automatic",
+      "groupManual": "Set by hand"
     },
     "columns": {
       "button": "Columns",
