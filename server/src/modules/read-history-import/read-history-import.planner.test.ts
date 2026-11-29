@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { decideStatus, ReadHistoryImportPlanner, summarize, toWholeStars } from './read-history-import.planner';
+import { decideStatus, ReadHistoryImportPlanner, summarize, toStoredRating } from './read-history-import.planner';
 import type { ExternalReadRecord, ReadHistoryLocalBook } from './read-history-import.types';
 
 function local(overrides: Partial<ReadHistoryLocalBook> = {}): ReadHistoryLocalBook {
@@ -59,13 +59,14 @@ describe('decideStatus', () => {
   });
 });
 
-describe('toWholeStars', () => {
-  it('rounds quarter stars to whole stars between 1 and 5', () => {
-    expect(toWholeStars(4.25)).toBe(4);
-    expect(toWholeStars(4.5)).toBe(5);
-    expect(toWholeStars(0.25)).toBe(1);
-    expect(toWholeStars(0)).toBeNull();
-    expect(toWholeStars(null)).toBeNull();
+describe('toStoredRating', () => {
+  it('keeps quarter stars exactly and snaps anything finer to an eighth step', () => {
+    expect(toStoredRating(4.25)).toBe(4.25);
+    expect(toStoredRating(4.5)).toBe(4.5);
+    expect(toStoredRating(0.25)).toBe(0.25);
+    expect(toStoredRating(3.3)).toBe(3.25);
+    expect(toStoredRating(0)).toBeNull();
+    expect(toStoredRating(null)).toBeNull();
   });
 });
 
@@ -92,7 +93,7 @@ describe('ReadHistoryImportPlanner', () => {
 
   it('keeps a finished book as finished but still adds a missing rating', async () => {
     const [row] = await new ReadHistoryImportPlanner([local({ status: 'read' })]).plan([record({ status: 'abandoned', sourceRating: 3.75 })]);
-    expect(row).toMatchObject({ setsStatus: false, setsRating: true, rating: 4, outcome: 'will_update' });
+    expect(row).toMatchObject({ setsStatus: false, setsRating: true, rating: 3.75, outcome: 'will_update' });
   });
 
   it('is up to date when BookOrbit already has the status and rating', async () => {

@@ -10,6 +10,7 @@ import { formatKeyCode } from '@/features/book/lib/book-formats'
 import HistoryCover from './HistoryCover.vue'
 import { formatDay, formatHours, formatMonthName } from '../lib/history-format'
 import { sourceBucketColor } from '../lib/read-facts'
+import { toScaleValue, useCurrentRatingScale } from '@/features/book/lib/rating-scale'
 
 const props = defineProps<{
   summary: ReadingHistorySummary | null
@@ -23,6 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{ jumpMonth: [month: string]; quarter: [quarter: number]; showUndated: [] }>()
 
 const { t } = useI18n()
+const { scale: ratingScale } = useCurrentRatingScale()
 
 const months = computed(() => props.summary?.months ?? [])
 const maxMonth = computed(() => Math.max(1, ...months.value.map((month) => month.reads)))
@@ -56,7 +58,9 @@ const averageLabel = computed(() => {
   const average = props.summary?.averageRating
   return average == null
     ? '-'
-    : t('readingHistory.rail.averageRating', { rating: formatNumber(average, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
+    : ratingScale.value === 'ten'
+      ? t('ratingScale.averageOfTen', { rating: formatNumber(toScaleValue(average, 'ten'), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
+      : t('readingHistory.rail.averageRating', { rating: formatNumber(average, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
 })
 
 const records = computed(() => {

@@ -143,7 +143,7 @@ export class BookSortBuilder {
       case 'rating':
         if (userId === undefined) throw new BadRequestException('rating sort requires an authenticated user');
         result.push(
-          sql`(SELECT ubr.rating FROM user_book_ratings ubr WHERE ubr.book_id = books.id AND ubr.user_id = ${userId}) ${sql.raw(D)} NULLS LAST`,
+          sql`(SELECT coalesce(ubr.rating_exact, ubr.rating) FROM user_book_ratings ubr WHERE ubr.book_id = books.id AND ubr.user_id = ${userId}) ${sql.raw(D)} NULLS LAST`,
         );
         break;
       case 'collectionOrder': {

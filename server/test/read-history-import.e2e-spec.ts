@@ -95,10 +95,10 @@ describe('Read history import from StoryGraph and Audiobookshelf (e2e)', { timeo
 
   async function rating(bookId: number) {
     const [row] = await ctx.db
-      .select({ rating: schema.userBookRatings.rating })
+      .select({ rating: schema.userBookRatings.rating, ratingExact: schema.userBookRatings.ratingExact })
       .from(schema.userBookRatings)
       .where(and(eq(schema.userBookRatings.userId, adminUserId), eq(schema.userBookRatings.bookId, bookId)));
-    return row?.rating ?? null;
+    return row ? (row.ratingExact ?? row.rating) : null;
   }
 
   function post(url: string, payload: Record<string, unknown>) {
@@ -162,9 +162,9 @@ describe('Read history import from StoryGraph and Audiobookshelf (e2e)', { timeo
       ['2019-01-01', '2019-02-01', 'completed'],
       ['2021-01-02', '2021-01-20', 'completed'],
     ]);
-    expect(await rating(dune.bookId)).toBe(4);
+    expect(await rating(dune.bookId)).toBe(4.25);
     expect(await status(dnf.bookId)).toMatchObject({ status: 'abandoned' });
-    expect(await rating(dnf.bookId)).toBe(2);
+    expect(await rating(dnf.bookId)).toBe(1.5);
     expect(await status(fuzzy.bookId)).toBeNull();
 
     const again = await post('storygraph/apply', { csv });

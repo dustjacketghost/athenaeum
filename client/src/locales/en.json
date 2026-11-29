@@ -19965,7 +19965,7 @@
     "storygraph": {
       "name": "StoryGraph",
       "steps": "In StoryGraph, open Manage Account, choose Export StoryGraph Library, then download the CSV file it makes and choose it here.",
-      "carries": "Brings over read, currently reading, did not finish and to-read statuses, the dates you read each book, and your star ratings rounded to whole stars. StoryGraph's export has no progress percentages.",
+      "carries": "Brings over read, currently reading, did not finish and to-read statuses, the dates you read each book, and your star ratings, quarter stars included. StoryGraph's export has no progress percentages.",
       "choose": "Choose the StoryGraph CSV file",
       "tooLarge": "This file is too large to be a StoryGraph export."
     },
@@ -19994,7 +19994,7 @@
     "row": {
       "finished": "finished {date}",
       "started": "started {date}",
-      "rating": "{stars} stars (was {source})",
+      "rating": "rated {rating}",
       "matchedAs": "Matched to \"{title}\"."
     },
     "result": {
@@ -20008,6 +20008,20 @@
     },
     "errors": {
       "generic": "The import could not be completed. Check the file or connection details and try again."
+    }
+  },
+  "ratingScale": {
+    "rateOfTen": "Rate {star} out of 10",
+    "ofTen": "{rating} of 10",
+    "averageOfTen": "{rating}/10",
+    "setting": {
+      "label": "Rating scale",
+      "hint": "How you see and give personal ratings. Your ratings stay the same when you switch: 4 stars shows as 8 out of 10.",
+      "five": "5 stars",
+      "fiveHint": "Quarter stars, like 4.25",
+      "ten": "10 points",
+      "tenHint": "Quarter points, like 8.75",
+      "saveFailed": "Could not save the rating scale. Try again."
     }
   }
 }

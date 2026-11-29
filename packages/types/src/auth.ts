@@ -69,6 +69,8 @@ export interface UserSettings {
     enabled?: boolean;
   };
   timezone?: string;
+  /** Show and enter personal ratings as stars out of 5 (default) or points out of 10. */
+  ratingScale?: import("./book").RatingScale;
 }
 
 export interface AuthUser {

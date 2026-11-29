@@ -309,7 +309,10 @@ export class HardcoverRepository {
         status: includeUnread ? sql<string>`coalesce(${schema.userBookStatus.status}, 'unread')` : schema.userBookStatus.status,
         startedAt: schema.userBookStatus.startedAt,
         finishedAt: schema.userBookStatus.finishedAt,
-        rating: schema.userBookRatings.rating,
+        // Hardcover takes half stars, so finer ratings go over as the nearest half.
+        rating: sql<number | null>`round(coalesce(${schema.userBookRatings.ratingExact}, ${schema.userBookRatings.rating})::numeric * 2) / 2`.mapWith(
+          (value: string | number | null) => (value === null ? null : Number(value)),
+        ),
         readingProgress: maxProgressSq.maxProgress,
         audioProgress: schema.audiobookProgress.percentage,
         attemptsUpdatedAt: attemptsSq.updatedAt,

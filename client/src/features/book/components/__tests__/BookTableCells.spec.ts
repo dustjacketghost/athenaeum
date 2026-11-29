@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { currentRatingScale } from '@/features/book/lib/rating-scale'
 import { describe, it, expect, vi } from 'vitest'
 import BookTableTextCell from '../table/BookTableTextCell.vue'
 import BookTableNumberCell from '../table/BookTableNumberCell.vue'
@@ -603,11 +604,31 @@ describe('BookTableNumberCell', () => {
 // ─── BookTableRatingCell ───────────────────────────────────────────────────────
 
 describe('BookTableRatingCell', () => {
-  it('renders a button for every half-star increment', () => {
+  it('renders a button for every quarter-star increment', () => {
     const wrapper = mount(BookTableRatingCell, {
       props: { value: 3 },
     })
-    expect(wrapper.findAll('button')).toHaveLength(10)
+    expect(wrapper.findAll('button')).toHaveLength(20)
+    expect(wrapper.get('[data-rating="4.25"]').attributes('aria-label')).toBe('Rate 4.25 out of 5')
+  })
+
+  it('fills a quarter of the last star for 4.25', () => {
+    const wrapper = mount(BookTableRatingCell, { props: { value: 4.25, isReadOnly: true } })
+    const fills = wrapper.findAll('span[style*="width"]').filter((span) => span.classes().includes('overflow-hidden'))
+    expect(fills.map((span) => span.attributes('style'))).toEqual(['width: 100%;', 'width: 100%;', 'width: 100%;', 'width: 100%;', 'width: 25%;'])
+  })
+
+  it('shows ten points in quarter steps when the reader uses the ten-point scale', async () => {
+    currentRatingScale.value = 'ten'
+    try {
+      const wrapper = mount(BookTableRatingCell, { props: { value: 4.25 } })
+      expect(wrapper.findAll('button')).toHaveLength(40)
+      expect(wrapper.get('[data-rating="4.125"]').attributes('aria-label')).toBe('Rate 8.25 out of 10')
+      await wrapper.get('[data-rating="4.375"]').trigger('click')
+      expect(wrapper.emitted('save')?.[0]).toEqual([4.375])
+    } finally {
+      currentRatingScale.value = 'five'
+    }
   })
 
   it('emits save with clicked star value', async () => {
@@ -650,10 +671,12 @@ describe('BookTableRatingCell', () => {
       props: { value: 2 },
     })
     await wrapper.get('[data-rating="2"]').trigger('keydown', { key: 'ArrowRight' })
-    const next = wrapper.get('[data-rating="2.5"]')
+    const next = wrapper.get('[data-rating="2.25"]')
     expect(next.attributes('tabindex')).toBe('0')
-    await next.trigger('keydown', { key: 'Enter' })
-    expect(wrapper.emitted('save')?.[0]).toEqual([2.5])
+    await next.trigger('keydown', { key: 'ArrowUp' })
+    const up = wrapper.get('[data-rating="3.25"]')
+    await up.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('save')?.[0]).toEqual([3.25])
   })
 })
 

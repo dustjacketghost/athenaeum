@@ -1352,6 +1352,13 @@
       "when": 1795956310403,
       "tag": "0192_series_pending_units",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1795968231711,
+      "tag": "0193_rating_eighth_steps",
+      "breakpoints": true
     }
   ]
 }

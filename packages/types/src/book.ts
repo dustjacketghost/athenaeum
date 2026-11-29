@@ -11,10 +11,19 @@ import type { SeriesUnit } from "./series-unit";
 import type { EpubMediaOverlayCapability } from "./epub";
 import { READ_ALONG_FORMAT_PRIORITY } from "./format-priority";
 
-export const PERSONAL_RATING_VALUES = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
+/**
+ * Personal ratings are stars from 0 to 5 in eighth-star steps: quarter stars on the five-star scale,
+ * and quarter points on the ten-point scale (one point is half a star).
+ */
+export const PERSONAL_RATING_STEP = 0.125;
+export const PERSONAL_RATING_VALUES: readonly number[] = Array.from({ length: 40 }, (_, index) => (index + 1) * PERSONAL_RATING_STEP);
+
+/** How a reader sees and enters personal ratings. Stored ratings are always stars out of 5. */
+export type RatingScale = "five" | "ten";
+export const RATING_SCALES: readonly RatingScale[] = ["five", "ten"];
 
 export interface UpdatePersonalRatingRequest {
-  /** Half-star increments from 0.5 to 5, or null to clear the caller's rating. */
+  /** Eighth-star steps from 0.125 to 5 (see PERSONAL_RATING_VALUES), or null to clear the caller's rating. */
   rating: number | null;
 }
 
