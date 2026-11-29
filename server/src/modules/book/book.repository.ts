@@ -1542,6 +1542,7 @@ export class BookRepository {
           base.page_count,
           base.metadata_score,
           ubr.rating,
+          ubr.rating_exact,
           base.primary_author_sort_name AS author_sort_name,
           COALESCE(base.series_name_sort_key, base.title_sort_key) AS sort_title,
           base.series_name_sort_key AS sort_series,

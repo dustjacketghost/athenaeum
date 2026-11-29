@@ -7,6 +7,7 @@ import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { useDisplaySettings, type BookDetailsButtonAction } from '@/composables/useDisplaySettings'
 import { useSeriesCollapsePreference } from '@/features/book/composables/useSeriesCollapsePreference'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
+import RatingScaleSetting from './components/RatingScaleSetting.vue'
 
 const { t } = useI18n()
 
@@ -79,6 +80,7 @@ async function handleBookRequestVisibilityToggle(value: boolean) {
           </button>
         </div>
       </div>
+      <RatingScaleSetting />
       <div class="flex items-center justify-between gap-3 px-4 py-3 md:px-5 md:py-3.5 bg-card">
         <div class="min-w-0">
           <p class="settings-label">

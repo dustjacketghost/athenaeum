@@ -19955,5 +19955,19 @@
         "email": "Email"
       }
     }
+  },
+  "ratingScale": {
+    "rateOfTen": "Rate {star} out of 10",
+    "ofTen": "{rating} of 10",
+    "averageOfTen": "{rating}/10",
+    "setting": {
+      "label": "Rating scale",
+      "hint": "How you see and give personal ratings. Your ratings stay the same when you switch: 4 stars shows as 8 out of 10.",
+      "five": "5 stars",
+      "fiveHint": "Quarter stars, like 4.25",
+      "ten": "10 points",
+      "tenHint": "Quarter points, like 8.75",
+      "saveFailed": "Could not save the rating scale. Try again."
+    }
   }
 }

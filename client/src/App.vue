@@ -6,6 +6,7 @@ import ChangePasswordDialog from '@/features/auth/ChangePasswordDialog.vue'
 import WhatsNewDialog from '@/features/whats-new/WhatsNewDialog.vue'
 import { useWhatsNew } from '@/features/whats-new/composables/useWhatsNew'
 import { useAuth } from '@/features/auth/composables/useAuth'
+import { syncRatingScale } from '@/features/book/composables/useRatingScale'
 import { useSessionBootstrap } from '@/features/auth/composables/useSessionBootstrap'
 import ServerReconnectScreen from '@/features/auth/components/ServerReconnectScreen.vue'
 import TtsMiniPlayer from '@/features/tts/components/TtsMiniPlayer.vue'
@@ -32,6 +33,7 @@ const { isOpen } = useChangePasswordDialog()
 
 const route = useRoute()
 const { user } = useAuth()
+syncRatingScale()
 const { unreachable: serverUnreachable } = useSessionBootstrap()
 const { popupOpen, evaluate, syncPopup } = useWhatsNew()
 

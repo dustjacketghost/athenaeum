@@ -1643,7 +1643,13 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
         });
         expect(legacyMetadata.statusCode).toBe(403);
         expect((await patchRating({ rating: 0 })).statusCode).toBe(400);
-        expect((await patchRating({ rating: 3.25 })).statusCode).toBe(400);
+        expect((await patchRating({ rating: 3.3 })).statusCode).toBe(400);
+        expect((await patchRating({ rating: 5.125 })).statusCode).toBe(400);
+        const quarter = await patchRating({ rating: 4.25 });
+        expect(quarter.statusCode).toBe(200);
+        expect(quarter.json()).toMatchObject({ rating: 4, ratingExact: 4.25 });
+        const eighth = await patchRating({ rating: 0.125 });
+        expect(eighth.json()).toMatchObject({ rating: 1, ratingExact: 0.125 });
         expect((await patchRating({})).statusCode).toBe(400);
         expect((await patchRating({ rating: 5, title: 'Other title' })).statusCode).toBe(400);
         const rated = await patchRating({ rating: 3.5 });

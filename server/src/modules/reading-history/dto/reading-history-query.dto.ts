@@ -58,7 +58,7 @@ export class ReadingHistoryQueryDto extends ReadingHistoryPeriodQueryDto {
 }
 
 export class UpdateReadRatingDto {
-  /** Half-star increments from 0.5 to 5, or null to clear this read's rating. */
+  /** Eighth-star steps from 0.125 to 5 (see PERSONAL_RATING_VALUES), or null to clear this read's rating. */
   @ValidateIf((_, value) => value !== null)
   @IsIn([...PERSONAL_RATING_VALUES])
   rating!: number | null;

@@ -65,8 +65,10 @@ import { toast } from 'vue-sonner'
 import { seriesNameWithPosition, seriesPositionToken } from '@/features/series/lib/series-unit-label'
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
 import { useLongPress } from '../composables/useLongPress'
+import { useCurrentRatingScale } from '../lib/rating-scale'
 
 const { t } = useI18n()
+const { format: formatRating } = useCurrentRatingScale()
 
 const route = useRoute()
 const router = useRouter()
@@ -653,7 +655,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             :class="restFadeClass"
           >
             <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
-            <span class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
+            <span class="text-[9px] font-bold text-white leading-none">{{ formatRating(book.ratingExact ?? book.rating ?? 0) }}</span>
           </div>
 
           <!-- Bottom-right overlay: the format badge, in the style the user chose; it places itself -->

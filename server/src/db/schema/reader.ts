@@ -75,7 +75,8 @@ export const readingAttempts = pgTable(
     origin: varchar('origin', { length: 20 }).$type<ReadingAttemptOrigin>().notNull(),
     externalProvider: varchar('external_provider', { length: 40 }),
     externalId: varchar('external_id', { length: 255 }),
-    // This read's own 1-5 stars. The book's rating follows its latest finished read.
+    // This read's own whole stars (1-5); ratingExact holds a fractional value in eighth-star steps.
+    // The book's rating follows its latest finished read.
     rating: smallint('rating'),
     ratingExact: real('rating_exact'),
     // Written just before the book is deleted, so the read can still be named afterwards.
@@ -110,7 +111,7 @@ export const readingAttempts = pgTable(
     check('reading_attempts_rating_range_chk', sql`${t.rating} is null or (${t.rating} >= 1 and ${t.rating} <= 5)`),
     check(
       'reading_attempts_rating_exact_chk',
-      sql`${t.ratingExact} is null or (${t.ratingExact} in (0.5, 1.5, 2.5, 3.5, 4.5) and ${t.rating} is not null and ${t.rating} = ceil(${t.ratingExact}))`,
+      sql`${t.ratingExact} is null or (${t.ratingExact} > 0 and ${t.ratingExact} < 5 and ${t.ratingExact} * 8 = floor(${t.ratingExact} * 8) and ${t.ratingExact} <> floor(${t.ratingExact}) and ${t.rating} is not null and ${t.rating} = greatest(1, floor(${t.ratingExact} + 0.5)))`,
     ),
   ],
 );
@@ -142,7 +143,7 @@ export const userBookRatings = pgTable(
     check('user_book_ratings_rating_range_chk', sql`${t.rating} is null or (${t.rating} >= 1 and ${t.rating} <= 5)`),
     check(
       'user_book_ratings_rating_exact_chk',
-      sql`${t.ratingExact} is null or (${t.ratingExact} in (0.5, 1.5, 2.5, 3.5, 4.5) and ${t.rating} is not null and ${t.rating} = ceil(${t.ratingExact}))`,
+      sql`${t.ratingExact} is null or (${t.ratingExact} > 0 and ${t.ratingExact} < 5 and ${t.ratingExact} * 8 = floor(${t.ratingExact} * 8) and ${t.ratingExact} <> floor(${t.ratingExact}) and ${t.rating} is not null and ${t.rating} = greatest(1, floor(${t.ratingExact} + 0.5)))`,
     ),
   ],
 );

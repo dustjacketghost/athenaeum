@@ -548,7 +548,7 @@ export class BookQueryBuilder {
   private ratingRuleToSql(operator: string, value: number | undefined, valueTo: number | undefined, userId: number): SQL {
     const ratingExpr = sql<
       number | null
-    >`(SELECT ${userBookRatings.rating} FROM ${userBookRatings} WHERE ${userBookRatings.bookId} = ${books.id} AND ${userBookRatings.userId} = ${userId})`;
+    >`(SELECT coalesce(${userBookRatings.ratingExact}, ${userBookRatings.rating}) FROM ${userBookRatings} WHERE ${userBookRatings.bookId} = ${books.id} AND ${userBookRatings.userId} = ${userId})`;
     switch (operator) {
       case 'eq':
         this.assertNumber(value, operator, 'value');
@@ -1365,7 +1365,7 @@ export class BookQueryBuilder {
           parts.push(`coalesce(published_date, make_date(published_year, 1, 1)) ${D} NULLS LAST`);
           break;
         case 'rating':
-          parts.push(`rating ${D} NULLS LAST`);
+          parts.push(`coalesce(rating_exact, rating) ${D} NULLS LAST`);
           break;
         case 'publisher':
           parts.push(`publisher ${D} NULLS LAST`);

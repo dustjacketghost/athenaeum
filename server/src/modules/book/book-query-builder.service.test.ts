@@ -2308,7 +2308,7 @@ describe('BookQueryBuilder.buildCollapseOrderBy', () => {
   });
 
   it('generates rating sort', () => {
-    expect(collapseOrderBy([{ field: 'rating', dir: 'desc' }], 1)).toBe('rating DESC NULLS LAST, r.id ASC');
+    expect(collapseOrderBy([{ field: 'rating', dir: 'desc' }], 1)).toBe('coalesce(rating_exact, rating) DESC NULLS LAST, r.id ASC');
   });
 
   it('generates publisher sort', () => {

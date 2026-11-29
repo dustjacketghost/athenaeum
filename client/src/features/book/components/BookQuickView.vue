@@ -23,11 +23,12 @@ import { useSafeHtml } from '@/features/book/composables/useSafeHtml'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverSurface from './BookCoverSurface.vue'
 import PersonalRatingStars from './PersonalRatingStars.vue'
-import { formatNumber } from '@/i18n/formatters'
+import { useCurrentRatingScale } from '../lib/rating-scale'
 import { useI18n } from 'vue-i18n'
 import { primarySeriesUnit, primarySeriesVolumeIndex, seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
 
 const { t } = useI18n()
+const { format: formatRating, max: ratingMax } = useCurrentRatingScale()
 
 const props = defineProps<{ bookId: number | null; open: boolean }>()
 const { hasPermission } = usePermissions()
@@ -266,7 +267,7 @@ function handleDelete() {
                 <p v-if="seriesLine" class="text-xs text-muted-foreground mt-0.5 italic">{{ seriesLine }}</p>
                 <div v-if="detail.rating != null" class="mt-2 flex items-center gap-1">
                   <PersonalRatingStars :rating="detail.ratingExact ?? detail.rating" :size="12" />
-                  <span class="text-[10px] text-muted-foreground ml-1">{{ formatNumber(detail.ratingExact ?? detail.rating) }}/5</span>
+                  <span class="text-[10px] text-muted-foreground ml-1">{{ formatRating(detail.ratingExact ?? detail.rating) }}/{{ ratingMax }}</span>
                 </div>
               </div>
             </div>
