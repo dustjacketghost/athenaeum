@@ -14,7 +14,7 @@
   // Mirrors STANDALONE_ROUTE_PREFIXES in src/lib/theme-styles.ts; theme-init.spec.ts keeps them equal.
   var STANDALONE_ROUTE_PREFIXES = ['/read/', '/login', '/register', '/setup', '/forgot-password', '/reset-password', '/oauth2-callback', '/magic']
   // Mirrors the styles with glowSpill in src/lib/theme-styles.ts; theme-init.spec.ts keeps them equal.
-  var GLOW_SPILL_STYLES = ['nostalgia']
+  var GLOW_SPILL_STYLES = ['nostalgia', 'solid', 'ombre']
 
   function isAppShellPath(path) {
     for (var i = 0; i < STANDALONE_ROUTE_PREFIXES.length; i++) {
