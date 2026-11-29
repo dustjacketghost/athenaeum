@@ -53,4 +53,42 @@ describe('RequestFulfilDialog', () => {
       wrapper.unmount()
     }
   })
+
+  it('fills the search with the request title or first author in one click', async () => {
+    activateI18nLocale('en')
+    vi.mocked(api).mockClear()
+    vi.mocked(api).mockResolvedValue(Response.json({ items: [] }))
+    const wrapper = mount(RequestFulfilDialog, {
+      props: { open: true, busy: false, title: 'Waiting on a Miracle', authors: ['Anika Fajardo', 'Someone Else'] },
+      global: { stubs: { BookCoverImage: true, DialogPortal: { template: '<div><slot /></div>' } } },
+    })
+
+    try {
+      const input = wrapper.get<HTMLInputElement>('input[type="search"]')
+      const byText = (text: string) => wrapper.findAll('button').find((button) => button.text() === text)!
+
+      await byText('Search by title').trigger('click')
+      expect(input.element.value).toBe('Waiting on a Miracle')
+
+      await byText('Search by author').trigger('click')
+      expect(input.element.value).toBe('Anika Fajardo')
+      await vi.waitFor(() => expect(api).toHaveBeenCalled())
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('hides the shortcuts when the request has no title or author to offer', () => {
+    activateI18nLocale('en')
+    const wrapper = mount(RequestFulfilDialog, {
+      props: { open: true, busy: false },
+      global: { stubs: { BookCoverImage: true, DialogPortal: { template: '<div><slot /></div>' } } },
+    })
+    try {
+      expect(wrapper.text()).not.toContain('Search by title')
+      expect(wrapper.text()).not.toContain('Search by author')
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })
