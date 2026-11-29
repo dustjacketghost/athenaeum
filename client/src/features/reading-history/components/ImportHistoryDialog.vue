@@ -8,6 +8,7 @@ import { Permission, STORYGRAPH_IMPORT_MAX_CSV_BYTES, type ReadHistoryImportRow,
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import { formatNumber } from '@/i18n/formatters'
 import { isSelectable, useReadHistoryImport } from '../composables/useReadHistoryImport'
 
@@ -297,7 +298,7 @@ function isChecked(row: ReadHistoryImportRow): boolean {
               </label>
               <label class="flex flex-col gap-1">
                 <span class="text-xs font-semibold text-foreground">{{ t('readHistoryImport.audiobookshelf.apiKey') }}</span>
-                <Input v-model="apiKey" type="password" autocomplete="off" data-testid="abs-key" />
+                <Input v-model="apiKey" v-bind="SECRET_INPUT_ATTRS" type="text" class="input-secret" data-testid="abs-key" />
               </label>
             </div>
           </div>
