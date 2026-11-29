@@ -254,6 +254,38 @@ describe('useCommandPaletteResults', () => {
     expect(sections.value[0]?.items.map((item) => item.key)).toEqual(['dock:5'])
   })
 
+  it('pages through Book Dock matches on its tab and starts over for a new search', async () => {
+    mocks.permissions.add('book_dock_access')
+    const { query, tab, sections, tabs, dockPage, dockPageCount, setDockPage } = setup()
+    const pageOf = (page: number) => Array.from({ length: 20 }, (_, index) => ({ id: (page - 1) * 20 + index + 1, fileName: `f${index}.epub` }))
+    mocks.api.mockImplementation(async (url: string) => {
+      const params = new URL(String(url), 'http://x').searchParams
+      if (!String(url).includes('/book-dock/files')) return { ok: true, json: async () => ({ items: [] }) }
+      return { ok: true, json: async () => ({ items: pageOf(Number(params.get('page'))), total: 45 }) }
+    })
+
+    query.value = 'dune'
+    await vi.runAllTimersAsync()
+    tab.value = 'dock'
+    expect(dockPageCount.value).toBe(3)
+    expect(sections.value[0]?.items[0]?.key).toBe('dock:1')
+
+    await setDockPage(2)
+    expect(mocks.api).toHaveBeenLastCalledWith(expect.stringContaining('page=2'))
+    expect(dockPage.value).toBe(2)
+    expect(sections.value[0]?.items[0]?.key).toBe('dock:21')
+    expect(tabs.value.find((option) => option.id === 'dock')?.count).toBe(45)
+
+    tab.value = 'all'
+    expect(sections.value.find((section) => section.id === 'dock')?.items[0]?.key).toBe('dock:1')
+
+    query.value = 'dunes'
+    await vi.runAllTimersAsync()
+    tab.value = 'dock'
+    expect(dockPage.value).toBe(1)
+    expect(sections.value[0]?.items[0]?.key).toBe('dock:1')
+  })
+
   it('shows five Book Dock matches in All with a link to the rest', async () => {
     mocks.permissions.add('book_dock_access')
     const { query, sections } = setup()

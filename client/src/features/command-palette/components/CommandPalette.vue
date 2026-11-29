@@ -5,6 +5,7 @@ import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { ArrowLeft, ArrowRight, Loader2, Search, X } from '@lucide/vue'
 import AppIcon from '@/components/AppIcon.vue'
+import PaginationNav from '@/components/PaginationNav.vue'
 import AuthorPortrait from '@/features/author/components/AuthorPortrait.vue'
 import BookCoverImage from '@/features/book/components/BookCoverImage.vue'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
@@ -42,12 +43,15 @@ function openUpload() {
   uploadOpen.value = true
 }
 
-const { sections, tabs, isSearching, loading, settled, hasMoreBooks, loadingMoreBooks, loadMoreBooks, clear } = useCommandPaletteResults(
-  query,
-  tab,
-  isOpen,
-  { openUpload, navigate },
-)
+const { sections, tabs, isSearching, loading, settled, hasMoreBooks, loadingMoreBooks, loadMoreBooks, dockPage, dockPageCount, setDockPage, clear } =
+  useCommandPaletteResults(query, tab, isOpen, { openUpload, navigate })
+
+const showDockPaging = computed(() => tab.value === 'dock' && isSearching.value && dockPageCount.value > 1)
+
+function selectDockPage(page: number) {
+  listRef.value?.scrollTo({ top: 0 })
+  void setDockPage(page)
+}
 
 const flatItems = computed(() => sections.value.flatMap((section) => section.items))
 const resultCount = computed(() => flatItems.value.filter((item) => item.kind !== 'more').length)
@@ -505,6 +509,14 @@ const highlightClass = 'rounded-[2px] bg-(--shell-accent-tint) font-semibold tex
             {{ t('components.appHeader.loadingMore') }}
           </p>
         </div>
+
+        <PaginationNav
+          v-if="showDockPaging"
+          class="shrink-0 border-t border-border py-1"
+          :page="dockPage"
+          :total-pages="dockPageCount"
+          @update:page="selectDockPage"
+        />
 
         <div
           class="flex h-10 shrink-0 items-center gap-4 border-t border-border px-3.5 text-xs text-muted-foreground max-sm:hidden"
