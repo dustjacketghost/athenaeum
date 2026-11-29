@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { refDebounced } from '@vueuse/core'
 import { toast } from 'vue-sonner'
-import { Download, History, Image } from '@lucide/vue'
-import type { ReadingAttemptOutcome, ReadingHistoryItem, ReadingHistorySort } from '@bookorbit/types'
+import { Download, History, Image, Upload } from '@lucide/vue'
+import { Permission, type ReadingAttemptOutcome, type ReadingHistoryItem, type ReadingHistorySort } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import HistoryCoverWall from '../components/HistoryCoverWall.vue'
@@ -15,6 +15,8 @@ import HistoryRail from '../components/HistoryRail.vue'
 import HistoryReadPanel from '../components/HistoryReadPanel.vue'
 import HistoryToolbar from '../components/HistoryToolbar.vue'
 import ExportHistoryDialog from '../components/ExportHistoryDialog.vue'
+import ImportHistoryDialog from '../components/ImportHistoryDialog.vue'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import ShareImageDialog from '../components/ShareImageDialog.vue'
 import { removeRead, updateReadRating, type ReadingHistoryListParams } from '../api/reading-history.api'
 import { useReadingHistoryFilters, type ReadingHistoryView } from '../composables/useReadingHistoryFilters'
@@ -52,6 +54,9 @@ const historySection = ref<HTMLElement | null>(null)
 let removeTrigger: HTMLButtonElement | null = null
 const shareOpen = ref(false)
 const exportOpen = ref(false)
+const importOpen = ref(false)
+const { hasPermission } = usePermissions()
+const canImport = computed(() => hasPermission(Permission.StorygraphSync) || hasPermission(Permission.ManageAppSettings))
 const listView = ref<InstanceType<typeof HistoryList> | null>(null)
 const wallView = ref<InstanceType<typeof HistoryCoverWall> | null>(null)
 let lastRange: [number, number] | null = null
@@ -223,6 +228,10 @@ function handleOpenExport() {
   exportOpen.value = true
 }
 
+function handleOpenImport() {
+  importOpen.value = true
+}
+
 function refreshHistory() {
   list.refresh()
   refreshSummary()
@@ -259,6 +268,16 @@ function refreshHistory() {
             @click="handleOpenExport"
           >
             <Download class="size-3.5" aria-hidden="true" /><span class="max-sm:hidden">{{ t('readingHistory.actions.export') }}</span>
+          </button>
+          <button
+            v-if="canImport"
+            type="button"
+            class="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm text-foreground transition-colors hover:bg-accent max-sm:size-8 max-sm:justify-center max-sm:px-0"
+            :aria-label="t('readHistoryImport.action')"
+            data-testid="open-import"
+            @click="handleOpenImport"
+          >
+            <Upload class="size-3.5" aria-hidden="true" /><span class="max-sm:hidden">{{ t('readHistoryImport.action') }}</span>
           </button>
         </div>
       </template>
@@ -381,6 +400,7 @@ function refreshHistory() {
     >
       <p v-if="removeFailed" role="alert" class="mt-2 text-sm text-destructive">{{ t('readingHistory.remove.failed') }}</p>
     </ConfirmDialog>
+    <ImportHistoryDialog v-model:open="importOpen" @imported="refreshHistory" />
   </div>
 </template>
 
