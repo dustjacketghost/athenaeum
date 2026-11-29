@@ -18,6 +18,9 @@ const MEDIA_BADGES = [
 const props = defineProps<{
   open: boolean
   busy: boolean
+  /** Fork: the request's own title and authors, offered as one-click searches. */
+  title?: string
+  authors?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -35,6 +38,9 @@ const libraryResults = computed(() =>
   }),
 )
 const hasResults = computed(() => (picker.source.value === 'book' ? libraryResults.value.length > 0 : picker.dockFiles.value.length > 0))
+const titleTerm = computed(() => props.title?.trim() ?? '')
+/** The first named author: library search matches one name better than a comma-joined list. */
+const authorTerm = computed(() => props.authors?.find((name) => name.trim() !== '')?.trim() ?? '')
 const hasSearched = computed(() => picker.query.value.trim() !== '')
 
 /** Every opening starts from nothing: a choice made for one request must not close another. */
@@ -60,6 +66,14 @@ function handleConfirm() {
 
 function handleQuery(event: Event) {
   picker.search((event.target as HTMLInputElement).value)
+}
+
+function searchByTitle() {
+  if (titleTerm.value) picker.search(titleTerm.value)
+}
+
+function searchByAuthor() {
+  if (authorTerm.value) picker.search(authorTerm.value)
 }
 
 function selectBookSource() {
@@ -130,6 +144,16 @@ function dockFileMeta(file: BookDockFile): string {
             :placeholder="picker.source.value === 'book' ? t('bookRequests.detail.fulfilSearchBooks') : t('bookRequests.detail.fulfilSearchDock')"
             @input="handleQuery"
           />
+        </div>
+
+        <!-- Fork: fill the search with the request's own title or author in one click. -->
+        <div v-if="titleTerm || authorTerm" class="mt-2 flex flex-wrap gap-2">
+          <Button v-if="titleTerm" type="button" variant="outline" size="sm" :title="titleTerm" @click="searchByTitle">
+            {{ t('bookRequests.detail.fulfilSearchByTitle') }}
+          </Button>
+          <Button v-if="authorTerm" type="button" variant="outline" size="sm" :title="authorTerm" @click="searchByAuthor">
+            {{ t('bookRequests.detail.fulfilSearchByAuthor') }}
+          </Button>
         </div>
 
         <div class="mt-3 min-h-0 flex-1 overflow-y-auto">

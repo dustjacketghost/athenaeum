@@ -1363,6 +1363,13 @@ async function handleFileAnyway() {
       @cancel="handleConfirmCancel"
     />
 
-    <RequestFulfilDialog :open="fulfilOpen" :busy="busy" @fulfil="handleFulfill" @cancel="handleFulfilCancel" />
+    <RequestFulfilDialog
+      :open="fulfilOpen"
+      :busy="busy"
+      :title="request?.title"
+      :authors="request?.authors"
+      @fulfil="handleFulfill"
+      @cancel="handleFulfilCancel"
+    />
   </div>
 </template>

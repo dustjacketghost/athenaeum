@@ -11761,6 +11761,8 @@
       "fulfilSearchLabel": "Search for the file that closes this request",
       "fulfilSearchBooks": "Search your library by title or author",
       "fulfilSearchDock": "Search the Library Dock by file name",
+      "fulfilSearchByTitle": "Search by title",
+      "fulfilSearchByAuthor": "Search by author",
       "fulfilSearching": "Searching...",
       "fulfilNoResults": "Nothing matched. Try a different search.",
       "errors": {
