@@ -672,10 +672,8 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
             <td v-else-if="column === 'released'" class="px-3 text-xs text-muted-foreground tabular-nums" :class="cellPadding">
               <div class="flex flex-col gap-1">
                 <div v-for="half in orderedHalves(row)" :key="half.id" class="flex h-[22px] min-w-0 items-center gap-1.5">
-                  <template v-if="isPair(row)">
-                    <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
-                    <span class="sr-only">{{ mediaLabel(half) }}</span>
-                  </template>
+                  <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
+                  <span class="sr-only">{{ mediaLabel(half) }}</span>
                   <span class="min-w-0 truncate">{{ releasedLabel(half) }}</span>
                 </div>
               </div>
@@ -684,10 +682,8 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
             <td v-else-if="column === 'status'" class="px-3" :class="cellPadding">
               <div class="flex flex-col gap-1">
                 <div v-for="half in orderedHalves(row)" :key="half.id" class="flex h-[22px] min-w-0 items-center gap-1.5">
-                  <template v-if="isPair(row)">
-                    <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
-                    <span class="sr-only">{{ mediaLabel(half) }}</span>
-                  </template>
+                  <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
+                  <span class="sr-only">{{ mediaLabel(half) }}</span>
                   <RequestStatusBadge :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
                 </div>
               </div>
@@ -699,7 +695,6 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
                   <template v-if="showsTracking(half)">
                     <component
                       :is="requestMediaIcon(half.mediaKind)"
-                      v-if="isPair(row)"
                       :size="13"
                       class="shrink-0"
                       :class="requestMediaColor(half.mediaKind)"
@@ -899,10 +894,8 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
 
             <div class="mt-2 flex flex-col gap-1">
               <div v-for="half in orderedHalves(row)" :key="half.id" class="flex h-[22px] min-w-0 items-center gap-2">
-                <template v-if="isPair(row)">
-                  <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
-                  <span class="sr-only">{{ mediaLabel(half) }}</span>
-                </template>
+                <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
+                <span class="sr-only">{{ mediaLabel(half) }}</span>
                 <RequestStatusBadge :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
                 <template v-if="nextLine(half).kind === 'progress'">
                   <div
@@ -942,10 +935,8 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
                 :key="half.id"
                 class="flex min-h-[22px] min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
               >
-                <template v-if="isPair(row)">
-                  <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
-                  <span class="sr-only">{{ mediaLabel(half) }}</span>
-                </template>
+                <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
+                <span class="sr-only">{{ mediaLabel(half) }}</span>
                 <span class="tabular-nums">{{ t('bookRequests.card.releasedOn', { date: releasedLabel(half) }) }}</span>
                 <RequestTrackingStatusSelect
                   v-if="showsTracking(half)"
