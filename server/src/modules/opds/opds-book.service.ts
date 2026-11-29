@@ -1,3 +1,4 @@
+import { patternSeriesMemberships } from '../../db/book-pattern-series';
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { SQL, type SQLWrapper, type Subquery, and, count, eq, exists, gt, inArray, not, notExists, or, sql } from 'drizzle-orm';
@@ -21,7 +22,7 @@ import {
   userBookStatus,
 } from '../../db/schema';
 import { BookQueryBuilder } from '../book/book-query-builder.service';
-import { isAudioFormat, type ContentFilterRules, type GroupRule } from '@bookorbit/types';
+import { isAudioFormat, type ContentFilterRules, type GroupRule, type MetadataSeriesMembership } from '@bookorbit/types';
 import { rankFileRowsByBook, rankFilesByFormatPriority } from '../../common/utils/primary-file-selection.utils';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { excludeAudioOnlyBooks } from '../../common/utils/audio-only-book-sql.utils';
@@ -108,10 +109,14 @@ const OPDS_SORT_MAP: Record<Exclude<OpdsSortOrder, LastReadSortOrder>, SQL[]> = 
     sql`${bookMetadata.titleSortKey} ASC NULLS LAST`,
     sql`${books.id} ASC`,
   ],
-  series_asc: [sql`${bookMetadata.seriesNameSortKey} ASC NULLS LAST`, ...seriesIndexOrderBy(bookMetadata.seriesIndex, 'ASC'), sql`${books.id} ASC`],
+  series_asc: [
+    sql`${bookMetadata.seriesNameSortKey} ASC NULLS LAST`,
+    ...seriesIndexOrderBy(bookMetadata.seriesIndex, bookMetadata.seriesUnit, bookMetadata.seriesVolumeIndex, 'ASC'),
+    sql`${books.id} ASC`,
+  ],
   series_desc: [
     sql`${bookMetadata.seriesNameSortKey} DESC NULLS LAST`,
-    ...seriesIndexOrderBy(bookMetadata.seriesIndex, 'DESC'),
+    ...seriesIndexOrderBy(bookMetadata.seriesIndex, bookMetadata.seriesUnit, bookMetadata.seriesVolumeIndex, 'DESC'),
     sql`${books.id} ASC`,
   ],
 };
@@ -280,6 +285,8 @@ export interface OpdsManifestBookRow {
   language: string | null;
   publisher: string | null;
   publishedYear: number | null;
+  originalPublishedYear: number | null;
+  seriesMemberships: MetadataSeriesMembership[] | null;
   isbn10: string | null;
   isbn13: string | null;
   files: OpdsManifestFileRow[];
@@ -488,6 +495,8 @@ export class OpdsBookService {
           language: bookMetadata.language,
           publisher: bookMetadata.publisher,
           publishedYear: bookMetadata.publishedYear,
+          originalPublishedYear: bookMetadata.originalPublishedYear,
+          seriesMemberships: patternSeriesMemberships,
           isbn10: bookMetadata.isbn10,
           isbn13: bookMetadata.isbn13,
         })
@@ -554,6 +563,8 @@ export class OpdsBookService {
         language: row.language,
         publisher: row.publisher,
         publishedYear: row.publishedYear,
+        originalPublishedYear: row.originalPublishedYear,
+        seriesMemberships: row.seriesMemberships,
         isbn10: row.isbn10,
         isbn13: row.isbn13,
         files: filesByBook.get(row.id) ?? [],
@@ -976,7 +987,7 @@ export class OpdsBookService {
   ): Promise<Map<number, { authorNames: string[]; memberStates: CatalogReadBucket[]; previews: OpdsPreviewBookRow[] }>> {
     if (seriesIds.length === 0) return new Map();
     const memberOrder = [
-      ...seriesIndexOrderBy(bookSeriesMemberships.seriesIndex, 'ASC'),
+      ...seriesIndexOrderBy(bookSeriesMemberships.seriesIndex, bookSeriesMemberships.seriesUnit, bookSeriesMemberships.seriesVolumeIndex, 'ASC'),
       sql`${bookMetadata.titleSortKey} ASC NULLS LAST`,
       sql`${books.id} ASC`,
     ];
@@ -1643,7 +1654,7 @@ export class OpdsBookService {
   private buildContextSeriesOrder(sortOrder: OpdsSortOrder): SQL[] {
     const direction = sortOrder === 'series_desc' ? 'DESC' : 'ASC';
     return [
-      ...seriesIndexOrderBy(bookSeriesMemberships.seriesIndex, direction),
+      ...seriesIndexOrderBy(bookSeriesMemberships.seriesIndex, bookSeriesMemberships.seriesUnit, bookSeriesMemberships.seriesVolumeIndex, direction),
       sql`${bookMetadata.titleSortKey} ASC NULLS LAST`,
       sql`${books.id} ASC`,
     ];

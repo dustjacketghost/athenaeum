@@ -59,16 +59,23 @@ describe('SeriesMembershipService', () => {
     );
 
     expect(result).toEqual([
-      { seriesId: 101, seriesName: 'Dune', seriesIndex: '1', displayOrder: 0, expectedBookCount: null },
-      { seriesId: 202, seriesName: 'The Expanse', seriesIndex: '5', displayOrder: 1, expectedBookCount: null },
+      { seriesId: 101, seriesName: 'Dune', seriesIndex: '1', unit: null, volumeIndex: null, displayOrder: 0, expectedBookCount: null },
+      { seriesId: 202, seriesName: 'The Expanse', seriesIndex: '5', unit: null, volumeIndex: null, displayOrder: 1, expectedBookCount: null },
     ]);
     expect(raw.delete).toHaveBeenCalledTimes(2);
     expect(insertValues).toHaveBeenCalledTimes(1);
     expect(insertValues).toHaveBeenCalledWith([
-      { bookId: 10, seriesId: 101, seriesIndex: '1', displayOrder: 0 },
-      { bookId: 10, seriesId: 202, seriesIndex: '5', displayOrder: 1 },
+      { bookId: 10, seriesId: 101, seriesIndex: '1', seriesUnit: null, seriesVolumeIndex: null, displayOrder: 0 },
+      { bookId: 10, seriesId: 202, seriesIndex: '5', seriesUnit: null, seriesVolumeIndex: null, displayOrder: 1 },
     ]);
-    expect(updateSet).toHaveBeenNthCalledWith(1, { seriesId: 101, seriesName: 'Dune', seriesIndex: '1', updatedAt: expect.any(Date) });
+    expect(updateSet).toHaveBeenNthCalledWith(1, {
+      seriesId: 101,
+      seriesName: 'Dune',
+      seriesIndex: '1',
+      seriesUnit: null,
+      seriesVolumeIndex: null,
+      updatedAt: expect.any(Date),
+    });
     expect(updateSet).toHaveBeenNthCalledWith(2, { updatedAt: expect.any(Date) });
   });
 
@@ -80,7 +87,14 @@ describe('SeriesMembershipService', () => {
     await expect(service.replaceForBook(10, [{ seriesName: 'unknown' }], db)).resolves.toEqual([]);
 
     expect(raw.insert).not.toHaveBeenCalled();
-    expect(updateSet).toHaveBeenNthCalledWith(1, { seriesId: null, seriesName: null, seriesIndex: null, updatedAt: expect.any(Date) });
+    expect(updateSet).toHaveBeenNthCalledWith(1, {
+      seriesId: null,
+      seriesName: null,
+      seriesIndex: null,
+      seriesUnit: null,
+      seriesVolumeIndex: null,
+      updatedAt: expect.any(Date),
+    });
   });
 
   it('keeps a picked series when it still carries the name, without matching by name', async () => {
@@ -92,7 +106,9 @@ describe('SeriesMembershipService', () => {
 
     expect(result.map((ref) => ref.seriesId)).toEqual([6]);
     expect(identity.resolveForBook).not.toHaveBeenCalled();
-    expect(insertValues).toHaveBeenCalledWith([{ bookId: 10, seriesId: 6, seriesIndex: '2', displayOrder: 0 }]);
+    expect(insertValues).toHaveBeenCalledWith([
+      { bookId: 10, seriesId: 6, seriesIndex: '2', seriesUnit: null, seriesVolumeIndex: null, displayOrder: 0 },
+    ]);
   });
 
   it('matches by name again when a picked series no longer carries the name', async () => {
@@ -130,19 +146,116 @@ describe('SeriesMembershipService', () => {
       db,
     );
 
-    expect(result).toEqual([{ seriesId: 7, seriesName: 'Other Series', seriesIndex: '3', displayOrder: 0, expectedBookCount: null }]);
-    expect(insertValues).toHaveBeenNthCalledWith(1, [{ bookId: 10, seriesId: 7, seriesIndex: '3', displayOrder: 0 }]);
+    expect(result).toEqual([
+      { seriesId: 7, seriesName: 'Other Series', seriesIndex: '3', unit: null, volumeIndex: null, displayOrder: 0, expectedBookCount: null },
+    ]);
+    expect(insertValues).toHaveBeenNthCalledWith(1, [
+      { bookId: 10, seriesId: 7, seriesIndex: '3', seriesUnit: null, seriesVolumeIndex: null, displayOrder: 0 },
+    ]);
     expect(insertValues).toHaveBeenNthCalledWith(2, [{ bookId: 10, seriesName: 'Legacy', seriesIndex: '1', displayOrder: 0 }]);
-    expect(updateSet).toHaveBeenNthCalledWith(1, { seriesId: null, seriesName: 'Legacy', seriesIndex: '1', updatedAt: expect.any(Date) });
+    expect(updateSet).toHaveBeenNthCalledWith(1, {
+      seriesId: null,
+      seriesName: 'Legacy',
+      seriesIndex: '1',
+      seriesUnit: null,
+      seriesVolumeIndex: null,
+      updatedAt: expect.any(Date),
+    });
+  });
+
+  it('keeps the unit of a held main series in the book metadata', async () => {
+    const identity = makeSeriesIdentity({ berserk: 'pending' });
+    const { db, insertValues, updateSet } = fakeDb();
+    const service = new SeriesMembershipService(db, identity as never);
+
+    await service.replaceForBook(10, [{ seriesName: 'Berserk', seriesIndex: '12', unit: 'chapter', volumeIndex: '3' }], db);
+
+    expect(insertValues).toHaveBeenCalledWith([{ bookId: 10, seriesName: 'Berserk', seriesIndex: '12', displayOrder: 0 }]);
+    expect(updateSet).toHaveBeenNthCalledWith(1, {
+      seriesId: null,
+      seriesName: 'Berserk',
+      seriesIndex: '12',
+      seriesUnit: 'chapter',
+      seriesVolumeIndex: '3',
+      updatedAt: expect.any(Date),
+    });
+  });
+
+  it('keeps the stored unit when a save omits it, as released iOS builds do', async () => {
+    const identity = makeSeriesIdentity({ berserk: 5 });
+    const { db, insertValues } = fakeDb([
+      [
+        {
+          bookId: 10,
+          seriesId: 5,
+          seriesName: 'Berserk',
+          seriesIndex: '11',
+          unit: 'chapter',
+          volumeIndex: '3',
+          displayOrder: 0,
+          expectedBookCount: null,
+        },
+      ],
+    ]);
+    const service = new SeriesMembershipService(db, identity as never);
+
+    const result = await service.replaceForBook(10, [{ seriesName: 'Berserk', seriesIndex: '12' }], db);
+
+    expect(result[0]).toMatchObject({ unit: 'chapter', volumeIndex: '3' });
+    expect(insertValues).toHaveBeenCalledWith([
+      { bookId: 10, seriesId: 5, seriesIndex: '12', seriesUnit: 'chapter', seriesVolumeIndex: '3', displayOrder: 0 },
+    ]);
+  });
+
+  it('clears the unit on null and drops the volume number from anything but a chapter or issue', async () => {
+    const identity = makeSeriesIdentity({ berserk: 5, saga: 6 });
+    const { db, insertValues } = fakeDb([
+      [
+        {
+          bookId: 10,
+          seriesId: 5,
+          seriesName: 'Berserk',
+          seriesIndex: '11',
+          unit: 'chapter',
+          volumeIndex: '3',
+          displayOrder: 0,
+          expectedBookCount: null,
+        },
+      ],
+    ]);
+    const service = new SeriesMembershipService(db, identity as never);
+
+    await service.replaceForBook(
+      10,
+      [
+        { seriesName: 'Berserk', seriesIndex: '12', unit: null, volumeIndex: '3' },
+        { seriesName: 'Saga', seriesIndex: '2', unit: 'volume', volumeIndex: '9' },
+      ],
+      db,
+    );
+
+    expect(insertValues).toHaveBeenCalledWith([
+      { bookId: 10, seriesId: 5, seriesIndex: '12', seriesUnit: null, seriesVolumeIndex: null, displayOrder: 0 },
+      { bookId: 10, seriesId: 6, seriesIndex: '2', seriesUnit: 'volume', seriesVolumeIndex: null, displayOrder: 1 },
+    ]);
   });
 
   it('promotes remaining memberships when legacy scalar metadata is cleared', async () => {
     const identity = makeSeriesIdentity({});
     const { db } = fakeDb([
-      [{ seriesName: null, seriesIndex: null, seriesId: null }],
+      [{ seriesName: null, seriesIndex: null, seriesId: null, seriesUnit: null, seriesVolumeIndex: null }],
       [
-        { bookId: 7, seriesId: 1, seriesName: 'Primary', seriesIndex: '1', displayOrder: 0, expectedBookCount: null },
-        { bookId: 7, seriesId: 2, seriesName: 'Rest', seriesIndex: '2', displayOrder: 1, expectedBookCount: null },
+        { bookId: 7, seriesId: 1, seriesName: 'Primary', seriesIndex: '1', unit: null, volumeIndex: null, displayOrder: 0, expectedBookCount: null },
+        {
+          bookId: 7,
+          seriesId: 2,
+          seriesName: 'Rest',
+          seriesIndex: '2',
+          unit: 'chapter',
+          volumeIndex: null,
+          displayOrder: 1,
+          expectedBookCount: null,
+        },
       ],
       [],
     ]);
@@ -151,7 +264,7 @@ describe('SeriesMembershipService', () => {
 
     await service.syncPrimaryFromMetadata(7, db);
 
-    expect(replaceForBook).toHaveBeenCalledWith(7, [{ seriesId: 2, seriesName: 'Rest', seriesIndex: '2' }], db);
+    expect(replaceForBook).toHaveBeenCalledWith(7, [{ seriesId: 2, seriesName: 'Rest', seriesIndex: '2', unit: 'chapter', volumeIndex: null }], db);
   });
 
   it('keeps exact series and still-waiting series when the main series is rewritten', async () => {
@@ -169,7 +282,7 @@ describe('SeriesMembershipService', () => {
     expect(replaceForBook).toHaveBeenCalledWith(
       7,
       [
-        { seriesId: 6, seriesName: 'Legacy', seriesIndex: '1' },
+        { seriesId: 6, seriesName: 'Legacy', seriesIndex: '1', unit: null, volumeIndex: null },
         { seriesName: 'Twisted Tales', seriesIndex: '4' },
       ],
       db,

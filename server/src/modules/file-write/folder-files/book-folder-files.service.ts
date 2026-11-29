@@ -5,6 +5,7 @@ import { join } from 'path';
 import sharp from 'sharp';
 import { COVER_MEDIA, type CoverMedium, type FolderFilesEstimate, type FolderFilesStatus } from '@bookorbit/types';
 
+import { libraryFilePolicy, READ_ONLY_LIBRARY_MESSAGE } from '../../../common/services/library-file-policy';
 import { SelfWriteRegistry } from '../../../common/services/self-write-registry.service';
 import { mapWithConcurrency } from '../../../common/utils/batch.utils';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
@@ -143,6 +144,7 @@ export class BookFolderFilesService implements OnModuleDestroy {
     const target = await this.repo.findTarget(bookId);
     if (!target) return { status: 'skipped', reason: 'book not found' };
     if (target.folderCovers === 'off' && !target.metadataJson) return { status: 'skipped', reason: 'disabled' };
+    if (libraryFilePolicy.isReadOnly(target.libraryId, target.readOnly)) return { status: 'skipped', reason: READ_ONLY_LIBRARY_MESSAGE };
     if (!target.ownsFolder) return { status: 'skipped', reason: 'shared folder' };
     if (!(await isDirectory(target.folderPath))) return { status: 'skipped', reason: 'folder missing' };
 
@@ -197,6 +199,7 @@ export class BookFolderFilesService implements OnModuleDestroy {
     if (files.length > 0 && safeFiles.length === 0) return { status: 'skipped', reason: 'book file at target' };
 
     const written: string[] = [];
+    using _write = libraryFilePolicy.beginWrite(target.libraryId, target.readOnly);
     await this.selfWrites.track(
       safeFiles.flatMap((file) => [file.path, ...FolderFileWriter.sidePaths(file.path)]),
       async () => {

@@ -1,6 +1,13 @@
-import { IsArray, IsBoolean, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { SERIES_INDEX_MAX_LENGTH, SERIES_INDEX_PATTERN, type MetadataProviderKey, type SeriesIndex } from '@bookorbit/types';
+import {
+  SERIES_INDEX_MAX_LENGTH,
+  SERIES_INDEX_PATTERN,
+  SERIES_UNITS,
+  type MetadataProviderKey,
+  type SeriesIndex,
+  type SeriesUnit,
+} from '@bookorbit/types';
 import { IsExternalProviderMap } from '../../../common/decorators/is-external-provider-map.decorator';
 import { IsMetadataProviderKey } from '../../../common/decorators/is-metadata-provider-key.decorator';
 import { MAX_SERIES_TOTAL_BOOKS } from '../../../common/utils/series-total-books.utils';
@@ -38,6 +45,16 @@ export class ComicMetadataDto {
 export class BookSeriesMembershipDto {
   @IsString() @MaxLength(500) seriesName!: string;
   @IsOptional() @IsString() @MaxLength(SERIES_INDEX_MAX_LENGTH) @Matches(SERIES_INDEX_PATTERN) seriesIndex?: SeriesIndex | null;
+  // Omitted keeps the stored unit: released iOS builds save memberships without it. Null clears it.
+  @IsOptional() @IsIn(SERIES_UNITS) unit?: SeriesUnit | null;
+  // The run a chapter or issue sits in. Omitted keeps the stored one, as for `unit`; null clears it.
+  // Leading zeros go, so "02" and "2" are one run. A volume or unclassified book never keeps one.
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().replace(/^0+(?=\d)/, '') : value))
+  @IsString()
+  @MaxLength(SERIES_INDEX_MAX_LENGTH)
+  @Matches(SERIES_INDEX_PATTERN)
+  volumeIndex?: SeriesIndex | null;
   /** Fork: the exact series picked when several share this name. */
   @IsOptional() @IsInt() @Min(1) seriesId?: number | null;
   /** Fork: start a new series of this name beside any that already have it. */

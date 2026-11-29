@@ -1,3 +1,4 @@
+import { PathService } from '../path/path.service';
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { stat, unlink } from 'fs/promises';
 import { eq, inArray } from 'drizzle-orm';
@@ -25,6 +26,7 @@ import { BookDockRepository, type BookDockFilter, type ListOptions } from './boo
 import { BookDockPathsService, removeLeftoverFolders } from './book-dock-paths.service';
 import { BookDockIngestService, computeConfidenceBreakdown } from './book-dock-ingest.service';
 import { BookDockDuplicateService } from './book-dock-duplicate.service';
+import { BookDockEventsService } from './book-dock-events.service';
 import { BookDockKeptFilesService } from './book-dock-kept-files.service';
 import { BookDockFinalizeService, mergeBookDockMetadata } from './book-dock-finalize.service';
 import { BookDockGateway } from './book-dock.gateway';
@@ -44,6 +46,7 @@ export class BookDockService {
   private resumeWorkPromise: Promise<void> | null = null;
 
   constructor(
+    private readonly paths: PathService,
     @Inject(DB) private readonly db: Db,
     private readonly repo: BookDockRepository,
     private readonly ingestService: BookDockIngestService,
@@ -54,7 +57,8 @@ export class BookDockService {
     private readonly duplicates: BookDockDuplicateService,
     private readonly libraryService: LibraryService,
     private readonly keptFiles: BookDockKeptFilesService,
-    @Optional() private readonly paths?: BookDockPathsService,
+    private readonly events: BookDockEventsService,
+    @Optional() private readonly dockPaths?: BookDockPathsService,
   ) {}
 
   async listFiles(query: ListOptions, viewer?: RequestUser): Promise<BookDockFilesPage> {
@@ -222,10 +226,13 @@ export class BookDockService {
     // Fork: discarding a merged item discards every file merged into it.
     const members = isMergePrimary(row) ? ((await this.repo.findMergedMembers([id])).get(id) ?? []) : [];
 
+    const reportExit = await this.events.beforeOwnedFilesExit([row, ...members]);
     for (const member of members) await this.cleanupFiles(member, await this.keptFiles.keepsOriginals(member));
     await this.cleanupFiles(row, await this.keptFiles.keepsOriginals(row));
     if (members.length === 0) await this.repo.deleteById(id);
     else await this.repo.deleteByIds([...members.map((member) => member.id), id]);
+    for (const member of members) await reportExit(member.id, { kind: 'discarded' });
+    await reportExit(id, { kind: 'discarded' });
   }
 
   async bulkDiscard(
@@ -258,10 +265,12 @@ export class BookDockService {
         const primaries = rows.filter(isMergePrimary).map((row) => row.id);
         const merged = primaries.length > 0 ? await this.repo.findMergedMembers(primaries) : new Map<number, BookDockFileRow[]>();
         const all = [...rows, ...[...merged.values()].flat()];
+        const reportExit = await this.events.beforeOwnedFilesExit(all);
         for (const row of all) {
           await this.cleanupFiles(row, await keepsOriginals(row));
         }
         await this.repo.deleteByIds(all.map((row) => row.id));
+        for (const row of all) await reportExit(row.id, { kind: 'discarded' });
       },
     );
   }
@@ -364,8 +373,11 @@ export class BookDockService {
             skipped++;
             continue;
           }
+          const fetched = normalizeBookDockMetadata(row.fetchedMetadata) ?? {};
+          // Providers do not return tags, so taking the match whole would drop the file's own.
+          const tags = normalizeBookDockMetadata(row.selectedMetadata ?? row.embeddedMetadata)?.tags;
           await this.repo.update(row.id, {
-            selectedMetadata: normalizeBookDockMetadata(row.fetchedMetadata) ?? {},
+            selectedMetadata: tags && fetched.tags === undefined ? { ...fetched, tags } : fetched,
             metadataEditedAt: null,
             holdReason: null,
           });
@@ -602,10 +614,16 @@ export class BookDockService {
     if (keepOriginal) {
       await this.keptFiles.remember(row, { discarded: true });
     } else {
-      for (const file of await this.repo.findUnitFiles(row.id)) await safeUnlink(file.absolutePath);
+      const unitFiles = await this.repo.findUnitFiles(row.id);
+      using _paths = await this.paths.beginFileWrites([
+        row.absolutePath,
+        ...unitFiles.map((file) => file.absolutePath),
+        ...(row.unitDirectory ? [row.unitDirectory] : []),
+      ]);
+      for (const file of unitFiles) await safeUnlink(file.absolutePath);
       await safeUnlink(row.absolutePath);
       // Anything still in the folder besides system leftovers is unaccounted for, and kept for a person.
-      await removeLeftoverFolders(this.paths, row);
+      await removeLeftoverFolders(this.dockPaths, row);
     }
     if (row.coverPath) {
       await safeUnlink(row.coverPath);

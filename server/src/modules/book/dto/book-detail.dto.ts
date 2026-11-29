@@ -4,6 +4,7 @@ import type {
   BookFileWriteStatus,
   BookPendingSeries,
   BookSeriesMembership,
+  SeriesUnit,
   BookMetadataLockField,
   BookCommunityRating,
   CustomMetadataBookValue,
@@ -66,6 +67,8 @@ export class BookDetailDto {
   seriesId: number | null;
   seriesName: string | null;
   seriesIndex: string | null;
+  seriesUnit: SeriesUnit | null;
+  seriesVolumeIndex: string | null;
   seriesMemberships: BookSeriesMembership[];
   /** Fork. */
   pendingSeries: BookPendingSeries[];
@@ -99,6 +102,7 @@ export class BookDetailDto {
   customMetadata: CustomMetadataBookValue[];
   lockedFields: BookMetadataLockField[];
   collections: { id: number; name: string }[];
+  libraryReadOnly?: boolean;
   fileWriteStatus: BookFileWriteStatus;
   linkedBooks: LinkedBookSummary[];
   linkGroupId: number | null;

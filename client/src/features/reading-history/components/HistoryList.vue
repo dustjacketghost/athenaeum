@@ -22,6 +22,7 @@ const emit = defineEmits<{
   toggle: [attemptId: number]
   loadMarks: [attemptId: number]
   rate: [attemptId: number, rating: number | null]
+  remove: [attemptId: number, trigger: HTMLButtonElement]
 }>()
 
 const HEADER_HEIGHT = 34
@@ -141,6 +142,10 @@ function handleRate(attemptId: number, rating: number | null) {
   emit('rate', attemptId, rating)
 }
 
+function handleRemove(attemptId: number, trigger: HTMLButtonElement) {
+  emit('remove', attemptId, trigger)
+}
+
 defineExpose({ scrollToMonth, topAnchor, scrollToAnchor })
 </script>
 
@@ -170,6 +175,7 @@ defineExpose({ scrollToMonth, topAnchor, scrollToAnchor })
           @toggle="handleToggle"
           @load-marks="handleLoadMarks"
           @rate="handleRate"
+          @remove="handleRemove"
         />
         <div
           v-else
