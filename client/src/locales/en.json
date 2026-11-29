@@ -20023,5 +20023,12 @@
       "tenHint": "Quarter points, like 8.75",
       "saveFailed": "Could not save the rating scale. Try again."
     }
+  },
+  "cardHoverStyle": {
+    "label": "Card hover style",
+    "hint": "Bottom bar shows Read or Listen at the foot of the cover. Classic dims the cover, with quick view in the corner and the menu at the bottom.",
+    "dock": "Bottom bar",
+    "classic": "Classic",
+    "saveFailed": "Could not save the card hover style. Try again."
   }
 }

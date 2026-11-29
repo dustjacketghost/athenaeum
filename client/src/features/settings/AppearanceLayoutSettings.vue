@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import CardHoverStyleSetting from './components/CardHoverStyleSetting.vue'
 import { useI18n } from 'vue-i18n'
 import { Circle, Square } from '@lucide/vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
@@ -280,6 +281,8 @@ function handleAuthorCoverSizeInput(event: Event) {
             </button>
           </div>
         </div>
+
+        <CardHoverStyleSetting />
 
         <Transition name="settings-expand">
           <div v-if="showLabelFields" class="divide-y divide-border">
