@@ -402,27 +402,34 @@ describe('BookCoverCard', () => {
   })
 
   describe('Book Details button destination', () => {
-    it('opens the details page from the dock of a book without a readable file by default', async () => {
+    it('shows the Book Details button on a book with a readable file and opens the details page', async () => {
       setTouchMode(false)
-      const wrapper = mountCard({ book: makeBook({ id: 45, files: [] }) })
+      const book = makeBook({ id: 45, files: [makeFile({ id: 14, format: 'epub', role: 'primary' })] })
+      const wrapper = mountCard({ book })
 
-      const button = wrapper.get('[data-testid="grid-card-primary-action"]')
+      const button = wrapper.get('[data-testid="grid-card-details-button"]')
       expect(button.attributes('aria-label')).toBe('Book Details')
       await button.trigger('click')
 
       expect(mockRouterPush).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 45 } })
     })
 
-    it('opens Edit Metadata from the dock when that is the chosen destination', async () => {
+    it('opens Edit Metadata from every card when that is the chosen destination', async () => {
       setTouchMode(false)
       mockBookDetailsButtonAction.value = 'edit-metadata'
-      const wrapper = mountCard({ book: makeBook({ id: 46, files: [] }) })
+      for (const [id, files] of [
+        [46, [makeFile({ id: 16, format: 'epub', role: 'primary' })]],
+        [48, []],
+      ] as const) {
+        mockRouterPush.mockClear()
+        const wrapper = mountCard({ book: makeBook({ id, files: [...files] }) })
 
-      const button = wrapper.get('[data-testid="grid-card-primary-action"]')
-      expect(button.attributes('aria-label')).toBe('Edit Metadata')
-      await button.trigger('click')
+        const button = wrapper.get('[data-testid="grid-card-details-button"]')
+        expect(button.attributes('aria-label')).toBe('Edit Metadata')
+        await button.trigger('click')
 
-      expect(mockRouterPush).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 46 }, query: { tab: 'edit' } })
+        expect(mockRouterPush).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: id }, query: { tab: 'edit' } })
+      }
     })
 
     it('keeps the read action and the card click unchanged when the button edits metadata', async () => {

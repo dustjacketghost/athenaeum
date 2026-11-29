@@ -473,9 +473,6 @@ const isUnderway = computed(() => {
 
 const dockAction = computed<CardDockAction>(() => {
   if (!canOpenPrimaryFile.value) {
-    if (detailsButtonEditsMetadata.value) {
-      return { icon: Pencil, label: t('book.actions.editMetadata'), ariaLabel: t('book.actions.editMetadata'), progress: null, progressLabel: null }
-    }
     return { icon: BookText, label: t('book.actions.details'), ariaLabel: t('book.actions.bookDetails'), progress: null, progressLabel: null }
   }
   const icon = isAudiobook.value ? Play : BookOpen
@@ -498,9 +495,21 @@ const dockAction = computed<CardDockAction>(() => {
 
 function handleDockPrimary(event: MouseEvent) {
   const file = canOpenPrimaryFile.value ? primaryFile.value : null
-  if (openInNewTabIfRequested(event, file ? readerLocation(file) : detailsButtonLocation.value)) return
+  if (openInNewTabIfRequested(event, file ? readerLocation(file) : detailsLocation.value)) return
   if (file) openFile(file)
-  else void router.push(detailsButtonLocation.value)
+  else openBookDetails()
+}
+
+const detailsButtonIcon = computed(() => (detailsButtonEditsMetadata.value ? Pencil : BookText))
+const detailsButtonLabel = computed(() => (detailsButtonEditsMetadata.value ? t('book.actions.editMetadata') : t('book.actions.bookDetails')))
+
+function handleDetailsButton(event: MouseEvent) {
+  if (openInNewTabIfRequested(event, detailsButtonLocation.value)) return
+  void router.push(detailsButtonLocation.value)
+}
+
+function handleDetailsButtonAuxClick(event: MouseEvent) {
+  openInNewTabIfRequested(event, detailsButtonLocation.value)
 }
 
 function resolveBookLabel(field: GridCardLabelField): string | null {
@@ -703,6 +712,22 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             class="absolute inset-0 z-20 flex flex-col justify-end p-[clamp(6px,5cqi,12px)] transition-opacity duration-150"
             :class="overlayVisibilityClass"
           >
+            <div class="flex flex-1 items-center justify-center">
+              <Tooltip>
+                <TooltipTrigger as-child>
+                  <button
+                    data-testid="grid-card-details-button"
+                    class="size-[30cqi] flex items-center justify-center rounded-full bg-primary text-white shadow-2xl transition-transform duration-300 hover:scale-110 active:scale-90"
+                    :aria-label="detailsButtonLabel"
+                    @click.stop="handleDetailsButton"
+                    @auxclick.stop="handleDetailsButtonAuxClick"
+                  >
+                    <component :is="detailsButtonIcon" class="size-[16cqi]" aria-hidden="true" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{{ detailsButtonLabel }}</TooltipContent>
+              </Tooltip>
+            </div>
             <BookCardHoverPanel
               class="transition-transform duration-240 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
               :class="panelRevealClass"

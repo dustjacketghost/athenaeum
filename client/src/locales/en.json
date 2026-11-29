@@ -585,7 +585,7 @@
         "title": "Library Behavior",
         "detailsButton": {
           "label": "Book Details button",
-          "hint": "Choose where the Details button on a book's cover goes. It shows on books with no readable file.",
+          "hint": "Choose where the round button on a book's cover goes when you hover over it.",
           "details": "Book details",
           "detailsHint": "Open the book's details page",
           "editMetadata": "Edit metadata",
