@@ -71,7 +71,11 @@ export interface UserSettings {
   timezone?: string;
   /** Show and enter personal ratings as stars out of 5 (default) or points out of 10. */
   ratingScale?: import("./book").RatingScale;
+  /** Grid card hover: the dock bar at the foot of the cover (default) or the classic overlay. */
+  cardHoverStyle?: CardHoverStyle;
 }
+
+export type CardHoverStyle = "dock" | "classic";
 
 export interface AuthUser {
   id: number;

@@ -6,6 +6,7 @@ import type { BookCard } from '@bookorbit/types'
 import { nextTick, ref } from 'vue'
 import { COVER_ASPECT_RATIO_KEY } from '@/features/book/lib/cover-aspect-ratio'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
+import { currentCardHoverStyle } from '@/features/book/lib/card-hover-style'
 import { activateI18nLocale } from '@/i18n'
 
 config.global.stubs = { ...config.global.stubs, RouterLink: RouterLinkStub }
@@ -473,6 +474,22 @@ describe('BookCoverCard - present state', () => {
     expect(dock.find('[data-testid="grid-card-primary-action"]').exists()).toBe(true)
     expect(dock.find('[data-testid="grid-card-quick-view"]').exists()).toBe(true)
     expect(dock.find('[data-testid="grid-card-dock-menu"]').exists()).toBe(true)
+  })
+
+  it('shows the classic hover when the reader picks it: no dock, quick view and menu kept', async () => {
+    currentCardHoverStyle.value = 'classic'
+    try {
+      const wrapper = mountCard(presentBook)
+      expect(wrapper.find('[data-testid="grid-card-dock"]').exists()).toBe(false)
+      const classic = wrapper.get('[data-testid="grid-card-classic-hover"]')
+      expect(wrapper.find('[data-testid="grid-card-details-button"]').exists()).toBe(true)
+      expect(classic.find('[data-testid="grid-card-dock-menu"]').exists()).toBe(true)
+      expect(classic.find('[data-testid="grid-card-classic-dim"]').exists()).toBe(true)
+      await classic.get('[data-testid="grid-card-quick-view"]').trigger('click')
+      expect(wrapper.emitted('action')).toEqual([['quick-view']])
+    } finally {
+      currentCardHoverStyle.value = 'dock'
+    }
   })
 
   it('does not render a trailing separator when no post-status actions are visible', () => {

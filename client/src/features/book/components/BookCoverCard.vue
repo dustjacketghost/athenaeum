@@ -3,6 +3,8 @@ import type { BookCard, BookFileRef, ConcreteBookMediaKind, CoverAspectRatio } f
 import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS, READ_STATUSES } from '@bookorbit/types'
 import BookCardFormatBadges from './BookCardFormatBadges.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
+import BookCardClassicHoverPanel from './BookCardClassicHoverPanel.vue'
+import { currentCardHoverStyle } from '../lib/card-hover-style'
 import BookCardLabel from './BookCardLabel.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
 import { cardMediaView } from '../lib/card-media'
@@ -420,6 +422,14 @@ const panelRevealClass = computed(() =>
   showMobileOverlay.value ? '' : 'translate-y-1.5 group-hover:translate-y-0 group-focus-within:translate-y-0 motion-reduce:translate-y-0',
 )
 const showBelowCoverLabelArea = computed(() => props.showLabel && cardInfoMode.value === 'below-cover')
+const classicHover = computed(() => currentCardHoverStyle.value === 'classic')
+const hoverPanel = computed(() => (classicHover.value ? BookCardClassicHoverPanel : BookCardHoverPanel))
+// The classic panel places its dim and corner button against the overlay, which a transform would prevent.
+const hoverPanelClass = computed(() =>
+  classicHover.value
+    ? ''
+    : ['transition-transform duration-240 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none', panelRevealClass.value],
+)
 
 const { downloadFile, exportBooks } = useBookDownload()
 
@@ -730,9 +740,9 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                 <TooltipContent>{{ detailsButtonLabel }}</TooltipContent>
               </Tooltip>
             </div>
-            <BookCardHoverPanel
-              class="transition-transform duration-240 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
-              :class="panelRevealClass"
+            <component
+              :is="hoverPanel"
+              :class="hoverPanelClass"
               :action="dockAction"
               :own-keys="ownFormatKeys"
               :linked="book.linked"
@@ -873,7 +883,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </template>
-            </BookCardHoverPanel>
+            </component>
           </div>
         </div>
       </BookCoverSurface>
