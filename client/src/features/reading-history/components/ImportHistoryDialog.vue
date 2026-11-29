@@ -11,6 +11,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import { formatNumber } from '@/i18n/formatters'
 import { isSelectable, useReadHistoryImport } from '../composables/useReadHistoryImport'
+import { useCurrentRatingScale } from '@/features/book/lib/rating-scale'
 
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ imported: [] }>()
@@ -18,6 +19,7 @@ const emit = defineEmits<{ imported: [] }>()
 const { t } = useI18n()
 const { hasPermission } = usePermissions()
 const importer = useReadHistoryImport()
+const { format: formatRating } = useCurrentRatingScale()
 const { loading, selectedCount } = importer
 
 const ROW_PAGE = 100
@@ -124,7 +126,7 @@ function rowDetail(row: ReadHistoryImportRow): string {
   if (row.finishedOn) parts.push(t('readHistoryImport.row.finished', { date: row.finishedOn }))
   else if (row.startedOn) parts.push(t('readHistoryImport.row.started', { date: row.startedOn }))
   if (row.progressPercent !== null && row.importedStatus !== 'read') parts.push(`${formatNumber(row.progressPercent)}%`)
-  if (row.rating !== null) parts.push(t('readHistoryImport.row.rating', { stars: row.rating, source: formatNumber(row.sourceRating ?? row.rating) }))
+  if (row.rating !== null) parts.push(t('readHistoryImport.row.rating', { rating: formatRating(row.rating) }))
   return parts.join(' · ')
 }
 

@@ -19965,7 +19965,7 @@
     "storygraph": {
       "name": "StoryGraph",
       "steps": "In StoryGraph, open Manage Account, choose Export StoryGraph Library, then download the CSV file it makes and choose it here.",
-      "carries": "Brings over read, currently reading, did not finish and to-read statuses, the dates you read each book, and your star ratings rounded to whole stars. StoryGraph's export has no progress percentages.",
+      "carries": "Brings over read, currently reading, did not finish and to-read statuses, the dates you read each book, and your star ratings, quarter stars included. StoryGraph's export has no progress percentages.",
       "choose": "Choose the StoryGraph CSV file",
       "tooLarge": "This file is too large to be a StoryGraph export."
     },
@@ -19994,7 +19994,7 @@
     "row": {
       "finished": "finished {date}",
       "started": "started {date}",
-      "rating": "{stars} stars (was {source})",
+      "rating": "rated {rating}",
       "matchedAs": "Matched to \"{title}\"."
     },
     "result": {

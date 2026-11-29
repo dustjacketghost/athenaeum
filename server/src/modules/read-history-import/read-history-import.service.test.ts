@@ -79,8 +79,8 @@ describe('ReadHistoryImportService', () => {
     );
     expect(userBookStatusService.updateManual).toHaveBeenCalledWith(7, 3, { status: 'want_to_read' });
     expect(userBookStatusService.updateManual).not.toHaveBeenCalledWith(7, 2, expect.anything(), expect.anything());
-    expect(bookService.bulkSetRating).toHaveBeenCalledWith([1], 4, user);
-    expect(bookService.bulkSetRating).toHaveBeenCalledWith([3], 5, user);
+    expect(bookService.bulkSetRating).toHaveBeenCalledWith([1], 4.25, user);
+    expect(bookService.bulkSetRating).toHaveBeenCalledWith([3], 4.75, user);
     expect(result).toMatchObject({ applied: 2, statusesApplied: 2, ratingsApplied: 2, failed: 0 });
   });
 

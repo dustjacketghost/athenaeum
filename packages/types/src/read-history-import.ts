@@ -30,7 +30,7 @@ export interface ReadHistoryImportRow {
   progressPercent: number | null;
   /** The source's own rating, before rounding (StoryGraph allows quarter stars). */
   sourceRating: number | null;
-  /** The whole-star rating BookOrbit will store. */
+  /** The rating BookOrbit will store, in eighth-star steps (quarter stars come over exactly). */
   rating: number | null;
   localBookId: number | null;
   localTitle: string | null;

@@ -1,3 +1,4 @@
+import { PERSONAL_RATING_STEP } from '@bookorbit/types';
 import type {
   ReadHistoryImportMatchMethod,
   ReadHistoryImportOutcome,
@@ -62,7 +63,7 @@ export class ReadHistoryImportPlanner {
       reads: record.reads,
       progressPercent: record.progressPercent,
       sourceRating: record.sourceRating,
-      rating: toWholeStars(record.sourceRating),
+      rating: toStoredRating(record.sourceRating),
     };
     const empty = {
       localBookId: null,
@@ -195,10 +196,11 @@ export function summarize(rows: ReadHistoryImportRow[]): ReadHistoryImportSummar
   return summary;
 }
 
-/** BookOrbit keeps whole stars, so StoryGraph's quarter stars round to the nearest one. */
-export function toWholeStars(rating: number | null): number | null {
+/** Ratings are stored in eighth-star steps, so StoryGraph's quarter stars come over exactly. */
+export function toStoredRating(rating: number | null): number | null {
   if (rating === null || !Number.isFinite(rating) || rating <= 0) return null;
-  return Math.max(1, Math.min(5, Math.round(rating)));
+  const steps = Math.round(rating / PERSONAL_RATING_STEP);
+  return Math.min(5, Math.max(PERSONAL_RATING_STEP, steps * PERSONAL_RATING_STEP));
 }
 
 function unique(candidates: ReadHistoryLocalBook[] | undefined): ReadHistoryLocalBook | 'ambiguous' | null {
