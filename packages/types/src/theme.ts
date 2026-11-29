@@ -110,6 +110,12 @@ export const GLOW_REACH_MIN = 0;
 export const GLOW_REACH_MAX = 200;
 export const GLOW_REACH_DEFAULT = 50;
 
+/** The drawing under the top glow, for styles that lay one there (Nostalgia). "none" leaves the glow plain;
+ *  "squares" is the grid Nostalgia first shipped with. */
+export const GLOW_TEXTURE_IDS = ["galaxy", "warp", "starfield", "constellations", "star-trails", "milky-way", "squares", "none"] as const;
+export type GlowTexture = (typeof GLOW_TEXTURE_IDS)[number];
+export const DEFAULT_GLOW_TEXTURE: GlowTexture = "galaxy";
+
 /** A whole visual style: surfaces, type, shell material and component accents. Independent of
  *  mode, accent, radius and background, which keep their values when the style changes. */
 export const STYLE_IDS = ["bookorbit", "nostalgia", "solid", "ombre"] as const;
@@ -266,4 +272,6 @@ export interface ThemePreferences {
   interfaceFont?: InterfaceFont;
   /** Fork. Optional for the same reason; absent means DEFAULT_INTERFACE_TEXT_SIZE. */
   interfaceTextSize?: InterfaceTextSize;
+  /** Optional for the same reason; absent means DEFAULT_GLOW_TEXTURE. */
+  glowTexture?: GlowTexture;
 }

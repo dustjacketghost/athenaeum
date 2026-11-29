@@ -119,6 +119,7 @@ const EDIT_DATA_LINK = /\s*\bedit data\s*$/i;
 function dataItemAbout($: CheerioAPI): string {
   const container = $('.aboutAuthorInfo').first();
   if (container.length === 0) return '';
+  container.find('a[href^="/author/edit/"]').remove();
   return spanText($, container).replace(EDIT_DATA_LINK, '').trim();
 }
 

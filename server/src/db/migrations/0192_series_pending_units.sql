@@ -1,0 +1,4 @@
+ALTER TABLE "book_series_pending" ADD COLUMN "series_unit" varchar(10);--> statement-breakpoint
+ALTER TABLE "book_series_pending" ADD COLUMN "series_volume_index" varchar(20);--> statement-breakpoint
+ALTER TABLE "book_series_pending" ADD CONSTRAINT "book_series_pending_series_unit_chk" CHECK ("book_series_pending"."series_unit" is null or "book_series_pending"."series_unit" in ('volume', 'chapter', 'issue'));--> statement-breakpoint
+ALTER TABLE "book_series_pending" ADD CONSTRAINT "book_series_pending_series_volume_index_format_chk" CHECK ("book_series_pending"."series_volume_index" is null or "book_series_pending"."series_volume_index" ~ '^[0-9]+([.][0-9]+)?$');

@@ -16,6 +16,7 @@ import { formatNumber, formatPercent } from '@/i18n/formatters'
 import { useCommandPalette } from '../composables/useCommandPalette'
 import { useCommandPaletteResults, type PaletteItem, type PaletteTab } from '../composables/useCommandPaletteResults'
 import { highlightSegments } from '../lib/highlight'
+import { seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
 import { currentCoverUrl } from '@/features/book-dock/lib/file-display'
 import type { BookDockFile } from '@bookorbit/types'
 
@@ -211,7 +212,9 @@ function bookSubtitle(item: PaletteItem) {
 
 function seriesLabel(item: PaletteItem) {
   if (item.kind !== 'book' || !item.book.seriesName) return ''
-  return item.book.seriesIndex ? `${item.book.seriesName} #${item.book.seriesIndex}` : item.book.seriesName
+  return item.book.seriesIndex
+    ? seriesNameWithPosition(t, item.book.seriesName, item.book.seriesIndex, item.book.seriesUnit, item.book.seriesVolumeIndex)
+    : item.book.seriesName
 }
 
 /** A result that stands for several editions says so; its format chips show only the edition it opens. */
@@ -298,7 +301,7 @@ const highlightClass = 'rounded-[2px] bg-(--shell-accent-tint) font-semibold tex
             v-for="option in tabs"
             :key="option.id"
             type="button"
-            class="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors"
+            class="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             :class="
               tab === option.id
                 ? 'border-(--shell-accent-line) bg-(--shell-accent-tint) text-primary'

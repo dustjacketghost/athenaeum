@@ -8,6 +8,7 @@ import {
   GLOW_REACH_MIN,
   INTERFACE_FONT_IDS,
   INTERFACE_TEXT_SIZE_IDS,
+  GLOW_TEXTURE_IDS,
   RADIUS_IDS,
   STYLE_IDS,
   SURFACE_OPACITY_MAX,
@@ -50,6 +51,7 @@ function getCurrentPrefs(): ThemePreferences {
     boxOutline: store.boxOutline,
     interfaceFont: store.interfaceFont,
     interfaceTextSize: store.interfaceTextSize,
+    glowTexture: store.glowTexture,
   }
 }
 
@@ -85,6 +87,9 @@ function sanitizeServerPrefs(raw: unknown): Partial<ThemePreferences> {
   }
   if (typeof obj.glowReach === 'number' && Number.isInteger(obj.glowReach) && obj.glowReach >= GLOW_REACH_MIN && obj.glowReach <= GLOW_REACH_MAX) {
     out.glowReach = obj.glowReach
+  }
+  if (GLOW_TEXTURE_IDS.includes(obj.glowTexture as NonNullable<ThemePreferences['glowTexture']>)) {
+    out.glowTexture = obj.glowTexture as ThemePreferences['glowTexture']
   }
 
   if (COLOR_THEME_IDS.includes(obj.colorTheme as NonNullable<ThemePreferences['colorTheme']>)) {
@@ -148,6 +153,7 @@ export async function loadFromServer(): Promise<void> {
       if (prefs.boxOutline !== undefined) store.setBoxOutline(prefs.boxOutline)
       if (prefs.interfaceFont !== undefined) store.setInterfaceFont(prefs.interfaceFont)
       if (prefs.interfaceTextSize !== undefined) store.setInterfaceTextSize(prefs.interfaceTextSize)
+      if (prefs.glowTexture !== undefined) store.setGlowTexture(prefs.glowTexture)
     } finally {
       isApplyingServerPrefs = false
     }
@@ -214,6 +220,7 @@ export function initThemeSync(): void {
         store.boxOutline,
         store.interfaceFont,
         store.interfaceTextSize,
+        store.glowTexture,
       ] as const,
     () => {
       if (isApplyingServerPrefs || !isSyncEnabled()) return

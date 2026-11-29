@@ -1,9 +1,11 @@
 import {
   DEFAULT_STYLE,
+  GLOW_TEXTURE_IDS,
   STYLE_IDS,
   SURFACE_PALETTE_IDS,
   type Background,
   type ColorThemeStyle,
+  type GlowTexture,
   type Style,
   type SurfacePalette,
 } from '@bookorbit/types'
@@ -17,7 +19,14 @@ export interface ThemeStyleDefinition {
     surfacePalette: boolean
     /** Fork. The set of color themes this style is made of, or null for a style with its own colors. */
     colorThemes: ColorThemeStyle | null
+    /** Whether the style lays a texture under the top glow that the user may choose. */
+    glowTexture: boolean
   }
+  /**
+   * Whether the top glow, past full reach, lets its light fall onto the main column's cards. A style with
+   * opaque panels needs it, or its reach stops at the strip above them.
+   */
+  glowSpill: boolean
   /**
    * Shared settings this style fixes. While it is applied the pinned value is used and its control
    * is hidden; the user's own value stays stored for the styles that do not pin it.
@@ -33,13 +42,15 @@ const STYLE_DEFINITIONS: Record<Style, Omit<ThemeStyleDefinition, 'id'>> = {
   bookorbit: {
     labelKey: 'settings.appearance.theme.style.bookorbit.label',
     descriptionKey: 'settings.appearance.theme.style.bookorbit.description',
-    controls: { surfacePalette: false, colorThemes: null },
+    controls: { surfacePalette: false, colorThemes: null, glowTexture: false },
+    glowSpill: false,
     pinned: {},
   },
   nostalgia: {
     labelKey: 'settings.appearance.theme.style.nostalgia.label',
     descriptionKey: 'settings.appearance.theme.style.nostalgia.description',
-    controls: { surfacePalette: true, colorThemes: null },
+    controls: { surfacePalette: true, colorThemes: null, glowTexture: true },
+    glowSpill: true,
     // No pattern behind the glow, solid panels, and no lift: the dark ladder in styles/nostalgia.css is the
     // classic ash ladder as is.
     pinned: { background: 'none', brightness: 0, surfaceOpacity: 100 },
@@ -50,13 +61,15 @@ const STYLE_DEFINITIONS: Record<Style, Omit<ThemeStyleDefinition, 'id'>> = {
   solid: {
     labelKey: 'settings.appearance.theme.style.solid.label',
     descriptionKey: 'settings.appearance.theme.style.solid.description',
-    controls: { surfacePalette: false, colorThemes: 'solid' },
+    controls: { surfacePalette: false, colorThemes: 'solid', glowTexture: true },
+    glowSpill: true,
     pinned: { background: 'none', brightness: 0, surfaceOpacity: 100 },
   },
   ombre: {
     labelKey: 'settings.appearance.theme.style.ombre.label',
     descriptionKey: 'settings.appearance.theme.style.ombre.description',
-    controls: { surfacePalette: false, colorThemes: 'ombre' },
+    controls: { surfacePalette: false, colorThemes: 'ombre', glowTexture: true },
+    glowSpill: true,
     pinned: { background: 'none', brightness: 0, surfaceOpacity: 100 },
   },
 }
@@ -72,6 +85,7 @@ export interface AppearanceControls {
   /** Fork. Which color themes to offer under the style, if any. A style made of themes has no accent picker. */
   colorThemes: ColorThemeStyle | null
   accent: boolean
+  glowTexture: boolean
   background: boolean
   surfaceOpacity: boolean
   brightness: boolean
@@ -84,6 +98,7 @@ export function getAppearanceControls(style: Style): AppearanceControls {
     surfacePalette: definition.controls.surfacePalette,
     colorThemes: definition.controls.colorThemes,
     accent: definition.controls.colorThemes === null,
+    glowTexture: definition.controls.glowTexture,
     background: definition.pinned.background === undefined,
     surfaceOpacity: definition.pinned.surfaceOpacity === undefined,
     brightness: definition.pinned.brightness === undefined,
@@ -98,6 +113,16 @@ export interface SurfacePaletteOption {
 export const SURFACE_PALETTES: readonly SurfacePaletteOption[] = SURFACE_PALETTE_IDS.map((id) => ({
   id,
   labelKey: `settings.appearance.theme.surfacePalette.palettes.${id}`,
+}))
+
+export interface GlowTextureOption {
+  id: GlowTexture
+  labelKey: string
+}
+
+export const GLOW_TEXTURES: readonly GlowTextureOption[] = GLOW_TEXTURE_IDS.map((id) => ({
+  id,
+  labelKey: `settings.appearance.theme.glowTexture.options.${id}`,
 }))
 
 /**

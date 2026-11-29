@@ -4,6 +4,7 @@ import { ConflictException, Injectable, Logger, NotFoundException, OnApplication
 import { createHash } from 'crypto';
 import { mapWithConcurrency, pipelineWithConcurrency } from '../../common/utils/batch.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { seriesUnitsApplyToPath } from '../../common/utils/series-unit.utils';
 import { audioBookPercentageAt, compareBookFilePaths, remapAudioBookPosition, type AudioTrackSpan } from '../../common/utils/audio-track-order.utils';
 import { compareAudioTracks } from '../../common/utils/book-media.utils';
 import { isInsideRoot } from '../../common/utils/file-move.utils';
@@ -1390,14 +1391,17 @@ export class ScannerService implements OnApplicationBootstrap {
         candidates = walkResult.candidates;
         skippedDirs = walkResult.skippedDirs;
       } else {
+        const isLibraryRoot = dirPath === libraryFolder.path;
         const [singleCandidate, walkResult] = await Promise.all([
-          buildSingleBookCandidate(dirPath, libraryFolder.path, settings.excludePatterns, walkLogger),
+          isLibraryRoot ? null : buildSingleBookCandidate(dirPath, libraryFolder.path, settings.excludePatterns, walkLogger),
           findBookCandidates(dirPath, settings.excludePatterns, walkLogger, undefined, ownedElsewhere),
         ]);
-        const nestedCandidates = walkResult.candidates.filter(
-          (candidate) =>
-            !(candidate.files.length === 1 && candidate.files[0].absolutePath === candidate.folderPath && dirname(candidate.folderPath) === dirPath),
-        );
+        // The recursive walk treats dirPath as its root. Direct files belong to the folder book below the library root.
+        const nestedCandidates = isLibraryRoot
+          ? walkResult.candidates
+          : walkResult.candidates.filter(
+              (candidate) => candidate.files[0]?.absolutePath !== candidate.folderPath || dirname(candidate.folderPath) !== dirPath,
+            );
         candidates = singleCandidate ? [singleCandidate, ...nestedCandidates] : nestedCandidates;
         skippedDirs = walkResult.skippedDirs;
       }
@@ -2747,6 +2751,7 @@ export class ScannerService implements OnApplicationBootstrap {
       sources.map((source) => ({ key: source.key, absolutePath: source.file.absolutePath, format: source.format })),
       result.metadata,
       rules.precedence,
+      { units: seriesUnitsApplyToPath(relativePath) },
     );
     return written === 'unreadable' ? 'file_unavailable' : written;
   }
@@ -2804,6 +2809,7 @@ export class ScannerService implements OnApplicationBootstrap {
       sources.map((source) => ({ key: source.key, absolutePath: source.file.absolutePath, format: source.format })),
       result.metadata,
       precedence,
+      { units: seriesUnitsApplyToPath(relativePath) },
     );
     return true;
   }

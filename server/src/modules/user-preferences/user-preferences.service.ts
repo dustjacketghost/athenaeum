@@ -24,6 +24,7 @@ import {
   FORMAT_BADGE_STYLES,
   GLOW_REACH_MAX,
   GLOW_REACH_MIN,
+  GLOW_TEXTURE_IDS,
   GRID_CARD_LABEL_FIELDS,
   MAX_SERVER_FONTS,
   PLACEHOLDER_COVER_STYLES,
@@ -74,6 +75,7 @@ const THEME_PREFERENCES_SCHEMA = z
     boxOutline: z.enum(BOX_OUTLINE_IDS).optional(),
     interfaceFont: z.enum(INTERFACE_FONT_IDS).optional(),
     interfaceTextSize: z.enum(INTERFACE_TEXT_SIZE_IDS).optional(),
+    glowTexture: z.enum(GLOW_TEXTURE_IDS).optional(),
   })
   .strict();
 

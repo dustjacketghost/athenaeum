@@ -25,12 +25,20 @@ describe('theme styles', () => {
     expect(getThemeStyle('nostalgia').controls.surfacePalette).toBe(true)
   })
 
+  it('lets only the Nostalgia-layout styles, whose panels are opaque, spill the top glow onto the cards', () => {
+    expect(getThemeStyle('nostalgia').glowSpill).toBe(true)
+    expect(getThemeStyle('solid').glowSpill).toBe(true)
+    expect(getThemeStyle('ombre').glowSpill).toBe(true)
+    expect(getThemeStyle('bookorbit').glowSpill).toBe(false)
+  })
+
   it('pins no pattern, solid panels and no lift for Nostalgia, and hides those controls', () => {
     expect(getThemeStyle('nostalgia').pinned).toEqual({ background: 'none', brightness: 0, surfaceOpacity: 100 })
     expect(getAppearanceControls('nostalgia')).toEqual({
       surfacePalette: true,
       colorThemes: null,
       accent: true,
+      glowTexture: true,
       background: false,
       surfaceOpacity: false,
       brightness: false,
@@ -39,6 +47,7 @@ describe('theme styles', () => {
       surfacePalette: false,
       colorThemes: null,
       accent: true,
+      glowTexture: false,
       background: true,
       surfaceOpacity: true,
       brightness: true,
@@ -52,6 +61,7 @@ describe('theme styles', () => {
         surfacePalette: false,
         colorThemes: style,
         accent: false,
+        glowTexture: true,
         background: false,
         surfaceOpacity: false,
         brightness: false,

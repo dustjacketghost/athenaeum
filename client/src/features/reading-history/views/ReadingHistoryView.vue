@@ -5,8 +5,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { refDebounced } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Download, History, Image, Upload } from '@lucide/vue'
-import { Permission, type ReadingAttemptOutcome, type ReadingHistorySort } from '@bookorbit/types'
+import { Permission, type ReadingAttemptOutcome, type ReadingHistoryItem, type ReadingHistorySort } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import HistoryCoverWall from '../components/HistoryCoverWall.vue'
 import HistoryList from '../components/HistoryList.vue'
 import HistoryPeriodPicker from '../components/HistoryPeriodPicker.vue'
@@ -17,11 +18,12 @@ import ExportHistoryDialog from '../components/ExportHistoryDialog.vue'
 import ImportHistoryDialog from '../components/ImportHistoryDialog.vue'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import ShareImageDialog from '../components/ShareImageDialog.vue'
-import { updateReadRating, type ReadingHistoryListParams } from '../api/reading-history.api'
+import { removeRead, updateReadRating, type ReadingHistoryListParams } from '../api/reading-history.api'
 import { useReadingHistoryFilters, type ReadingHistoryView } from '../composables/useReadingHistoryFilters'
 import { useReadingHistoryList } from '../composables/useReadingHistoryList'
 import { useReadingHistorySummary } from '../composables/useReadingHistorySummary'
 import { useReadMarks } from '../composables/useReadMarks'
+import { formatDayLong } from '../lib/history-format'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -45,6 +47,11 @@ const marks = useReadMarks()
 
 const openId = ref<number | null>(null)
 const ratingBusyId = ref<number | null>(null)
+const pendingRemoval = ref<ReadingHistoryItem | null>(null)
+const removeBusy = ref(false)
+const removeFailed = ref(false)
+const historySection = ref<HTMLElement | null>(null)
+let removeTrigger: HTMLButtonElement | null = null
 const shareOpen = ref(false)
 const exportOpen = ref(false)
 const importOpen = ref(false)
@@ -119,17 +126,57 @@ function marksFor(attemptId: number) {
 async function handleRate(attemptId: number, rating: number | null) {
   const item = list.findItem(attemptId)
   if (!item || ratingBusyId.value !== null) return
-  const previous = item.rating
+  const previous = { rating: item.rating, ratingExact: item.ratingExact }
   ratingBusyId.value = attemptId
-  list.patchItem(attemptId, { rating })
+  list.patchItem(attemptId, { rating: rating === null ? null : Math.round(rating), ratingExact: rating })
   try {
-    await updateReadRating(attemptId, rating)
+    const updated = await updateReadRating(attemptId, rating)
+    list.patchItem(attemptId, { rating: updated.rating, ratingExact: updated.ratingExact ?? null })
     refreshSummary()
   } catch {
-    list.patchItem(attemptId, { rating: previous })
+    list.patchItem(attemptId, previous)
     toast.error(t('readingHistory.rating.failed'))
   } finally {
     ratingBusyId.value = null
+  }
+}
+
+function handleOpenRemove(attemptId: number, trigger: HTMLButtonElement) {
+  const read = list.findItem(attemptId)
+  if (read?.bookId !== null || pendingRemoval.value) return
+  removeTrigger = trigger
+  removeFailed.value = false
+  pendingRemoval.value = read
+}
+
+function handleCancelRemove() {
+  pendingRemoval.value = null
+}
+
+function handleCloseRemoveAutoFocus(event: Event) {
+  event.preventDefault()
+  const target = removeTrigger?.isConnected ? removeTrigger : historySection.value
+  removeTrigger = null
+  target?.focus({ preventScroll: true })
+}
+
+async function handleConfirmRemove() {
+  const read = pendingRemoval.value
+  if (!read || removeBusy.value) return
+  removeBusy.value = true
+  removeFailed.value = false
+  try {
+    const removed = await removeRead(read.id)
+    if (openId.value === read.id) openId.value = null
+    removeTrigger = null
+    pendingRemoval.value = null
+    refreshHistory()
+    if (removed) toast.success(t('readingHistory.remove.success'))
+    else toast.error(t('readingHistory.remove.unavailable'))
+  } catch {
+    removeFailed.value = true
+  } finally {
+    removeBusy.value = false
   }
 }
 
@@ -185,12 +232,7 @@ function handleOpenImport() {
   importOpen.value = true
 }
 
-function handleImported() {
-  list.refresh()
-  refreshSummary()
-}
-
-function handleRetry() {
+function refreshHistory() {
   list.refresh()
   refreshSummary()
 }
@@ -243,6 +285,8 @@ function handleRetry() {
 
     <div class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start">
       <section
+        ref="historySection"
+        tabindex="-1"
         class="order-2 min-w-0 rounded-xl border border-border bg-card xl:order-1"
         :aria-label="t('readingHistory.listLabel', { period: periodLabel })"
         :aria-busy="list.loading.value"
@@ -269,7 +313,7 @@ function handleRetry() {
             class="my-6 rounded-md border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive"
           >
             {{ t('readingHistory.error') }}
-            <button type="button" class="ms-2 font-semibold underline underline-offset-2" @click="handleRetry">
+            <button type="button" class="ms-2 font-semibold underline underline-offset-2" @click="refreshHistory">
               {{ t('readingHistory.retry') }}
             </button>
           </div>
@@ -297,6 +341,7 @@ function handleRetry() {
             @toggle="handleToggle"
             @load-marks="handleLoadMarks"
             @rate="handleRate"
+            @remove="handleOpenRemove"
           />
           <HistoryCoverWall
             v-else
@@ -331,13 +376,31 @@ function handleRetry() {
           @close="handleClosePanel"
           @load-marks="handleLoadMarks"
           @rate="handleRate"
+          @remove="handleOpenRemove"
         />
       </div>
     </div>
 
     <ShareImageDialog v-model:open="shareOpen" :year="filters.year ?? currentYear" :quarter="filters.quarter" />
     <ExportHistoryDialog v-model:open="exportOpen" :params="listParams" :period-label="periodLabel" :total="list.total.value" />
-    <ImportHistoryDialog v-model:open="importOpen" @imported="handleImported" />
+    <ConfirmDialog
+      :open="pendingRemoval !== null"
+      :title="t('readingHistory.remove.action')"
+      :description="
+        t('readingHistory.remove.description', {
+          title: pendingRemoval?.title ?? t('readingHistory.row.untitled'),
+          date: pendingRemoval?.endedOn ? formatDayLong(pendingRemoval.endedOn) : t('readingHistory.row.noDate'),
+        })
+      "
+      :confirm-label="t('readingHistory.remove.confirm')"
+      :busy="removeBusy"
+      @cancel="handleCancelRemove"
+      @confirm="handleConfirmRemove"
+      @close-auto-focus="handleCloseRemoveAutoFocus"
+    >
+      <p v-if="removeFailed" role="alert" class="mt-2 text-sm text-destructive">{{ t('readingHistory.remove.failed') }}</p>
+    </ConfirmDialog>
+    <ImportHistoryDialog v-model:open="importOpen" @imported="refreshHistory" />
   </div>
 </template>
 
