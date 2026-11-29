@@ -9,6 +9,8 @@ import {
   type BookMetadataSaveResult,
   type CustomMetadataBookValue,
   type CustomMetadataBookValueInput,
+  type SeriesIndex,
+  type SeriesUnit,
 } from '@bookorbit/types'
 
 export type EditableSeriesMembership = {
@@ -16,6 +18,16 @@ export type EditableSeriesMembership = {
   seriesIndex: string | null
   /** Series-level: saving it changes the total for every book in the series and every user. */
   expectedBookCount: number | null
+  /**
+   * Volume, chapter or issue, null for none. Left undefined where nothing edits it, such as bulk
+   * edit, so the payload omits it and the server keeps each book's saved unit.
+   */
+  unit?: SeriesUnit | null
+  /**
+   * The volume a chapter or issue belongs to, its run. Undefined wherever `unit` is, so the server
+   * keeps the saved one; a volume or a book with no unit never keeps one.
+   */
+  volumeIndex?: SeriesIndex | null
   /** Fork: the series this row means when several share its name. */
   seriesId?: number | null
   /** Fork: start a new series with this name instead of joining one. */
@@ -88,7 +100,13 @@ export function normalizeSeriesMemberships(values: readonly EditableSeriesMember
     const key = seriesName.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
-    const row: EditableSeriesMembership = { seriesName, seriesIndex: value.seriesIndex ?? null, expectedBookCount: value.expectedBookCount ?? null }
+    const row: EditableSeriesMembership = {
+      seriesName,
+      seriesIndex: value.seriesIndex ?? null,
+      expectedBookCount: value.expectedBookCount ?? null,
+      ...(value.unit !== undefined ? { unit: value.unit } : {}),
+      ...(value.volumeIndex !== undefined ? { volumeIndex: value.unit === 'chapter' || value.unit === 'issue' ? value.volumeIndex : null } : {}),
+    }
     if (value.newSeries) row.newSeries = true
     else if (value.seriesId != null) row.seriesId = value.seriesId
     out.push(row)
@@ -107,17 +125,27 @@ function seriesMembershipsFromBook(book: BookDetail): EditableSeriesMembership[]
           seriesName: membership.seriesName,
           seriesIndex: membership.seriesIndex,
           expectedBookCount: membership.expectedBookCount ?? null,
+          unit: membership.unit ?? null,
+          volumeIndex: membership.volumeIndex ?? null,
           seriesId: membership.seriesId,
         },
       })),
       ...pending.map((entry) => ({
         order: entry.displayOrder,
-        row: { seriesName: entry.seriesName, seriesIndex: entry.seriesIndex, expectedBookCount: null },
+        row: {
+          seriesName: entry.seriesName,
+          seriesIndex: entry.seriesIndex,
+          expectedBookCount: null,
+          unit: entry.unit ?? (entry.displayOrder === 0 ? (book.seriesUnit ?? null) : null),
+          volumeIndex: entry.volumeIndex ?? (entry.displayOrder === 0 ? (book.seriesVolumeIndex ?? null) : null),
+        },
       })),
     ].sort((a, b) => a.order - b.order)
     return normalizeSeriesMemberships(rows.map((entry) => entry.row))
   }
-  return book.seriesName ? [{ seriesName: book.seriesName, seriesIndex: book.seriesIndex, expectedBookCount: null }] : []
+  return book.seriesName
+    ? [{ seriesName: book.seriesName, seriesIndex: book.seriesIndex, expectedBookCount: null, unit: null, volumeIndex: null }]
+    : []
 }
 
 function changedCustomMetadataPayload(

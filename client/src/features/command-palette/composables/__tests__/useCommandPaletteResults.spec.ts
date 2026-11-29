@@ -118,6 +118,7 @@ function setup() {
 describe('useCommandPaletteResults', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    vi.clearAllMocks()
     mocks.permissions.clear()
     mocks.books = ref([])
     mocks.bookTotal = ref(0)
@@ -318,6 +319,17 @@ describe('useCommandPaletteResults', () => {
 
     expect(sections.value.find((section) => section.id === 'goto')?.items.map((item) => item.key)).toEqual(['smartScope:2'])
     expect(sections.value.find((section) => section.id === 'settings')?.items.map((item) => item.key)).toContain('setting:kobo')
+  })
+
+  it('keeps dock results and requests unavailable without dock access', async () => {
+    const { tab, tabs, query, isOpen } = setup()
+    tab.value = 'dock'
+    query.value = 'Austen'
+    isOpen.value = true
+    await nextTick()
+    await vi.runAllTimersAsync()
+    expect(tabs.value.map((option) => option.id)).not.toContain('dock')
+    expect(mocks.api.mock.calls.some(([url]) => url.includes('/book-dock/files'))).toBe(false)
   })
 
   it('switches the theme through the action', () => {

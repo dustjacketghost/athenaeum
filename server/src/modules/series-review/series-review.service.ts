@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
-import type { SeriesReviewPage, SeriesReviewView, SeriesWaitingPage } from '@bookorbit/types';
+import type { BookPendingSeries, SeriesReviewPage, SeriesReviewView, SeriesWaitingPage } from '@bookorbit/types';
 import { MAX_OFFSET_ROWS, isOffsetWithinLimit } from '../../common/constants/pagination.constants';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -105,6 +105,11 @@ export class SeriesReviewService {
       const waiting = (detail.pendingSeries ?? []).find((entry) => entry.displayOrder === dto.displayOrder);
       if (!waiting) throw new NotFoundException('This series name is no longer waiting for a pick');
 
+      // Waiting rows saved before they kept a unit leave the main series' unit on the book itself.
+      const waitingUnits = (p: BookPendingSeries) => ({
+        unit: p.unit ?? (p.displayOrder === 0 ? detail.seriesUnit : null) ?? null,
+        volumeIndex: p.volumeIndex ?? (p.displayOrder === 0 ? detail.seriesVolumeIndex : null) ?? null,
+      });
       const rows = [
         ...(detail.seriesMemberships ?? []).map((m) => ({
           order: m.displayOrder,
@@ -117,9 +122,10 @@ export class SeriesReviewService {
               ? {
                   seriesName: p.seriesName,
                   seriesIndex: p.seriesIndex ?? undefined,
+                  ...waitingUnits(p),
                   ...(dto.newSeries ? { newSeries: true } : { seriesId: dto.seriesId }),
                 }
-              : { seriesName: p.seriesName, seriesIndex: p.seriesIndex ?? undefined },
+              : { seriesName: p.seriesName, seriesIndex: p.seriesIndex ?? undefined, ...waitingUnits(p) },
         })),
       ].sort((a, b) => a.order - b.order);
 

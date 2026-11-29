@@ -21,11 +21,14 @@ import {
   type InterfaceTextSize,
   type ColorTheme,
   DEFAULT_COLOR_THEME,
+  DEFAULT_GLOW_TEXTURE,
   DEFAULT_STYLE,
   DEFAULT_SURFACE_PALETTE,
   GLOW_REACH_DEFAULT,
   GLOW_REACH_MAX,
   GLOW_REACH_MIN,
+  GLOW_TEXTURE_IDS,
+  type GlowTexture,
   RADIUS_IDS,
   type Radius,
   STYLE_IDS,
@@ -120,6 +123,9 @@ export const BACKGROUND_OPTIONS: { id: Background; labelKey: string; cssClass: s
 
 const DEFAULT_SURFACE_BRIGHTNESS = 35
 
+/** Past this reach a style with glowSpill lets the top glow fall onto the panels; below it the reach sets brightness. */
+export const GLOW_FULL_REACH = 100
+
 export function clampGlowReach(value: unknown): number {
   const numeric = typeof value === 'number' ? value : Number.NaN
   if (!Number.isFinite(numeric)) return GLOW_REACH_DEFAULT
@@ -169,6 +175,7 @@ export const useThemeStore = defineStore('theme', () => {
   const boxOutline = ref<BoxOutline>(storedChoice('boxOutline', BOX_OUTLINE_IDS, DEFAULT_BOX_OUTLINE))
   const interfaceFont = ref<InterfaceFont>(storedChoice('interfaceFont', INTERFACE_FONT_IDS, DEFAULT_INTERFACE_FONT))
   const interfaceTextSize = ref<InterfaceTextSize>(storedChoice('interfaceTextSize', INTERFACE_TEXT_SIZE_IDS, DEFAULT_INTERFACE_TEXT_SIZE))
+  const glowTexture = ref<GlowTexture>(storedChoice('glowTexture', GLOW_TEXTURE_IDS, DEFAULT_GLOW_TEXTURE))
 
   /** A style dresses the app shell only; sign-in pages and readers always paint as BookOrbit. */
   const styleScopeActive = ref(isAppShellPath(window.location.pathname))
@@ -191,6 +198,13 @@ export const useThemeStore = defineStore('theme', () => {
   const appliedBackgroundClass = computed(() => BACKGROUND_OPTIONS.find((option) => option.id === appliedBackground.value)?.cssClass ?? '')
   const appliedBrightness = computed(() => appliedStyleDefinition.value.pinned.brightness ?? brightness.value)
   const appliedSurfaceOpacity = computed(() => appliedStyleDefinition.value.pinned.surfaceOpacity ?? surfaceOpacity.value)
+
+  // iOS WebKit draws fixed backgrounds as if they scrolled, so the panel light (main.css) would put every
+  // panel at the top of the window; the same feature query keeps the CSS off there.
+  const fixedBackgroundsWork = !(typeof CSS !== 'undefined' && CSS.supports?.('-webkit-touch-callout', 'none'))
+  /** Whether the top glow, turned past full reach, lights the panels below it in the applied style. */
+  const glowSpillAvailable = computed(() => appliedStyleDefinition.value.glowSpill && fixedBackgroundsWork)
+  const glowSpills = computed(() => glowSpillAvailable.value && glowReach.value > GLOW_FULL_REACH)
 
   /** Changes exactly when a token value can: anything derived from tokens keys its cache on it. */
   const appearanceKey = computed(() =>
@@ -304,6 +318,10 @@ export const useThemeStore = defineStore('theme', () => {
     glowReach.value = clampGlowReach(reach)
   }
 
+  function setGlowTexture(texture: GlowTexture) {
+    glowTexture.value = texture
+  }
+
   function applyGlowReach(reach: number) {
     root.style.setProperty('--glow-reach', String(reach / 100))
     root.setAttribute('data-glow', reach > 0 ? 'on' : 'off')
@@ -330,6 +348,8 @@ export const useThemeStore = defineStore('theme', () => {
   watch(appliedBoxOutline, (value) => root.setAttribute('data-box-outline', value), SYNC)
   watch(appliedInterfaceFont, (value) => root.setAttribute('data-ui-font', value), SYNC)
   watch(appliedInterfaceTextSize, applyInterfaceTextSize, SYNC)
+  watch(glowSpills, (spills) => root.toggleAttribute('data-glow-spill', spills), SYNC)
+  watch(glowTexture, (texture) => root.setAttribute('data-glow-texture', texture), SYNC)
   watch(appearanceKey, applyThemeColorMeta, { immediate: true, flush: 'post' })
 
   watch(theme, (t) => storage.set('theme', t), { immediate: true })
@@ -346,6 +366,7 @@ export const useThemeStore = defineStore('theme', () => {
   watch(boxOutline, (value) => storage.set('boxOutline', value), { immediate: true })
   watch(interfaceFont, (value) => storage.set('interfaceFont', value), { immediate: true })
   watch(interfaceTextSize, (value) => storage.set('interfaceTextSize', value), { immediate: true })
+  watch(glowTexture, (texture) => storage.set('glowTexture', texture), { immediate: true })
 
   return {
     theme,
@@ -364,7 +385,9 @@ export const useThemeStore = defineStore('theme', () => {
     interfaceFont,
     interfaceTextSize,
     appliedInterfaceTextScale,
+    glowTexture,
     appliedStyle,
+    glowSpillAvailable,
     styleDefinition,
     appearanceControls,
     appliedBackgroundClass,
@@ -384,6 +407,7 @@ export const useThemeStore = defineStore('theme', () => {
     setBoxOutline,
     setInterfaceFont,
     setInterfaceTextSize,
+    setGlowTexture,
     setStyleScopeActive,
   }
 })

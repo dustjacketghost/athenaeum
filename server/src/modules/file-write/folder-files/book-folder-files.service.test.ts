@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 function makeService(
-  options: { folderCovers?: FolderCoverMedia; metadataJson?: boolean; ownsFolder?: boolean; covers?: ('ebook' | 'audio')[] } = {},
+  options: { folderCovers?: FolderCoverMedia; metadataJson?: boolean; ownsFolder?: boolean; readOnly?: boolean; covers?: ('ebook' | 'audio')[] } = {},
 ) {
   const covers = options.covers ?? ['ebook', 'audio'];
   const repo = {
@@ -47,6 +47,7 @@ function makeService(
       folderCovers: options.folderCovers ?? 'both',
       metadataJson: options.metadataJson ?? true,
       ownsFolder: options.ownsFolder ?? true,
+      readOnly: options.readOnly ?? false,
     }),
     findChapterSource: vi.fn().mockResolvedValue({ chapters: [{ title: 'One', startMs: 0 }], durationSeconds: 90, abridged: false }),
     findAuthorOtherNames: vi.fn().mockResolvedValue({}),
@@ -106,6 +107,15 @@ describe('BookFolderFilesService', () => {
     const json = JSON.parse(await readFile(join(folder, 'metadata.json'), 'utf8'));
     expect(json).toMatchObject({ title: 'The Ocean at the End of the Lane', authors: ['Neil Gaiman'], publishedYear: '2013' });
     expect(json.chapters).toEqual([{ id: 0, start: 0, end: 90, title: 'One' }]);
+  });
+
+  it('writes nothing into a read-only library', async () => {
+    const { service } = makeService({ readOnly: true });
+
+    const outcome = await service.writeForBook(7);
+
+    expect(outcome).toEqual({ status: 'skipped', reason: 'This library is read-only.' });
+    await expect(stat(join(folder, 'metadata.json'))).rejects.toThrow();
   });
 
   it('leaves files alone when nothing changed', async () => {

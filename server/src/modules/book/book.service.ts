@@ -1,3 +1,5 @@
+import { PathService } from '../path/path.service';
+import { libraryFilePolicy, readOnlyLibraryError } from '../../common/services/library-file-policy';
 import { ReadingAttemptEventsService } from '../user-book-status/reading-attempt-events.service';
 import {
   BadRequestException,
@@ -22,6 +24,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { pathsReferToSameEntry } from '../../common/utils/path-identity.utils';
 import { chunk, mapWithConcurrency } from '../../common/utils/batch.utils';
+import { ratingColumns } from '../../common/utils/rating.utils';
 import { SelfWriteRegistry } from '../../common/services/self-write-registry.service';
 import { FileLockService, bookOperationLockKey } from '../../common/services/file-lock.service';
 import { selectPrimaryFile } from '../../common/utils/primary-file-selection.utils';
@@ -308,6 +311,7 @@ type MetadataSaveResult = {
 };
 
 type LibraryWriteSettings = {
+  readOnly?: boolean;
   fileWriteEnabled: boolean;
   fileRenameEnabled: boolean;
 };
@@ -347,6 +351,7 @@ export class BookService {
   private readonly activeExportCounts = new Map<number, number>();
 
   constructor(
+    private readonly paths: PathService,
     private readonly bookRepo: BookRepository,
     private readonly libraryService: LibraryService,
     private readonly queryBuilder: BookQueryBuilder,
@@ -408,10 +413,15 @@ export class BookService {
     bookIds: number[],
     user: RequestUser,
     required: AccessLevel = 'viewer',
+    contentFilters?: ContentFilterRules,
   ): Promise<{ id: number; libraryId: number }[]> {
     const uniqueBookIds = [...new Set(bookIds)];
     const rows: { id: number; libraryId: number }[] = [];
-    for (const ids of chunk(uniqueBookIds, BOOK_ID_QUERY_CHUNK)) rows.push(...(await this.bookRepo.findLibraryIdsByBookIds(ids)));
+    for (const ids of chunk(uniqueBookIds, BOOK_ID_QUERY_CHUNK)) {
+      rows.push(
+        ...(contentFilters ? await this.bookRepo.findLibraryIdsByBookIds(ids, contentFilters) : await this.bookRepo.findLibraryIdsByBookIds(ids)),
+      );
+    }
     if (rows.length !== uniqueBookIds.length) {
       throw new NotFoundException('One or more books were not found');
     }
@@ -1891,9 +1901,11 @@ export class BookService {
     if (file.bookId !== checked.bookId || file.libraryId !== checked.libraryId) {
       throw new ConflictException('The file changed while it was being renamed. Try again.');
     }
+    using _write = libraryFilePolicy.beginWrite(file.libraryId, file.readOnly);
     const newAbsolutePath = join(dirname(file.absolutePath), filename);
     if (newAbsolutePath === file.absolutePath) return false;
 
+    using _paths = await this.paths.beginFileWrites([file.absolutePath, newAbsolutePath], [file.libraryId]);
     const book = await this.bookRepo.findBookBase(file.bookId);
     if (!book) throw new NotFoundException(`No file with id ${file.id}`);
     const oldBookKey = book.folderPath === file.absolutePath ? { bookId: book.id, folderPath: book.folderPath } : null;
@@ -1955,6 +1967,8 @@ export class BookService {
     try {
       const file = await this.verifyFileAccess(fileId, user);
 
+      using _write = libraryFilePolicy.beginWrite(file.libraryId, file.readOnly);
+      using _paths = await this.paths.beginFileWrites([file.absolutePath], [file.libraryId]);
       try {
         const recycleBin = (await this.recycleBin?.isEnabled()) ? this.recycleBin : undefined;
         if (recycleBin) {
@@ -2028,29 +2042,26 @@ export class BookService {
         const row = auditRowsById.get(bookId);
         return row ? [row] : [];
       });
-      const files = await this.bookRepo.findAllFilesByBookIds(deletedBookIds);
-      const removeTarget = async (path: string, kind: 'bookFile' | 'coverDir'): Promise<boolean> => {
-        try {
-          await rm(path, kind === 'coverDir' ? { recursive: true, force: true } : { force: true });
-          return true;
-        } catch (err) {
-          const errorClass = err instanceof Error ? err.name : 'Error';
-          const errorMessage = sanitizeLogValue(err instanceof Error ? err.message : String(err));
-          this.logger.warn(
-            `[${event}] [fail] userId=${user.id} path="${sanitizeLogValue(path)}" kind=${kind} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - delete books cleanup target failed`,
-          );
-          return false;
+      const files = await this.bookRepo.findDeletionFiles(deletedBookIds);
+      using writes = new DisposableStack();
+      const writableFiles = new Map<number, string[]>();
+      for (const file of files) {
+        if (libraryFilePolicy.keepFilesOnDelete(file.libraryId, file.readOnly)) continue;
+        const paths = writableFiles.get(file.libraryId);
+        if (paths) paths.push(file.absolutePath);
+        else {
+          writes.use(libraryFilePolicy.beginWrite(file.libraryId, file.readOnly));
+          writableFiles.set(file.libraryId, [file.absolutePath]);
         }
-      };
-
-      // A surviving content file would be imported again by the scanner. Keep all records and
-      // user state on failure; force:true lets a retry finish after a partially removed batch.
-      const paths = [...new Set(files.map((file) => file.absolutePath))];
+      }
+      for (const [id, paths] of writableFiles) writes.use(await this.paths.beginFileWrites(paths, [id]));
+      const removeTarget = (path: string) => this.removeDeletionTarget(path, 'bookFile', event, user, startedAt);
+      const paths = [...new Set([...writableFiles.values()].flat())];
       // Defer watcher reconciliation until the records reflect the intentional removal.
       await this.selfWriteRegistry.track(paths, async () => {
         const fileResults = (await this.recycleBin?.isEnabled())
-          ? await this.recycleBookFiles(deletedBookIds, user, event, startedAt)
-          : await mapWithConcurrency(paths, BOOK_DELETION_CONCURRENCY, (path) => removeTarget(path, 'bookFile'));
+          ? await this.recycleBookFiles(deletedBookIds, new Set(paths), user, event, startedAt)
+          : await mapWithConcurrency(paths, BOOK_DELETION_CONCURRENCY, removeTarget);
         if (fileResults.some((removed) => !removed)) {
           throw new InternalServerErrorException(
             "Could not delete all book files. Book records were kept, but some files may already be removed. Check the server's library permissions or read-only mounts, then retry.",
@@ -2062,12 +2073,9 @@ export class BookService {
       });
       // Cover cleanup cannot resurrect a book and must not turn a committed deletion into a
       // failure. Leave covers alone until the database transaction has succeeded.
-      const coverResults = await mapWithConcurrency(deletedBookIds, BOOK_DELETION_CONCURRENCY, (bookId) =>
-        removeTarget(join(this.appDataPath, 'covers', String(bookId)), 'coverDir'),
-      );
-      const failedDeletes = coverResults.filter((removed) => !removed).length;
+      const failedDeletes = await this.removeCoverCacheDirs(deletedBookIds, event, user, startedAt);
       this.logger.log(
-        `[${event}] [end] count=${bookIds.length} durationMs=${Date.now() - startedAt} deletedBooks=${rows.length} deletedFiles=${files.length} failedDeletes=${failedDeletes} - delete books completed`,
+        `[${event}] [end] count=${bookIds.length} durationMs=${Date.now() - startedAt} deletedBooks=${rows.length} deletedFiles=${paths.length} failedDeletes=${failedDeletes} - delete books completed`,
       );
       return {
         total: rows.length,
@@ -2084,10 +2092,17 @@ export class BookService {
     }
   }
 
-  /** Moves each book's files to the recycle bin, one entry per book and library folder. */
-  private async recycleBookFiles(bookIds: number[], user: RequestUser, event: string, startedAt: number): Promise<boolean[]> {
+  /** Moves each book's deletable files to the recycle bin, one entry per book and library folder. */
+  private async recycleBookFiles(
+    bookIds: number[],
+    deletablePaths: ReadonlySet<string>,
+    user: RequestUser,
+    event: string,
+    startedAt: number,
+  ): Promise<boolean[]> {
     const groups = new Map<string, { libraryFolderPath: string; title: string | null; absolutePaths: string[] }>();
     for (const file of await this.bookRepo.findRecycleBinFilesByBookIds(bookIds)) {
+      if (!deletablePaths.has(file.absolutePath)) continue;
       const key = `${file.bookId}\0${file.libraryFolderPath}`;
       const group = groups.get(key) ?? { libraryFolderPath: file.libraryFolderPath, title: file.title, absolutePaths: [] };
       group.absolutePaths.push(file.absolutePath);
@@ -2111,6 +2126,81 @@ export class BookService {
         return false;
       }
     });
+  }
+
+  /**
+   * Removes the records of books a scan marked missing and leaves the library alone. A missing book
+   * can still own files that exist, such as a cover or OPF beside the vanished content, or content a
+   * remounted share brought back, so nothing on disk is deleted except BookOrbit's own cover cache.
+   * A book that is no longer missing by the time the delete runs is kept.
+   */
+  async deleteMissingBookRecords(bookIds: number[], user: RequestUser): Promise<BookDeletionAuditMeta> {
+    const event = 'book.delete_missing_records';
+    const startedAt = Date.now();
+    this.logger.log(`[${event}] [start] count=${bookIds.length} userId=${user.id} - missing book record deletion started`);
+    try {
+      if (bookIds.length === 0) {
+        this.logger.log(`[${event}] [end] count=0 durationMs=${Date.now() - startedAt} deletedBooks=0 - missing book record deletion completed`);
+        return { total: 0, books: [], omitted: 0 };
+      }
+      const rows = await this.verifyLibraryAccessForBookIds(bookIds, user);
+      const rowIds = new Set(rows.map((row) => row.id));
+      const candidateIds = [...new Set(bookIds)].filter((bookId) => rowIds.has(bookId));
+      // Audit titles are read first: the rows are gone once the delete commits.
+      const auditRows = await this.bookRepo.findDeletionAuditBooksByIds(candidateIds.slice(0, MAX_DELETION_AUDIT_BOOKS));
+      const deletedBookIds = await this.bookRepo.deleteByIdsAndInvalidateScanState(candidateIds, { onlyMissing: true });
+      if (deletedBookIds.length > 0) this.readingAttemptEvents?.notifyChanged(null);
+      const failedDeletes = await this.removeCoverCacheDirs(deletedBookIds, event, user, startedAt);
+
+      const auditRowsById = new Map(auditRows.map((row) => [row.id, row]));
+      const auditBooks = deletedBookIds.flatMap((bookId) => {
+        const row = auditRowsById.get(bookId);
+        return row ? [row] : [];
+      });
+      this.logger.log(
+        `[${event}] [end] count=${bookIds.length} durationMs=${Date.now() - startedAt} deletedBooks=${deletedBookIds.length} keptBooks=${candidateIds.length - deletedBookIds.length} failedDeletes=${failedDeletes} - missing book record deletion completed`,
+      );
+      return {
+        total: deletedBookIds.length,
+        books: auditBooks,
+        omitted: Math.max(0, deletedBookIds.length - auditBooks.length),
+      };
+    } catch (err) {
+      const errorClass = err instanceof Error ? err.name : 'Error';
+      const errorMessage = sanitizeLogValue(err instanceof Error ? err.message : String(err));
+      this.logger.warn(
+        `[${event}] [fail] count=${bookIds.length} userId=${user.id} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - missing book record deletion failed`,
+      );
+      throw err;
+    }
+  }
+
+  /** Returns how many cover cache folders could not be removed; a leftover folder never fails the deletion. */
+  private async removeCoverCacheDirs(bookIds: number[], event: string, user: RequestUser, startedAt: number): Promise<number> {
+    const results = await mapWithConcurrency(bookIds, BOOK_DELETION_CONCURRENCY, (bookId) =>
+      this.removeDeletionTarget(join(this.appDataPath, 'covers', String(bookId)), 'coverDir', event, user, startedAt),
+    );
+    return results.filter((removed) => !removed).length;
+  }
+
+  private async removeDeletionTarget(
+    path: string,
+    kind: 'bookFile' | 'coverDir',
+    event: string,
+    user: RequestUser,
+    startedAt: number,
+  ): Promise<boolean> {
+    try {
+      await rm(path, kind === 'coverDir' ? { recursive: true, force: true } : { force: true });
+      return true;
+    } catch (err) {
+      const errorClass = err instanceof Error ? err.name : 'Error';
+      const errorMessage = sanitizeLogValue(err instanceof Error ? err.message : String(err));
+      this.logger.warn(
+        `[${event}] [fail] userId=${user.id} path="${sanitizeLogValue(path)}" kind=${kind} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - delete books cleanup target failed`,
+      );
+      return false;
+    }
   }
 
   async updateMetadata(
@@ -2348,13 +2438,7 @@ export class BookService {
     }
 
     if (dto.rating !== undefined) {
-      const rating = dto.rating ?? null;
-      await this.bookRepo.bulkSetRating([id], rating, user.id);
-      this.achievementEvents?.emit(ACHIEVEMENT_EVENT_BOOK_RATING_CHANGED, {
-        userId: user.id,
-        bookIds: [id],
-        rating,
-      });
+      await this.writePersonalRatings([id], dto.rating, user.id);
     }
 
     // Clearing is intentionally not propagated, so it can't disrupt an unrelated active sync.
@@ -2377,7 +2461,7 @@ export class BookService {
         const settingsResult = await this.findLibraryWriteSettingsAfterSave(id);
         const settings = settingsResult.settings;
         write = settingsResult.writeFailure;
-        libraryAutoWriteEnabled = settings?.fileWriteEnabled ?? false;
+        libraryAutoWriteEnabled = !settings?.readOnly && (settings?.fileWriteEnabled ?? false);
         this.fileWriteService?.cancelPendingWrite(id);
         this.fileWriteService?.scheduleFolderFiles(id);
         this.fileRenameService?.cancelPendingRename(id);
@@ -2387,7 +2471,7 @@ export class BookService {
         }
 
         const syncWriteFailed = write?.status === 'failed';
-        if (hasRenameRelevantField && settings?.fileRenameEnabled && !syncWriteFailed) {
+        if (hasRenameRelevantField && !settings?.readOnly && settings?.fileRenameEnabled && !syncWriteFailed) {
           await this.renameFileAfterSave(id, user);
         }
       } else {
@@ -3021,20 +3105,22 @@ export class BookService {
     const event = 'book.bulk.set_rating';
     const startedAt = Date.now();
     this.logger.log(`[${event}] [start] userId=${user.id} count=${bookIds.length} rating=${rating ?? 'null'} - bulk set rating started`);
-    await this.verifyLibraryAccessForBookIds(bookIds, user);
-    const lockedIds = await this.bookMetadataLockService.getBookIdsWithLockedField(bookIds, 'rating');
-    const updatableIds = bookIds.filter((bookId) => !lockedIds.has(bookId));
-    if (updatableIds.length > 0) {
-      await this.bookRepo.bulkSetRating(updatableIds, rating, user.id);
-      this.achievementEvents?.emit(ACHIEVEMENT_EVENT_BOOK_RATING_CHANGED, {
-        userId: user.id,
-        bookIds: updatableIds,
-        rating,
-      });
+    const uniqueIds = [...new Set(bookIds)];
+    await this.verifyLibraryAccessForBookIds(uniqueIds, user, 'viewer', this.isSuperuser(user) ? undefined : user.contentFilters);
+    const updatableIds: number[] = [];
+    for (const ids of chunk(uniqueIds, BOOK_ID_QUERY_CHUNK)) {
+      const lockedIds = await this.bookMetadataLockService.getBookIdsWithLockedField(ids, 'rating');
+      updatableIds.push(...ids.filter((id) => !lockedIds.has(id)));
     }
+    if (updatableIds.length > 0) await this.writePersonalRatings(updatableIds, rating, user.id);
     this.logger.log(
-      `[${event}] [end] userId=${user.id} count=${bookIds.length} rating=${rating ?? 'null'} updated=${updatableIds.length} skippedLocked=${lockedIds.size} durationMs=${Date.now() - startedAt} - bulk set rating completed`,
+      `[${event}] [end] userId=${user.id} count=${uniqueIds.length} rating=${rating ?? 'null'} updated=${updatableIds.length} skippedLocked=${uniqueIds.length - updatableIds.length} durationMs=${Date.now() - startedAt} - bulk set rating completed`,
     );
+  }
+
+  private async writePersonalRatings(bookIds: number[], rating: number | null, userId: number): Promise<void> {
+    await this.bookRepo.bulkSetRating(bookIds, rating, userId);
+    this.achievementEvents?.emit(ACHIEVEMENT_EVENT_BOOK_RATING_CHANGED, { userId, bookIds, rating });
   }
 
   private parseBulkOriginalPublishedYear(value: string | number | string[] | null | undefined): number | null {
@@ -3920,6 +4006,7 @@ export class BookService {
     return {
       id: book.books.id,
       libraryId: book.books.libraryId,
+      libraryReadOnly: book.libraries?.readOnly ?? false,
       libraryName: book.libraries?.name ?? '',
       status: book.books.status,
       folderPath: book.books.folderPath,
@@ -3941,9 +4028,11 @@ export class BookService {
       seriesId: meta?.seriesId ?? null,
       seriesName: meta?.seriesName ?? null,
       seriesIndex: meta?.seriesIndex ?? null,
+      seriesUnit: meta?.seriesUnit ?? null,
+      seriesVolumeIndex: meta?.seriesVolumeIndex ?? null,
       seriesMemberships: seriesMembershipRows,
       pendingSeries: (await this.seriesMemberships?.findPendingByBookId(id)) ?? [],
-      rating: personalRating,
+      ...ratingColumns(personalRating),
       personalNote: personalNote?.note ?? null,
       personalNoteUpdatedAt: personalNote ? new Date(personalNote.updatedAt) : null,
       communityRatings: this.mapCommunityRatingRows(communityRatingRows),
@@ -4170,6 +4259,7 @@ export class BookService {
 
     const settings = (await this.fileWriteService?.findLibraryWriteSettingsForBook(bookId)) ?? null;
 
+    if (settings?.readOnly) throw readOnlyLibraryError();
     let write: WriteResult;
     try {
       write = (await this.fileWriteService?.writeToFile(bookId, 'sync', user.id, false, true, true)) ?? {
@@ -4261,6 +4351,13 @@ export class BookService {
     // A body without `note` leaves the note alone, as an omitted key does on the other partial
     // routes; `null` clears it. The web and every iOS build send the key, null included.
     if (dto.note !== undefined) await this.userBookNoteService.setNote(user.id, id, dto.note);
+    return this.getDetail(id, user);
+  }
+
+  async updatePersonalRating(id: number, rating: number | null, user: RequestUser): Promise<BookDetailDto> {
+    await this.verifyBookAccess(id, user);
+    await this.bookMetadataLockService.assertFieldsUnlocked(id, ['rating']);
+    await this.writePersonalRatings([id], rating, user.id);
     return this.getDetail(id, user);
   }
 

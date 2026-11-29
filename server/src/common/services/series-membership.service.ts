@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { type SeriesUnit, seriesUnitClass } from '@bookorbit/types';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
@@ -16,6 +17,10 @@ type SeriesMembershipReadExecutor = Pick<Db, 'select'> | DbTransaction;
 export type SeriesMembershipInput = {
   seriesName: string | null;
   seriesIndex?: string | null;
+  /** Omitted keeps the unit this book already has in that series; null clears it. */
+  unit?: SeriesUnit | null;
+  /** Omitted keeps the stored one. Only a chapter or issue keeps a volume index. */
+  volumeIndex?: string | null;
   /** Fork: the exact series a person picked; ignored when it no longer carries this name. */
   seriesId?: number | null;
   /** Fork: start a new series of this name beside any that already have it. */
@@ -26,6 +31,8 @@ export type SeriesMembershipInput = {
 export type SeriesPendingRef = {
   seriesName: string;
   seriesIndex: string | null;
+  unit: SeriesUnit | null;
+  volumeIndex: string | null;
   /** Position among everything the book named; 0 is its main series. */
   displayOrder: number;
 };
@@ -34,9 +41,15 @@ export type SeriesMembershipRef = {
   seriesId: number;
   seriesName: string;
   seriesIndex: string | null;
+  unit: SeriesUnit | null;
+  volumeIndex: string | null;
   displayOrder: number;
   expectedBookCount: number | null;
 };
+
+type CurrentUnit = { unit: SeriesUnit | null; volumeIndex: string | null };
+type CurrentUnits = { bySeries: Map<number, CurrentUnit>; primary: CurrentUnit | undefined };
+type PendingMembership = SeriesPendingRef;
 
 @Injectable()
 export class SeriesMembershipService {
@@ -51,7 +64,8 @@ export class SeriesMembershipService {
     executor: SeriesMembershipExecutor = this.db,
   ): Promise<SeriesMembershipRef[]> {
     const current = await this.findByBookId(bookId, executor);
-    const { resolved, pending } = await this.resolveMemberships(bookId, memberships ?? [], new Set(current.map((m) => m.seriesId)), executor);
+    const currentPending = await this.findPendingByBookId(bookId, executor);
+    const { resolved, pending } = await this.resolveMemberships(bookId, memberships ?? [], current, currentPending, executor);
 
     await executor.delete(bookSeriesMemberships).where(eq(bookSeriesMemberships.bookId, bookId));
     await executor.delete(bookSeriesPending).where(eq(bookSeriesPending.bookId, bookId));
@@ -62,12 +76,23 @@ export class SeriesMembershipService {
           bookId,
           seriesId: membership.seriesId,
           seriesIndex: membership.seriesIndex,
+          seriesUnit: membership.unit,
+          seriesVolumeIndex: membership.volumeIndex,
           displayOrder: membership.displayOrder,
         })),
       );
     }
     if (pending.length > 0) {
-      await executor.insert(bookSeriesPending).values(pending.map((entry) => ({ bookId, ...entry })));
+      await executor.insert(bookSeriesPending).values(
+        pending.map((entry) => ({
+          bookId,
+          seriesName: entry.seriesName,
+          seriesIndex: entry.seriesIndex,
+          seriesUnit: entry.unit,
+          seriesVolumeIndex: entry.volumeIndex,
+          displayOrder: entry.displayOrder,
+        })),
+      );
     }
 
     await this.syncPrimaryMetadata(bookId, resolved, executor, pending);
@@ -80,6 +105,8 @@ export class SeriesMembershipService {
         seriesId: bookMetadata.seriesId,
         seriesName: bookMetadata.seriesName,
         seriesIndex: bookMetadata.seriesIndex,
+        seriesUnit: bookMetadata.seriesUnit,
+        seriesVolumeIndex: bookMetadata.seriesVolumeIndex,
       })
       .from(bookMetadata)
       .where(eq(bookMetadata.bookId, bookId))
@@ -93,7 +120,13 @@ export class SeriesMembershipService {
         .filter((membership) => membership.displayOrder !== 0)
         .map((membership) => ({
           order: membership.displayOrder,
-          input: { seriesId: membership.seriesId, seriesName: membership.seriesName, seriesIndex: membership.seriesIndex },
+          input: {
+            seriesId: membership.seriesId,
+            seriesName: membership.seriesName,
+            seriesIndex: membership.seriesIndex,
+            unit: membership.unit,
+            volumeIndex: membership.volumeIndex,
+          },
         })),
       ...pendingNow
         .filter((entry) => entry.displayOrder !== 0)
@@ -106,7 +139,16 @@ export class SeriesMembershipService {
 
     return this.replaceForBook(
       bookId,
-      [{ seriesId: metadata?.seriesId ?? null, seriesName: displayName, seriesIndex: metadata?.seriesIndex ?? null }, ...rest],
+      [
+        {
+          seriesId: metadata?.seriesId ?? null,
+          seriesName: displayName,
+          seriesIndex: metadata?.seriesIndex ?? null,
+          unit: metadata?.seriesUnit ?? null,
+          volumeIndex: metadata?.seriesVolumeIndex ?? null,
+        },
+        ...rest,
+      ],
       executor,
     );
   }
@@ -132,6 +174,8 @@ export class SeriesMembershipService {
         seriesId: bookSeriesMemberships.seriesId,
         seriesName: bookSeries.name,
         seriesIndex: bookSeriesMemberships.seriesIndex,
+        unit: bookSeriesMemberships.seriesUnit,
+        volumeIndex: bookSeriesMemberships.seriesVolumeIndex,
         displayOrder: bookSeriesMemberships.displayOrder,
         expectedBookCount: bookSeries.expectedBookCount,
       })
@@ -146,6 +190,8 @@ export class SeriesMembershipService {
         seriesId: row.seriesId,
         seriesName: row.seriesName,
         seriesIndex: row.seriesIndex,
+        unit: row.unit ?? null,
+        volumeIndex: row.volumeIndex ?? null,
         displayOrder: row.displayOrder,
         expectedBookCount: row.expectedBookCount ?? null,
       });
@@ -164,6 +210,8 @@ export class SeriesMembershipService {
         bookId: bookSeriesPending.bookId,
         seriesName: bookSeriesPending.seriesName,
         seriesIndex: bookSeriesPending.seriesIndex,
+        unit: bookSeriesPending.seriesUnit,
+        volumeIndex: bookSeriesPending.seriesVolumeIndex,
         displayOrder: bookSeriesPending.displayOrder,
       })
       .from(bookSeriesPending)
@@ -183,8 +231,8 @@ export class SeriesMembershipService {
 
   async backfillFromMetadata(executor: Pick<Db, 'execute'> = this.db): Promise<void> {
     await executor.execute(sql`
-      INSERT INTO ${bookSeriesMemberships} (book_id, series_id, series_index, display_order)
-      SELECT ${bookMetadata.bookId}, ${bookMetadata.seriesId}, ${bookMetadata.seriesIndex}, 0
+      INSERT INTO ${bookSeriesMemberships} (book_id, series_id, series_index, series_unit, series_volume_index, display_order)
+      SELECT ${bookMetadata.bookId}, ${bookMetadata.seriesId}, ${bookMetadata.seriesIndex}, ${bookMetadata.seriesUnit}, ${bookMetadata.seriesVolumeIndex}, 0
       FROM ${bookMetadata}
       WHERE ${bookMetadata.seriesId} IS NOT NULL
         AND NOT EXISTS (
@@ -200,7 +248,7 @@ export class SeriesMembershipService {
     bookId: number,
     memberships: readonly SeriesMembershipRef[],
     executor: SeriesMembershipExecutor = this.db,
-    pending: readonly SeriesPendingRef[] = [],
+    pending: readonly PendingMembership[] = [],
   ): Promise<void> {
     // Fork: a main series still waiting for a pick keeps its name and number but no series id.
     const pendingPrimary = pending.find((entry) => entry.displayOrder === 0) ?? null;
@@ -211,6 +259,8 @@ export class SeriesMembershipService {
         seriesId: primary?.seriesId ?? null,
         seriesName: primary?.seriesName ?? pendingPrimary?.seriesName ?? null,
         seriesIndex: primary?.seriesIndex ?? pendingPrimary?.seriesIndex ?? null,
+        seriesUnit: primary?.unit ?? pendingPrimary?.unit ?? null,
+        seriesVolumeIndex: primary?.volumeIndex ?? pendingPrimary?.volumeIndex ?? null,
         updatedAt: new Date(),
       })
       .where(eq(bookMetadata.bookId, bookId));
@@ -224,13 +274,19 @@ export class SeriesMembershipService {
   private async resolveMemberships(
     bookId: number,
     memberships: readonly SeriesMembershipInput[],
-    currentSeriesIds: ReadonlySet<number>,
+    current: readonly SeriesMembershipRef[],
+    currentPending: readonly SeriesPendingRef[],
     executor: SeriesResolveExecutor,
-  ): Promise<{ resolved: SeriesMembershipRef[]; pending: SeriesPendingRef[] }> {
+  ): Promise<{ resolved: SeriesMembershipRef[]; pending: PendingMembership[] }> {
+    const units = this.currentUnits(current);
+    const waitingUnits = new Map(
+      currentPending.map((entry) => [this.seriesIdentity.normalizeName(entry.seriesName), { unit: entry.unit, volumeIndex: entry.volumeIndex }]),
+    );
     const resolved: SeriesMembershipRef[] = [];
-    const pending: SeriesPendingRef[] = [];
+    const pending: PendingMembership[] = [];
     const seenIds = new Set<number>();
     const seenPending = new Set<string>();
+    const currentSeriesIds = new Set(current.map((membership) => membership.seriesId));
     let position = 0;
 
     for (const membership of memberships) {
@@ -243,18 +299,40 @@ export class SeriesMembershipService {
       if (seriesId === 'pending') {
         if (seenPending.has(normalizedName)) continue;
         seenPending.add(normalizedName);
-        pending.push({ seriesName: displayName, seriesIndex, displayOrder: position });
+        const pendingUnits = this.pickUnits(membership, waitingUnits.get(normalizedName) ?? (position === 0 ? units.primary : undefined));
+        pending.push({ seriesName: displayName, seriesIndex, displayOrder: position, ...pendingUnits });
         position += 1;
         continue;
       }
       if (seriesId == null || seenIds.has(seriesId)) continue;
 
       seenIds.add(seriesId);
-      resolved.push({ seriesId, seriesName: displayName, seriesIndex, displayOrder: resolved.length, expectedBookCount: null });
+      // The unit describes the book's file, so a renamed primary series keeps the primary's unit.
+      const kept = units.bySeries.get(seriesId) ?? waitingUnits.get(normalizedName) ?? (position === 0 ? units.primary : undefined);
+      resolved.push({
+        seriesId,
+        seriesName: displayName,
+        seriesIndex,
+        ...this.pickUnits(membership, kept),
+        displayOrder: resolved.length,
+        expectedBookCount: null,
+      });
       position += 1;
     }
 
     return { resolved, pending };
+  }
+
+  private currentUnits(current: readonly SeriesMembershipRef[]): CurrentUnits {
+    const units = (ref: SeriesMembershipRef): CurrentUnit => ({ unit: ref.unit, volumeIndex: ref.volumeIndex });
+    const primary = current.find((ref) => ref.displayOrder === 0);
+    return { bySeries: new Map(current.map((ref) => [ref.seriesId, units(ref)])), primary: primary ? units(primary) : undefined };
+  }
+
+  private pickUnits(membership: SeriesMembershipInput, kept: CurrentUnit | undefined): CurrentUnit {
+    const unit = membership.unit !== undefined ? membership.unit : (kept?.unit ?? null);
+    const volumeIndex = membership.volumeIndex !== undefined ? membership.volumeIndex : (kept?.volumeIndex ?? null);
+    return { unit, volumeIndex: seriesUnitClass(unit) === 'chapter' ? volumeIndex : null };
   }
 
   private async pickSeriesId(

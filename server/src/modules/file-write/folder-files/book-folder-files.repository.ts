@@ -42,7 +42,7 @@ const ownsFolder = sql`exists (
 export class BookFolderFilesRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async findTarget(bookId: number): Promise<(FolderFilesTarget & { ownsFolder: boolean }) | null> {
+  async findTarget(bookId: number): Promise<(FolderFilesTarget & { ownsFolder: boolean; readOnly: boolean }) | null> {
     const [row] = await this.db
       .select({
         bookId: books.id,
@@ -52,6 +52,7 @@ export class BookFolderFilesRepository {
         folderCovers: libraries.fileWriteFolderCovers,
         metadataJson: libraries.fileWriteMetadataJson,
         ownsFolder: sql<boolean>`${ownsFolder}`,
+        readOnly: libraries.readOnly,
       })
       .from(books)
       .innerJoin(libraries, eq(libraries.id, books.libraryId))

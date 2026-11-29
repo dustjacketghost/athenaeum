@@ -212,7 +212,7 @@ function buildMetadataPatchFromForm(): Partial<BookDockMetadata> {
           .map((g) => g.trim())
           .filter(Boolean)
       : undefined,
-    tags: form.tags ? splitList(form.tags) : undefined,
+    tags: splitList(form.tags),
     coverUrl: selectedCoverUrl.value || undefined,
     ...(otherCoverUrl.value ? { otherFormatCoverUrl: otherCoverUrl.value, otherFormatCoverPicked: true } : {}),
   }
