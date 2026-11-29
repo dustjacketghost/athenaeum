@@ -105,6 +105,37 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
   let dockTimer: ReturnType<typeof setTimeout> | null = null
   let dockGeneration = 0
 
+  /** Later pages of the Book Dock tab; All and the counts always use the first page. */
+  const dockPage = ref(1)
+  const dockPageFiles = ref<BookDockFile[] | null>(null)
+  const dockPageLoading = ref(false)
+  const dockPageCount = computed(() => Math.ceil(dockTotal.value / TAB_PAGE_SIZE))
+  let dockPageGeneration = 0
+
+  async function setDockPage(page: number) {
+    const target = Math.min(Math.max(1, page), Math.max(1, dockPageCount.value))
+    dockPageGeneration += 1
+    dockPage.value = target
+    if (target === 1) {
+      dockPageFiles.value = null
+      dockPageLoading.value = false
+      return
+    }
+    const generation = dockPageGeneration
+    dockPageLoading.value = true
+    try {
+      const params = new URLSearchParams({ search: trimmed.value, limit: String(TAB_PAGE_SIZE), page: String(target) })
+      const res = await api(`/api/v1/book-dock/files?${params}`)
+      if (generation !== dockPageGeneration) return
+      dockPageFiles.value = res.ok ? ((await res.json()) as BookDockFilesPage).items : []
+    } catch {
+      if (generation !== dockPageGeneration) return
+      dockPageFiles.value = []
+    } finally {
+      if (generation === dockPageGeneration) dockPageLoading.value = false
+    }
+  }
+
   async function loadDock(q: string, generation: number) {
     try {
       const params = new URLSearchParams({ search: q, limit: String(TAB_PAGE_SIZE), page: '1' })
@@ -130,6 +161,10 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
   watch(trimmed, (q) => {
     if (dockTimer) clearTimeout(dockTimer)
     dockGeneration += 1
+    dockPageGeneration += 1
+    dockPage.value = 1
+    dockPageFiles.value = null
+    dockPageLoading.value = false
     if (!canSearchDock.value || q.length < PALETTE_MIN_QUERY) {
       dockLoading.value = false
       dockFiles.value = []
@@ -340,7 +375,7 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
     if (tab.value === 'settings')
       return [{ id: 'settings', label: t('commandPalette.sections.settings'), count: settingsHits.value.length, items: settingsHits.value }]
     if (tab.value === 'dock') {
-      const items: PaletteItem[] = dockFiles.value.map((file) => ({ kind: 'dockFile', key: `dock:${file.id}`, file }))
+      const items: PaletteItem[] = (dockPageFiles.value ?? dockFiles.value).map((file) => ({ kind: 'dockFile', key: `dock:${file.id}`, file }))
       return [{ id: 'dock', label: t('commandPalette.sections.dock'), count: dockTotal.value, items }]
     }
 
@@ -384,7 +419,9 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
   })
 
   /** A slow Book Dock search holds up only the tabs that show its results: its own and All. */
-  const dockPending = computed(() => (tab.value === 'dock' || tab.value === 'all') && dockLoading.value)
+  const dockPending = computed(
+    () => ((tab.value === 'dock' || tab.value === 'all') && dockLoading.value) || (tab.value === 'dock' && dockPageLoading.value),
+  )
   const loading = computed(() => isSearching.value && (books.loading.value || entitiesLoading.value || dockPending.value))
   const settled = computed(() => isSearching.value && books.settled.value && !entitiesLoading.value && !dockPending.value)
 
@@ -401,6 +438,9 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
     hasMoreBooks: books.hasMore,
     loadingMoreBooks: books.loadingMore,
     loadMoreBooks: books.loadMore,
+    dockPage,
+    dockPageCount,
+    setDockPage,
     clear,
   }
 }
