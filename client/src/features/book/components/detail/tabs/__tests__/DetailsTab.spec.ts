@@ -10,6 +10,7 @@ import BookCoverLightbox from '@/features/book/components/BookCoverLightbox.vue'
 import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { useProviderLinkSettings } from '@/features/book/composables/useProviderLinkSettings'
+import { currentRatingScale } from '@/features/book/lib/rating-scale'
 
 const mocks = vi.hoisted(() => ({
   api: vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(),
@@ -698,6 +699,21 @@ describe('DetailsTab cover surface', () => {
       { name: 'series-detail', params: { seriesId: 20 } },
       { name: 'series-detail', params: { seriesId: 20 } },
     ])
+  })
+
+  it('shows the stored star value beside the stars on the five-star scale', () => {
+    const wrapper = mountDetails(makeBook({ rating: 2.5, ratingExact: 2.5 } as Partial<BookDetail>))
+    expect(wrapper.find('span.tabular-nums.text-xs').text()).toBe('2.5')
+  })
+
+  it('fork: does not repeat the rating as stars beside the typed ten-point value', () => {
+    currentRatingScale.value = 'ten'
+    try {
+      const wrapper = mountDetails(makeBook({ rating: 2.5, ratingExact: 2.5 } as Partial<BookDetail>))
+      expect(wrapper.find('span.tabular-nums.text-xs').exists()).toBe(false)
+    } finally {
+      currentRatingScale.value = 'five'
+    }
   })
 
   it('renders community rating badges with score and tooltip per provider', async () => {
