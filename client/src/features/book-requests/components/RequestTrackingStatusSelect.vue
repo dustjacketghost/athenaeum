@@ -34,15 +34,6 @@ const UNSET_TONE = 'border-dashed border-border bg-transparent text-muted-foregr
 
 const tone = computed(() => (props.request.trackingStatus ? TONES[props.request.trackingStatus] : UNSET_TONE))
 
-const INKS: Record<BookRequestTrackingStatus, string> = {
-  format_not_available: 'text-warning',
-  not_yet_released: 'text-info',
-  missing: 'text-destructive',
-  grabbed: 'text-success',
-}
-
-const ink = computed(() => (props.request.trackingStatus ? INKS[props.request.trackingStatus] : 'text-muted-foreground'))
-
 const label = computed(() => t(`bookRequests.trackingStatus.${props.request.trackingStatus ?? 'none'}`))
 const mediaLabel = computed(() => t(`bookRequests.mediaKind.${props.request.mediaKind}`))
 
@@ -59,16 +50,19 @@ function handleChange(event: Event) {
 </script>
 
 <template>
-  <span v-if="editable" class="relative inline-flex max-w-full min-w-0 items-center">
-    <Sparkles v-if="isAuto" :size="10" class="pointer-events-none absolute start-1.5" :class="ink" aria-hidden="true" />
-    <span v-else class="pointer-events-none absolute start-2 size-1.5 rounded-full bg-current" :class="ink" aria-hidden="true" />
+  <span
+    v-if="editable"
+    class="relative inline-flex h-[22px] max-w-full min-w-0 items-center rounded-full border text-xs font-medium focus-within:ring-2 focus-within:ring-ring has-[select:disabled]:opacity-60"
+    :class="tone"
+  >
+    <Sparkles v-if="isAuto" :size="12" :stroke-width="2.5" class="pointer-events-none absolute start-1.5" aria-hidden="true" />
+    <span v-else class="pointer-events-none absolute start-2 size-1.5 rounded-full bg-current" aria-hidden="true" />
     <select
       :value="selectValue"
       :disabled="busy"
       :title="autoHint"
       :aria-label="t('bookRequests.table.trackingLabel', { title: `${request.title} (${mediaLabel})` })"
-      class="field-sizing-content h-[22px] max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border ps-5 pe-6 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
-      :class="tone"
+      class="field-sizing-content h-full max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-full bg-transparent ps-5 pe-6 text-inherit focus-visible:outline-none disabled:cursor-default"
       @change="handleChange"
     >
       <optgroup :label="t('bookRequests.trackingStatus.groupAuto')" class="bg-popover text-popover-foreground">
@@ -83,7 +77,7 @@ function handleChange(event: Event) {
         </option>
       </optgroup>
     </select>
-    <ChevronDown :size="12" class="pointer-events-none absolute end-2" :class="ink" aria-hidden="true" />
+    <ChevronDown :size="12" class="pointer-events-none absolute end-2" aria-hidden="true" />
   </span>
   <span
     v-else-if="request.trackingStatus"
@@ -91,7 +85,7 @@ function handleChange(event: Event) {
     :class="tone"
     :title="autoHint"
   >
-    <Sparkles v-if="isAuto" :size="10" class="shrink-0" aria-hidden="true" />
+    <Sparkles v-if="isAuto" :size="12" :stroke-width="2.5" class="shrink-0" aria-hidden="true" />
     <span v-else class="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
     <span v-if="isAuto" class="sr-only">{{ autoHint }}</span>
     <span class="truncate">{{ label }}</span>

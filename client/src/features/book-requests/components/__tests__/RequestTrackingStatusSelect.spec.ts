@@ -61,4 +61,14 @@ describe('RequestTrackingStatusSelect', () => {
     expect(wrapper.html()).toContain('lucide-sparkles')
     expect(wrapper.text()).toContain('bookRequests.trackingStatus.autoHint')
   })
+
+  it('fork: the pill colour sits on the wrapper, so the sparkle, dot and arrow share the text colour in solid themes', () => {
+    const auto = request({ trackingStatus: 'not_yet_released', trackingStatusAuto: true })
+    const wrapper = mount(RequestTrackingStatusSelect, { props: { request: auto, editable: true, busy: false } })
+
+    const pill = wrapper.get('span.rounded-full.border')
+    expect(pill.classes()).toEqual(expect.arrayContaining(['bg-info/10', 'text-info']))
+    expect(wrapper.get('select').classes()).toEqual(expect.arrayContaining(['bg-transparent', 'text-inherit']))
+    expect(pill.get('svg.lucide-sparkles').classes()).not.toContain('text-info')
+  })
 })
