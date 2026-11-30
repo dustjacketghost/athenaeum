@@ -5,6 +5,7 @@ import { Star } from '@lucide/vue'
 import { formatNumber } from '@/i18n/formatters'
 import { starsPerUnit, toScaleValue, useCurrentRatingScale } from '../lib/rating-scale'
 import { getRatingFilledClass } from '../lib/rating-stars'
+import PersonalRatingNumber from './PersonalRatingNumber.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -67,6 +68,10 @@ const groupLabel = computed(() => {
   return t('readingHistory.rating.ofFive', { rating: onScale(props.rating) })
 })
 
+function forward(value: number | null) {
+  emit('rate', value)
+}
+
 function pick(value: number) {
   if (!props.disabled) emit('rate', props.rating === value ? null : value)
 }
@@ -124,7 +129,17 @@ function tabIndexFor(value: number): number {
 </script>
 
 <template>
+  <PersonalRatingNumber
+    v-if="scale === 'ten'"
+    :rating="rating"
+    :interactive="interactive"
+    :disabled="disabled"
+    :size="size"
+    :history="history"
+    @rate="forward"
+  />
   <span
+    v-else
     ref="group"
     class="inline-flex items-center"
     :role="interactive ? 'group' : 'img'"

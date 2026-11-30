@@ -618,14 +618,17 @@ describe('BookTableRatingCell', () => {
     expect(fills.map((span) => span.attributes('style'))).toEqual(['width: 100%;', 'width: 100%;', 'width: 100%;', 'width: 100%;', 'width: 25%;'])
   })
 
-  it('shows ten points in quarter steps when the reader uses the ten-point scale', async () => {
+  it('fork: on the ten-point scale, shows a star and the number, and saves a typed value in halves', async () => {
     currentRatingScale.value = 'ten'
     try {
       const wrapper = mount(BookTableRatingCell, { props: { value: 4.25 } })
-      expect(wrapper.findAll('button')).toHaveLength(40)
-      expect(wrapper.get('[data-rating="4.125"]').attributes('aria-label')).toBe('Rate 8.25 out of 10')
-      await wrapper.get('[data-rating="4.375"]').trigger('click')
-      expect(wrapper.emitted('save')?.[0]).toEqual([4.375])
+      expect(wrapper.findAll('[data-rating]')).toHaveLength(0)
+      expect(wrapper.text()).toContain('8.5')
+      await wrapper.get('button').trigger('click')
+      const input = wrapper.get('input')
+      await input.setValue('7')
+      await input.trigger('keydown', { key: 'Enter' })
+      expect(wrapper.emitted('save')?.[0]).toEqual([3.5])
     } finally {
       currentRatingScale.value = 'five'
     }
