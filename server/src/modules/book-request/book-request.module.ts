@@ -79,6 +79,7 @@ import { RequestUploadReceiver } from '../upload/request-upload-receiver';
 import { RequestSeedService } from './fulfillment/request-seed.service';
 import { RequestUserCleanupService } from './fulfillment/request-user-cleanup.service';
 import { RequestCompanionService } from './fulfillment/request-companion.service';
+import { RequestLibraryMatchService } from './fulfillment/request-library-match.service';
 import { RequestReleaseDateService } from './fulfillment/request-release-date.service';
 import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
 import { EmailModule } from '../email/email.module';
@@ -194,6 +195,7 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     // How a `book_request` upload session reaches this module without the upload module importing it.
     { provide: RequestUploadReceiver, useExisting: RequestUploadService },
     RequestCompanionService,
+    RequestLibraryMatchService,
     RequestReleaseDateService,
     RequestVerificationService,
     RequestSeedService,
