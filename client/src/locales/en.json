@@ -20019,13 +20019,20 @@
     "rateOfTen": "Rate {star} out of 10",
     "ofTen": "{rating} of 10",
     "averageOfTen": "{rating}/10",
+    "input": {
+      "label": "Your rating from 1 to 10",
+      "placeholder": "1-10",
+      "hint": "Type 1 to 10 in steps of 0.5, then press Enter. Leave it empty to remove the rating.",
+      "invalid": "Use a number from 1 to 10 in steps of 0.5, like 8.5",
+      "change": "Your rating: {rating} of 10. Click to change"
+    },
     "setting": {
       "label": "Rating scale",
       "hint": "How you see and give personal ratings. Your ratings stay the same when you switch: 4 stars shows as 8 out of 10.",
       "five": "5 stars",
       "fiveHint": "Quarter stars, like 4.25",
       "ten": "10 points",
-      "tenHint": "Quarter points, like 8.75",
+      "tenHint": "Type a number from 1 to 10, like 8.5",
       "saveFailed": "Could not save the rating scale. Try again."
     }
   },
