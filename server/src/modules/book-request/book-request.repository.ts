@@ -1273,6 +1273,21 @@ export class BookRequestRepository {
   }
 
   /**
+   * Fork: one page of the requests that are still waiting on a book and have no download running,
+   * for the library sweep that closes a request once the book turns up. Paged by id so a large
+   * backlog is read a slice at a time.
+   */
+  async findOpenForLibraryMatch(statuses: readonly BookRequestStatus[], limit: number, afterId: number): Promise<BookRequestRow[]> {
+    if (statuses.length === 0) return [];
+    return this.db
+      .select()
+      .from(bookRequests)
+      .where(and(inArray(bookRequests.status, [...statuses]), gt(bookRequests.id, afterId)))
+      .orderBy(asc(bookRequests.id))
+      .limit(limit);
+  }
+
+  /**
    * "Do we already have this?" for a page of search candidates.
    *
    * Bounded by the candidate list, never by the library. ISBN13 rides `bm_isbn13_idx` and the
