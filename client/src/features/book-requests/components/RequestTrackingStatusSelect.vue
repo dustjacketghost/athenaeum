@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown } from '@lucide/vue'
+import { ChevronDown, Sparkles } from '@lucide/vue'
 import { BOOK_REQUEST_TRACKING_STATUSES } from '@bookorbit/types'
 import type { BookRequestItem, BookRequestTrackingStatus, BookRequestTrackingChoice } from '@bookorbit/types'
 
@@ -48,11 +48,9 @@ const mediaLabel = computed(() => t(`bookRequests.mediaKind.${props.request.medi
 
 // Fork: "auto" follows the release date; any other pick is kept as the person's choice.
 const selectValue = computed(() => (props.request.trackingStatusAuto ? 'auto' : (props.request.trackingStatus ?? '')))
-const autoLabel = computed(() =>
-  t('bookRequests.trackingStatus.autoWith', {
-    status: t(`bookRequests.trackingStatus.${props.request.trackingStatusAuto ? (props.request.trackingStatus ?? 'none') : 'none'}`),
-  }),
-)
+// Fork: an automatic status shows a sparkle instead of the dot, so the pill stays as short as a hand-set one.
+const isAuto = computed(() => props.request.trackingStatusAuto)
+const autoHint = computed(() => (isAuto.value ? t('bookRequests.trackingStatus.autoHint') : undefined))
 
 function handleChange(event: Event) {
   const value = (event.target as HTMLSelectElement).value
@@ -62,22 +60,28 @@ function handleChange(event: Event) {
 
 <template>
   <span v-if="editable" class="relative inline-flex max-w-full min-w-0 items-center">
-    <span class="pointer-events-none absolute start-2 size-1.5 rounded-full bg-current" :class="ink" aria-hidden="true" />
+    <Sparkles v-if="isAuto" :size="10" class="pointer-events-none absolute start-1.5" :class="ink" aria-hidden="true" />
+    <span v-else class="pointer-events-none absolute start-2 size-1.5 rounded-full bg-current" :class="ink" aria-hidden="true" />
     <select
       :value="selectValue"
       :disabled="busy"
+      :title="autoHint"
       :aria-label="t('bookRequests.table.trackingLabel', { title: `${request.title} (${mediaLabel})` })"
       class="field-sizing-content h-[22px] max-w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border ps-5 pe-6 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
       :class="tone"
       @change="handleChange"
     >
-      <option value="auto" class="bg-popover text-popover-foreground">
-        {{ request.trackingStatusAuto ? autoLabel : t('bookRequests.trackingStatus.auto') }}
-      </option>
-      <option value="" class="bg-popover text-popover-foreground">{{ t('bookRequests.trackingStatus.none') }}</option>
-      <option v-for="status in BOOK_REQUEST_TRACKING_STATUSES" :key="status" :value="status" class="bg-popover text-popover-foreground">
-        {{ t(`bookRequests.trackingStatus.${status}`) }}
-      </option>
+      <optgroup :label="t('bookRequests.trackingStatus.groupAuto')" class="bg-popover text-popover-foreground">
+        <option value="auto" class="bg-popover text-popover-foreground">
+          {{ isAuto ? label : t('bookRequests.trackingStatus.auto') }}
+        </option>
+      </optgroup>
+      <optgroup :label="t('bookRequests.trackingStatus.groupManual')" class="bg-popover text-popover-foreground">
+        <option value="" class="bg-popover text-popover-foreground">{{ t('bookRequests.trackingStatus.none') }}</option>
+        <option v-for="status in BOOK_REQUEST_TRACKING_STATUSES" :key="status" :value="status" class="bg-popover text-popover-foreground">
+          {{ t(`bookRequests.trackingStatus.${status}`) }}
+        </option>
+      </optgroup>
     </select>
     <ChevronDown :size="12" class="pointer-events-none absolute end-2" :class="ink" aria-hidden="true" />
   </span>
@@ -85,8 +89,11 @@ function handleChange(event: Event) {
     v-else-if="request.trackingStatus"
     class="inline-flex h-[22px] max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2 text-xs font-medium whitespace-nowrap"
     :class="tone"
+    :title="autoHint"
   >
-    <span class="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+    <Sparkles v-if="isAuto" :size="10" class="shrink-0" aria-hidden="true" />
+    <span v-else class="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+    <span v-if="isAuto" class="sr-only">{{ autoHint }}</span>
     <span class="truncate">{{ label }}</span>
   </span>
   <span v-else class="text-xs text-muted-foreground">-</span>
