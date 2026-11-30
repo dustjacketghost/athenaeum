@@ -423,6 +423,13 @@ const panelRevealClass = computed(() =>
 )
 const showBelowCoverLabelArea = computed(() => props.showLabel && cardInfoMode.value === 'below-cover')
 const classicHover = computed(() => currentCardHoverStyle.value === 'classic')
+/**
+ * Fork: the classic hover no longer lists the formats as stripes, since the badge already shows them.
+ * When nothing else sits at the foot of the cover (no title, no menu), the badge simply stays put.
+ */
+const keepFormatBadgeOnHover = computed(() => classicHover.value && !showHoverTitle.value && showBelowCoverLabelArea.value)
+const formatBadgeFadeClass = computed(() => (keepFormatBadgeOnHover.value ? '' : restFadeClass.value))
+const showHoverFormats = computed(() => showFormatOverlay.value && !classicHover.value)
 const hoverPanel = computed(() => (classicHover.value ? BookCardClassicHoverPanel : BookCardHoverPanel))
 // The classic panel places its dim and corner button against the overlay, which a transform would prevent.
 const hoverPanelClass = computed(() =>
@@ -672,7 +679,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
           <div
             v-if="showFormatOverlay && !selectionMode"
             class="absolute inset-0 z-10 pointer-events-none transition-opacity duration-150"
-            :class="restFadeClass"
+            :class="formatBadgeFadeClass"
           >
             <BookCardFormatBadges :own-keys="ownFormatKeys" :linked="book.linked" :badge-style="formatBadgeStyle" />
           </div>
@@ -746,7 +753,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               :action="dockAction"
               :own-keys="ownFormatKeys"
               :linked="book.linked"
-              :show-formats="showFormatOverlay"
+              :show-formats="showHoverFormats"
               :title="showHoverTitle ? (book.title ?? '-') : null"
               :author="authorLine"
               :show-menu="!showBelowCoverLabelArea"

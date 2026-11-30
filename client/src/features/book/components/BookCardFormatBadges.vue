@@ -35,7 +35,7 @@ const { libraries } = useLibraries()
 
 const badges = computed(() => cardFormatBadges(props.ownKeys, props.linked))
 const lead = computed(() => badges.value[0] ?? null)
-const effectiveStyle = computed<FormatBadgeStyle>(() => (badges.value.length > 1 ? props.badgeStyle : 'primary'))
+const effectiveStyle = computed<FormatBadgeStyle>(() => (badges.value.length > 1 || props.badgeStyle === 'icons' ? props.badgeStyle : 'primary'))
 
 const isPillStyle = computed(() => PILL_STYLES.includes(effectiveStyle.value))
 
@@ -174,6 +174,15 @@ const summary = computed(() => {
           t('book.link.badges.more', { count: dotOverflow })
         }}</span>
       </span>
+    </span>
+
+    <span
+      v-else-if="effectiveStyle === 'icons'"
+      class="pointer-events-none absolute right-1.5 bottom-1.5 flex h-4.5 items-center gap-1 rounded-full bg-black/60 px-1.5 ring-1 ring-inset ring-white/20"
+      aria-hidden="true"
+      data-testid="card-format-icons"
+    >
+      <component :is="item.icon" v-for="item in kinds" :key="item.kind" class="size-2.5 shrink-0 text-white" :data-kind="item.kind" />
     </span>
 
     <span

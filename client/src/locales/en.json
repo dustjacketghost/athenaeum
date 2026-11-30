@@ -464,7 +464,7 @@
         },
         "formatBadgeStyle": {
           "title": "Format badge style",
-          "hint": "How the badge shows a book that has several formats. A book with one format always shows its plain pill.",
+          "hint": "How the badge shows a book that has several formats. A book with one format shows its plain pill, except in Simple.",
           "options": {
             "primary": {
               "label": "Primary format",
@@ -493,6 +493,10 @@
             "kinds": {
               "label": "Read and listen",
               "hint": "The primary format, then icons for what the book can do."
+            },
+            "icons": {
+              "label": "Simple",
+              "hint": "Just a book for ebooks and headphones for audiobooks, on every book. See the exact formats on the book's page."
             }
           }
         }

@@ -202,6 +202,11 @@ const formatBadgeStyleOptions = computed<{ id: FormatBadgeStyle; label: string; 
     label: t('settings.appearance.bookCovers.formatBadgeStyle.options.kinds.label'),
     hint: t('settings.appearance.bookCovers.formatBadgeStyle.options.kinds.hint'),
   },
+  {
+    id: 'icons',
+    label: t('settings.appearance.bookCovers.formatBadgeStyle.options.icons.label'),
+    hint: t('settings.appearance.bookCovers.formatBadgeStyle.options.icons.hint'),
+  },
 ])
 
 const bookSpineOptions = computed<{ id: BookSpineOverlay; label: string; hint: string }[]>(() => [

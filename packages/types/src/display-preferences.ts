@@ -3,9 +3,10 @@ export type CardOverlayKey = (typeof CARD_OVERLAY_KEYS)[number];
 
 /**
  * How the file format overlay draws a book that has several formats. `primary` is one pill for the
- * format the card opens; the others fold every format into one badge.
+ * format the card opens; the others fold every format into one badge. Fork: `icons` shows only a book, headphones
+ * or comic icon per kind of format, and is used for single-format books too.
  */
-export const FORMAT_BADGE_STYLES = ["primary", "bubble", "underline", "pips", "seal", "dots", "kinds"] as const;
+export const FORMAT_BADGE_STYLES = ["primary", "bubble", "underline", "pips", "seal", "dots", "kinds", "icons"] as const;
 export type FormatBadgeStyle = (typeof FORMAT_BADGE_STYLES)[number];
 
 export const GRID_CARD_LABEL_FIELDS = ["hidden", "book-title", "series-title", "series-title-position", "author"] as const;
