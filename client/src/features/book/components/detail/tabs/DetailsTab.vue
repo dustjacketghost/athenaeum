@@ -93,6 +93,7 @@ import { useSafeHtml } from '@/features/book/composables/useSafeHtml'
 import { useKoreaderBookProgress } from '@/features/koreader/composables/useKoreaderBookProgress'
 import KoreaderResetHoldNotice from '@/features/koreader/components/KoreaderResetHoldNotice.vue'
 import PersonalRatingStars from '@/features/book/components/PersonalRatingStars.vue'
+import { currentRatingScale } from '@/features/book/lib/rating-scale'
 import { formatCommunityRatingValue } from '@/features/book/lib/community-rating'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
@@ -1868,7 +1869,9 @@ watch(
         <div class="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1.5">
           <div class="flex items-center gap-1">
             <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="18" @rate="setRating" />
-            <span v-if="localRating !== null" class="text-xs tabular-nums text-muted-foreground">{{ formatNumber(localRating) }}</span>
+            <span v-if="localRating !== null && currentRatingScale !== 'ten'" class="text-xs tabular-nums text-muted-foreground">{{
+              formatNumber(localRating)
+            }}</span>
           </div>
 
           <template v-if="isRatingLocked">
