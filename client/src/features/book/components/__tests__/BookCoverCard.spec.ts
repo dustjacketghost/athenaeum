@@ -492,6 +492,36 @@ describe('BookCoverCard - present state', () => {
     }
   })
 
+  it('fork: the classic hover drops the format stripes and keeps the badge in place when nothing else sits at the foot', () => {
+    currentCardHoverStyle.value = 'classic'
+    cardOverlays.value = ['format']
+    cardInfoMode.value = 'below-cover'
+    try {
+      const wrapper = mount(BookCoverCard, {
+        props: { book: presentBook, showLabel: true },
+        global: { ...globalStubs, provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
+      })
+      expect(wrapper.find('[data-testid="card-format-stripes"]').exists()).toBe(false)
+      const badgeLayer = wrapper.get('[data-testid="card-format-badges"]').element.parentElement!
+      expect(badgeLayer.className).not.toContain('group-hover:opacity-0')
+    } finally {
+      currentCardHoverStyle.value = 'dock'
+    }
+  })
+
+  it('fork: the classic hover still fades the badge when the title sits at the foot of the cover', () => {
+    currentCardHoverStyle.value = 'classic'
+    cardOverlays.value = ['format']
+    try {
+      const wrapper = mountCard(presentBook)
+      expect(wrapper.find('[data-testid="card-format-stripes"]').exists()).toBe(false)
+      const badgeLayer = wrapper.get('[data-testid="card-format-badges"]').element.parentElement!
+      expect(badgeLayer.className).toContain('group-hover:opacity-0')
+    } finally {
+      currentCardHoverStyle.value = 'dock'
+    }
+  })
+
   it('does not render a trailing separator when no post-status actions are visible', () => {
     const wrapper = mountCard(presentBook)
     expect(wrapper.text()).toContain('Set Status')

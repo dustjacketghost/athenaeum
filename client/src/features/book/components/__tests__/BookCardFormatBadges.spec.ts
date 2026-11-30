@@ -130,8 +130,29 @@ describe('BookCardFormatBadges', () => {
     expect(wrapper.get('[data-testid="card-format-badges-more"]').text()).toBe('+1')
   })
 
+  it('fork: shows only the media-kind icons in the simple style, with no format pill or count', () => {
+    const wrapper = mountBadges('icons', ['m4b', 'epub'])
+
+    expect(wrapper.get('[data-testid="card-format-badges"]').attributes('data-badge-style')).toBe('icons')
+    expect(wrapper.findAll('[data-kind]').map((icon) => icon.attributes('data-kind'))).toEqual(['ebook', 'audiobook'])
+    expect(wrapper.find('[data-testid="card-format-badge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="card-format-badges-more"]').exists()).toBe(false)
+  })
+
+  it('fork: keeps the simple style for a book with a single format', () => {
+    const wrapper = mountBadges('icons', ['m4b'])
+
+    expect(wrapper.get('[data-testid="card-format-badges"]').attributes('data-badge-style')).toBe('icons')
+    expect(wrapper.findAll('[data-kind]').map((icon) => icon.attributes('data-kind'))).toEqual(['audiobook'])
+  })
+
+  it('fork: shows one book icon however many ebook formats there are', () => {
+    const wrapper = mountBadges('icons', ['epub', 'pdf', 'mobi'])
+    expect(wrapper.findAll('[data-kind]').map((icon) => icon.attributes('data-kind'))).toEqual(['ebook'])
+  })
+
   it('describes the whole list in words in every style, naming the library of the other edition', () => {
-    for (const style of ['primary', 'bubble', 'underline', 'pips', 'seal', 'dots', 'kinds'] as const) {
+    for (const style of ['primary', 'bubble', 'underline', 'pips', 'seal', 'dots', 'kinds', 'icons'] as const) {
       const wrapper = mountBadges(style, ['epub'], linked)
       expect(wrapper.get('[data-testid="card-format-badges-summary"]').text()).toBe(
         'Formats: EPUB e-book. Other editions: M4B audiobook in Audiobooks',
