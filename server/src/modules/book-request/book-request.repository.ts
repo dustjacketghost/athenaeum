@@ -80,7 +80,16 @@ type RequestReadExecutor = Pick<Db, 'select'>;
  * code can never translate a failure that is no longer there.
  */
 function withFailureFields(data: Partial<NewBookRequestRow>): Partial<NewBookRequestRow> {
-  return 'statusReason' in data && !('failureCode' in data) ? { ...data, failureCode: null, failureMeta: null } : data;
+  const settled = withSettledTracking(data);
+  return 'statusReason' in settled && !('failureCode' in settled) ? { ...settled, failureCode: null, failureMeta: null } : settled;
+}
+
+/**
+ * Fork: a book that reached the library ends the hunt for it, so a tracking status set by hand
+ * (Grabbed, Missing, ...) goes with it rather than lingering in the tracking filters.
+ */
+function withSettledTracking(data: Partial<NewBookRequestRow>): Partial<NewBookRequestRow> {
+  return data.status === 'available' ? { ...data, trackingStatus: null, trackingStatusSource: 'auto' } : data;
 }
 
 /**
@@ -205,14 +214,15 @@ const companionRequests = alias(bookRequests, 'companion');
 type RequestTable = typeof bookRequests | typeof companionRequests;
 
 /**
- * Fork: the tracking status a row shows. A status a person chose stands; otherwise it follows the
- * release date, as `autoTrackingStatus` does in the mapper, so filters and sorting agree with it.
+ * Fork: the tracking status a row shows. An available request has none; otherwise a status a person
+ * chose stands, and failing that it follows the release date, as `autoTrackingStatus` does in the mapper, so filters and sorting agree with it.
  */
 function effectiveTrackingStatus(table: RequestTable, today: string): SQL<string | null> {
   const manual = sql`(${table.trackingStatusSource} = 'manual' or (${table.trackingStatusSource} is null and ${table.trackingStatus} is not null))`;
   return sql<string | null>`case
+    when ${table.status} = 'available' then null
     when ${manual} then ${table.trackingStatus}
-    when ${table.status} in ('available', 'cancelled', 'rejected') then null
+    when ${table.status} in ('cancelled', 'rejected') then null
     when ${table.publishedDate} is null then 'format_not_available'
     when ${table.publishedDate} > ${today}::date then 'not_yet_released'
     else 'missing'

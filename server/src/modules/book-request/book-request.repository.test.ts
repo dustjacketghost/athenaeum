@@ -112,6 +112,15 @@ describe('BookRequestRepository.update', () => {
 
     expect(written(db)).toEqual({ status: 'downloading' });
   });
+
+  it('drops any tracking status, even one set by hand, once the request is available', async () => {
+    const db = makeDb();
+    const repo = new BookRequestRepository(db as never);
+
+    await repo.update(7, { status: 'available', matchedBookId: 3 });
+
+    expect(written(db)).toEqual({ status: 'available', matchedBookId: 3, trackingStatus: null, trackingStatusSource: 'auto' });
+  });
 });
 
 describe('BookRequestRepository.updateIf', () => {
@@ -123,6 +132,23 @@ describe('BookRequestRepository.updateIf', () => {
     await repo.updateIf(7, ['downloading'], { status: 'failed', statusReason: 'the tracker answered 406' });
 
     expect(written(db)).toEqual({ status: 'failed', statusReason: 'the tracker answered 406', failureCode: null, failureMeta: null });
+  });
+
+  it('drops any tracking status when the book reaches the library', async () => {
+    const db = makeDb();
+    const repo = new BookRequestRepository(db as never);
+
+    await repo.updateIf(7, ['approved'], { status: 'available', matchedBookId: 3, statusReason: null });
+
+    expect(written(db)).toEqual({
+      status: 'available',
+      matchedBookId: 3,
+      statusReason: null,
+      trackingStatus: null,
+      trackingStatusSource: 'auto',
+      failureCode: null,
+      failureMeta: null,
+    });
   });
 
   it('resolves to the row it wrote when the status still held', async () => {
