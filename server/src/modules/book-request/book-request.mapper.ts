@@ -136,12 +136,12 @@ export function mapBookRequestDownload({
   };
 }
 
-/** Fork: a status someone chose, or the one the release date implies. */
+/** Fork: a status someone chose, or the one the release date implies. Available overrides both. */
 function trackingFields(
   r: BookRequestJoinedRow['request'],
   today: string,
 ): { trackingStatus: BookRequestTrackingStatus | null; trackingStatusAuto: boolean } {
-  if (isTrackingManual(r.trackingStatusSource ?? null, r.trackingStatus ?? null)) {
+  if (r.status !== 'available' && isTrackingManual(r.trackingStatusSource ?? null, r.trackingStatus ?? null)) {
     return { trackingStatus: (r.trackingStatus as BookRequestTrackingStatus | null) ?? null, trackingStatusAuto: false };
   }
   return { trackingStatus: autoTrackingStatus(r.status, r.publishedDate ?? null, today), trackingStatusAuto: true };
