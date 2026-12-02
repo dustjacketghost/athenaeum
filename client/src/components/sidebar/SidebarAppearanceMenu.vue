@@ -85,7 +85,7 @@ function openSheet() {
         </PopoverTrigger>
       </TooltipTrigger>
       <PopoverContent
-        class="max-h-[calc(var(--reka-popover-content-available-height)_-_1rem)] w-80 overflow-y-auto overscroll-contain p-4"
+        class="max-h-(--reka-popover-content-available-height) w-84 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin]"
         side="right"
         align="end"
         :side-offset="12"

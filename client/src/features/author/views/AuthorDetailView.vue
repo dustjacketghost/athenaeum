@@ -73,7 +73,7 @@ const { author, loading: loadingAuthor, error: authorError, notFound: authorNotF
 const {
   items: books,
   total,
-  bookTotal,
+  workTotal,
   loading: loadingBooks,
   error: booksError,
   hasMore,
@@ -245,7 +245,7 @@ const {
   // Only a plain book card carries a delete action - a collapsed series row opens the series
   // instead - so the card that just went is worth exactly one row and one book.
   total.value = Math.max(0, total.value - 1)
-  bookTotal.value = Math.max(0, bookTotal.value - 1)
+  workTotal.value = Math.max(0, workTotal.value - 1)
   if (author.value) {
     author.value = {
       ...author.value,

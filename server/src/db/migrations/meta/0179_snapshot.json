@@ -1,6 +1,6 @@
 {
-  "id": "db671f8a-1773-4fd6-b1f5-5772407e2fc0",
-  "prevId": "a56dd2b0-245d-4cb3-90b1-ca9cc934c18f",
+  "id": "106685ca-664d-4e38-84e7-d75ad896189b",
+  "prevId": "d5a9ef88-1464-4f9f-bb83-13cd72968098",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7174,88 +7174,6 @@
           "value": "\"book_series_memberships\".\"series_index\" is null or \"book_series_memberships\".\"series_index\" ~ '^[0-9]+([.][0-9]+)?$'"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.author_aliases": {
-      "name": "author_aliases",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_key": {
-          "name": "name_key",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "author_aliases_author_id_idx": {
-          "name": "author_aliases_author_id_idx",
-          "columns": [
-            {
-              "expression": "author_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "author_aliases_author_id_authors_id_fk": {
-          "name": "author_aliases_author_id_authors_id_fk",
-          "tableFrom": "author_aliases",
-          "tableTo": "authors",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "author_aliases_name_key_unique": {
-          "name": "author_aliases_name_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "name_key"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.author_enrichment_queue": {

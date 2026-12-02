@@ -1202,162 +1202,176 @@
     {
       "idx": 171,
       "version": "7",
-      "when": 1794336093949,
-      "tag": "0171_request_tracking_and_not_interested",
+      "when": 1796078456240,
+      "tag": "0171_add_user_achievement_resets",
       "breakpoints": true
     },
     {
       "idx": 172,
       "version": "7",
-      "when": 1794410794073,
-      "tag": "0172_folder_covers_and_metadata_json",
+      "when": 1796172406887,
+      "tag": "0172_add_ai_quota_waits",
       "breakpoints": true
     },
     {
       "idx": 173,
       "version": "7",
-      "when": 1794492310622,
-      "tag": "0173_chapters_write_on_save",
+      "when": 1794336093949,
+      "tag": "0173_request_tracking_and_not_interested",
       "breakpoints": true
     },
     {
       "idx": 174,
       "version": "7",
-      "when": 1794569604644,
-      "tag": "0174_age_ratings_and_sort_keys",
+      "when": 1794410794073,
+      "tag": "0174_folder_covers_and_metadata_json",
       "breakpoints": true
     },
     {
       "idx": 175,
       "version": "7",
-      "when": 1794595062517,
-      "tag": "0175_new_releases",
+      "when": 1794492310622,
+      "tag": "0175_chapters_write_on_save",
       "breakpoints": true
     },
     {
       "idx": 176,
       "version": "7",
-      "when": 1794598600658,
-      "tag": "0176_rename_on_add_file",
+      "when": 1794569604644,
+      "tag": "0176_age_ratings_and_sort_keys",
       "breakpoints": true
     },
     {
       "idx": 177,
       "version": "7",
-      "when": 1794617131029,
-      "tag": "0177_remove_age_ratings",
+      "when": 1794595062517,
+      "tag": "0177_new_releases",
       "breakpoints": true
     },
     {
       "idx": 178,
       "version": "7",
-      "when": 1794699691120,
-      "tag": "0178_author_links",
+      "when": 1794598600658,
+      "tag": "0178_rename_on_add_file",
       "breakpoints": true
     },
     {
       "idx": 179,
       "version": "7",
-      "when": 1794703892454,
-      "tag": "0179_author_aliases",
+      "when": 1794617131029,
+      "tag": "0179_remove_age_ratings",
       "breakpoints": true
     },
     {
       "idx": 180,
       "version": "7",
-      "when": 1794712374216,
-      "tag": "0180_request_tracking_source",
+      "when": 1794699691120,
+      "tag": "0180_author_links",
       "breakpoints": true
     },
     {
       "idx": 181,
       "version": "7",
-      "when": 1794769366358,
-      "tag": "0181_author_pen_names",
+      "when": 1794703892454,
+      "tag": "0181_author_aliases",
       "breakpoints": true
     },
     {
       "idx": 182,
       "version": "7",
-      "when": 1794774488549,
-      "tag": "0182_book_dock_merged_into",
+      "when": 1794712374216,
+      "tag": "0182_request_tracking_source",
       "breakpoints": true
     },
     {
       "idx": 183,
       "version": "7",
-      "when": 1794877994675,
-      "tag": "0183_book_request_tracking_grabbed",
+      "when": 1794769366358,
+      "tag": "0183_author_pen_names",
       "breakpoints": true
     },
     {
       "idx": 184,
       "version": "7",
-      "when": 1795039737661,
-      "tag": "0184_person_name_key_indexes",
+      "when": 1794774488549,
+      "tag": "0184_book_dock_merged_into",
       "breakpoints": true
     },
     {
       "idx": 185,
       "version": "7",
-      "when": 1795207581621,
-      "tag": "0185_book_request_saved_views",
+      "when": 1794877994675,
+      "tag": "0185_book_request_tracking_grabbed",
       "breakpoints": true
     },
     {
       "idx": 186,
       "version": "7",
-      "when": 1795208023086,
-      "tag": "0186_book_pinned_primary_file",
+      "when": 1795039737661,
+      "tag": "0186_person_name_key_indexes",
       "breakpoints": true
     },
     {
       "idx": 187,
       "version": "7",
-      "when": 1795448155528,
-      "tag": "0187_scan_job_changes",
+      "when": 1795207581621,
+      "tag": "0187_book_request_saved_views",
       "breakpoints": true
     },
     {
       "idx": 188,
       "version": "7",
-      "when": 1795722987166,
-      "tag": "0188_series_shared_names",
+      "when": 1795208023086,
+      "tag": "0188_book_pinned_primary_file",
       "breakpoints": true
     },
     {
       "idx": 189,
       "version": "7",
-      "when": 1795727936923,
-      "tag": "0189_series_review_dismissals",
+      "when": 1795448155528,
+      "tag": "0189_scan_job_changes",
       "breakpoints": true
     },
     {
       "idx": 190,
       "version": "7",
-      "when": 1795826710013,
-      "tag": "0190_release_unfollows",
+      "when": 1795722987166,
+      "tag": "0190_series_shared_names",
       "breakpoints": true
     },
     {
       "idx": 191,
       "version": "7",
-      "when": 1795888751574,
-      "tag": "0191_release_delivery_series",
+      "when": 1795727936923,
+      "tag": "0191_series_review_dismissals",
       "breakpoints": true
     },
     {
       "idx": 192,
       "version": "7",
-      "when": 1795956310403,
-      "tag": "0192_series_pending_units",
+      "when": 1795826710013,
+      "tag": "0192_release_unfollows",
       "breakpoints": true
     },
     {
       "idx": 193,
       "version": "7",
+      "when": 1795888751574,
+      "tag": "0193_release_delivery_series",
+      "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1795956310403,
+      "tag": "0194_series_pending_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
       "when": 1795968231711,
-      "tag": "0193_rating_eighth_steps",
+      "tag": "0195_rating_eighth_steps",
       "breakpoints": true
     }
   ]

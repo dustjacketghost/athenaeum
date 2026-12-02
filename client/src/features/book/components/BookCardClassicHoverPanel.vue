@@ -32,6 +32,7 @@ const emit = defineEmits<{
   primary: [event: MouseEvent]
   'quick-view': []
   author: [event: MouseEvent]
+  'menu-open-change': [open: boolean]
 }>()
 
 const { t } = useI18n()
@@ -42,6 +43,10 @@ function handleQuickView() {
 
 function handleAuthor(event: MouseEvent) {
   emit('author', event)
+}
+
+function handleMenuOpenChange(open: boolean) {
+  emit('menu-open-change', open)
 }
 </script>
 
@@ -89,7 +94,7 @@ function handleAuthor(event: MouseEvent) {
       </template>
     </div>
 
-    <DropdownMenu v-if="showMenu">
+    <DropdownMenu v-if="showMenu" @update:open="handleMenuOpenChange">
       <DropdownMenuTrigger as-child>
         <button
           type="button"

@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
   authorNotFound: null as unknown as Ref<boolean>,
   books: null as unknown as Ref<BookCard[]>,
   total: null as unknown as Ref<number>,
-  bookTotal: null as unknown as Ref<number>,
+  workTotal: null as unknown as Ref<number>,
   loadingBooks: null as unknown as Ref<boolean>,
   booksError: null as unknown as Ref<string | null>,
   hasMore: null as unknown as Ref<boolean>,
@@ -114,7 +114,7 @@ vi.mock('../composables/useAuthorBooks', () => ({
   useAuthorBooks: () => ({
     items: mocks.books,
     total: mocks.total,
-    bookTotal: mocks.bookTotal,
+    workTotal: mocks.workTotal,
     loading: mocks.loadingBooks,
     error: mocks.booksError,
     hasMore: mocks.hasMore,
@@ -279,7 +279,7 @@ describe('AuthorDetailView', () => {
     mocks.authorNotFound = ref(false)
     mocks.books = ref([makeBook(101), makeBook(102)])
     mocks.total = ref(2)
-    mocks.bookTotal = ref(2)
+    mocks.workTotal = ref(2)
     mocks.loadingBooks = ref(false)
     mocks.booksError = ref(null)
     mocks.hasMore = ref(false)
@@ -371,7 +371,7 @@ describe('AuthorDetailView', () => {
 
     it('does not announce that every book has loaded (fork)', async () => {
       mocks.total = ref(2)
-      mocks.bookTotal = ref(200)
+      mocks.workTotal = ref(200)
       mocks.hasMore = ref(false)
 
       const wrapper = await mountView()
@@ -568,6 +568,7 @@ describe('AuthorDetailView', () => {
     })
     expect(mocks.books.value.map((book) => book.id)).toEqual([102])
     expect(mocks.total.value).toBe(1)
+    expect(mocks.workTotal.value).toBe(1)
     expect(mocks.author.value?.bookCount).toBe(1)
     expect(mocks.refreshLibraries).toHaveBeenCalledTimes(1)
 

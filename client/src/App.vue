@@ -16,21 +16,19 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { resolveRouteViewKey } from '@/router/view-key'
 import LegalNotices from '@/components/legal/LegalNotices.vue'
+import StoryGuideBuildDialog from '@/features/story-guide/components/StoryGuideBuildDialog.vue'
+import { useStoryGuideBuildRequest } from '@/features/story-guide/composables/useStoryGuideBuildRequest'
 
-// Toasts sit at the bottom centre, above the TTS mini player, which publishes its measured height.
-const TOASTER_OFFSET = {
-  bottom: 'max(16px, var(--tts-mini-player-clearance, 0px))',
-}
-const TOASTER_MOBILE_OFFSET = {
-  bottom: 'max(16px, var(--tts-mini-player-clearance, 0px))',
-  left: '16px',
-  right: '16px',
-}
+// Toasts sit at the bottom centre, above the TTS mini player and the chapter save bar, which publish their measured heights.
+const TOASTER_BOTTOM = 'max(16px, var(--tts-mini-player-clearance, 0px), var(--chapter-save-bar-clearance, 0px))'
+const TOASTER_OFFSET = { bottom: TOASTER_BOTTOM }
+const TOASTER_MOBILE_OFFSET = { bottom: TOASTER_BOTTOM, left: '16px', right: '16px' }
 // Sonner lets a toast be swiped only towards its own edge by default, which at the bottom centre
 // means down; sideways swipes are what people reach for, so they dismiss it too.
 const TOASTER_SWIPE_DIRECTIONS = ['left', 'right', 'bottom'] as const
 
 const { isOpen } = useChangePasswordDialog()
+const { request: storyGuideBuildRequest, closeStoryGuideBuild } = useStoryGuideBuildRequest()
 
 const route = useRoute()
 const { user } = useAuth()
@@ -65,6 +63,12 @@ watch(
     </router-view>
     <ChangePasswordDialog v-if="isOpen" />
     <WhatsNewDialog v-if="popupOpen" />
+    <StoryGuideBuildDialog
+      v-if="storyGuideBuildRequest"
+      :key="storyGuideBuildRequest.bookId"
+      :request="storyGuideBuildRequest"
+      @close="closeStoryGuideBuild"
+    />
     <LegalNotices />
     <TtsMiniPlayer />
     <MediaOverlayMiniPlayer />

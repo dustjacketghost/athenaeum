@@ -1,6 +1,6 @@
 {
-  "id": "96d972e4-f85c-4ba3-a942-d0b703ed76d4",
-  "prevId": "4c19a749-ed68-48fb-9f1d-bee5eb6decc5",
+  "id": "6d5eabbe-9f28-41f1-9b0b-3bdba34e19b2",
+  "prevId": "c4295ee1-5b6d-45fa-bce7-16b7670c639f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7816,18 +7816,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "series_unit": {
-          "name": "series_unit",
-          "type": "varchar(10)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "series_volume_index": {
-          "name": "series_volume_index",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "display_order": {
           "name": "display_order",
           "type": "integer",
@@ -7870,16 +7858,7 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "book_series_pending_series_unit_chk": {
-          "name": "book_series_pending_series_unit_chk",
-          "value": "\"book_series_pending\".\"series_unit\" is null or \"book_series_pending\".\"series_unit\" in ('volume', 'chapter', 'issue')"
-        },
-        "book_series_pending_series_volume_index_format_chk": {
-          "name": "book_series_pending_series_volume_index_format_chk",
-          "value": "\"book_series_pending\".\"series_volume_index\" is null or \"book_series_pending\".\"series_volume_index\" ~ '^[0-9]+([.][0-9]+)?$'"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.series_review_dismissals": {
@@ -13434,7 +13413,7 @@
         },
         "reading_attempts_rating_exact_chk": {
           "name": "reading_attempts_rating_exact_chk",
-          "value": "\"reading_attempts\".\"rating_exact\" is null or (\"reading_attempts\".\"rating_exact\" > 0 and \"reading_attempts\".\"rating_exact\" < 5 and \"reading_attempts\".\"rating_exact\" * 8 = floor(\"reading_attempts\".\"rating_exact\" * 8) and \"reading_attempts\".\"rating_exact\" <> floor(\"reading_attempts\".\"rating_exact\") and \"reading_attempts\".\"rating\" is not null and \"reading_attempts\".\"rating\" = greatest(1, floor(\"reading_attempts\".\"rating_exact\" + 0.5)))"
+          "value": "\"reading_attempts\".\"rating_exact\" is null or (\"reading_attempts\".\"rating_exact\" in (0.5, 1.5, 2.5, 3.5, 4.5) and \"reading_attempts\".\"rating\" is not null and \"reading_attempts\".\"rating\" = ceil(\"reading_attempts\".\"rating_exact\"))"
         }
       },
       "isRLSEnabled": false
@@ -14417,7 +14396,7 @@
         },
         "user_book_ratings_rating_exact_chk": {
           "name": "user_book_ratings_rating_exact_chk",
-          "value": "\"user_book_ratings\".\"rating_exact\" is null or (\"user_book_ratings\".\"rating_exact\" > 0 and \"user_book_ratings\".\"rating_exact\" < 5 and \"user_book_ratings\".\"rating_exact\" * 8 = floor(\"user_book_ratings\".\"rating_exact\" * 8) and \"user_book_ratings\".\"rating_exact\" <> floor(\"user_book_ratings\".\"rating_exact\") and \"user_book_ratings\".\"rating\" is not null and \"user_book_ratings\".\"rating\" = greatest(1, floor(\"user_book_ratings\".\"rating_exact\" + 0.5)))"
+          "value": "\"user_book_ratings\".\"rating_exact\" is null or (\"user_book_ratings\".\"rating_exact\" in (0.5, 1.5, 2.5, 3.5, 4.5) and \"user_book_ratings\".\"rating\" is not null and \"user_book_ratings\".\"rating\" = ceil(\"user_book_ratings\".\"rating_exact\"))"
         }
       },
       "isRLSEnabled": false
@@ -25498,7 +25477,7 @@
         },
         "last_synced_rating": {
           "name": "last_synced_rating",
-          "type": "real",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

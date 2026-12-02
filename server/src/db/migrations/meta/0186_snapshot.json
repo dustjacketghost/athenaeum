@@ -1,6 +1,6 @@
 {
-  "id": "28a719c0-bdbb-423b-82b4-866c62ca1abf",
-  "prevId": "242190db-bc5f-41b8-8690-daea2d1352be",
+  "id": "7bcce0f8-1795-41e1-9dda-88a6985b39a6",
+  "prevId": "838f610f-9745-407c-97de-4cf388345363",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4683,12 +4683,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "pinned_primary_file_id": {
-          "name": "pinned_primary_file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "primary_author_sort_name": {
           "name": "primary_author_sort_name",
           "type": "varchar(500)",
@@ -4926,19 +4920,6 @@
           "tableTo": "book_files",
           "columnsFrom": [
             "primary_file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "books_pinned_primary_file_id_book_files_id_fk": {
-          "name": "books_pinned_primary_file_id_book_files_id_fk",
-          "tableFrom": "books",
-          "tableTo": "book_files",
-          "columnsFrom": [
-            "pinned_primary_file_id"
           ],
           "columnsTo": [
             "id"
@@ -18100,93 +18081,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.book_request_saved_views": {
-      "name": "book_request_saved_views",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filters": {
-          "name": "filters",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "book_request_saved_views_user_name_uidx": {
-          "name": "book_request_saved_views_user_name_uidx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "book_request_saved_views_user_id_users_id_fk": {
-          "name": "book_request_saved_views_user_id_users_id_fk",
-          "tableFrom": "book_request_saved_views",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
