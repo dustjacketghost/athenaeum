@@ -114,6 +114,11 @@ describe('BookDockDuplicateService', () => {
       301: false,
       302: false,
     });
+    expect(Object.fromEntries((matches.get(1) ?? []).map((match) => [match.bookId, match.existingFormats]))).toEqual({
+      300: ['m4b'],
+      301: ['epub'],
+      302: ['pdf'],
+    });
   });
 
   it('names other libraries holding a file, leaving out the one it is headed for, at most three', async () => {

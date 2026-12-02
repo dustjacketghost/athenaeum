@@ -103,6 +103,8 @@ export interface BookDockHoldDetail {
    * wrong than the book a duplicate. Never auto-filed or auto-joined.
    */
   suspect?: boolean;
+  /** Fork: the content formats the matched book already has (lowercase, e.g. `epub`, `m4b`). */
+  matchFormats?: string[];
   /** A manager chose "Keep both" for a duplicate, so the duplicate check no longer holds the file. */
   keepBoth?: boolean;
 }
