@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { BookChapterWriteBack } from '@bookorbit/types'
 import { setI18nLocale } from '@/i18n'
@@ -95,4 +95,25 @@ describe('ChapterSaveBar write to files', () => {
     await mountBar({ dirty: true, writeBack: { available: false, reason: 'library_disabled', fileCount: 3, autoWrite: true } })
     expect(wrapper!.text()).toContain('Save chapters')
   })
+})
+
+it('reserves space for toasts above the visible save bar and releases it on unmount', async () => {
+  await mountBar()
+  const bounds = vi.spyOn(wrapper!.element, 'getBoundingClientRect')
+  const style = document.documentElement.style
+  const clearance = '--chapter-save-bar-clearance'
+
+  bounds.mockReturnValue(new DOMRect(0, window.innerHeight - 64, 600, 48))
+  window.dispatchEvent(new Event('resize'))
+  await flushPromises()
+  expect(style.getPropertyValue(clearance)).toBe('76px')
+
+  bounds.mockReturnValue(new DOMRect(0, window.innerHeight - 88, 600, 72))
+  window.dispatchEvent(new Event('resize'))
+  await flushPromises()
+  expect(style.getPropertyValue(clearance)).toBe('100px')
+
+  wrapper!.unmount()
+  wrapper = null
+  expect(style.getPropertyValue(clearance)).toBe('')
 })

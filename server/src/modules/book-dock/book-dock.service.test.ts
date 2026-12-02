@@ -339,6 +339,14 @@ describe('BookDockService', () => {
     expect(inspectEpubMediaOverlayFields).not.toHaveBeenCalled();
   });
 
+  it("fork: discards a two-disc unit and leaves the folders to the fork's leftover-folder cleanup", async () => {
+    const { service, repo } = makeService();
+    repo.findById.mockResolvedValue(row({ unitDirectory: '/bucket/unit' }));
+    repo.findUnitFiles.mockResolvedValue([{ absolutePath: '/bucket/unit/CD 1/track01.mp3' }, { absolutePath: '/bucket/unit/CD 2/track01.mp3' }]);
+    await service.discardFile(1, 1, false);
+    expect(vi.mocked(rmdir).mock.calls.map(([path]) => path)).toEqual(['/bucket/unit']);
+  });
+
   it('discards a shared-folder book and its members without touching sibling books', async () => {
     const { service, repo } = makeService();
     repo.findById.mockResolvedValue(row({ unitDirectory: null }));

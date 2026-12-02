@@ -281,7 +281,14 @@ export class SeriesService {
       chapterReadCount: members.filter((member) => member.status === 'read' && seriesUnitClass(member.unit) === 'chapter').length,
     };
 
-    return { items, total: bookPage.total, ...(dto.collapseLinked === true ? { bookTotal: bookPage.bookTotal } : {}), page, size, seriesInfo };
+    return {
+      items,
+      total: bookPage.total,
+      ...(dto.collapseLinked === true ? { bookTotal: bookPage.bookTotal, workTotal: bookPage.total } : {}),
+      page,
+      size,
+      seriesInfo,
+    };
   }
 
   /**
@@ -325,8 +332,7 @@ export class SeriesService {
   }
 
   private async resolveLibraryIds(user: RequestUser, scopedLibraryId?: number): Promise<number[]> {
-    const libraries = await this.libraryService.findAll(user);
-    const accessibleIds = libraries.map((library) => library.id);
+    const accessibleIds = await this.libraryService.findAccessibleLibraryIds(user);
 
     if (!scopedLibraryId) return accessibleIds;
     return accessibleIds.includes(scopedLibraryId) ? [scopedLibraryId] : [];

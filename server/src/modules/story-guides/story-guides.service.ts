@@ -27,7 +27,7 @@ import {
 import type { RequestUser } from '../../common/types/request-user';
 import { rankFilesByFormatPriority } from '../../common/utils/primary-file-selection.utils';
 import type { AiJobRow, BookFileTextRow } from '../../db/schema';
-import { AiSettingsService } from '../ai/ai-settings.service';
+import { AiSettingsService, type AiFeatureConfiguration } from '../ai/ai-settings.service';
 import { slotsOf } from '../ai-jobs/ai-feature';
 import type { AiArtifactInfo } from '../ai-jobs/ai-artifact.repository';
 import { mayRun } from '../ai-jobs/ai-job-checks.service';
@@ -231,12 +231,8 @@ export class StoryGuidesService {
   }
 
   /** For `app-info`: whether builds are allowed now, and whether any guide exists. */
-  async appInfo(): Promise<StoryGuidesAppInfo> {
-    const [features, slots, count] = await Promise.all([
-      this.settings.features(),
-      this.settings.slots(),
-      this.jobs.countArtifacts(STORY_GUIDE_FEATURE),
-    ]);
+  async appInfo({ features, slots }: AiFeatureConfiguration): Promise<StoryGuidesAppInfo> {
+    const count = await this.jobs.countArtifacts(STORY_GUIDE_FEATURE);
     const ready = DEFINITION.slots.every((slot) => slots[slot].connectionId !== null && slots[slot].model !== null);
     return { building: features[STORY_GUIDE_FEATURE].enabled && ready, served: count > 0 };
   }
@@ -342,7 +338,11 @@ export class StoryGuidesService {
     const job: StoryGuideJob = { kind: row.kind as AiJobKind, state, phase: row.phase };
     if (!canManage) return job;
     if (withCost && row.costMicros !== null) job.spentCost = Math.round(row.costMicros / 100) / 10_000;
-    if (state === 'paused' || state === 'failed') job.reason = row.reason;
+    if (state === 'paused' || state === 'failed') {
+      // Apps released before `quota` existed read an unknown reason on a paused job as a failure.
+      job.reason = row.reason === 'quota' ? 'provider-down' : row.reason;
+      if (row.reason === 'quota') job.quota = (await this.jobs.quotaWait(row)) ?? {};
+    }
     if (state === 'queued' && ahead !== null) job.position = ahead + 1;
     if (state === 'running') {
       job.done = row.done;

@@ -1,6 +1,6 @@
 {
-  "id": "c4295ee1-5b6d-45fa-bce7-16b7670c639f",
-  "prevId": "5c20dbad-8914-49e7-8d4b-a015cab66b1c",
+  "id": "797e238f-018c-4793-aed9-1d9fffb24700",
+  "prevId": "bec15781-24a6-4019-a405-634f90aa961e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7817,65 +7817,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.series_review_dismissals": {
-      "name": "series_review_dismissals",
-      "schema": "",
-      "columns": {
-        "series_id": {
-          "name": "series_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dismissed_by": {
-          "name": "dismissed_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "series_review_dismissals_series_id_book_series_id_fk": {
-          "name": "series_review_dismissals_series_id_book_series_id_fk",
-          "tableFrom": "series_review_dismissals",
-          "tableTo": "book_series",
-          "columnsFrom": [
-            "series_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "series_review_dismissals_dismissed_by_users_id_fk": {
-          "name": "series_review_dismissals_dismissed_by_users_id_fk",
-          "tableFrom": "series_review_dismissals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "dismissed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -30550,116 +30491,6 @@
         "release_follows_kind_chk": {
           "name": "release_follows_kind_chk",
           "value": "\"release_follows\".\"kind\" IN ('author', 'series')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.release_unfollows": {
-      "name": "release_unfollows",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "varchar(10)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_key": {
-          "name": "name_key",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "series_id": {
-          "name": "series_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "release_unfollows_user_id_users_id_fk": {
-          "name": "release_unfollows_user_id_users_id_fk",
-          "tableFrom": "release_unfollows",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "release_unfollows_author_id_authors_id_fk": {
-          "name": "release_unfollows_author_id_authors_id_fk",
-          "tableFrom": "release_unfollows",
-          "tableTo": "authors",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "release_unfollows_series_id_book_series_id_fk": {
-          "name": "release_unfollows_series_id_book_series_id_fk",
-          "tableFrom": "release_unfollows",
-          "tableTo": "book_series",
-          "columnsFrom": [
-            "series_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "release_unfollows_user_id_kind_name_key_pk": {
-          "name": "release_unfollows_user_id_kind_name_key_pk",
-          "columns": [
-            "user_id",
-            "kind",
-            "name_key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "release_unfollows_kind_chk": {
-          "name": "release_unfollows_kind_chk",
-          "value": "\"release_unfollows\".\"kind\" IN ('author', 'series')"
         }
       },
       "isRLSEnabled": false

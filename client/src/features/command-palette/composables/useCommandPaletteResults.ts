@@ -5,6 +5,7 @@ import { Moon, Settings, SlidersHorizontal, Sparkles, Sun, Upload } from '@lucid
 import { Permission } from '@bookorbit/types'
 import type { AuthorSummary, BookCard, BookDockFile, BookDockFilesPage, DashboardScrollerBatchResponse, SeriesSummary } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import { entityCount, type CountableEntity } from '@/lib/entity-count'
 import { formatNumber } from '@/i18n/formatters'
 import { useSidebarCustomizeMode } from '@/composables/useSidebarCustomizeMode'
 import { useSidebarNav } from '@/composables/useSidebarNav'
@@ -245,24 +246,25 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
         to: entry.to,
       })),
     )
-    const lists: Record<SidebarListKind, { id: number; name: string; icon?: string | null; bookCount?: number | null }[]> = {
+    const lists: Record<SidebarListKind, ({ id: number; name: string; icon?: string | null } & CountableEntity)[]> = {
       library: libraries.value,
       smartScope: smartScopes.value,
       collection: collections.value,
     }
     const entities = SIDEBAR_SECTIONS.flatMap((definition) =>
-      lists[definition.kind].map((entity) => ({
-        kind: 'place' as const,
-        key: `${definition.kind}:${entity.id}`,
-        label: entity.name,
-        icon: entity.icon || definition.icon,
-        fallbackIcon: definition.icon,
-        meta:
-          entity.bookCount != null
-            ? `${t(ENTITY_KIND_LABEL_KEYS[definition.kind])} · ${formatNumber(entity.bookCount)}`
-            : t(ENTITY_KIND_LABEL_KEYS[definition.kind]),
-        to: { name: definition.routeName, params: { id: entity.id } },
-      })),
+      lists[definition.kind].map((entity) => {
+        const kindLabel = t(ENTITY_KIND_LABEL_KEYS[definition.kind])
+        const count = entityCount(entity)
+        return {
+          kind: 'place' as const,
+          key: `${definition.kind}:${entity.id}`,
+          label: entity.name,
+          icon: entity.icon || definition.icon,
+          fallbackIcon: definition.icon,
+          meta: count === null ? kindLabel : `${kindLabel} · ${formatNumber(count)}`,
+          to: { name: definition.routeName, params: { id: entity.id } },
+        }
+      }),
     )
     return [...entities, ...pages]
   })

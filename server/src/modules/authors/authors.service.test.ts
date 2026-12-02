@@ -43,6 +43,7 @@ describe('AuthorsService', () => {
     findById: vi.fn(),
     findBookIdsPage: vi.fn(),
     buildBooksWhere: vi.fn(),
+    buildVisibleBooksWhere: vi.fn(),
     updateAuthorById: vi.fn(),
     findVisibleAuthorIds: vi.fn(),
     countDistinctBooks: vi.fn(),
@@ -59,11 +60,11 @@ describe('AuthorsService', () => {
   const bookReadService = {
     findCardsByBookIds: vi.fn(),
     findCardsCollapsed: vi.fn(),
-    countWhere: vi.fn(),
+    attachCardLinks: vi.fn(),
+    countBooksAndWorks: vi.fn(),
   };
 
   const libraryService = {
-    findAll: vi.fn(),
     findAccessibleLibraryIds: vi.fn(),
     findEditableLibraryIds: vi.fn(),
   };
@@ -120,7 +121,6 @@ describe('AuthorsService', () => {
       metadataScoreService as any,
       { enrichCardFaces: vi.fn().mockResolvedValue(undefined) } as any,
     );
-    libraryService.findAll.mockResolvedValue([{ id: 1 }, { id: 2 }]);
     libraryService.findAccessibleLibraryIds.mockResolvedValue([1, 2]);
     libraryService.findEditableLibraryIds.mockResolvedValue([1, 2]);
     authorImageStorage.getThumbnailUrlIfExists.mockResolvedValue(null);
@@ -344,7 +344,7 @@ describe('AuthorsService', () => {
   });
 
   it('findAll returns an empty page when user has no accessible libraries', async () => {
-    libraryService.findAll.mockResolvedValue([]);
+    libraryService.findAccessibleLibraryIds.mockResolvedValue([]);
 
     const page = await service.findAll(reqUser(), {});
 
@@ -397,7 +397,7 @@ describe('AuthorsService', () => {
   });
 
   it('findBooks returns empty page when user has no accessible libraries', async () => {
-    libraryService.findAll.mockResolvedValue([]);
+    libraryService.findAccessibleLibraryIds.mockResolvedValue([]);
 
     const page = await service.findBooks(reqUser(), 99, {});
 
@@ -445,7 +445,7 @@ describe('AuthorsService', () => {
       };
     }
 
-    function emptyCollapsedResult(rows: ReturnType<typeof collapsedRow>[], total: number, bookTotal = total) {
+    function emptyCollapsedResult(rows: ReturnType<typeof collapsedRow>[], total: number, bookTotal = total, workTotal = bookTotal) {
       return {
         rows,
         authorRows: [],
@@ -457,6 +457,7 @@ describe('AuthorsService', () => {
         narratorRows: [],
         seriesMembershipRows: [],
         total,
+        workTotal,
         bookTotal,
       };
     }
@@ -487,13 +488,24 @@ describe('AuthorsService', () => {
       expect(result.bookTotal).toBe(200);
     });
 
+    it('reports the works behind the rows only when linked editions fold too', async () => {
+      bookReadService.findCardsCollapsed.mockResolvedValue(emptyCollapsedResult([], 30, 200, 180));
+
+      await expect(service.findBooks(reqUser(), 10, { collapseSeries: true, collapseLinked: true })).resolves.toMatchObject({
+        total: 30,
+        bookTotal: 200,
+        workTotal: 180,
+      });
+      await expect(service.findBooks(reqUser(), 10, { collapseSeries: true })).resolves.not.toHaveProperty('workTotal');
+    });
+
     it('uses counts returned with the collapsed rows without a second query', async () => {
       bookReadService.findCardsCollapsed.mockResolvedValue(emptyCollapsedResult([], 30, 200));
 
       const result = await service.findBooks(reqUser(), 10, { collapseSeries: true, page: 20 });
 
       expect(result).toEqual({ items: [], total: 30, bookTotal: 200, page: 20, size: 50 });
-      expect(bookReadService.countWhere).not.toHaveBeenCalled();
+      expect(bookReadService.countBooksAndWorks).not.toHaveBeenCalled();
     });
 
     it('maps the author sort onto the collapsed sort spec', async () => {
@@ -508,7 +520,7 @@ describe('AuthorsService', () => {
 
     it('scopes the collapsed query by author id, libraries, and content filters', async () => {
       bookReadService.findCardsCollapsed.mockResolvedValue(emptyCollapsedResult([], 0));
-      libraryService.findAll.mockResolvedValue([{ id: 3 }]);
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([3]);
 
       await service.findBooks({ ...reqUser(), contentFilters: EMPTY_CONTENT_FILTER_RULES }, 10, { collapseSeries: true });
 
@@ -653,7 +665,7 @@ describe('AuthorsService', () => {
   });
 
   it('findBooks scopes results to user-accessible libraries only', async () => {
-    libraryService.findAll.mockResolvedValue([{ id: 3 }]);
+    libraryService.findAccessibleLibraryIds.mockResolvedValue([3]);
     authorsRepo.findById.mockResolvedValue({ id: 8, name: 'Author', bookCount: 2 });
     authorsRepo.findBookIdsPage.mockResolvedValue({ bookIds: [], total: 0, page: 0, size: 50 });
 
@@ -1235,7 +1247,6 @@ describe('AuthorsService', () => {
     });
 
     it('returns an empty rail when the user has no accessible libraries', async () => {
-      libraryService.findAll.mockResolvedValue([]);
       libraryService.findAccessibleLibraryIds.mockResolvedValue([]);
 
       const response = await service.findJumpBuckets(reqUser(), {});

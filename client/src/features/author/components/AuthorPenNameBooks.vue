@@ -31,7 +31,7 @@ const { t } = useI18n()
 const route = useRoute()
 const penNameId = computed(() => props.penName.id)
 const books = useAuthorBooks(penNameId)
-const { items, bookTotal, loading, error, hasMore, load } = books
+const { items, workTotal, loading, error, hasMore, load } = books
 
 function syncQuery() {
   books.sort.value = props.sort
@@ -84,7 +84,7 @@ onMounted(async () => {
     <h2 class="mb-3 text-sm font-semibold text-foreground">
       {{ t('author.detail.penNameSection.heading', { name: penName.name }) }}
       <span class="ml-1 text-xs font-normal text-muted-foreground">{{
-        t('author.index.bookCount', { count: hasBooks ? bookTotal || penName.bookCount : 0 })
+        t('author.index.bookCount', { count: hasBooks ? workTotal || penName.bookCount : 0 })
       }}</span>
     </h2>
 

@@ -320,7 +320,14 @@ export class AuthorsService {
     await this.coverStore.enrichCardFaces(items);
     if (dto.collapseLinked === true) await this.attachCardLinks(user, items);
 
-    return { items, total: collapsed.total, bookTotal: collapsed.bookTotal, page, size };
+    return {
+      items,
+      total: collapsed.total,
+      bookTotal: collapsed.bookTotal,
+      ...(dto.collapseLinked === true ? { workTotal: collapsed.workTotal } : {}),
+      page,
+      size,
+    };
   }
 
   /**
@@ -355,7 +362,7 @@ export class AuthorsService {
     );
     await this.coverStore.enrichCardFaces(items);
     await this.attachCardLinks(user, items);
-    return { items, total: folded.total, bookTotal: folded.bookTotal, page, size };
+    return { items, total: folded.total, bookTotal: folded.bookTotal, workTotal: folded.total, page, size };
   }
 
   private async attachCardLinks(user: RequestUser, cards: BookCard[]): Promise<void> {
@@ -838,8 +845,7 @@ export class AuthorsService {
   }
 
   private async resolveLibraryIds(user: RequestUser, scopedLibraryId?: number): Promise<number[]> {
-    const libraries = await this.libraryService.findAll(user);
-    const accessibleIds = libraries.map((library) => library.id);
+    const accessibleIds = await this.libraryService.findAccessibleLibraryIds(user);
 
     if (!scopedLibraryId) return accessibleIds;
     return accessibleIds.includes(scopedLibraryId) ? [scopedLibraryId] : [];
