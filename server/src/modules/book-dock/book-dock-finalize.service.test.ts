@@ -4182,7 +4182,7 @@ describe('BookDockFinalizeService', () => {
           // Asked all the same: a file that could not be deleted is skipped from then on.
           expect(keptFiles.ignore).toHaveBeenCalledWith([dropped], 6);
           expect(keptFiles.ignore.mock.invocationCallOrder[0]).toBeLessThan(cleanup.mock.invocationCallOrder[0]!);
-          expect(cleanup).toHaveBeenCalledTimes(1);
+          expect(cleanup).toHaveBeenCalledWith(expect.anything(), expect.arrayContaining([dropped, `${BOOK_DIR}/dune.pdf`]));
         });
 
         it('never deletes what a person dropped in by hand, and has it skipped instead', async () => {
