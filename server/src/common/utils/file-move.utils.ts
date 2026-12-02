@@ -166,7 +166,7 @@ const SYSTEM_JUNK_FILES = new Set(['.ds_store', 'thumbs.db', 'ehthumbs.db', 'des
 const SYSTEM_JUNK_DIRECTORIES = new Set(['@eadir', '.@__thumb']);
 
 /** macOS writes `._name` alongside a file on network shares to hold its extra attributes. */
-function isSystemJunk(name: string, isDirectory: boolean): boolean {
+export function isSystemJunk(name: string, isDirectory: boolean): boolean {
   const lower = name.toLowerCase();
   if (isDirectory) return SYSTEM_JUNK_DIRECTORIES.has(lower);
   return SYSTEM_JUNK_FILES.has(lower) || lower.startsWith('._');
