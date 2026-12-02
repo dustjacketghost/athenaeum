@@ -106,4 +106,73 @@ describe('BookDockPathsService', () => {
 
     expect(await readdir(dock)).toEqual(['_libraries']);
   });
+  describe('cover and metadata files left without a book', () => {
+    it('removes them with the book folder and the author folder it leaves empty', async () => {
+      const unit = join(dock, '_libraries', 'Fantasy', 'Brandon Sanderson', 'The Way of Kings');
+      await mkdir(unit, { recursive: true });
+      await writeFile(join(unit, 'cover.jpg'), 'x');
+      await writeFile(join(unit, 'metadata.json'), '{}');
+      await writeFile(join(unit, 'metadata.opf'), 'x');
+      await writeFile(join(unit, '.DS_Store'), 'x');
+
+      await removeLeftoverFolders(makeService(), { unitDirectory: unit, absolutePath: join(unit, 'book.m4b') });
+
+      expect(await readdir(join(dock, '_libraries', 'Fantasy'))).toEqual([]);
+    });
+
+    it('also tidies the folder of a unit that did not own it', async () => {
+      const folder = join(dock, 'Author', 'Book');
+      await mkdir(folder, { recursive: true });
+      await writeFile(join(folder, 'Cover.JPG'), 'x');
+
+      await removeLeftoverFolders(makeService(), { unitDirectory: null, absolutePath: join(folder, 'book.epub') });
+
+      expect(await readdir(dock)).toEqual([]);
+    });
+
+    it('keeps them while a book file is still in the folder', async () => {
+      const unit = join(dock, 'Book');
+      await mkdir(unit);
+      await writeFile(join(unit, 'cover.jpg'), 'x');
+      await writeFile(join(unit, 'book.pdf'), 'x');
+
+      await removeLeftoverFolders(makeService(), { unitDirectory: unit, absolutePath: join(unit, 'book.epub') });
+
+      expect((await readdir(unit)).sort()).toEqual(['book.pdf', 'cover.jpg']);
+    });
+
+    it('keeps everything when any other file is there', async () => {
+      const unit = join(dock, 'Book');
+      await mkdir(unit);
+      await writeFile(join(unit, 'cover.jpg'), 'x');
+      await writeFile(join(unit, 'map.jpg'), 'x');
+
+      await removeLeftoverFolders(makeService(), { unitDirectory: unit, absolutePath: join(unit, 'book.epub') });
+
+      expect((await readdir(unit)).sort()).toEqual(['cover.jpg', 'map.jpg']);
+    });
+
+    it('keeps everything when a subfolder is there', async () => {
+      const unit = join(dock, 'Book');
+      await mkdir(join(unit, 'Extras'), { recursive: true });
+      await writeFile(join(unit, 'cover.jpg'), 'x');
+
+      await removeLeftoverFolders(makeService(), { unitDirectory: unit, absolutePath: join(unit, 'book.epub') });
+
+      expect((await readdir(unit)).sort()).toEqual(['Extras', 'cover.jpg']);
+    });
+
+    it('never sweeps the dock folder a loose file sat in', async () => {
+      const libraryDock = join(dock, '_libraries', 'Fantasy');
+      await mkdir(libraryDock, { recursive: true });
+      await writeFile(join(libraryDock, 'cover.jpg'), 'x');
+      await writeFile(join(dock, 'metadata.json'), '{}');
+
+      await removeLeftoverFolders(makeService(), { unitDirectory: null, absolutePath: join(libraryDock, 'book.epub') });
+      await removeLeftoverFolders(makeService(), { unitDirectory: null, absolutePath: join(dock, 'book.epub') });
+
+      expect(await readdir(libraryDock)).toEqual(['cover.jpg']);
+      expect((await readdir(dock)).sort()).toEqual(['_libraries', 'metadata.json']);
+    });
+  });
 });

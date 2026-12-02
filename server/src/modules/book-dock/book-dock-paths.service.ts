@@ -1,15 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { realpath } from 'fs/promises';
+import { readdir, realpath, unlink } from 'fs/promises';
 import { dirname, join, sep } from 'path';
 
-import { removeEmptyDirs } from '../../common/utils/file-move.utils';
+import { isSystemJunk, removeEmptyDirs } from '../../common/utils/file-move.utils';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { classifyFile } from '../scanner/lib/classify';
 import { removeEmptiedUnitDirectories } from './library-dock-fs';
 import { classifyDockPath } from './library-dock-paths';
 
 /** Where the Book Dock lives on disk, and tidying the folders a unit leaves behind in it. */
 @Injectable()
 export class BookDockPathsService {
+  private readonly logger = new Logger(BookDockPathsService.name);
   private rootPromise: Promise<string> | null = null;
 
   constructor(private readonly config: ConfigService) {}
@@ -29,11 +32,51 @@ export class BookDockPathsService {
    * it sat in: the root for Unsorted, or a library's own `_libraries/<folder>`, which outlives its
    * files. `_libraries` itself and the reserved folders are never touched. A folder holding anything
    * besides system leftovers is kept for a person to look at.
+   *
+   * Fork: a book folder left holding only a cover image and metadata files has nothing those files
+   * could still describe, so they go first and the folder with them.
    */
   async removeLeftoverFolders(directory: string): Promise<void> {
     const info = classifyDockPath(await this.root(), directory);
     if (info.area !== 'unsorted' && info.area !== 'dock') return;
+    if (directory !== info.dockRoot) await this.clearOrphanedSidecars(directory);
     await removeEmptyDirs(directory, info.dockRoot);
+  }
+
+  /**
+   * Only a folder with no book file and no subfolder left in it, and only cover-named images and
+   * metadata files (`metadata.json`, `.opf`, `.nfo`). Any other file means a person may still want
+   * the folder, so nothing in it is touched. The dock root itself is never swept, since loose
+   * covers dropped there belong to no particular book.
+   */
+  private async clearOrphanedSidecars(directory: string): Promise<void> {
+    let entries;
+    try {
+      entries = await readdir(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    const sidecars: string[] = [];
+    for (const entry of entries) {
+      if ((entry.isFile() || entry.isDirectory()) && isSystemJunk(entry.name, entry.isDirectory())) continue;
+      if (!entry.isFile()) return;
+      const { role } = classifyFile(entry.name);
+      if (role !== 'cover' && role !== 'metadata') return;
+      sidecars.push(entry.name);
+    }
+    if (sidecars.length === 0) return;
+    let removed = 0;
+    for (const name of sidecars) {
+      try {
+        await unlink(join(directory, name));
+        removed++;
+      } catch {
+        // Gone already, or not ours to remove; the folder then simply stays.
+      }
+    }
+    this.logger.log(
+      `[book_dock.clear_sidecars] [end] path="${sanitizeLogValue(directory)}" files=${sidecars.length} removed=${removed} - removed cover and metadata files left without a book`,
+    );
   }
 }
 
