@@ -159,6 +159,24 @@ html[data-ui-font='lexend'] {
 html[data-ui-font='nunito'] {
   --app-font-sans: 'Nunito Variable', ui-sans-serif, system-ui, sans-serif;
 }
+html[data-ui-font='google-sans'] {
+  --app-font-sans: 'Google Sans Variable', ui-sans-serif, system-ui, sans-serif;
+}
+html[data-ui-font='manrope'] {
+  --app-font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+}
+html[data-ui-font='montserrat'] {
+  --app-font-sans: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
+}
+html[data-ui-font='quicksand'] {
+  --app-font-sans: 'Quicksand Variable', ui-sans-serif, system-ui, sans-serif;
+}
+html[data-ui-font='raleway'] {
+  --app-font-sans: 'Raleway Variable', ui-sans-serif, system-ui, sans-serif;
+}
+html[data-ui-font='ubuntu'] {
+  --app-font-sans: 'Ubuntu', ui-sans-serif, system-ui, sans-serif;
+}
 html[data-ui-font='source-serif'] {
   --app-font-sans: 'Source Serif 4 Variable', ui-serif, Georgia, serif;
 }

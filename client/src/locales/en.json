@@ -737,8 +737,14 @@
             "default": "Default",
             "system": "System",
             "atkinson": "Atkinson",
+            "google-sans": "Google Sans",
             "lexend": "Lexend",
+            "manrope": "Manrope",
+            "montserrat": "Montserrat",
             "nunito": "Nunito",
+            "quicksand": "Quicksand",
+            "raleway": "Raleway",
+            "ubuntu": "Ubuntu",
             "source-serif": "Source Serif"
           }
         },

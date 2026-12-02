@@ -236,7 +236,20 @@ export type BoxOutline = (typeof BOX_OUTLINE_IDS)[number];
 export const DEFAULT_BOX_OUTLINE: BoxOutline = "default";
 
 /** Fork only. The typeface of the app's own text. "default" keeps the style's font; readers keep theirs. */
-export const INTERFACE_FONT_IDS = ["default", "system", "atkinson", "lexend", "nunito", "source-serif"] as const;
+export const INTERFACE_FONT_IDS = [
+  "default",
+  "system",
+  "atkinson",
+  "google-sans",
+  "lexend",
+  "manrope",
+  "montserrat",
+  "nunito",
+  "quicksand",
+  "raleway",
+  "ubuntu",
+  "source-serif",
+] as const;
 export type InterfaceFont = (typeof INTERFACE_FONT_IDS)[number];
 export const DEFAULT_INTERFACE_FONT: InterfaceFont = "default";
 

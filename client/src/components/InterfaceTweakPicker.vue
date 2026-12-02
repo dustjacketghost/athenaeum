@@ -17,8 +17,14 @@ const FONT_PREVIEW: Record<InterfaceFont, string> = {
   default: 'var(--app-font-sans)',
   system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   atkinson: "'Atkinson Hyperlegible Next Variable', sans-serif",
+  'google-sans': "'Google Sans Variable', sans-serif",
   lexend: "'Lexend Variable', sans-serif",
+  manrope: "'Manrope Variable', sans-serif",
+  montserrat: "'Montserrat Variable', sans-serif",
   nunito: "'Nunito Variable', sans-serif",
+  quicksand: "'Quicksand Variable', sans-serif",
+  raleway: "'Raleway Variable', sans-serif",
+  ubuntu: "'Ubuntu', sans-serif",
   'source-serif': "'Source Serif 4 Variable', serif",
 }
 

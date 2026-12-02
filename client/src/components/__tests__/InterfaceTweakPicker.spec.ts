@@ -28,5 +28,7 @@ describe('InterfaceTweakPicker', () => {
   it('shows each font in its own face', () => {
     const wrapper = mount(InterfaceTweakPicker, { props: { kind: 'interfaceFont' } })
     expect(wrapper.get('[data-option="lexend"]').attributes('style')).toContain('Lexend Variable')
+    expect(wrapper.get('[data-option="google-sans"]').attributes('style')).toContain('Google Sans Variable')
+    expect(wrapper.get('[data-option="ubuntu"]').attributes('style')).toContain('Ubuntu')
   })
 })
