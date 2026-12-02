@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import BookDockMatchBadge from '../BookDockMatchBadge.vue'
@@ -29,7 +29,11 @@ describe('BookDockMatchBadge', () => {
     await wrapper.find('button').trigger('mouseenter')
     await nextTick()
 
-    const card = document.body.querySelector('[data-testid="match-breakdown-fields"]')
+    const card = await vi.waitFor(() => {
+      const found = document.body.querySelector('[data-testid="match-breakdown-fields"]')
+      expect(found).not.toBeNull()
+      return found
+    })
     expect(card?.textContent).toContain('Title')
     expect(card?.textContent).toContain('55 / 55')
     expect(card?.textContent).toContain('not compared')
