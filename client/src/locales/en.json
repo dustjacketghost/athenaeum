@@ -11963,12 +11963,12 @@
       "releaseDiscarded": "Discarded. The request is waiting for a release again.",
       "pairApproved": "Approved both",
       "pairRejected": "Rejected both",
-      "trackingStatusChanged": "Tracking status updated",
+      "trackingStatusChanged": "Status updated",
       "bulkUnhidden": "{count, plural, one {# request back on your list} other {# requests back on your list}}",
       "bulkLeft": "{count, plural, one {Left # request} other {Left # requests}}",
       "bulkCancelled": "{count, plural, one {# request cancelled} other {# requests cancelled}}",
       "bulkDeleted": "{count, plural, one {# request deleted} other {# requests deleted}}",
-      "bulkTracking": "{count, plural, one {Tracking updated on # request} other {Tracking updated on # requests}}",
+      "bulkTracking": "{count, plural, one {Status updated on # request} other {Status updated on # requests}}",
       "uploadCancelled": "Upload cancelled"
     },
     "errors": {
@@ -11992,12 +11992,12 @@
       "discardImportFailed": "That import could not be discarded",
       "approveCompanionFailedEbook": "Approved this one, but the e-book could not be approved",
       "approveCompanionFailedAudiobook": "Approved this one, but the audiobook could not be approved",
-      "trackingStatusChangeFailed": "Couldn't update the tracking status",
+      "trackingStatusChangeFailed": "Couldn't update the status",
       "bulkRestoreFailed": "Could not unhide the selected requests",
       "bulkLeaveFailed": "Could not leave the selected requests",
       "bulkCancelFailed": "Could not cancel the selected requests",
       "bulkDeleteFailed": "Could not delete the selected requests",
-      "bulkTrackingFailed": "Could not update tracking on the selected requests",
+      "bulkTrackingFailed": "Could not update the status on the selected requests",
       "selectAllFailed": "Could not select every matching request",
       "cancelUploadFailed": "Could not cancel that upload"
     },
@@ -12441,7 +12441,7 @@
       "pairMedia": "E-book and audiobook",
       "released": "Released",
       "tracking": "Tracking",
-      "trackingLabel": "Tracking status for {title}",
+      "trackingLabel": "Status for {title}",
       "releasedUnknown": "N/A",
       "book": "Book",
       "requested": "Requested",
@@ -12669,7 +12669,7 @@
       "grabbed": "Grabbed",
       "auto": "Automatic (from release date)",
       "autoWith": "{status} (automatic)",
-      "autoHint": "Set automatically by your tracking rules",
+      "autoHint": "Set automatically from the release date",
       "groupAuto": "Automatic",
       "groupManual": "Set by hand"
     },
@@ -12732,7 +12732,7 @@
         "mediaKind": "Format",
         "requester": "Requester",
         "status": "Status",
-        "trackingStatus": "Tracking",
+        "trackingStatus": "Status",
         "publishedDate": "Release date"
       },
       "direction": "Order",
@@ -12750,7 +12750,7 @@
       "format": "Format: {value}",
       "requester": "Requester: {value}",
       "approval": "Approval: {value}",
-      "tracking": "Tracking: {value}",
+      "tracking": "Status: {value}",
       "clearAll": "Clear all"
     },
     "densityToggle": {
@@ -12836,10 +12836,10 @@
         "audiobook": "Delete audiobook"
       },
       "track": {
-        "one": "Set tracking",
-        "both": "Set tracking on both",
-        "ebook": "Set e-book tracking",
-        "audiobook": "Set audiobook tracking"
+        "one": "Set status",
+        "both": "Set status on both",
+        "ebook": "Set e-book status",
+        "audiobook": "Set audiobook status"
       }
     },
     "bulkBar": {
@@ -12867,7 +12867,7 @@
         "leave": "Leave",
         "cancel": "Cancel",
         "delete": "Delete",
-        "track": "Set tracking"
+        "track": "Set status"
       },
       "why": {
         "approve": "None pending",
@@ -12878,7 +12878,7 @@
         "leave": "None joined",
         "cancel": "None still open",
         "delete": "None finished",
-        "track": "None you can track"
+        "track": "None you can set a status on"
       }
     },
     "bulkResult": {
@@ -12890,7 +12890,7 @@
         "leave": "Left {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}",
         "cancel": "Cancelled {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}",
         "delete": "Deleted {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}",
-        "track": "Updated tracking on {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}"
+        "track": "Updated the status on {done} of {total}. {failed, plural, one {The # left is still selected.} other {The # left are still selected.}}"
       },
       "showWhy": "Show why",
       "hideWhy": "Hide why",

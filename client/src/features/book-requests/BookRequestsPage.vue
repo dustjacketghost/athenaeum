@@ -99,7 +99,7 @@ const mine = useBookRequests('mine')
 const all = useBookRequests('all')
 const actions = useBookRequestActions(() => hasPermission(Permission.ManageBookRequests))
 const { summary: requestSummary, fetchSummary, refreshSummary } = useBookRequestSummary()
-const { noSourcesEnabled, noSourcesConfigured, fetchSourceStatus } = useRequestSourceStatus()
+const { noSourcesEnabled, noSourcesConfigured, automaticDownloads, fetchSourceStatus } = useRequestSourceStatus()
 const { density, setDensity } = useRequestListDensity()
 const { progressByRequest, onRequestsChanged, pruneSettledProgress } = useBookRequestProgress()
 
@@ -916,6 +916,7 @@ const emptyMessage = computed(() => {
         :show-requester="activeTab === 'all'"
         :requester-options="all.requesterOptions.value"
         :density="density"
+        :automatic-downloads="automaticDownloads"
         @change="handleListChange"
         @update:density="handleDensity"
       />
@@ -1029,6 +1030,7 @@ const emptyMessage = computed(() => {
           :sort-dir="listState.dir"
           :selected-row-ids="selectedRowIds"
           :page-selection="pageSelection"
+          :automatic-downloads="automaticDownloads"
           @open="openRequestById"
           @act="handleRowAct"
           @step="handleRowStep"

@@ -22,6 +22,8 @@ export function useRequestSourceStatus() {
   const noSourcesEnabled = computed(() => status.value !== null && status.value.enabled === 0)
   /** Of those, the ones that are one toggle away from working rather than one setup away. */
   const noSourcesConfigured = computed(() => noSourcesEnabled.value && status.value?.configured === 0)
+  /** Fork: automatic downloads are on. Unknown reads as off, which is how a fresh install starts. */
+  const automaticDownloads = computed(() => status.value?.autoGrabEnabled === true)
 
   async function fetchSourceStatus(): Promise<void> {
     try {
@@ -33,7 +35,7 @@ export function useRequestSourceStatus() {
     }
   }
 
-  return { status, noSourcesEnabled, noSourcesConfigured, fetchSourceStatus }
+  return { status, noSourcesEnabled, noSourcesConfigured, automaticDownloads, fetchSourceStatus }
 }
 
 /**
@@ -44,5 +46,7 @@ export function useRequestSourceStatus() {
 function toStatus(body: unknown): BookRequestSourceStatus | null {
   const value = body as Partial<BookRequestSourceStatus> | null
   if (typeof value?.configured !== 'number' || typeof value.enabled !== 'number') return null
-  return { configured: value.configured, enabled: value.enabled }
+  const status: BookRequestSourceStatus = { configured: value.configured, enabled: value.enabled }
+  if (typeof value.autoGrabEnabled === 'boolean') status.autoGrabEnabled = value.autoGrabEnabled
+  return status
 }

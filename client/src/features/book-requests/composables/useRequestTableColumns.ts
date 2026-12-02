@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
  * The request table's columns, in their default order. Only the selection checkbox sits outside
  * this list: it is how bulk actions work, so it always leads the row.
  */
-export const REQUEST_TABLE_COLUMNS = ['book', 'requested', 'released', 'status', 'tracking', 'nextStep', 'actions'] as const
+export const REQUEST_TABLE_COLUMNS = ['book', 'requested', 'released', 'status', 'nextStep', 'actions'] as const
 export type RequestTableColumn = (typeof REQUEST_TABLE_COLUMNS)[number]
 
 /**
@@ -14,8 +14,7 @@ export type RequestTableColumn = (typeof REQUEST_TABLE_COLUMNS)[number]
 export const DEFAULT_COLUMN_WIDTHS: Record<Exclude<RequestTableColumn, 'book'>, number> = {
   requested: 128,
   released: 104,
-  status: 160,
-  tracking: 168,
+  status: 176,
   nextStep: 220,
   actions: 176,
 }

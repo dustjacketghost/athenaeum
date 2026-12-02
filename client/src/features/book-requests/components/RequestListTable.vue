@@ -25,6 +25,7 @@ import {
   type RequestTableColumn,
 } from '../composables/useRequestTableColumns'
 import { canTrackRequest } from '../requestActions'
+import { statusShowsTracking } from '../requestCombinedStatus'
 import { requestBookCoverSources } from '../requestBookCover'
 import { requestMediaColor, requestMediaIcon } from '../requestMedia'
 import { orderedHalves, rowRequests } from '../requestPair'
@@ -62,6 +63,8 @@ const props = defineProps<{
   sortDir: BookRequestSortDirection
   selectedRowIds: ReadonlySet<number>
   pageSelection: 'none' | 'some' | 'all'
+  /** Fork: automatic downloads are on, so a failed request still reads as failed. */
+  automaticDownloads: boolean
 }>()
 
 const emit = defineEmits<{
@@ -289,8 +292,8 @@ const COLUMN_SORT: Partial<Record<RequestTableColumn, BookRequestSortField>> = {
   book: 'title',
   requested: 'createdAt',
   released: 'publishedDate',
-  status: 'status',
-  tracking: 'trackingStatus',
+  // Fork: the column mostly shows tracking statuses, so it sorts by them, with finished requests after.
+  status: 'trackingStatus',
 }
 
 const COLUMN_HEADING: Record<RequestTableColumn, string> = {
@@ -298,7 +301,6 @@ const COLUMN_HEADING: Record<RequestTableColumn, string> = {
   requested: 'bookRequests.table.requested',
   released: 'bookRequests.table.released',
   status: 'bookRequests.table.status',
-  tracking: 'bookRequests.table.tracking',
   nextStep: 'bookRequests.table.nextStep',
   actions: 'bookRequests.table.actions',
 }
@@ -332,9 +334,9 @@ function releasedLabel(request: BookRequestItem): string {
   return formatDate(new Date(year!, month! - 1, day!), { dateStyle: 'medium' })
 }
 
-/** An available request is finished, so there is nothing left to track on it. */
+/** Fork: the Status column shows the tracking status while a request is only waiting. */
 function showsTracking(request: BookRequestItem): boolean {
-  return request.status !== 'available'
+  return statusShowsTracking(statusFor(request), props.automaticDownloads)
 }
 
 function canEditTracking(request: BookRequestItem): boolean {
@@ -682,31 +684,22 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
             <td v-else-if="column === 'status'" class="px-3" :class="cellPadding">
               <div class="flex flex-col gap-1">
                 <div v-for="half in orderedHalves(row)" :key="half.id" class="flex h-[22px] min-w-0 items-center gap-1.5">
-                  <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
+                  <component
+                    :is="requestMediaIcon(half.mediaKind)"
+                    :size="13"
+                    class="shrink-0"
+                    :class="requestMediaColor(half.mediaKind)"
+                    aria-hidden="true"
+                  />
                   <span class="sr-only">{{ mediaLabel(half) }}</span>
-                  <RequestStatusBadge :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
-                </div>
-              </div>
-            </td>
-
-            <td v-else-if="column === 'tracking'" class="px-3" :class="cellPadding">
-              <div class="flex flex-col gap-1">
-                <div v-for="half in orderedHalves(row)" :key="half.id" class="flex h-[22px] min-w-0 items-center gap-1.5">
-                  <template v-if="showsTracking(half)">
-                    <component
-                      :is="requestMediaIcon(half.mediaKind)"
-                      :size="13"
-                      class="shrink-0"
-                      :class="requestMediaColor(half.mediaKind)"
-                      aria-hidden="true"
-                    />
-                    <RequestTrackingStatusSelect
-                      :request="half"
-                      :editable="canEditTracking(half)"
-                      :busy="busyIds.has(half.id)"
-                      @change="handleSetTrackingStatus"
-                    />
-                  </template>
+                  <RequestTrackingStatusSelect
+                    v-if="showsTracking(half)"
+                    :request="half"
+                    :editable="canEditTracking(half)"
+                    :busy="busyIds.has(half.id)"
+                    @change="handleSetTrackingStatus"
+                  />
+                  <RequestStatusBadge v-else :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
                 </div>
               </div>
             </td>
@@ -896,7 +889,14 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
               <div v-for="half in orderedHalves(row)" :key="half.id" class="flex h-[22px] min-w-0 items-center gap-2">
                 <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
                 <span class="sr-only">{{ mediaLabel(half) }}</span>
-                <RequestStatusBadge :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
+                <RequestTrackingStatusSelect
+                  v-if="showsTracking(half)"
+                  :request="half"
+                  :editable="canEditTracking(half)"
+                  :busy="busyIds.has(half.id)"
+                  @change="handleSetTrackingStatus"
+                />
+                <RequestStatusBadge v-else :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
                 <template v-if="nextLine(half).kind === 'progress'">
                   <div
                     class="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-muted"
@@ -928,7 +928,7 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
               </div>
             </div>
 
-            <!-- Fork: when each format comes out, and what the request is waiting on. -->
+            <!-- Fork: when each format comes out. -->
             <div class="mt-1.5 flex flex-col gap-1">
               <div
                 v-for="half in orderedHalves(row)"
@@ -938,13 +938,6 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
                 <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
                 <span class="sr-only">{{ mediaLabel(half) }}</span>
                 <span class="tabular-nums">{{ t('bookRequests.card.releasedOn', { date: releasedLabel(half) }) }}</span>
-                <RequestTrackingStatusSelect
-                  v-if="showsTracking(half)"
-                  :request="half"
-                  :editable="canEditTracking(half)"
-                  :busy="busyIds.has(half.id)"
-                  @change="handleSetTrackingStatus"
-                />
               </div>
             </div>
 
