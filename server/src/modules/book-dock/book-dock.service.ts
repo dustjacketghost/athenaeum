@@ -623,7 +623,11 @@ export class BookDockService {
       for (const file of unitFiles) await safeUnlink(file.absolutePath);
       await safeUnlink(row.absolutePath);
       // Anything still in the folder besides system leftovers is unaccounted for, and kept for a person.
-      await removeLeftoverFolders(this.dockPaths, row);
+      await removeLeftoverFolders(
+        this.dockPaths,
+        row,
+        unitFiles.map((file) => file.absolutePath),
+      );
     }
     if (row.coverPath) {
       await safeUnlink(row.coverPath);

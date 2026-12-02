@@ -739,7 +739,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       }
       // Fork. New books appear in an open library view without a refresh, as a scan's do.
       if (written.createdBookIds.length > 0) this.scanner?.announceBooksAdded(library.id, written.createdBookIds);
-      await this.cleanupBookDockRecord(row);
+      await this.cleanupBookDockRecord(row, [...placement.map((file) => file.sourcePath), ...leftovers.map((file) => file.absolutePath)]);
       if (library.fileWriteEnabled) {
         for (const created of written.bookIds) {
           this.fileWriteService.scheduleWrite(created, 'auto', row.uploadedBy ?? undefined);
@@ -2171,16 +2171,16 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     }
   }
 
-  private async cleanupBookDockRecord(row: BookDockFileRow): Promise<void> {
+  private async cleanupBookDockRecord(row: BookDockFileRow, sourcePaths: string[]): Promise<void> {
     if (row.coverPath) {
       await safeUnlink(row.coverPath);
       const thumbPath = row.coverPath.replace(/\.\w+$/, '_thumb.jpg');
       await safeUnlink(thumbPath);
     }
     // The unit's files have all been moved into the library by now, so what is left is the empty
-    // directory they came out of, and any parent folders that held only it. The child rows go with
+    // folders they came out of, and any parent folders that held only those. The child rows go with
     // the anchor via the cascade.
-    await removeLeftoverFolders(this.dockPaths, row);
+    await removeLeftoverFolders(this.dockPaths, row, sourcePaths);
     await this.repo.deleteById(row.id);
   }
 
@@ -2200,7 +2200,11 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       ]);
       for (const file of unitFiles) await safeUnlink(file.absolutePath);
       await safeUnlink(row.absolutePath);
-      await removeLeftoverFolders(this.dockPaths, row);
+      await removeLeftoverFolders(
+        this.dockPaths,
+        row,
+        unitFiles.map((file) => file.absolutePath),
+      );
     }
     if (row.coverPath) {
       await safeUnlink(row.coverPath);

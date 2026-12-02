@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { realpath, rmdir } from 'fs/promises';
-import { dirname, join } from 'path';
+import { realpath } from 'fs/promises';
+import { dirname, join, sep } from 'path';
 
 import { removeEmptyDirs } from '../../common/utils/file-move.utils';
+import { removeEmptiedUnitDirectories } from './library-dock-fs';
 import { classifyDockPath } from './library-dock-paths';
 
 /** Where the Book Dock lives on disk, and tidying the folders a unit leaves behind in it. */
@@ -37,13 +38,33 @@ export class BookDockPathsService {
 }
 
 /**
- * Tidies after a unit leaves the dock: its own folder, or for a single file, the folder it sat in.
- * Without the paths service only a unit's own folder is tried, and only that one level.
+ * Tidies after a unit leaves the dock. First the folders inside the unit that its files came out of
+ * (a two-disc audiobook's `CD 1` and `CD 2`), deepest first and never above the unit's own folder,
+ * then the unit's own folder (for a single file, the folder it sat in) and any parents that leaves
+ * empty. System leftovers do not keep a folder. Without the paths service only plainly empty folders
+ * inside the unit and the unit's own folder are tried.
  */
 export async function removeLeftoverFolders(
   paths: BookDockPathsService | undefined,
   row: { unitDirectory: string | null; absolutePath: string },
+  filePaths: readonly string[] = [],
 ): Promise<void> {
-  if (paths) await paths.removeLeftoverFolders(row.unitDirectory ?? dirname(row.absolutePath));
-  else if (row.unitDirectory) await rmdir(row.unitDirectory).catch(() => {});
+  if (!paths) {
+    if (row.unitDirectory) await removeEmptiedUnitDirectories(row.unitDirectory, [...filePaths]);
+    return;
+  }
+  if (row.unitDirectory) {
+    for (const directory of unitSubfolders(row.unitDirectory, filePaths)) await removeEmptyDirs(directory, row.unitDirectory);
+  }
+  await paths.removeLeftoverFolders(row.unitDirectory ?? dirname(row.absolutePath));
+}
+
+/** The folders between a unit's folder and its files, deepest first. */
+function unitSubfolders(unitDirectory: string, filePaths: readonly string[]): string[] {
+  const directories = new Set<string>();
+  for (const path of filePaths) {
+    for (let directory = dirname(path); directory.startsWith(unitDirectory + sep); directory = dirname(directory)) directories.add(directory);
+  }
+  // A folder's path is always longer than its parent's.
+  return [...directories].sort((a, b) => b.length - a.length);
 }
