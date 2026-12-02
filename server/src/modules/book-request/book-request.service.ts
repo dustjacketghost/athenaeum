@@ -867,8 +867,9 @@ export class BookRequestService {
    * Whether this instance can search for anything at all. Counts only, never names or addresses:
    * this is read by everybody who may file a request, and the list it comes from is admin-only.
    */
-  getSourceStatus(): Promise<BookRequestSourceStatus> {
-    return this.indexers.countSources();
+  async getSourceStatus(): Promise<BookRequestSourceStatus> {
+    const [counts, settings] = await Promise.all([this.indexers.countSources(), this.automationSettings.get()]);
+    return { ...counts, autoGrabEnabled: settings.autoGrabEnabled };
   }
 
   /**

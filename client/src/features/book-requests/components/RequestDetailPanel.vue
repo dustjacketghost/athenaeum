@@ -15,7 +15,7 @@ import {
   NO_RESOLVED_REQUEST_DESTINATION,
   Permission,
 } from '@bookorbit/types'
-import type { BookRequestItem } from '@bookorbit/types'
+import type { BookRequestItem, BookRequestTrackingChoice } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -47,11 +47,14 @@ import { plannedUploadFiles, requestUploadSummary, useRequestUpload } from '../c
 import { prefetchRequestAttempts } from '../composables/useRequestAttempts'
 import { prefetchSeedStatus } from '../composables/useRequestSeedStatus'
 import { REQUEST_DRAWER } from '../requestDrawerContext'
-import { canCancelRequest, canDeleteRequest, canDismissRequest, canLeaveRequest, cancelStopsATransfer } from '../requestActions'
+import { canCancelRequest, canDeleteRequest, canDismissRequest, canLeaveRequest, canTrackRequest, cancelStopsATransfer } from '../requestActions'
 import { requestBookCoverSources } from '../requestBookCover'
 import { requestMediaIcon } from '../requestMedia'
 import { localizedRequestActionFailure } from '../requestActionFailure'
-import { currentRequestProgress } from '../requestPipeline'
+import { currentRequestProgress, requestPresentationStatus } from '../requestPipeline'
+import { statusShowsTracking } from '../requestCombinedStatus'
+import { useRequestSourceStatus } from '../composables/useRequestSourceStatus'
+import RequestTrackingStatusSelect from './RequestTrackingStatusSelect.vue'
 import { sourceDotClass } from '../sourceColors'
 import { useSeriesBooks } from '@/features/new-releases/composables/useSeriesBooks'
 import { dragCarriesFiles, pickedFromDrop, pickedFromInput, type PickedUploadFile } from '../requestUploadFiles'
@@ -135,6 +138,16 @@ const liveProgress = computed(() => {
   if (!request.value) return null
   return currentRequestProgress(request.value, progressByRequest.value[request.value.id])
 })
+// Fork: the same Status the request list shows, so a waiting request reads Missing rather than Approved.
+const { automaticDownloads, fetchSourceStatus } = useRequestSourceStatus()
+void fetchSourceStatus()
+const showsTrackingStatus = computed(() =>
+  request.value ? statusShowsTracking(requestPresentationStatus(request.value, liveProgress.value), automaticDownloads.value) : false,
+)
+const canEditTracking = computed(() =>
+  request.value ? canTrackRequest(request.value, user.value?.id ?? null, canManage.value, hasPermission(Permission.BookRequestSelfFulfill)) : false,
+)
+
 /** A transfer the client is still running, which is the one thing the footer can stop. */
 const transferActive = computed(() => {
   const status = liveProgress.value?.status ?? request.value?.download?.status
@@ -651,6 +664,11 @@ function handleApprove() {
   void approveRequest()
 }
 
+async function handleTrackingChange(current: BookRequestItem, trackingStatus: BookRequestTrackingChoice) {
+  const outcome = await actions.setTrackingStatus(current.id, trackingStatus)
+  if (applyUpdate(outcome, 'bookRequests.errors.trackingStatusChangeFailed')) toast.success(t('bookRequests.toasts.trackingStatusChanged'))
+}
+
 /**
  * This half with the destination picked here, and its partner with its own: the two media are
  * often filed into different libraries, so one choice must not be applied to both. The partner is
@@ -1072,6 +1090,11 @@ async function handleFileAnyway() {
                   <EyeOff :size="13" class="flex-none" aria-hidden="true" />
                   {{ t('bookRequests.card.dismissedBadge') }}
                 </span>
+              </div>
+
+              <div v-if="showsTrackingStatus" class="mt-2.5 flex items-center gap-2" data-testid="request-detail-status">
+                <span class="text-xs text-muted-foreground">{{ t('bookRequests.table.status') }}</span>
+                <RequestTrackingStatusSelect :request="request" :editable="canEditTracking" :busy="busy" @change="handleTrackingChange" />
               </div>
             </div>
           </header>

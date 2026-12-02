@@ -387,9 +387,12 @@ export class BookRequestRepository {
     } as const;
     const sortBy = opts.sortBy ?? 'createdAt';
     const primarySort = sortBy === 'trackingStatus' || sortBy === 'publishedDate' ? NULLS_LAST_SORTS[sortBy] : direction(SORT_COLUMNS[sortBy]);
+    // Fork: the request list shows tracking and workflow statuses in one column, so rows without a
+    // tracking status (finished ones) are grouped by their workflow status rather than left mixed.
+    const tieBreaks = sortBy === 'trackingStatus' ? [direction(bookRequests.status)] : [];
     // The id tie-break runs the same way as the sort, so a row cannot sit on both sides of a page
     // boundary when two requests share a title or a timestamp.
-    return [primarySort, direction(bookRequests.id)];
+    return [primarySort, ...tieBreaks, direction(bookRequests.id)];
   }
 
   async findAll(opts: ListRequestsOptions): Promise<{ items: BookRequestListRow[]; total: number }> {

@@ -70,6 +70,7 @@ function render(requests: BookRequestItem[]) {
       sortDir: 'desc',
       selectedRowIds: new Set<number>(),
       pageSelection: 'none',
+      automaticDownloads: false,
     },
     global: { stubs: { RouterLink: RouterLinkStub, RequestCover: true, RequestPairCover: true } },
   })
@@ -84,8 +85,8 @@ describe('RequestListTable columns', () => {
     useRequestTableColumns().reset()
   })
 
-  it('draws upstream columns plus Released and Tracking by default', () => {
-    expect(headerColumns(render([request()]))).toEqual(['book', 'requested', 'released', 'status', 'tracking', 'nextStep', 'actions'])
+  it('draws upstream columns plus Released by default, with tracking folded into Status', () => {
+    expect(headerColumns(render([request()]))).toEqual(['book', 'requested', 'released', 'status', 'nextStep', 'actions'])
   })
 
   it('leaves a hidden column out of both the header and the rows', () => {
@@ -101,7 +102,7 @@ describe('RequestListTable columns', () => {
   })
 
   it('keeps the header and row cell counts equal', () => {
-    useRequestTableColumns().setVisible('tracking', false)
+    useRequestTableColumns().setVisible('released', false)
     const wrapper = render([request()])
     expect(wrapper.findAll('thead th')).toHaveLength(wrapper.findAll('tbody tr:first-child td').length)
   })
@@ -156,14 +157,14 @@ describe('RequestListTable columns', () => {
 
   it('moves a column one step with the arrow keys on its grip', async () => {
     const wrapper = render([request()])
-    await wrapper.get('thead th[data-column="tracking"] button[draggable="true"]').trigger('keydown', { key: 'ArrowLeft' })
-    expect(headerColumns(wrapper).indexOf('tracking')).toBeLessThan(headerColumns(wrapper).indexOf('status'))
+    await wrapper.get('thead th[data-column="nextStep"] button[draggable="true"]').trigger('keydown', { key: 'ArrowLeft' })
+    expect(headerColumns(wrapper).indexOf('nextStep')).toBeLessThan(headerColumns(wrapper).indexOf('status'))
   })
 
-  it('sorts by release date and tracking from their headers', async () => {
+  it('sorts by release date, and Status by tracking status, from their headers', async () => {
     const wrapper = render([request()])
     await wrapper.get('thead th[data-column="released"] button:not([draggable])').trigger('click')
-    await wrapper.get('thead th[data-column="tracking"] button:not([draggable])').trigger('click')
+    await wrapper.get('thead th[data-column="status"] button:not([draggable])').trigger('click')
     expect(wrapper.emitted('sort')).toEqual([['publishedDate'], ['trackingStatus']])
   })
 

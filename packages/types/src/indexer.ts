@@ -627,6 +627,11 @@ export interface BookRequestSourceStatus {
   configured: number;
   /** Of those, the ones switched on. Zero means nothing will ever be searched. */
   enabled: number;
+  /**
+   * Fork: whether automatic downloads are on. The request list folds the tracking status into the
+   * Status column, and a failure only means something to show while automation is running.
+   */
+  autoGrabEnabled?: boolean;
 }
 
 export interface InspectBookRequestReleasePayload {

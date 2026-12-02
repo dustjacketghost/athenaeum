@@ -8,7 +8,6 @@ import {
   BOOK_REQUEST_SEARCH_MAX_LENGTH,
   BOOK_REQUEST_SORT_FIELDS,
   BOOK_REQUEST_STATUSES,
-  BOOK_REQUEST_TRACKING_STATUSES,
   BOOK_REQUEST_VIEW_STATUSES,
 } from '@bookorbit/types'
 import type { BookRequestRequesterOption, BookRequestStatus, BookRequestViewCounts } from '@bookorbit/types'
@@ -18,6 +17,7 @@ import { formatNumber } from '@/i18n/formatters'
 import type { RequestListDensity } from '../composables/useRequestListDensity'
 import RequestColumnsMenu from './RequestColumnsMenu.vue'
 import RequestSavedViews from './RequestSavedViews.vue'
+import { combinedStatusFilterOptions, combinedStatusFilterPatch, combinedStatusFilterValue } from '../requestCombinedStatus'
 import {
   activeFilterCount,
   DEFAULT_LIST_STATE,
@@ -36,6 +36,8 @@ const props = defineProps<{
   showRequester: boolean
   requesterOptions: BookRequestRequesterOption[]
   density: RequestListDensity
+  /** Fork: automatic downloads are on, so "Failed" is still a status worth filtering on. */
+  automaticDownloads?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -87,6 +89,17 @@ function viewStatuses(view: RequestListView): readonly BookRequestStatus[] {
 
 const statusOptions = computed(() => viewStatuses(props.state.view))
 
+// Fork: one Status filter covering tracking statuses and workflow statuses, like the Status column.
+const combinedStatusOptions = computed(() =>
+  combinedStatusFilterOptions(statusOptions.value, props.automaticDownloads === true).map((option) => ({
+    value: option.value,
+    label: option.tracking ? t(`bookRequests.trackingStatus.${option.tracking}`) : t(`bookRequests.status.${option.status}`),
+  })),
+)
+// Fork: "Status" sorts the way the Status column does. The workflow-only sort stays for a view saved with it.
+const sortFields = computed(() => BOOK_REQUEST_SORT_FIELDS.filter((field) => field !== 'status' || props.state.sort === 'status'))
+const combinedStatusValue = computed(() => combinedStatusFilterValue(props.state.status, props.state.tracking))
+
 function selectView(view: RequestListView) {
   if (view === props.state.view) return
   const status = props.state.status
@@ -111,7 +124,7 @@ function approvalLabel(value: RequestApprovalFilter): string {
 }
 
 function handleStatus(event: Event) {
-  emit('change', { status: (event.target as HTMLSelectElement).value as RequestListState['status'] })
+  emit('change', combinedStatusFilterPatch((event.target as HTMLSelectElement).value))
 }
 
 function handleFormat(event: Event) {
@@ -125,10 +138,6 @@ function handleRequester(event: Event) {
 
 function handleApproval(event: Event) {
   emit('change', { approval: (event.target as HTMLSelectElement).value as RequestApprovalFilter })
-}
-
-function handleTracking(event: Event) {
-  emit('change', { tracking: (event.target as HTMLSelectElement).value as RequestListState['tracking'] })
 }
 
 const trackingLabel = computed(() =>
@@ -248,9 +257,9 @@ const CHIP =
           <div class="grid grid-cols-2 gap-x-2.5 gap-y-3">
             <div class="col-span-2">
               <label for="requests-filter-status" :class="LABEL">{{ t('bookRequests.filterMenu.status') }}</label>
-              <select id="requests-filter-status" :class="SELECT" :value="state.status" @change="handleStatus">
+              <select id="requests-filter-status" :class="SELECT" :value="combinedStatusValue" @change="handleStatus">
                 <option value="">{{ t('bookRequests.filters.anyStatus') }}</option>
-                <option v-for="status in statusOptions" :key="status" :value="status">{{ t(`bookRequests.status.${status}`) }}</option>
+                <option v-for="option in combinedStatusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
               </select>
             </div>
             <div>
@@ -268,16 +277,6 @@ const CHIP =
                 <option value="skipped">{{ t('bookRequests.filterMenu.approvalSkipped') }}</option>
               </select>
             </div>
-            <div class="col-span-2">
-              <label for="requests-filter-tracking" :class="LABEL">{{ t('bookRequests.filters.trackingStatus') }}</label>
-              <select id="requests-filter-tracking" :class="SELECT" :value="state.tracking" @change="handleTracking">
-                <option value="">{{ t('bookRequests.filters.anyTrackingStatus') }}</option>
-                <option v-for="status in BOOK_REQUEST_TRACKING_STATUSES" :key="status" :value="status">
-                  {{ t(`bookRequests.trackingStatus.${status}`) }}
-                </option>
-                <option value="none">{{ t('bookRequests.filters.noTrackingStatus') }}</option>
-              </select>
-            </div>
             <div v-if="showRequester" class="col-span-2">
               <label for="requests-filter-requester" :class="LABEL">{{ t('bookRequests.filterMenu.requester') }}</label>
               <select id="requests-filter-requester" :class="SELECT" :value="state.requester" @change="handleRequester">
@@ -291,7 +290,7 @@ const CHIP =
             <div>
               <label for="requests-filter-sort" :class="LABEL">{{ t('bookRequests.filterMenu.sort') }}</label>
               <select id="requests-filter-sort" :class="SELECT" :value="state.sort" @change="handleSort">
-                <option v-for="field in BOOK_REQUEST_SORT_FIELDS" :key="field" :value="field">
+                <option v-for="field in sortFields" :key="field" :value="field">
                   {{ t(`bookRequests.filterMenu.sortFields.${field}`) }}
                 </option>
               </select>

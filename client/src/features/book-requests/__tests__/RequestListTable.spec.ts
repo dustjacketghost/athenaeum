@@ -73,6 +73,7 @@ function render(rows: BookRequestItem[] = [request()], overrides: Record<string,
       sortDir: 'desc',
       selectedRowIds: new Set<number>(),
       pageSelection: 'none',
+      automaticDownloads: false,
       ...overrides,
     },
     global: {
@@ -177,6 +178,7 @@ describe('RequestListTable pairs', () => {
   })
 })
 
+/** The checkbox, book, requested and released cells come first, so Status is the fifth cell by default. */
 describe('RequestListTable released and tracking', () => {
   it('shows N/A for a year alone and the full date when there is one', () => {
     const yearOnly = render([request({ publishedDate: null })])
@@ -197,6 +199,24 @@ describe('RequestListTable released and tracking', () => {
   it('leaves tracking off an available request', () => {
     const wrapper = render([request({ status: 'available' })])
     expect(wrapper.find('table tbody select').exists()).toBe(false)
+  })
+
+  it('shows the tracking status in the Status column in place of Approved', () => {
+    const wrapper = render([request({ status: 'approved', matchedBookId: null, trackingStatus: 'missing' })])
+    const status = wrapper.get('table tbody td:nth-child(5)')
+    expect(status.find('select').exists()).toBe(true)
+    expect(status.find('.status-badge').exists()).toBe(false)
+    expect(wrapper.find('thead th[data-column="tracking"]').exists()).toBe(false)
+  })
+
+  it('reads a failure as its tracking status while automatic downloads are off', () => {
+    const off = render([request({ status: 'failed', matchedBookId: null, trackingStatus: 'missing' })])
+    expect(off.get('table tbody td:nth-child(5)').find('select').exists()).toBe(true)
+
+    const on = render([request({ status: 'failed', matchedBookId: null, trackingStatus: 'missing' })], { automaticDownloads: true })
+    const status = on.get('table tbody td:nth-child(5)')
+    expect(status.find('select').exists()).toBe(false)
+    expect(status.get('.status-badge').text()).toBe('failed')
   })
 
   it('hands an inline tracking change to the page without opening the request', async () => {

@@ -40,9 +40,9 @@ describe('RequestListToolbar', () => {
     expect(viewButton(wrapper, 'all').attributes('aria-pressed')).toBe('false')
   })
 
-  it('shows a tracking chip that clears only the tracking filter', async () => {
+  it('shows a tracking status chip that clears only the tracking filter', async () => {
     const wrapper = render({ tracking: 'none' })
-    const chip = wrapper.findAll('button').find((button) => button.text().startsWith('Tracking:'))
+    const chip = wrapper.findAll('button').find((button) => button.text().startsWith('Status:'))
     expect(chip?.text()).toContain('None set')
     await chip!.trigger('click')
     expect(wrapper.emitted('change')).toEqual([[{ tracking: '' }]])
