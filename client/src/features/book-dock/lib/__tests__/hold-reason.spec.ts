@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BOOK_DOCK_HOLD_REASONS } from '@bookorbit/types'
 import { i18n } from '@/i18n'
-import { HOLD_REASON_ORDER, duplicateExplanation, holdChipText, holdReasonLabel, holdStyle } from '../hold-reason'
+import { HOLD_REASON_ORDER, duplicateExplanation, duplicateFormatsNote, holdChipText, holdReasonLabel, holdStyle } from '../hold-reason'
 
 const t = (key: string, params?: Record<string, unknown>) => i18n.global.t(key, params ?? {})
 
@@ -36,5 +36,24 @@ describe('hold reasons', () => {
       'Matches a book in Shelf, because both have the same file name in the same folder.',
     )
     expect(duplicateExplanation({ holdReason: 'duplicate', holdDetail: { libraryName: 'Shelf', bookId: 9 } }, t)).toBeNull()
+  })
+
+  it('lists the formats the matched book has and what this file would add (fork)', () => {
+    const held = (format: string, matchFormats?: string[], merged: string[] = []) => ({
+      holdReason: 'duplicate' as const,
+      holdDetail: { libraryName: 'Shelf', bookId: 9, matchReason: 'isbn' as const, ...(matchFormats ? { matchFormats } : {}) },
+      format,
+      mergedFiles: merged.map((f) => ({ format: f })),
+    })
+    expect(duplicateFormatsNote(held('epub', ['epub', 'm4b']), t)).toEqual({
+      existing: ['EPUB', 'M4B'],
+      incoming: ['EPUB'],
+      overlap: ['EPUB'],
+      summary: 'This file is EPUB too, so the book already has this format.',
+    })
+    expect(duplicateFormatsNote(held('pdf', ['epub']), t)?.summary).toBe('This file would add PDF to the book.')
+    expect(duplicateFormatsNote(held('pdf', ['epub'], ['epub']), t)?.summary).toBe('This file would add PDF. The book already has EPUB.')
+    expect(duplicateFormatsNote(held('epub'), t)).toBeNull()
+    expect(duplicateFormatsNote({ ...held('epub', ['epub']), holdReason: 'low_confidence' as const }, t)).toBeNull()
   })
 })

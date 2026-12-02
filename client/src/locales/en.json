@@ -11589,6 +11589,11 @@
         "matched": "Matches “{title}” in {library}, because both have {why}.",
         "matchedNoTitle": "Matches a book in {library}, because both have {why}.",
         "yourLibrary": "your library",
+        "formatsLabel": "Formats already in that book",
+        "formatsSame": "This file is {formats} too, so the book already has this format.",
+        "formatsNew": "This file would add {formats} to the book.",
+        "formatsMixed": "This file would add {formats}. The book already has {same}.",
+        "newTab": "opens in a new tab",
         "suspect": "The titles have nothing in common, so one of these books probably has a wrong ID. Open the book to check before deleting anything. If it is a different book, use Keep both.",
         "reasons": {
           "isbn": "the same ISBN",

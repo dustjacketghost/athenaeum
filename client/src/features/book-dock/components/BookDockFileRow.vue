@@ -29,7 +29,7 @@ import type { BookDockFile } from '@bookorbit/types'
 import { formatList } from '@/i18n/formatters'
 import { formatBytes } from '@/lib/formatting'
 import { keepBookDockDuplicate } from '../api/book-dock.api'
-import { HOLD_TONE_CLASS, duplicateExplanation, holdChipText, holdStyle } from '../lib/hold-reason'
+import { HOLD_TONE_CLASS, duplicateExplanation, duplicateFormatsNote, holdChipText, holdStyle } from '../lib/hold-reason'
 import BookDockMatchBadge from './BookDockMatchBadge.vue'
 import BookDockStatusBadge from './BookDockStatusBadge.vue'
 import BookDockCoverPeek from './BookDockCoverPeek.vue'
@@ -86,6 +86,8 @@ const holdTone = computed(() => {
   return HOLD_TONE_CLASS[suspectDuplicate.value ? 'amber' : holdStyle(hold.value).tone]
 })
 const matchExplanation = computed(() => duplicateExplanation(props.file, t))
+/** Fork: the formats the matched book already has, and what this file would add. */
+const matchFormats = computed(() => duplicateFormatsNote(props.file, t))
 const holdIcon = computed(() => (hold.value ? holdStyle(hold.value).icon : null))
 const holdText = computed(() => holdChipText(props.file, t))
 const isDuplicate = computed(() => hold.value === 'duplicate')
@@ -510,16 +512,37 @@ async function onKeepBoth() {
         <div class="flex items-center gap-2">
           <p class="text-[9.5px] font-semibold uppercase tracking-[0.09em] text-muted-foreground">{{ holdText }}</p>
           <span class="h-px flex-1 bg-border" />
+          <!-- Fork: opens in a new tab so the dock keeps its place. -->
           <RouterLink
             v-if="existingBookId"
             :to="{ name: 'book-detail', params: { bookId: existingBookId } }"
+            target="_blank"
+            rel="noopener"
+            data-testid="book-dock-row-duplicate-open"
             class="inline-flex items-center gap-1 text-[11px] font-medium text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {{ t('bookDock.hold.duplicate.openExisting') }}
+            <span class="sr-only">({{ t('bookDock.hold.duplicate.newTab') }})</span>
             <ExternalLink class="size-3" aria-hidden="true" />
           </RouterLink>
         </div>
         <p v-if="matchExplanation" class="text-xs text-foreground" data-testid="book-dock-row-duplicate-why">{{ matchExplanation }}</p>
+        <div v-if="matchFormats" class="grid gap-1.5" data-testid="book-dock-row-duplicate-formats">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-muted-foreground">{{ t('bookDock.hold.duplicate.formatsLabel') }}:</span>
+            <span
+              v-for="format in matchFormats.existing"
+              :key="format"
+              class="rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide"
+              :class="matchFormats.overlap.includes(format) ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-muted text-foreground'"
+            >
+              {{ format }}
+            </span>
+          </div>
+          <p v-if="matchFormats.summary" class="text-xs text-foreground" data-testid="book-dock-row-duplicate-formats-summary">
+            {{ matchFormats.summary }}
+          </p>
+        </div>
         <p
           v-if="suspectDuplicate"
           role="note"

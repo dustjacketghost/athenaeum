@@ -1634,6 +1634,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         matchReason: match.reason,
         ...(match.title ? { matchTitle: match.title } : {}),
         ...(match.suspect ? { suspect: true } : {}),
+        ...(match.existingFormats?.length ? { matchFormats: [...match.existingFormats].sort() } : {}),
       },
     };
   }

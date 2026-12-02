@@ -35,6 +35,8 @@ export interface DuplicateMatch {
    * two unrelated titles, so this is shown as a possible match and never acted on alone.
    */
   suspect: boolean;
+  /** Fork: the content formats the matched book already has, lowercased, so a person can see what is there. */
+  existingFormats?: string[];
 }
 
 interface MatchKeys {
@@ -120,6 +122,7 @@ export class BookDockDuplicateService {
             reason,
             canTakeFormat: acceptsFormats(formatsByBook.get(row.bookId) ?? [], input.formats) && hasFolderOfItsOwn(row, row.libraryFolderPath),
             suspect: reason !== 'title_author' && titlesUnrelated(input.metadata?.title, row.title),
+            existingFormats: formatsByBook.get(row.bookId) ?? [],
           });
         }
       }

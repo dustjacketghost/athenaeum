@@ -115,3 +115,25 @@ export function duplicateExplanation(file: Pick<BookDockFile, 'holdReason' | 'ho
     ? t('bookDock.hold.duplicate.matched', { title: detail.matchTitle, library, why })
     : t('bookDock.hold.duplicate.matchedNoTitle', { library, why })
 }
+
+/**
+ * Fork. What formats the book a duplicate hold matched already has, and whether this file would add
+ * a new one, so "Add as format" versus "Discard" is an informed choice. Null when the server did not
+ * record the formats (a hold saved before it did; Recheck the file to refresh it).
+ */
+export function duplicateFormatsNote(
+  file: Pick<BookDockFile, 'holdReason' | 'holdDetail' | 'format'> & { mergedFiles?: Pick<BookDockFile, 'format'>[] | null },
+  t: Translate,
+): { existing: string[]; incoming: string[]; overlap: string[]; summary: string } | null {
+  const detail = file.holdDetail
+  if (file.holdReason !== 'duplicate' || !detail?.matchFormats?.length) return null
+  const existing = [...new Set(detail.matchFormats.map((format) => format.toUpperCase()))]
+  const incoming = [...new Set([file, ...(file.mergedFiles ?? [])].map((f) => f.format?.toUpperCase()).filter((f): f is string => !!f))]
+  const overlap = incoming.filter((format) => existing.includes(format))
+  const fresh = incoming.filter((format) => !existing.includes(format))
+  let summary = ''
+  if (incoming.length && fresh.length === 0) summary = t('bookDock.hold.duplicate.formatsSame', { formats: overlap.join(', ') })
+  else if (fresh.length && overlap.length === 0) summary = t('bookDock.hold.duplicate.formatsNew', { formats: fresh.join(', ') })
+  else if (fresh.length) summary = t('bookDock.hold.duplicate.formatsMixed', { formats: fresh.join(', '), same: overlap.join(', ') })
+  return { existing, incoming, overlap, summary }
+}

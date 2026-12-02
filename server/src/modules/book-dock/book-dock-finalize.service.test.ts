@@ -909,6 +909,18 @@ describe('BookDockFinalizeService', () => {
     });
 
     describe('duplicates (D29)', () => {
+      it('records the formats the matched book already has, so the dock can show them (fork)', async () => {
+        const { service, repo, duplicates } = setup();
+        duplicates.findMatches.mockResolvedValue(new Map([[1, [match({ reason: 'title_author', existingFormats: ['m4b', 'epub'] })]]]));
+
+        await service.triggerAutoFinalize(1);
+
+        expect(repo.update).toHaveBeenCalledWith(1, {
+          holdReason: 'duplicate',
+          holdDetail: { ...fiction, bookId: 300, matchReason: 'title_author', matchTitle: 'Dune', matchFormats: ['epub', 'm4b'] },
+        });
+      });
+
       it('holds a file the target library already holds, naming the book, and looks only in that library', async () => {
         const { service, repo, duplicates, file } = setup();
         duplicates.findMatches.mockResolvedValue(new Map([[1, [match({ reason: 'title_author' })]]]));
