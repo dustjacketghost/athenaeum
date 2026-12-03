@@ -20,7 +20,8 @@ import {
   type BookDockMetadata,
 } from '@bookorbit/types';
 import type { BookDockFileRow } from '../../db/schema/book-dock';
-import { BookDockFinalizeService, mergeBookDockMetadata } from './book-dock-finalize.service';
+import { SelfWriteRegistry } from '../../common/services/self-write-registry.service';
+import { BookDockFinalizeService, libraryWatcherQuietPaths, mergeBookDockMetadata } from './book-dock-finalize.service';
 import { joinError } from './book-dock-join.service';
 
 const mockAccess = vi.mocked(access);
@@ -152,6 +153,7 @@ function makeService() {
   const digest = { recordFiled: vi.fn(), recordHeld: vi.fn() };
 
   const scanner = { announceBooksAdded: vi.fn() };
+  const selfWrites = new SelfWriteRegistry();
 
   const service = new BookDockFinalizeService(
     { beginFileWrites: vi.fn().mockResolvedValue(null) } as never,
@@ -181,10 +183,12 @@ function makeService() {
     joinService as never,
     undefined as never,
     scanner as never,
+    selfWrites,
   );
 
   return {
     scanner,
+    selfWrites,
     service,
     db,
     repo,
@@ -1367,6 +1371,66 @@ describe('BookDockFinalizeService', () => {
 
       expect(result).toMatchObject({ success: true, bookId: 77 });
       expect(result).not.toHaveProperty('isDuplicate');
+    });
+
+    it('holds the library watcher off the placed file and its new folders until the book is recorded', async () => {
+      const { service, processor, selfWrites } = makeService();
+      vi.spyOn(service as never, 'findLibraryOrFail').mockResolvedValue({ id: 5, allowedFormats: ['epub'], fileNamingPattern: null } as never);
+      vi.spyOn(service as never, 'findFolderOrFail').mockResolvedValue({ id: 9, libraryId: 5, path: '/library' } as never);
+      vi.spyOn(service as never, 'resolveDestination').mockResolvedValue('/library/A/Author/book.epub' as never);
+      vi.spyOn(service as never, 'applyMetadata').mockResolvedValue(undefined as never);
+      vi.spyOn(service as never, 'cleanupBookDockRecord').mockResolvedValue(undefined as never);
+      mockAccess.mockRejectedValueOnce(Object.assign(new Error('not found'), { code: 'ENOENT' }));
+      mockStat.mockResolvedValueOnce({ size: 321 } as never);
+      const suppressedWhileRecording: Record<string, boolean> = {};
+      processor.createUnitBookRecords.mockImplementationOnce(() => {
+        for (const path of ['/library/A', '/library/A/Author', '/library/A/Author/book.epub', '/library']) {
+          suppressedWhileRecording[path] = selfWrites.isSuppressed(path);
+        }
+        return { bookIds: [808], createdBookIds: [808], attachedFileIds: [] };
+      });
+
+      const result = await (service as any).finalizeFile(
+        makeRow({ targetLibraryId: 5, targetFolderId: 9 }),
+        undefined,
+        undefined,
+        new Map(),
+        1,
+        true,
+      );
+
+      expect(result).toMatchObject({ success: true, bookId: 808 });
+      expect(suppressedWhileRecording).toEqual({
+        '/library/A': true,
+        '/library/A/Author': true,
+        '/library/A/Author/book.epub': true,
+        '/library': false,
+      });
+      expect(selfWrites.isSuppressed('/library/A/Author/book.epub')).toBe(false);
+      expect(selfWrites.isSuppressed('/library/A')).toBe(false);
+    });
+
+    it('lets the library watcher see the folders again when recording the book fails', async () => {
+      const { service, processor, selfWrites } = makeService();
+      vi.spyOn(service as never, 'findLibraryOrFail').mockResolvedValue({ id: 5, allowedFormats: ['epub'], fileNamingPattern: null } as never);
+      vi.spyOn(service as never, 'findFolderOrFail').mockResolvedValue({ id: 9, libraryId: 5, path: '/library' } as never);
+      vi.spyOn(service as never, 'resolveDestination').mockResolvedValue('/library/new/book.epub' as never);
+      mockAccess.mockRejectedValueOnce(Object.assign(new Error('not found'), { code: 'ENOENT' }));
+      mockStat.mockResolvedValueOnce({ size: 321 } as never);
+      processor.createUnitBookRecords.mockRejectedValueOnce(new Error('create failed'));
+
+      const result = await (service as any).finalizeFile(
+        makeRow({ targetLibraryId: 5, targetFolderId: 9 }),
+        undefined,
+        undefined,
+        new Map(),
+        1,
+        true,
+      );
+
+      expect(result).toMatchObject({ success: false });
+      expect(selfWrites.isSuppressed('/library/new')).toBe(false);
+      expect(selfWrites.isSuppressed('/library/new/book.epub')).toBe(false);
     });
 
     it('rolls back moved files and reports failure when book record creation fails', async () => {
@@ -4772,5 +4836,31 @@ describe('BookDockFinalizeService', () => {
     await (service as any).autoFinalizeQueue.waitForIdle();
 
     expect(triggerSpy).toHaveBeenCalledWith(77);
+  });
+});
+
+describe('libraryWatcherQuietPaths', () => {
+  it('names each placed file and every folder between it and the library root, once', () => {
+    expect(
+      libraryWatcherQuietPaths('/library', [
+        { destPath: '/library/S/Steve Berry/Cotton Malone/02. The Alexandria Link/book.m4b' },
+        { destPath: '/library/S/Steve Berry/Cotton Malone/02. The Alexandria Link/cover.jpg' },
+      ]).sort(),
+    ).toEqual(
+      [
+        '/library/S',
+        '/library/S/Steve Berry',
+        '/library/S/Steve Berry/Cotton Malone',
+        '/library/S/Steve Berry/Cotton Malone/02. The Alexandria Link',
+        '/library/S/Steve Berry/Cotton Malone/02. The Alexandria Link/book.m4b',
+        '/library/S/Steve Berry/Cotton Malone/02. The Alexandria Link/cover.jpg',
+      ].sort(),
+    );
+  });
+
+  it('never names the library root or anything outside it', () => {
+    expect(libraryWatcherQuietPaths('/library/', [{ destPath: '/library/book.epub' }, { destPath: '/elsewhere/book.epub' }])).toEqual([
+      '/library/book.epub',
+    ]);
   });
 });

@@ -1,6 +1,7 @@
 import { PathModule } from '../path/path.module';
 import { Module, forwardRef } from '@nestjs/common';
 
+import { SelfWriteRegistryModule } from '../../common/self-write-registry.module';
 import { AppSettingsModule } from '../app-settings/app-settings.module';
 import { SetupOverviewModule } from '../setup-overview/setup-overview.module';
 import { AuthModule } from '../auth/auth.module';
@@ -53,6 +54,7 @@ import { LibraryDockRepository } from './library-dock.repository';
     forwardRef(() => NotificationModule),
     AppSettingsModule,
     UserModule,
+    SelfWriteRegistryModule,
   ],
   controllers: [BookDockController, LibraryDockController],
   providers: [
