@@ -1,5 +1,6 @@
 import { PathService } from '../path/path.service';
 import { libraryFilePolicy } from '../../common/services/library-file-policy';
+import { SelfWriteRegistry } from '../../common/services/self-write-registry.service';
 import {
   BadRequestException,
   ForbiddenException,
@@ -389,6 +390,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     @Optional() private readonly joinService?: BookDockJoinService,
     @Optional() private readonly dockPaths?: BookDockPathsService,
     @Optional() private readonly scanner?: ScannerService,
+    @Optional() private readonly selfWrites?: SelfWriteRegistry,
   ) {
     this.autoFinalizeQueue = new BookDockWorkQueue(
       AUTO_FINALIZE_QUEUE_CONCURRENCY,
@@ -692,9 +694,10 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       // A folder-per-book unit shares one folder, which may already be a book's: this file joining
       // it, or the naming pattern leading there. The files land in it under that book's lock.
       const sharedFolder = library.organizationMode === 'book_per_file' ? undefined : bookFolderPath;
+      const placeQuietly = () => this.withoutLibraryWatcher(folder.path, placement, placeAndRecord);
       const placed = sharedFolder
-        ? await this.processor.withFolderBookLock(library.id, sharedFolder, placeAndRecord, joinBook?.bookId)
-        : await placeAndRecord();
+        ? await this.processor.withFolderBookLock(library.id, sharedFolder, placeQuietly, joinBook?.bookId)
+        : await placeQuietly();
       if (placed.failure) return placed.failure;
       const { persistedPath: persistedDestPath, records: written, fileCount, skippedSidecars } = placed;
 
@@ -760,6 +763,17 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       this.logFinalizeFailure(row.id, 'filing', err);
       return { fileId: row.id, fileName: row.fileName, success: false, message };
     }
+  }
+
+  /**
+   * Fork. The library's file watcher would otherwise see the files land and add them as a book of
+   * its own while this unit is still being hashed and recorded, and the unit's own insert then fails
+   * on the folder's unique index. Events for these files and every folder above them hold until the
+   * rows exist, after which the watcher finds the book already there.
+   */
+  private withoutLibraryWatcher<T>(libraryRoot: string, placement: readonly PlacedUnitFile[], work: () => Promise<T>): Promise<T> {
+    if (!this.selfWrites) return work();
+    return this.selfWrites.track(libraryWatcherQuietPaths(libraryRoot, placement), work);
   }
 
   async previewFinalize(
@@ -2548,6 +2562,20 @@ function normalizeChapters(value: unknown): AudiobookChapter[] | null {
     chapters.push({ title, startMs: Math.round(startMs) });
   }
   return chapters.length > 0 ? normalizeAudiobookChapters(chapters) : null;
+}
+
+/** Each placed file and the folders between it and the library root, which a new author or series folder adds events for. */
+export function libraryWatcherQuietPaths(libraryRoot: string, placement: readonly { destPath: string }[]): string[] {
+  const root = resolve(libraryRoot);
+  const paths = new Set<string>();
+  for (const { destPath } of placement) {
+    let current = resolve(destPath);
+    while (current !== root && current.startsWith(root + sep)) {
+      paths.add(current);
+      current = dirname(current);
+    }
+  }
+  return [...paths];
 }
 
 function resolveFinalizeErrorMessage(error: unknown): string {
