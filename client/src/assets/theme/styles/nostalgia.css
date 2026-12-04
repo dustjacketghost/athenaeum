@@ -65,7 +65,7 @@ html:is([data-style='nostalgia'], [data-style='solid'], [data-style='ombre']) {
   --shell-accent-wash: color-mix(in oklch, var(--primary) 8%, transparent);
   --shell-accent-tint: color-mix(in oklch, var(--primary) 16%, transparent);
 
-  --cover-hover-transform: translateY(-3px);
+  --cover-hover-transform: none;
 
   --format-chip-fill: 18%;
   --format-chip-border: 55%;

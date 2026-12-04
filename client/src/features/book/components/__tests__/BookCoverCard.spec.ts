@@ -509,6 +509,20 @@ describe('BookCoverCard - present state', () => {
     }
   })
 
+  it('fork: the classic hover dims the cover only lightly when the title sits below it', () => {
+    currentCardHoverStyle.value = 'classic'
+    cardInfoMode.value = 'below-cover'
+    try {
+      const wrapper = mount(BookCoverCard, {
+        props: { book: presentBook, showLabel: true },
+        global: { ...globalStubs, provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
+      })
+      expect(wrapper.get('[data-testid="grid-card-classic-dim"]').classes()).toContain('bg-black/15')
+    } finally {
+      currentCardHoverStyle.value = 'dock'
+    }
+  })
+
   it('fork: the classic hover still fades the badge when the title sits at the foot of the cover', () => {
     currentCardHoverStyle.value = 'classic'
     cardOverlays.value = ['format']

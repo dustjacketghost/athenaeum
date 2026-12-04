@@ -284,28 +284,15 @@ describe('BookCoverCard', () => {
       expect(mountCard({ selectionMode: true }).find('[data-testid="grid-card-hover-overlay"]').exists()).toBe(false)
     })
 
-    describe('focus inside the card', () => {
-      function focusDockButton(wrapper: ReturnType<typeof mountCard>, keyboard: boolean) {
-        const button = wrapper.get('[data-testid="grid-card-quick-view"]').element
-        vi.spyOn(button, 'matches').mockImplementation((selector) => selector === ':focus-visible' && keyboard)
-        button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
-      }
+    it('never blurs the cover art, even while the card is lit', async () => {
+      const wrapper = mountCard()
+      const button = wrapper.get('[data-testid="grid-card-quick-view"]').element
+      vi.spyOn(button, 'matches').mockImplementation((selector) => selector === ':focus-visible')
+      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      await wrapper.get('[data-testid="grid-card-hover-overlay"]').trigger('pointerenter')
+      await wrapper.vm.$nextTick()
 
-      it('lights the card for keyboard focus', async () => {
-        const wrapper = mountCard()
-        focusDockButton(wrapper, true)
-        await wrapper.vm.$nextTick()
-
-        expect(wrapper.getComponent(BookCoverArtwork).props('hoverBlur')).toBe(true)
-      })
-
-      it('ignores focus a click or a returning sheet leaves behind', async () => {
-        const wrapper = mountCard()
-        focusDockButton(wrapper, false)
-        await wrapper.vm.$nextTick()
-
-        expect(wrapper.getComponent(BookCoverArtwork).props('hoverBlur')).toBe(false)
-      })
+      expect(wrapper.getComponent(BookCoverArtwork).props('hoverBlur')).toBe(false)
     })
 
     describe('while the dock menu is open', () => {
