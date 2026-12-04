@@ -162,13 +162,19 @@ export class SeriesBooksService {
     if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached;
 
     const startedAt = Date.now();
-    const audibleAsins = seriesId ? await this.repository.findLibrarySeriesAudibleAsins(seriesId, libraryIds) : [];
+    const [audibleAsins, hardcoverIds] = seriesId
+      ? await Promise.all([
+          this.repository.findLibrarySeriesAudibleAsins(seriesId, libraryIds),
+          this.repository.findLibrarySeriesHardcoverIds(seriesId, libraryIds),
+        ])
+      : [[], []];
     const { releases, failedSources } = await this.sources.lookupSeries({
       kind: 'series',
       name,
       nameKey: nameKey(name),
       authorHint,
       audibleAsins,
+      hardcoverIds,
     });
     const filter = languageFilterOf(server);
     const rows = toSeriesBooks(releases, todayIso(), { language: filter.language, strict: filter.strictLanguage });

@@ -46,6 +46,7 @@ describe('NewReleasesService', () => {
     setRequested: ReturnType<typeof vi.fn<NewReleasesRepository['setRequested']>>;
     findUserSettings: ReturnType<typeof vi.fn<NewReleasesRepository['findUserSettings']>>;
     findSeriesAudibleAsins: ReturnType<typeof vi.fn<NewReleasesRepository['findSeriesAudibleAsins']>>;
+    findSeriesHardcoverIds: ReturnType<typeof vi.fn<NewReleasesRepository['findSeriesHardcoverIds']>>;
     listForUser: ReturnType<typeof vi.fn<NewReleasesRepository['listForUser']>>;
     insertFollow: ReturnType<typeof vi.fn<NewReleasesRepository['insertFollow']>>;
     findLinkedAuthorNames: ReturnType<typeof vi.fn<NewReleasesRepository['findLinkedAuthorNames']>>;
@@ -78,6 +79,7 @@ describe('NewReleasesService', () => {
       setRequested: vi.fn<NewReleasesRepository['setRequested']>().mockResolvedValue(undefined),
       findUserSettings: vi.fn<NewReleasesRepository['findUserSettings']>().mockResolvedValue({ userId: 3, delivery: 'request', retentionDays: 60 }),
       findSeriesAudibleAsins: vi.fn<NewReleasesRepository['findSeriesAudibleAsins']>().mockResolvedValue([]),
+      findSeriesHardcoverIds: vi.fn<NewReleasesRepository['findSeriesHardcoverIds']>().mockResolvedValue([]),
       listForUser: vi.fn<NewReleasesRepository['listForUser']>().mockResolvedValue([]),
       insertFollow: vi.fn<NewReleasesRepository['insertFollow']>(),
       findLinkedAuthorNames: vi.fn<NewReleasesRepository['findLinkedAuthorNames']>().mockResolvedValue([]),
@@ -128,15 +130,17 @@ describe('NewReleasesService', () => {
     expect(repository.upsertRelease).toHaveBeenCalledWith(expect.objectContaining({ ebookDate: '2027-01-01' }), null);
   });
 
-  it('hands a series check the Audible ASINs of its books in the library', async () => {
+  it('hands a series check the Audible and Hardcover ids of its books in the library', async () => {
     repository.findSeriesAudibleAsins.mockResolvedValue(['B0OWNED']);
+    repository.findSeriesHardcoverIds.mockResolvedValue(['the-first-book']);
     lookup.mockResolvedValue({ releases: [], failedSources: [], attempted: 1 });
     const series: ReleaseTarget = { kind: 'series', name: 'The Saga', nameKey: 'thesaga', authorHint: null };
 
     await service.checkTarget(series, TODAY);
 
     expect(repository.findSeriesAudibleAsins).toHaveBeenCalledWith('thesaga');
-    expect(lookup).toHaveBeenCalledWith({ ...series, audibleAsins: ['B0OWNED'] }, TODAY);
+    expect(repository.findSeriesHardcoverIds).toHaveBeenCalledWith('thesaga');
+    expect(lookup).toHaveBeenCalledWith({ ...series, audibleAsins: ['B0OWNED'], hardcoverIds: ['the-first-book'] }, TODAY);
   });
 
   it('leaves a name due when every source failed', async () => {

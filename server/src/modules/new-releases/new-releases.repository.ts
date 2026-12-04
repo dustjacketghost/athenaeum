@@ -9,6 +9,9 @@ import * as schema from '../../db/schema';
 import type { MergedRelease, SourceRelease } from './release-merge';
 import type { ReleaseTarget } from './release-sources.service';
 
+/** Fixed column names only: they are placed in the query as written. */
+type SeriesProviderIdColumn = 'audible_id' | 'hardcover_id';
+
 export type ReleaseFollowRow = typeof schema.releaseFollows.$inferSelect;
 export type UpcomingReleaseRow = typeof schema.upcomingReleases.$inferSelect;
 
@@ -290,22 +293,37 @@ export class NewReleasesRepository {
 
   /** Fork: Audible ASINs of books of one library series, so the series pop-up can find it on Audible by id. */
   async findLibrarySeriesAudibleAsins(seriesId: number, libraryIds: number[], limit = 3): Promise<string[]> {
+    return this.findLibrarySeriesProviderIds('audible_id', seriesId, libraryIds, limit);
+  }
+
+  /** Fork: Hardcover ids (book slugs) of books of one library series, so the series pop-up can find it on Hardcover by id. */
+  async findLibrarySeriesHardcoverIds(seriesId: number, libraryIds: number[], limit = 5): Promise<string[]> {
+    return this.findLibrarySeriesProviderIds('hardcover_id', seriesId, libraryIds, limit);
+  }
+
+  private async findLibrarySeriesProviderIds(
+    column: SeriesProviderIdColumn,
+    seriesId: number,
+    libraryIds: number[],
+    limit: number,
+  ): Promise<string[]> {
     if (libraryIds.length === 0) return [];
     const libraries = sql.join(
       libraryIds.map((id) => sql`${id}`),
       sql`, `,
     );
-    const result = await this.db.execute<{ audible_id: string }>(sql`
-      SELECT bm.audible_id
+    const id = sql.raw(`bm.${column}`);
+    const result = await this.db.execute<{ provider_id: string }>(sql`
+      SELECT ${id} AS provider_id
       FROM book_series_memberships m
       JOIN books b ON b.id = m.book_id
       JOIN book_metadata bm ON bm.book_id = m.book_id
-      WHERE m.series_id = ${seriesId} AND b.library_id IN (${libraries}) AND bm.audible_id IS NOT NULL AND bm.audible_id <> ''
-      GROUP BY bm.audible_id
+      WHERE m.series_id = ${seriesId} AND b.library_id IN (${libraries}) AND ${id} IS NOT NULL AND ${id} <> ''
+      GROUP BY ${id}
       ORDER BY max(m.updated_at) DESC
       LIMIT ${limit}
     `);
-    return result.rows.map((row) => row.audible_id);
+    return result.rows.map((row) => row.provider_id);
   }
 
   // ── Checks ──────────────────────────────────────────────
@@ -315,17 +333,27 @@ export class NewReleasesRepository {
    * the check can find that series on Audible by id. Bounded: one ASIN is normally enough.
    */
   async findSeriesAudibleAsins(nameKey: string, limit = 3): Promise<string[]> {
-    const result = await this.db.execute<{ audible_id: string }>(sql`
-      SELECT bm.audible_id
+    return this.findSeriesProviderIds('audible_id', nameKey, limit);
+  }
+
+  /** Fork: Hardcover ids (book slugs) of library books in a followed series, so the check can find that series on Hardcover by id. */
+  async findSeriesHardcoverIds(nameKey: string, limit = 5): Promise<string[]> {
+    return this.findSeriesProviderIds('hardcover_id', nameKey, limit);
+  }
+
+  private async findSeriesProviderIds(column: SeriesProviderIdColumn, nameKey: string, limit: number): Promise<string[]> {
+    const id = sql.raw(`bm.${column}`);
+    const result = await this.db.execute<{ provider_id: string }>(sql`
+      SELECT ${id} AS provider_id
       FROM release_follows f
       JOIN book_series_memberships m ON m.series_id = f.series_id
       JOIN book_metadata bm ON bm.book_id = m.book_id
-      WHERE f.kind = 'series' AND f.name_key = ${nameKey} AND bm.audible_id IS NOT NULL AND bm.audible_id <> ''
-      GROUP BY bm.audible_id
+      WHERE f.kind = 'series' AND f.name_key = ${nameKey} AND ${id} IS NOT NULL AND ${id} <> ''
+      GROUP BY ${id}
       ORDER BY max(m.updated_at) DESC
       LIMIT ${limit}
     `);
-    return result.rows.map((row) => row.audible_id);
+    return result.rows.map((row) => row.provider_id);
   }
 
   /** Followed names due a look: never checked first, then the longest ago, skipping ones checked within `freshDays`. */

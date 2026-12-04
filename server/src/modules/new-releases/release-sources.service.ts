@@ -18,6 +18,8 @@ export interface ReleaseTarget {
   authorHint: string | null;
   /** For a series, Audible ASINs of books of it in the library, to find the series on Audible by id. */
   audibleAsins?: string[];
+  /** For a series, Hardcover ids (book slugs) of books of it in the library, to find the series on Hardcover by id. */
+  hardcoverIds?: string[];
 }
 
 const HARDCOVER_ENDPOINT = 'https://api.hardcover.app/v1/graphql';
@@ -44,7 +46,7 @@ const HARDCOVER_UPCOMING_QUERY = `
       release_date
       image { url }
       contributions { author { name } }
-      book_series { position series { name } }
+      book_series { position series { id name } }
       editions(limit: 25) { isbn_13 asin release_date reading_format_id language { code2 } }
     }
   }
@@ -60,8 +62,18 @@ const HARDCOVER_SERIES_QUERY = `
       release_date
       image { url }
       contributions { author { name } }
-      book_series { position series { name } }
+      book_series { position series { id name } }
       editions(limit: 25) { isbn_13 asin release_date reading_format_id language { code2 } }
+    }
+  }
+`;
+
+/** Fork: the series the library's books are in on Hardcover, to tell which one a followed series is. */
+const HARDCOVER_BOOK_SERIES_QUERY = `
+  query LibraryBookSeries($where: books_bool_exp!) {
+    books(where: $where, limit: 10) {
+      featured_book_series { series { id } }
+      book_series(where: { compilation: { _eq: false } }) { series { id name primary_books_count } }
     }
   }
 `;
@@ -73,7 +85,7 @@ interface HardcoverUpcomingBook {
   release_date?: string | null;
   image?: { url?: string | null } | null;
   contributions?: { author?: { name?: string | null } | null }[];
-  book_series?: { position?: number | null; series?: { name?: string | null } | null }[];
+  book_series?: { position?: number | null; series?: { id?: number | null; name?: string | null } | null }[];
   editions?: {
     isbn_13?: string | null;
     asin?: string | null;
@@ -81,6 +93,11 @@ interface HardcoverUpcomingBook {
     reading_format_id?: number | null;
     language?: { code2?: string | null } | null;
   }[];
+}
+
+export interface HardcoverBookSeries {
+  featured_book_series?: { series?: { id?: number | null } | null } | null;
+  book_series?: { series?: { id?: number | null; name?: string | null; primary_books_count?: number | null } | null }[];
 }
 
 interface AudibleUpcomingProduct {
@@ -250,6 +267,49 @@ export function mapGoogleVolume(volume: GoogleUpcomingVolume, seriesName: string
   };
 }
 
+/**
+ * Fork: which Hardcover series a followed series is, from the series its library books are in
+ * there. A book can be in several (a sub-series and its wider world), so the pick is, in order:
+ * one named like the followed series, the one most of the books share, the one Hardcover shows as
+ * those books' main series, then the smaller one.
+ */
+export function pickHardcoverSeries(books: HardcoverBookSeries[], key: string): number | null {
+  const candidates = new Map<number, { named: boolean; members: number; featured: number; size: number }>();
+  for (const book of books) {
+    const featuredId = book.featured_book_series?.series?.id;
+    const seen = new Set<number>();
+    for (const entry of book.book_series ?? []) {
+      const id = entry.series?.id;
+      if (typeof id !== 'number' || seen.has(id)) continue;
+      seen.add(id);
+      const candidate = candidates.get(id) ?? {
+        named: sameName(entry.series?.name, key),
+        members: 0,
+        featured: 0,
+        size: entry.series?.primary_books_count ?? Number.POSITIVE_INFINITY,
+      };
+      candidate.members += 1;
+      if (id === featuredId) candidate.featured += 1;
+      candidates.set(id, candidate);
+    }
+  }
+  const ranked = [...candidates.entries()].sort(
+    ([, a], [, b]) => Number(b.named) - Number(a.named) || b.members - a.members || b.featured - a.featured || a.size - b.size,
+  );
+  return ranked[0]?.[0] ?? null;
+}
+
+/** Fork: Hardcover ids are book slugs, or a book's number when a file's tags gave that instead. */
+function hardcoverBookFilter(ids: readonly string[]): Record<string, unknown> | null {
+  const clean = [...new Set(ids.map((id) => id.trim().toLowerCase()).filter(Boolean))];
+  const numbers = clean.filter((id) => /^\d+$/.test(id)).map(Number);
+  const slugs = clean.filter((id) => !/^\d+$/.test(id));
+  const any: Record<string, unknown>[] = [];
+  if (slugs.length) any.push({ slug: { _in: slugs } });
+  if (numbers.length) any.push({ id: { _in: numbers } });
+  return any.length ? { _or: any } : null;
+}
+
 /** Keeps a source's answer to the followed name: its author, or its series (by its author, when known). */
 export function belongsToTarget(release: SourceRelease, target: ReleaseTarget): boolean {
   if (target.kind === 'author') return release.authors.some((author) => sameName(author, target.nameKey));
@@ -297,7 +357,7 @@ export class ReleaseSourcesService {
     const failedSources: ReleaseSourceKey[] = [];
     const steps: { source: ReleaseSourceKey; run: () => Promise<SourceLookup> }[] = [];
     if (config.hardcover.enabled && config.hardcover.apiKey.trim()) {
-      steps.push({ source: 'hardcover', run: async () => ({ found: await this.fromHardcover(target, today, config.hardcover.apiKey) }) });
+      steps.push({ source: 'hardcover', run: () => this.fromHardcover(target, today, config.hardcover.apiKey) });
     }
     if (config.audible.enabled) steps.push({ source: 'audible', run: () => this.fromAudible(target) });
     if (config.google.enabled && config.google.apiKey.trim()) {
@@ -308,7 +368,7 @@ export class ReleaseSourcesService {
       if (index > 0 && this.paceMs > 0) await sleep(this.paceMs);
       try {
         const { found, members } = await step.run();
-        // A book Audible lists under the series' own id is in it, whatever its title or credits say.
+        // A book a site lists under the series' own id is in it, whatever its title or credits say.
         releases.push(...found.filter((release) => members || belongsToTarget(release, target)));
       } catch (error) {
         failedSources.push(step.source);
@@ -330,7 +390,7 @@ export class ReleaseSourcesService {
     const failedSources: ReleaseSourceKey[] = [];
     const steps: { source: ReleaseSourceKey; run: () => Promise<SourceLookup> }[] = [];
     if (config.hardcover.enabled && config.hardcover.apiKey.trim()) {
-      steps.push({ source: 'hardcover', run: async () => ({ found: await this.fromHardcover(target, null, config.hardcover.apiKey) }) });
+      steps.push({ source: 'hardcover', run: () => this.fromHardcover(target, null, config.hardcover.apiKey) });
     }
     if (config.audible.enabled) steps.push({ source: 'audible', run: () => this.fromAudible(target) });
 
@@ -348,8 +408,17 @@ export class ReleaseSourcesService {
     return { releases, failedSources, attempted: steps.length };
   }
 
-  /** A null `today` asks for every book, not only the ones still to come. */
-  private async fromHardcover(target: ReleaseTarget, today: string | null, apiKey: string): Promise<SourceRelease[]> {
+  /**
+   * Fork: a series is looked up by its Hardcover id when the library has a book of it with a
+   * Hardcover id, which finds books whose series name is spelled differently there. Without one, or
+   * when Hardcover has no series for those books, it falls back to a search by name.
+   * A null `today` asks for every book, not only the ones still to come.
+   */
+  private async fromHardcover(target: ReleaseTarget, today: string | null, apiKey: string): Promise<SourceLookup> {
+    if (target.kind === 'series' && target.hardcoverIds?.length) {
+      const members = await this.fromHardcoverSeries(target, today, apiKey);
+      if (members) return { found: members, members: true };
+    }
     const where: Record<string, unknown> = { canonical_id: { _is_null: true } };
     if (today !== null) where.release_date = { _gt: today };
     if (target.kind === 'author') {
@@ -358,16 +427,56 @@ export class ReleaseSourcesService {
       where.book_series = { series: { name: { _eq: target.name } }, compilation: { _eq: false } };
       if (target.authorHint) where.contributions = { author: { name: { _eq: target.authorHint } } };
     }
+    return { found: await this.hardcoverBooks(where, today, apiKey) };
+  }
+
+  private async fromHardcoverSeries(target: ReleaseTarget, today: string | null, apiKey: string): Promise<SourceRelease[] | null> {
+    const owned = hardcoverBookFilter(target.hardcoverIds ?? []);
+    if (!owned) return null;
+    const data = await this.hardcoverJson<{ books?: HardcoverBookSeries[] }>(HARDCOVER_BOOK_SERIES_QUERY, { where: owned }, apiKey);
+    const seriesId = pickHardcoverSeries(data.books ?? [], target.nameKey);
+    if (seriesId === null) return null;
+
+    const where: Record<string, unknown> = {
+      canonical_id: { _is_null: true },
+      book_series: { series: { id: { _eq: seriesId } }, compilation: { _eq: false } },
+    };
+    if (today !== null) where.release_date = { _gt: today };
+    const body = await this.hardcoverJson<{ books?: HardcoverUpcomingBook[] }>(
+      today === null ? HARDCOVER_SERIES_QUERY : HARDCOVER_UPCOMING_QUERY,
+      { where },
+      apiKey,
+    );
+    const books = body.books ?? [];
+    this.logger.debug(
+      `[new_releases.hardcover_series] [end] seriesId=${seriesId} name="${sanitizeLogValue(target.name)}" books=${books.length} - series found by Hardcover id`,
+    );
+    return books.flatMap((book) => {
+      const position = numberOrNull((book.book_series ?? []).find((entry) => entry.series?.id === seriesId)?.position);
+      return mapHardcoverBook(book).map((release) => ({ ...release, seriesName: target.name, seriesIndex: position ?? release.seriesIndex }));
+    });
+  }
+
+  private async hardcoverBooks(where: Record<string, unknown>, today: string | null, apiKey: string): Promise<SourceRelease[]> {
+    const body = await this.hardcoverJson<{ books?: HardcoverUpcomingBook[] }>(
+      today === null ? HARDCOVER_SERIES_QUERY : HARDCOVER_UPCOMING_QUERY,
+      { where },
+      apiKey,
+    );
+    return (body.books ?? []).flatMap(mapHardcoverBook);
+  }
+
+  private async hardcoverJson<T>(query: string, variables: Record<string, unknown>, apiKey: string): Promise<T> {
     const res = await fetchWithThrottle(HARDCOVER_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: toBearerAuthorization(apiKey) },
-      body: JSON.stringify({ query: today === null ? HARDCOVER_SERIES_QUERY : HARDCOVER_UPCOMING_QUERY, variables: { where } }),
+      body: JSON.stringify({ query, variables }),
       signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT),
     });
     if (!res.ok) throw new Error(`hardcover responded ${res.status}`);
-    const body = (await res.json()) as { data?: { books?: HardcoverUpcomingBook[] }; errors?: { message?: string }[] };
+    const body = (await res.json()) as { data?: T; errors?: { message?: string }[] };
     if (body.errors?.length) throw new Error(`hardcover: ${body.errors[0]?.message ?? 'query error'}`);
-    return (body.data?.books ?? []).flatMap(mapHardcoverBook);
+    return body.data ?? ({} as T);
   }
 
   /**
