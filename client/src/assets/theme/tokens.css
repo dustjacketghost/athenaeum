@@ -181,8 +181,8 @@
   --glow-texture-filter: none;
   --glow-spill-surface: none;
 
-  /* How a grid cover answers the pointer. */
-  --cover-hover-transform: scale(1.02);
+  /* How a grid cover answers the pointer. Fork: covers stay put on hover. */
+  --cover-hover-transform: none;
 
   /* Sidebar section labels, counts and the active navigation row. */
   --sidebar-heading-foreground: var(--muted-foreground);

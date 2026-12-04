@@ -239,14 +239,11 @@ const ratingColor = computed(() => {
 const coverLoaded = ref(false)
 const coverFailed = ref(false)
 const coverImageRatio = ref<number | null>(null)
-const coverHovered = ref(false)
-const coverFocused = ref(false)
 const isMissing = computed(() => props.book.status === 'missing')
 const showMobileOverlay = ref(false)
 /** An open dock menu blocks the pointer from the page, so without this the card would lose its hover and slide the menu with it. */
 const dockMenuOpen = ref(false)
 const revealPinned = computed(() => showMobileOverlay.value || dockMenuOpen.value)
-const showHoverBlur = computed(() => !props.selectionMode && (coverHovered.value || coverFocused.value || revealPinned.value))
 const root = ref<HTMLElement | null>(null)
 const coverSlotRatio = computed(() => coverAspectRatioValue(String(effectiveCoverAspectRatio.value)))
 const coverOverlayFrameStyle = computed(() => {
@@ -363,23 +360,6 @@ function handleSecondaryLabelClick(event: MouseEvent) {
 function revealTouchOverlay() {
   if (props.selectionMode) return
   showMobileOverlay.value = true
-}
-
-function handleCoverPointerEnter(event: PointerEvent) {
-  coverHovered.value = event.pointerType !== 'touch' && window.matchMedia('(hover: hover)').matches
-}
-
-function handleCoverPointerLeave() {
-  coverHovered.value = false
-}
-
-function handleCoverFocusIn(event: FocusEvent) {
-  coverFocused.value = event.target instanceof HTMLElement && event.target.matches(':focus-visible')
-}
-
-function handleCoverFocusOut(event: FocusEvent) {
-  coverFocused.value =
-    event.currentTarget instanceof HTMLElement && event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
 }
 
 /** Touch has no hover, so holding a card reveals the panel that hovering shows. */
@@ -634,10 +614,6 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
     <!-- Cover -->
     <div
       class="group [-webkit-touch-callout:none]"
-      @pointerenter="handleCoverPointerEnter"
-      @pointerleave="handleCoverPointerLeave"
-      @focusin="handleCoverFocusIn"
-      @focusout="handleCoverFocusOut"
       @pointerdown="handleCoverPointerDown"
       @pointermove="handleCoverPointerMove"
       @pointerup="handleCoverPointerUp"
@@ -664,7 +640,6 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
           :alt="book.title ?? ''"
           :frame-aspect-ratio="effectiveCoverAspectRatio"
           :image-class="isMissing ? 'brightness-50' : ''"
-          :hover-blur="showHoverBlur"
           :spine="!isAudiobook"
           :is-comic="isComic"
           :authors="book.authors"

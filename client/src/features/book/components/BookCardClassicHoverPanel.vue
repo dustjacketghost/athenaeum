@@ -54,7 +54,7 @@ function handleMenuOpenChange(open: boolean) {
   <div class="flex min-w-0 items-end gap-2" data-testid="grid-card-classic-hover">
     <div
       class="pointer-events-none absolute inset-0 -z-10"
-      :class="title !== null ? 'bg-black/70' : 'bg-black/20'"
+      :class="title !== null ? 'bg-black/70' : 'bg-black/15'"
       aria-hidden="true"
       data-testid="grid-card-classic-dim"
     />
