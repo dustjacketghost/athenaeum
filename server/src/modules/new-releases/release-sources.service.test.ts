@@ -7,6 +7,7 @@ import {
   belongsToTarget,
   mapAudibleProduct,
   mapHardcoverBook,
+  pickHardcoverSeries,
   ReleaseSourcesService,
   seriesAsinOf,
   seriesMemberAsins,
@@ -51,6 +52,35 @@ describe('belongsToTarget', () => {
     expect(belongsToTarget(release, { kind: 'series', name: 'The Saga', nameKey: 'thesaga', authorHint: 'Jane Writer' })).toBe(true);
     expect(belongsToTarget(release, { kind: 'series', name: 'The Saga', nameKey: 'thesaga', authorHint: 'Someone Else' })).toBe(false);
     expect(belongsToTarget(release, { kind: 'series', name: 'Another', nameKey: 'another', authorHint: null })).toBe(false);
+  });
+});
+
+describe('pickHardcoverSeries', () => {
+  const mistborn = { id: 1, name: 'Mistborn', primary_books_count: 7 };
+  const cosmere = { id: 2, name: 'The Cosmere', primary_books_count: 30 };
+
+  it('prefers the series named like the followed one', () => {
+    const books = [{ book_series: [{ series: cosmere }, { series: mistborn }] }];
+    expect(pickHardcoverSeries(books, 'thecosmere')).toBe(2);
+  });
+
+  it('otherwise takes the series most of the books share', () => {
+    const books = [
+      { book_series: [{ series: mistborn }, { series: cosmere }] },
+      { book_series: [{ series: { id: 3, name: 'Elantris', primary_books_count: 1 } }, { series: cosmere }] },
+    ];
+    expect(pickHardcoverSeries(books, 'cosmerebooks')).toBe(2);
+  });
+
+  it('breaks a tie with the main series Hardcover shows, then the smaller series', () => {
+    const shared = [{ series: cosmere }, { series: mistborn }];
+    expect(pickHardcoverSeries([{ featured_book_series: { series: { id: 2 } }, book_series: shared }], 'mistbornsaga')).toBe(2);
+    expect(pickHardcoverSeries([{ book_series: shared }], 'mistbornsaga')).toBe(1);
+  });
+
+  it('finds nothing when the books are in no series there', () => {
+    expect(pickHardcoverSeries([{ book_series: [] }], 'thesaga')).toBeNull();
+    expect(pickHardcoverSeries([], 'thesaga')).toBeNull();
   });
 });
 
@@ -180,5 +210,81 @@ describe('ReleaseSourcesService series lookup', () => {
     const body = JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string) as { variables: { where: Record<string, unknown> } };
     expect(body.variables.where.release_date).toBeUndefined();
     expect(body.variables.where.book_series).toEqual({ series: { name: { _eq: 'The Saga' } }, compilation: { _eq: false } });
+  });
+});
+
+describe('ReleaseSourcesService Hardcover series lookup', () => {
+  const fetchMock = vi.mocked(fetchWithThrottle);
+  const config = {
+    hardcover: { enabled: true, apiKey: 'key' },
+    audible: { enabled: false },
+    google: { enabled: false, apiKey: '' },
+  };
+
+  function json(body: unknown): Response {
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  function sentWhere(call: number): Record<string, unknown> {
+    return (JSON.parse((fetchMock.mock.calls[call]?.[1] as RequestInit).body as string) as { variables: { where: Record<string, unknown> } })
+      .variables.where;
+  }
+
+  function service(): ReleaseSourcesService {
+    vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+    const sources = new ReleaseSourcesService({ getConfig: () => Promise.resolve(config) } as unknown as ProviderConfigService);
+    sources.setPaceForTesting(0);
+    return sources;
+  }
+
+  afterEach(() => fetchMock.mockReset());
+
+  it('finds a series by the Hardcover id of a book in the library, whatever the series is called there', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ data: { books: [{ book_series: [{ series: { id: 42, name: 'Saga', primary_books_count: 4 } }] }] } }))
+      .mockResolvedValueOnce(
+        json({
+          data: {
+            books: [
+              {
+                id: 9,
+                title: 'Next',
+                release_date: '2027-03-09',
+                contributions: [{ author: { name: 'J. Writer' } }],
+                book_series: [
+                  { position: 1, series: { id: 7, name: 'Omnibus' } },
+                  { position: 5, series: { id: 42, name: 'Saga' } },
+                ],
+                editions: [{ reading_format_id: 4, release_date: '2027-03-09' }],
+              },
+            ],
+          },
+        }),
+      );
+
+    const { releases } = await service().lookup(
+      { kind: 'series', name: 'The Saga', nameKey: 'thesaga', authorHint: 'Jane Writer', hardcoverIds: ['the-first-book', '123'] },
+      '2026-11-13',
+    );
+
+    expect(releases).toEqual([expect.objectContaining({ title: 'Next', seriesName: 'The Saga', seriesIndex: 5, date: '2027-03-09' })]);
+    expect(sentWhere(0)).toEqual({ _or: [{ slug: { _in: ['the-first-book'] } }, { id: { _in: [123] } }] });
+    expect(sentWhere(1)).toEqual({
+      canonical_id: { _is_null: true },
+      book_series: { series: { id: { _eq: 42 } }, compilation: { _eq: false } },
+      release_date: { _gt: '2026-11-13' },
+    });
+  });
+
+  it('falls back to a search by name when Hardcover has no series for the library books', async () => {
+    fetchMock.mockResolvedValueOnce(json({ data: { books: [] } })).mockResolvedValueOnce(json({ data: { books: [] } }));
+
+    await service().lookup(
+      { kind: 'series', name: 'The Saga', nameKey: 'thesaga', authorHint: null, hardcoverIds: ['the-first-book'] },
+      '2026-11-13',
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sentWhere(1).book_series).toEqual({ series: { name: { _eq: 'The Saga' } }, compilation: { _eq: false } });
   });
 });

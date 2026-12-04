@@ -618,8 +618,11 @@ export class NewReleasesService implements OnApplicationBootstrap {
 
   /** Looks up one followed name and saves what it finds. Returns how many books have a date. */
   async checkTarget(target: ReleaseTarget, today: string = todayIso()): Promise<number> {
-    const audibleAsins = target.kind === 'series' ? await this.repository.findSeriesAudibleAsins(target.nameKey) : [];
-    const { releases, failedSources, attempted } = await this.sources.lookup({ ...target, audibleAsins }, today);
+    const [audibleAsins, hardcoverIds] =
+      target.kind === 'series'
+        ? await Promise.all([this.repository.findSeriesAudibleAsins(target.nameKey), this.repository.findSeriesHardcoverIds(target.nameKey)])
+        : [[], []];
+    const { releases, failedSources, attempted } = await this.sources.lookup({ ...target, audibleAsins, hardcoverIds }, today);
     const merged = mergeReleases(releases, today);
     const existing = new Map(
       (await this.repository.findReleasesByWorkKeys(merged.map((release) => release.workKey))).map((row) => [row.workKey, row]),

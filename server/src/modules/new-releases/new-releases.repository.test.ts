@@ -39,3 +39,22 @@ describe('NewReleasesRepository.findPendingAutoRequests', () => {
     expect(params).toContain('series');
   });
 });
+
+describe('NewReleasesRepository series provider ids', () => {
+  it('reads the Hardcover ids of a followed series', async () => {
+    const { repo, compiled } = makeRepo();
+    await repo.findSeriesHardcoverIds('thesaga');
+    const { sql, params } = compiled();
+    expect(sql).toContain('SELECT bm.hardcover_id AS provider_id');
+    expect(sql).toContain("bm.hardcover_id <> ''");
+    expect(params).toEqual(['thesaga', 5]);
+  });
+
+  it('reads the Audible ids of a library series in the libraries the user can open', async () => {
+    const { repo, compiled } = makeRepo();
+    await repo.findLibrarySeriesAudibleAsins(7, [1, 2]);
+    const { sql, params } = compiled();
+    expect(sql).toContain('SELECT bm.audible_id AS provider_id');
+    expect(params).toEqual([7, 1, 2, 3]);
+  });
+});

@@ -38,6 +38,7 @@ describe('SeriesBooksService', () => {
     findLibraryLinks: ReturnType<typeof vi.fn<NewReleasesRepository['findLibraryLinks']>>;
     findSeriesAuthor: ReturnType<typeof vi.fn<NewReleasesRepository['findSeriesAuthor']>>;
     findLibrarySeriesAudibleAsins: ReturnType<typeof vi.fn<NewReleasesRepository['findLibrarySeriesAudibleAsins']>>;
+    findLibrarySeriesHardcoverIds: ReturnType<typeof vi.fn<NewReleasesRepository['findLibrarySeriesHardcoverIds']>>;
     findReleasesByWorkKeys: ReturnType<typeof vi.fn<NewReleasesRepository['findReleasesByWorkKeys']>>;
     setRequested: ReturnType<typeof vi.fn<NewReleasesRepository['setRequested']>>;
   };
@@ -71,6 +72,7 @@ describe('SeriesBooksService', () => {
       findLibraryLinks: vi.fn().mockResolvedValue({ authors: new Map(), series: new Map([['accidents happen', 7]]) }),
       findSeriesAuthor: vi.fn().mockResolvedValue('Jessica Cage'),
       findLibrarySeriesAudibleAsins: vi.fn().mockResolvedValue(['B0OWNED']),
+      findLibrarySeriesHardcoverIds: vi.fn().mockResolvedValue(['the-first-book']),
       findReleasesByWorkKeys: vi.fn().mockResolvedValue([]),
       setRequested: vi.fn().mockResolvedValue(undefined),
     };
@@ -90,7 +92,7 @@ describe('SeriesBooksService', () => {
     const result = await service.list(user, 'Accidents Happen');
 
     expect(lookupSeries).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Accidents Happen', authorHint: 'Jessica Cage', audibleAsins: ['B0OWNED'] }),
+      expect.objectContaining({ name: 'Accidents Happen', authorHint: 'Jessica Cage', audibleAsins: ['B0OWNED'], hardcoverIds: ['the-first-book'] }),
     );
     expect(result.seriesId).toBe(7);
     expect(result.formats).toEqual(['ebook']);
