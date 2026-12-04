@@ -60,7 +60,8 @@ export const METADATA_SCORE_FIELDS: Record<MetadataScoreField, MetadataScoreFiel
   seriesName: { group: "classification", rule: "text", defaultWeight: 0 },
   seriesIndex: { group: "classification", rule: "seriesIndex", defaultWeight: 0 },
   tags: { group: "enrichment", rule: "count", defaultWeight: 2 },
-  rating: { group: "enrichment", rule: "positive", defaultWeight: 1 },
+  // Fork. Counts the ratings fetched from book sites (the "Community rating" label), not the file's own or a reader's.
+  rating: { group: "enrichment", rule: "count", defaultWeight: 1 },
   // Fork. Off until given a weight. Only scored for a book with an M4B file, so an ebook alone is never marked down.
   audiobookChapters: { group: "enrichment", rule: "audiobookChapters", defaultWeight: 0 },
   googleBooksId: { group: "providers", rule: "providerId", defaultWeight: 1 },
