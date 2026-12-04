@@ -66,7 +66,7 @@ function isFieldFilled(field: MetadataScoreField): boolean {
     case 'pageCount':
       return b.pageCount != null && b.pageCount > 0
     case 'rating':
-      return b.rating != null && b.rating > 0
+      return (b.communityRatings ?? []).some((entry) => entry.rating > 0)
     case 'seriesName':
       return !!b.seriesName?.trim()
     case 'seriesIndex':

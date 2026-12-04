@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { bookAuthors, bookGenres, bookMetadata, bookTags } from '../../db/schema';
+import { bookAuthors, bookCommunityRatings, bookGenres, bookMetadata, bookTags } from '../../db/schema';
 import type { ScoreData } from './metadata-score.scorer';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -55,10 +55,14 @@ export class MetadataScoreRepository {
     const [metaRow] = await this.db.select(METADATA_SCORE_BASE_SELECT).from(bookMetadata).where(eq(bookMetadata.bookId, bookId)).limit(1);
     if (!metaRow) return null;
 
-    const [[{ authorCount }], [{ genreCount }], [{ tagCount }]] = await Promise.all([
+    const [[{ authorCount }], [{ genreCount }], [{ tagCount }], [{ communityRatingCount }]] = await Promise.all([
       this.db.select({ authorCount: count() }).from(bookAuthors).where(eq(bookAuthors.bookId, bookId)),
       this.db.select({ genreCount: count() }).from(bookGenres).where(eq(bookGenres.bookId, bookId)),
       this.db.select({ tagCount: count() }).from(bookTags).where(eq(bookTags.bookId, bookId)),
+      this.db
+        .select({ communityRatingCount: count() })
+        .from(bookCommunityRatings)
+        .where(and(eq(bookCommunityRatings.bookId, bookId), gt(bookCommunityRatings.rating, 0))),
     ]);
 
     return {
@@ -66,6 +70,7 @@ export class MetadataScoreRepository {
       authorCount: Number(authorCount),
       genreCount: Number(genreCount),
       tagCount: Number(tagCount),
+      communityRatingCount: Number(communityRatingCount),
     };
   }
 
@@ -86,7 +91,7 @@ export class MetadataScoreRepository {
     }
 
     const bookIds = metaRows.map((row) => row.bookId);
-    const [authorCounts, genreCounts, tagCounts] = await Promise.all([
+    const [authorCounts, genreCounts, tagCounts, communityRatingCounts] = await Promise.all([
       this.db
         .select({ bookId: bookAuthors.bookId, cnt: count() })
         .from(bookAuthors)
@@ -98,11 +103,17 @@ export class MetadataScoreRepository {
         .where(inArray(bookGenres.bookId, bookIds))
         .groupBy(bookGenres.bookId),
       this.db.select({ bookId: bookTags.bookId, cnt: count() }).from(bookTags).where(inArray(bookTags.bookId, bookIds)).groupBy(bookTags.bookId),
+      this.db
+        .select({ bookId: bookCommunityRatings.bookId, cnt: count() })
+        .from(bookCommunityRatings)
+        .where(and(inArray(bookCommunityRatings.bookId, bookIds), gt(bookCommunityRatings.rating, 0)))
+        .groupBy(bookCommunityRatings.bookId),
     ]);
 
     const authorMap = new Map(authorCounts.map((row) => [row.bookId, Number(row.cnt)]));
     const genreMap = new Map(genreCounts.map((row) => [row.bookId, Number(row.cnt)]));
     const tagMap = new Map(tagCounts.map((row) => [row.bookId, Number(row.cnt)]));
+    const communityRatingMap = new Map(communityRatingCounts.map((row) => [row.bookId, Number(row.cnt)]));
 
     const rows = metaRows.map((row) => ({
       bookId: row.bookId,
@@ -111,6 +122,7 @@ export class MetadataScoreRepository {
         authorCount: authorMap.get(row.bookId) ?? 0,
         genreCount: genreMap.get(row.bookId) ?? 0,
         tagCount: tagMap.get(row.bookId) ?? 0,
+        communityRatingCount: communityRatingMap.get(row.bookId) ?? 0,
       },
     }));
 

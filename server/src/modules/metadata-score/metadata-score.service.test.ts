@@ -108,6 +108,7 @@ describe('MetadataScoreService', () => {
       authorCount: 1,
       genreCount: 0,
       tagCount: 0,
+      communityRatingCount: 0,
     };
 
     repo.loadScoreData.mockResolvedValue(data);
@@ -202,6 +203,7 @@ describe('MetadataScoreService', () => {
             authorCount: 1,
             genreCount: 0,
             tagCount: 0,
+            communityRatingCount: 0,
           },
         },
         {
@@ -230,6 +232,7 @@ describe('MetadataScoreService', () => {
             authorCount: 1,
             genreCount: 0,
             tagCount: 0,
+            communityRatingCount: 0,
           },
         },
       ],
@@ -263,6 +266,7 @@ describe('MetadataScoreService', () => {
             authorCount: 1,
             genreCount: 0,
             tagCount: 0,
+            communityRatingCount: 0,
           },
         },
       ],

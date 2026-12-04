@@ -1083,7 +1083,7 @@ describe('BookService', () => {
       });
 
       it('stores only the ratings the providers return, and never looks for a cover', async () => {
-        const { service, bookRepo, pipeline, libraryService } = makeService();
+        const { service, bookRepo, pipeline, libraryService, scoreService } = makeService();
         bookRepo.findById.mockResolvedValue(found());
         bookRepo.upsertCommunityRatings.mockResolvedValue(true);
         pipeline.runWithSources.mockResolvedValue({
@@ -1105,6 +1105,7 @@ describe('BookService', () => {
         expect(bookRepo.upsertCommunityRatings).toHaveBeenCalledWith(1, [{ provider: 'goodreads', rating: 4.27, ratingCount: 1500 }]);
         expect(updateSpy).not.toHaveBeenCalled();
         expect(libraryService.verifyAccessLevel).not.toHaveBeenCalled();
+        expect(scoreService.calculateAndSave).toHaveBeenCalledWith(1);
       });
 
       it('leaves a book whose ratings are locked, or that is gone, alone', async () => {
@@ -1117,13 +1118,14 @@ describe('BookService', () => {
       });
 
       it('reports unchanged when no number moved', async () => {
-        const { service, bookRepo, pipeline } = makeService();
+        const { service, bookRepo, pipeline, scoreService } = makeService();
         bookRepo.findById.mockResolvedValue(found());
         bookRepo.upsertCommunityRatings.mockResolvedValue(false);
         pipeline.runWithSources.mockResolvedValue({ cache: NO_CACHE_USE, resolved: {}, sources: {}, providerIds: {} });
 
         await expect(service.refreshCommunityRatings(1)).resolves.toEqual({ status: 'unchanged', outboundRequests: 0 });
         expect(bookRepo.upsertCommunityRatings).toHaveBeenCalledWith(1, []);
+        expect(scoreService.calculateAndSave).not.toHaveBeenCalled();
       });
     });
 

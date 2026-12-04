@@ -3572,6 +3572,7 @@ export class BookService {
     });
     const ratings = this.normalizeCommunityRatingInputs(resolved.communityRatings) ?? [];
     const changed = await this.bookRepo.upsertCommunityRatings(id, ratings);
+    if (changed) await this.scoreService.calculateAndSave(id);
     return { status: changed ? 'updated' : 'unchanged', outboundRequests: cache.outboundRequests };
   }
 
