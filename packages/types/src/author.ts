@@ -24,6 +24,8 @@ export type AuthorSummary = {
   coverBookId?: number | null;
   /** Fork: how many other names (pen names and other spellings) this author goes by. */
   otherNameCount?: number;
+  /** Cover version of `coverBookId`, as a book card's `coverVersion`. Absent from servers without `cover-versions`. */
+  coverVersion?: string | null;
 };
 
 /** One bucket of the authors A-Z rail. `letter` is "#" for anything non-alphabetic. */

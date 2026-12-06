@@ -20,6 +20,7 @@ type BookMergedCallback = (event: BookMergedEvent) => void
 type BookMergeJobCallback = (event: BookMergeJobEvent) => void
 type BookLinksChangedCallback = (event: BookLinksChangedEvent) => void
 type BookMetadataChangedCallback = (event: BookMetadataChangedEvent) => void
+type BooksChangedCallback = () => void
 
 const missingCallbacks = new Set<BookIdsCallback>()
 const restoredCallbacks = new Set<BookIdsCallback>()
@@ -31,6 +32,7 @@ const mergeProgressCallbacks = new Set<BookMergeJobCallback>()
 const mergeFinishedCallbacks = new Set<BookMergeJobCallback>()
 const linksChangedCallbacks = new Set<BookLinksChangedCallback>()
 const metadataChangedCallbacks = new Set<BookMetadataChangedCallback>()
+const booksChangedCallbacks = new Set<BooksChangedCallback>()
 
 let pendingMissingCount = 0
 let pendingRestoredCount = 0
@@ -63,7 +65,12 @@ function flushMovedToast() {
   toast.info(count === 1 ? '1 book was moved to a new location.' : `${count} books were moved to new locations.`)
 }
 
+function announceBooksChanged() {
+  for (const cb of booksChangedCallbacks) cb()
+}
+
 let initialized = false
+let missedChanges = false
 
 function ensureInitialized() {
   if (initialized) return
@@ -118,6 +125,19 @@ function ensureInitialized() {
 
   socket.on('book:metadata-changed', (event: BookMetadataChangedEvent) => {
     for (const cb of metadataChangedCallbacks) cb(event)
+  })
+
+  socket.on('books:changed', announceBooksChanged)
+
+  socket.on('disconnect', () => {
+    missedChanges = true
+  })
+
+  // Nothing is replayed after a dropped connection, so whatever changed meanwhile is assumed here.
+  socket.on('connect', () => {
+    if (!missedChanges) return
+    missedChanges = false
+    announceBooksChanged()
   })
 }
 
@@ -174,6 +194,14 @@ export function useBookEvents() {
     return registerCallback(metadataChangedCallbacks, cb)
   }
 
+  /**
+   * Something a book query can filter on changed, for this reader or in a library they can see. It
+   * names no books: read again whatever was counted or listed from such a query.
+   */
+  function onBooksChanged(cb: BooksChangedCallback): () => void {
+    return registerCallback(booksChangedCallbacks, cb)
+  }
+
   return {
     onBookMetadataChanged,
     onBookMissing,
@@ -185,5 +213,6 @@ export function useBookEvents() {
     onBookMergeProgress,
     onBookMergeFinished,
     onBookLinksChanged,
+    onBooksChanged,
   }
 }
