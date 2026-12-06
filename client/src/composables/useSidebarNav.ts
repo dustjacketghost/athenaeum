@@ -48,6 +48,9 @@ interface NavContext {
 export interface JobsNavState {
   needsYou: number
   needsYouLabel: string
+  /** Running, queued or paused: the Jobs page's Queue count. */
+  inQueue: number
+  inQueueLabel: string
   signal: SidebarNavSignal | null
 }
 
@@ -132,6 +135,15 @@ const GENRE_ROUTE_NAMES = new Set(['genres', 'genre-detail', 'tags', 'tag-detail
 function canSeeJobs(context: NavContext): boolean {
   if (context.storyGuidesBuilding === true) return true
   return JOBS_VIEW_PERMISSIONS.some((name) => name !== Permission.LibraryGenerateStoryGuide && context.hasPermission(name))
+}
+
+/** Work waiting on the viewer outranks the queue; otherwise the badge matches the Jobs page's Queue count. */
+function jobsBadge(context: NavContext): SidebarNavBadge | null {
+  const jobs = context.jobs
+  if (!jobs) return null
+  if (jobs.needsYou > 0) return { value: jobs.needsYou, label: jobs.needsYouLabel, tone: 'accent' }
+  if (jobs.inQueue > 0) return { value: jobs.inQueue, label: jobs.inQueueLabel }
+  return null
 }
 
 /** Browse badges stay out of the row until the counts have loaded and there is something to count. */
@@ -237,8 +249,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     isActive: (route) => routeNameStartsWith(route, 'jobs-'),
     permission: [...JOBS_VIEW_PERMISSIONS],
     visible: canSeeJobs,
-    badge: (context) =>
-      context.jobs && context.jobs.needsYou > 0 ? { value: context.jobs.needsYou, label: context.jobs.needsYouLabel, tone: 'accent' } : null,
+    badge: jobsBadge,
     signal: (context) => context.jobs?.signal ?? null,
     returnsWithWork: true,
   },
@@ -347,7 +358,9 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
     const activity = summary.running > 0 ? 'running' : summary.waiting > 0 ? 'waiting' : null
     const signal: SidebarNavSignal | null =
       details.length > 0 ? { activity, failed: summary.failed > 0, attention: summary.needsYou > 0, details, description: formatList(details) } : null
-    return { needsYou: summary.needsYou, needsYouLabel, signal }
+    const inQueue = summary.running + summary.waiting
+    const inQueueLabel = t('components.sidebar.jobs.inQueue', { count: inQueue })
+    return { needsYou: summary.needsYou, needsYouLabel, inQueue, inQueueLabel, signal }
   })
 
   const context = computed<NavContext>(() => {
