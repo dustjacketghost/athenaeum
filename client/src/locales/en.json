@@ -10435,6 +10435,128 @@
         },
         "guide": {
           "failed": "Could not load the story guide."
+        },
+        "sections": {
+          "label": "Story sections",
+          "recap": "Previously",
+          "constellations": "Constellations"
+        },
+        "constellations": {
+          "title": "Constellations",
+          "intro": "Who's who in this book, and what has happened, up to the chapter you pick. Nothing past it is shown.",
+          "progressLabel": "I've finished",
+          "progressNone": "Choose a chapter",
+          "progressAll": "The whole book (spoilers)",
+          "pickFirst": "Pick the last chapter you finished to see the characters so far.",
+          "part": "Part {number}",
+          "noGuide": "This book has no story guide yet. Build one from the Details tab, using its ebook.",
+          "loading": "Loading the story guide...",
+          "views": {
+            "label": "Show",
+            "characters": "Characters",
+            "map": "Map",
+            "chapters": "Chapters",
+            "others": "Places & more"
+          },
+          "search": "Find a character",
+          "noMatch": "No character by that name yet.",
+          "nobodyYet": "Nobody has appeared yet.",
+          "alsoCalled": "Also called {names}",
+          "noConnections": "No connections yet.",
+          "mapHint": "Lines join characters who are connected. Click a star to see who they are.",
+          "mapEmpty": "No connections between characters yet.",
+          "noChaptersYet": "No chapter summaries up to here yet.",
+          "nothingElse": "No places or other things yet.",
+          "kinds": {
+            "place": "Places",
+            "group": "Groups",
+            "event": "Events",
+            "object": "Objects",
+            "idea": "Ideas",
+            "character": "Characters"
+          },
+          "ties": {
+            "parent_of": {
+              "out": "Parent of {name}",
+              "in": "Child of {name}"
+            },
+            "grandparent_of": {
+              "out": "Grandparent of {name}",
+              "in": "Grandchild of {name}"
+            },
+            "aunt_or_uncle_of": {
+              "out": "Aunt or uncle of {name}",
+              "in": "Niece or nephew of {name}"
+            },
+            "sibling_of": {
+              "out": "Sibling of {name}",
+              "in": "Sibling of {name}"
+            },
+            "spouse_of": {
+              "out": "Married to {name}",
+              "in": "Married to {name}"
+            },
+            "betrothed_to": {
+              "out": "Engaged to {name}",
+              "in": "Engaged to {name}"
+            },
+            "cousin_of": {
+              "out": "Cousin of {name}",
+              "in": "Cousin of {name}"
+            },
+            "relative_of": {
+              "out": "Related to {name}",
+              "in": "Related to {name}"
+            },
+            "loves": {
+              "out": "Loves {name}",
+              "in": "Loved by {name}"
+            },
+            "bonded_to": {
+              "out": "Bonded to {name}",
+              "in": "Bonded to {name}"
+            },
+            "friend_of": {
+              "out": "Friend of {name}",
+              "in": "Friend of {name}"
+            },
+            "enemy_of": {
+              "out": "Enemy of {name}",
+              "in": "Enemy of {name}"
+            },
+            "rival_of": {
+              "out": "Rival of {name}",
+              "in": "Rival of {name}"
+            },
+            "teaches": {
+              "out": "Teaches {name}",
+              "in": "Taught by {name}"
+            },
+            "works_for": {
+              "out": "Works for {name}",
+              "in": "{name} works for them"
+            },
+            "studies_at": {
+              "out": "Studies at {name}",
+              "in": "{name} studies here"
+            },
+            "member_of": {
+              "out": "Member of {name}",
+              "in": "{name} is a member"
+            },
+            "owns": {
+              "out": "Owns {name}",
+              "in": "Owned by {name}"
+            },
+            "lives_at": {
+              "out": "Lives at {name}",
+              "in": "Home of {name}"
+            },
+            "other": {
+              "out": "{label} {name}",
+              "in": "{name}: {label}"
+            }
+          }
         }
       }
     },

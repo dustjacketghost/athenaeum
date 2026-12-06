@@ -63,8 +63,8 @@ const parentLibrary = computed(() =>
 const hasChapters = computed(() => hasChaptersTab(detail.value))
 const hasStory = computed(() => hasStoryTab(detail.value))
 
-// A chapters link to a book without audio or read-along narration (or one whose audio was removed), or a story link to a book
-// in no series, lands on the details.
+// A chapters link to a book without audio or read-along narration (or one whose audio was removed), or a story link to a book with
+// no series place and no ebook, lands on the details.
 watch([tab, detail], ([current, book]) => {
   const unavailable = (current === 'chapters' && !hasChapters.value) || (current === 'story' && !hasStory.value)
   if (unavailable && book && book.id === bookId.value) {
