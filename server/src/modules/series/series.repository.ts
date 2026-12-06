@@ -2,7 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SQL, and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
-import { type ContentFilterRules, type SeriesNameMatch, type SeriesUnit, type SeriesUnitClass, isUnplacedInSeries, seriesRunOf, seriesUnitClass } from '@bookorbit/types';
+import {
+  type ContentFilterRules,
+  type SeriesNameMatch,
+  type SeriesUnit,
+  type SeriesUnitClass,
+  isUnplacedInSeries,
+  seriesRunOf,
+  seriesUnitClass,
+} from '@bookorbit/types';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { accentInsensitiveIlike, buildSearchPattern } from '../../common/utils/accent-insensitive-search.utils';
 import { compareSeriesIndexSql, compareSeriesVolumeSql, seriesIndexOrderBy } from '../../common/utils/series-index-sql.utils';
