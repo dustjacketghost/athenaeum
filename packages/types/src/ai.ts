@@ -285,6 +285,8 @@ export interface AiSlotHealth {
 export interface AiFeatureLimits {
   maxWords?: number;
   concurrentBuilds?: number;
+  /** Fork: a build pauses once it has spent this many times its estimate; 0 never pauses. */
+  overEstimateFactor?: number;
 }
 
 export interface AiFeatureSettings {
@@ -341,6 +343,7 @@ export const AI_FEATURE_DEFINITIONS = {
     limits: {
       maxWords: { default: 400_000, min: 10_000, max: 2_000_000 },
       concurrentBuilds: { default: 1, min: 1, max: 3 },
+      overEstimateFactor: { default: 3, min: 0, max: 10 },
     },
     runs: "jobs",
   },

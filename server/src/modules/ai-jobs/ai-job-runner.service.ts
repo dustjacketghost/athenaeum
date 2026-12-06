@@ -25,7 +25,16 @@ import { AiJobChecks } from './ai-job-checks.service';
 import { AiJobRepository } from './ai-job.repository';
 import { AiJobStepRepository, type CachedUnit, type CacheScope } from './ai-job-step.repository';
 import { AI_JOBS_MIN_COVERAGE, AI_JOBS_OVER_ESTIMATE_FACTOR, AI_JOBS_STATE_CHECK_MS, AI_JOBS_UNIT_CONCURRENCY } from './ai-jobs.constants';
-import { AI_JOBS_PORTS, aiErrorCode, aiErrorSpent, aiProviderMessage, type AiJobsPorts, type AiResult, type AiUsage } from './ai-jobs.ports';
+import {
+  AI_JOBS_PORTS,
+  aiErrorCode,
+  aiErrorSpent,
+  aiProviderMessage,
+  type AiFeatureSettings,
+  type AiJobsPorts,
+  type AiResult,
+  type AiUsage,
+} from './ai-jobs.ports';
 
 export type AiArtifactValues = Omit<NewAiArtifactRow, 'jobId' | 'builtAt'>;
 
@@ -88,13 +97,15 @@ export class AiJobRunner {
     const feature = this.registry.get(row.feature);
     if (!feature) throw new AiJobFailure('error', `No feature ${row.feature} on this server`);
     const { subject } = await this.checks.verify(row, feature);
-    const models = await this.prepare(row, owner, feature);
-    const run = new JobRun(row, owner, feature, subject, models, controller, this.jobs);
+    const { models, overEstimateFactor } = await this.prepare(row, owner, feature);
+    const run = new JobRun(row, owner, feature, subject, models, controller, this.jobs, overEstimateFactor);
 
     for (const [index, step] of feature.steps.entries()) {
       if (index > 0) {
         await this.checks.verify(row, feature);
-        if (!(await this.ports.settings.get(feature.id)).enabled) throw new AiJobPause('off');
+        const settings = await this.ports.settings.get(feature.id);
+        if (!settings.enabled) throw new AiJobPause('off');
+        run.overEstimateFactor = overEstimateFactorOf(settings);
       }
       try {
         await this.runStep(run, step);
@@ -106,8 +117,9 @@ export class AiJobRunner {
   }
 
   /** The switch, the slots' models (recorded the first time, kept after), their health and the budget. */
-  private async prepare(row: AiJobRow, owner: string, feature: AiFeature): Promise<AiJobModels> {
-    if (!(await this.ports.settings.get(feature.id)).enabled) throw new AiJobPause('off');
+  private async prepare(row: AiJobRow, owner: string, feature: AiFeature): Promise<{ models: AiJobModels; overEstimateFactor: number }> {
+    const settings = await this.ports.settings.get(feature.id);
+    if (!settings.enabled) throw new AiJobPause('off');
     const slots = slotsOf(feature);
     let models: AiJobModels = row.models ?? {};
     if (slots.some((slot) => !models[slot])) {
@@ -121,7 +133,7 @@ export class AiJobRunner {
     if (health) throw new AiJobPause(health);
     const reservation = await this.ports.budget.reserve({ jobId: row.id, feature: feature.id, amount: row.estimate?.cost ?? null });
     if (!reservation.ok) throw new AiJobPause('budget');
-    return models;
+    return { models, overEstimateFactor: overEstimateFactorOf(settings) };
   }
 
   private async runStep(run: JobRun, step: AiStep): Promise<void> {
@@ -322,6 +334,7 @@ class JobRun {
     readonly models: AiJobModels,
     private readonly controller: AbortController,
     private readonly jobs: AiJobRepository,
+    public overEstimateFactor: number,
   ) {
     this.costMicros = row.costMicros;
   }
@@ -371,11 +384,11 @@ class JobRun {
     if (costMicros != null) this.costMicros = (this.costMicros ?? 0) + costMicros;
   }
 
-  /** Spent past the cap: three times the estimate, raised once more for each Continue. */
+  /** Spent past the cap: the factor times the estimate, raised once more for each Continue. A factor of 0 has no cap. */
   overCap(): boolean {
     const estimate = this.row.estimate?.cost;
-    if (estimate == null || estimate <= 0 || this.costMicros == null) return false;
-    const cap = estimate * 1_000_000 * AI_JOBS_OVER_ESTIMATE_FACTOR * (this.row.capRaises + 1);
+    if (this.overEstimateFactor <= 0 || estimate == null || estimate <= 0 || this.costMicros == null) return false;
+    const cap = estimate * 1_000_000 * this.overEstimateFactor * (this.row.capRaises + 1);
     return this.costMicros >= cap;
   }
 
@@ -475,4 +488,8 @@ function outcomeOf(error: unknown, signal: AbortSignal): AiRunOutcome {
     step,
     ...(providerMessage ? { providerMessage } : {}),
   };
+}
+
+function overEstimateFactorOf(settings: AiFeatureSettings): number {
+  return settings.overEstimateFactor ?? AI_JOBS_OVER_ESTIMATE_FACTOR;
 }

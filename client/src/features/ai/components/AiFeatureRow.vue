@@ -50,9 +50,11 @@ const name = computed(() => featureShortName(props.feature.id))
 const enabled = computed(() => props.feature.settings.enabled)
 const missing = computed(() => props.feature.missingSlots)
 
-type FieldId = 'maxWords' | 'concurrentBuilds' | 'readerMonthlyBudget' | 'readerRequestsPerMonth'
-type LimitId = 'maxWords' | 'concurrentBuilds'
-const LIMIT_IDS: LimitId[] = ['maxWords', 'concurrentBuilds']
+type FieldId = 'maxWords' | 'concurrentBuilds' | 'overEstimateFactor' | 'readerMonthlyBudget' | 'readerRequestsPerMonth'
+type LimitId = 'maxWords' | 'concurrentBuilds' | 'overEstimateFactor'
+const LIMIT_IDS: LimitId[] = ['maxWords', 'concurrentBuilds', 'overEstimateFactor']
+/** Fork: the choices offered for the over-estimate pause; 0 never pauses. */
+const OVER_ESTIMATE_CHOICES = [3, 5, 10, 0]
 
 /** The feature's own limits and per-reader caps. Monthly money and builds limits are under Spending. */
 const rules = computed<Partial<Record<FieldId, NumberFieldRule>>>(() => {
@@ -69,6 +71,19 @@ const rules = computed<Partial<Record<FieldId, NumberFieldRule>>>(() => {
 })
 
 const hasFields = computed(() => Object.keys(rules.value).length > 0)
+
+/** The offered choices, plus a stored value outside them so the select still shows it. */
+const overEstimateOptions = computed(() => {
+  const current = Number(fields.value.overEstimateFactor)
+  const values = OVER_ESTIMATE_CHOICES.includes(current) || !Number.isInteger(current) ? OVER_ESTIMATE_CHOICES : [...OVER_ESTIMATE_CHOICES, current]
+  return values.map((factor) => ({
+    value: String(factor),
+    label:
+      factor === 0
+        ? t('settings.admin.ai.features.overEstimateFactorNever')
+        : t('settings.admin.ai.features.overEstimateFactorTimes', { count: factor }),
+  }))
+})
 
 function fieldsOf(feature: AiFeatureState): Partial<Record<FieldId, string>> {
   const next: Partial<Record<FieldId, string>> = {}
@@ -369,6 +384,25 @@ const icon = computed(() => FEATURE_ICONS[props.feature.id])
               :aria-describedby="describedBy"
               :aria-invalid="fieldInvalid"
             />
+          </template>
+        </SettingsField>
+        <SettingsField
+          v-if="rules.overEstimateFactor"
+          :label="t('settings.admin.ai.features.overEstimateFactor')"
+          :input-id="`${id}-over-estimate`"
+          :brief="t('settings.admin.ai.features.overEstimateFactorBrief')"
+          :error="fieldError('overEstimateFactor')"
+        >
+          <template #default="{ describedBy }">
+            <select
+              :id="`${id}-over-estimate`"
+              v-model="fields.overEstimateFactor"
+              class="settings-control"
+              :aria-describedby="describedBy"
+              data-testid="ai-feature-over-estimate"
+            >
+              <option v-for="option in overEstimateOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
           </template>
         </SettingsField>
         <SettingsField

@@ -255,6 +255,10 @@ export class AiFeatureLimitsDto {
   @IsOptional()
   @IsInt()
   concurrentBuilds?: number;
+
+  @IsOptional()
+  @IsInt()
+  overEstimateFactor?: number;
 }
 
 export class UpdateAiFeatureDto {

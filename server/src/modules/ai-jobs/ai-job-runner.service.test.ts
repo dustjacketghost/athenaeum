@@ -203,6 +203,18 @@ describe('AiJobRunner outcomes for each client answer', () => {
     expect(h.jobState.usage).toEqual({ tokens: 10_000 + 9 * 120, costMicros: 50_000 + 9 * 100 });
   });
 
+  it.each([
+    ['5', 5, 'paused'],
+    ['10', 10, 'completed'],
+    ['0, which never pauses', 0, 'completed'],
+  ] as const)("uses the feature's own over-estimate factor of %s", async (_label, factor, kind) => {
+    const h = createRunnerHarness();
+    h.portsState.settings = { ...h.portsState.settings, overEstimateFactor: factor };
+    const billed = Object.assign(new AiError('too-long'), { spent: { input: 1000, output: 9000, cost: 0.06 } });
+    h.client.handler = (request) => (request.user.startsWith('Passage 0 ') ? Promise.reject(billed) : defaultAnswer(request));
+    expect(await h.run(h.job(10))).toMatchObject({ kind });
+  });
+
   it('fails low-coverage, naming the step, below 90% of its units', async () => {
     const h = createRunnerHarness();
     h.client.handler = (request) =>

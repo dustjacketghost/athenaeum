@@ -154,6 +154,8 @@ export interface AiFeatureSettings {
   enabled: boolean;
   /** Jobs of this feature allowed to run at once, server-wide. */
   buildsAtOnce: number;
+  /** Fork: times its estimate a build may spend before it pauses; 0 never pauses. Absent for the default. */
+  overEstimateFactor?: number;
 }
 
 export interface AiFeatureSettingsPort {

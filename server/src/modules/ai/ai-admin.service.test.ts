@@ -108,7 +108,16 @@ describe('AiAdminService', () => {
         'concurrentBuilds must be between 1 and 3',
       );
       await service.updateFeature('story-guides', { limits: { concurrentBuilds: 2 } }, ACTOR);
-      expect((await settings.features())['story-guides'].limits).toEqual({ maxWords: 400_000, concurrentBuilds: 2 });
+      expect((await settings.features())['story-guides'].limits).toEqual({ maxWords: 400_000, concurrentBuilds: 2, overEstimateFactor: 3 });
+    });
+
+    it('saves an over-estimate factor of 0 to never pause, and refuses one above 10', async () => {
+      const { service, settings } = setup();
+      await expect(service.updateFeature('story-guides', { limits: { overEstimateFactor: 11 } }, ACTOR)).rejects.toThrow(
+        'overEstimateFactor must be between 0 and 10',
+      );
+      await service.updateFeature('story-guides', { limits: { overEstimateFactor: 0 } }, ACTOR);
+      expect((await settings.features())['story-guides'].limits.overEstimateFactor).toBe(0);
     });
 
     it('announces a budget change when a feature cap moves, and stays quiet when nothing changed', async () => {

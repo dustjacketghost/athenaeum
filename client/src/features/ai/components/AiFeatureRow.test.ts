@@ -97,8 +97,26 @@ describe('AiFeatureRow', () => {
     expect(save().disabled).toBe(false)
     save().click()
     await flushPromises()
-    expect(update).toHaveBeenCalledWith('story-guides', { limits: { maxWords: 250_000, concurrentBuilds: 1 } })
+    expect(update).toHaveBeenCalledWith('story-guides', { limits: { maxWords: 250_000, concurrentBuilds: 1, overEstimateFactor: 3 } })
     expect(wrapper.emitted('setOpen')?.[0]).toEqual([false])
+  })
+
+  it('offers 3, 5 and 10 times the estimate or never for the over-estimate pause, and saves 0 for never', async () => {
+    const update = vi.spyOn(aiApi, 'updateFeature').mockResolvedValue(settingsWith(feature()))
+    const wrapper = mountRow(feature())
+    const select = wrapper.find('[data-testid="ai-feature-over-estimate"]')
+    expect(select.findAll('option').map((option) => option.text())).toEqual([
+      '3 times its estimate',
+      '5 times its estimate',
+      '10 times its estimate',
+      'Never pause',
+    ])
+    expect((select.element as HTMLSelectElement).value).toBe('3')
+
+    await select.setValue('0')
+    ;(wrapper.find('[data-testid="ai-feature-save"]').element as HTMLButtonElement).click()
+    await flushPromises()
+    expect(update).toHaveBeenCalledWith('story-guides', { limits: { maxWords: 400_000, concurrentBuilds: 1, overEstimateFactor: 0 } })
   })
 
   it('sums up a closed feature: its slots, limits and this month', async () => {
