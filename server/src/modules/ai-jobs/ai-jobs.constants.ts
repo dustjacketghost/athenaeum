@@ -20,7 +20,7 @@ export const AI_JOBS_MIN_COVERAGE = 0.9;
 /** A unit whose reply is still cut short at this many characters of input is left out as `too-long`. */
 export const AI_JOBS_SPLIT_FLOOR_CHARS = 1_000;
 
-/** A build pauses `over-estimate` once it has spent this many times its estimate. */
+/** A build pauses `over-estimate` once it has spent this many times its estimate, unless its feature sets its own factor. */
 export const AI_JOBS_OVER_ESTIMATE_FACTOR = 3;
 
 /** A job paused `provider-down` this long fails. */

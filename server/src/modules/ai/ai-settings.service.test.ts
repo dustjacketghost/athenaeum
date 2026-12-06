@@ -18,7 +18,7 @@ describe('AiSettingsService', () => {
     expect(snapshot.slots.fast).toEqual({ connectionId: null, model: null, prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' });
     expect(snapshot.features['story-guides']).toEqual({
       enabled: false,
-      limits: { maxWords: 400_000, concurrentBuilds: 1 },
+      limits: { maxWords: 400_000, concurrentBuilds: 1, overEstimateFactor: 3 },
       monthlyBudget: null,
       buildsPerMonth: null,
     });

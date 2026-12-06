@@ -122,7 +122,11 @@ export function createAiJobsPorts(deps: {
       async get(feature) {
         const features = await settings.features();
         const own = features[feature as AiFeatureId];
-        return { enabled: own?.enabled ?? false, buildsAtOnce: own?.limits?.concurrentBuilds ?? 1 };
+        return {
+          enabled: own?.enabled ?? false,
+          buildsAtOnce: own?.limits?.concurrentBuilds ?? 1,
+          ...(own?.limits?.overEstimateFactor !== undefined ? { overEstimateFactor: own.limits.overEstimateFactor } : {}),
+        };
       },
     },
   };
