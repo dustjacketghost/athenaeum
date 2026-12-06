@@ -1,4 +1,4 @@
-import type { BookDetail } from '@bookorbit/types'
+import { isContentBookFile, isStoryGuideTextFormat, type BookDetail } from '@bookorbit/types'
 import { hasAudioFile, hasReadAlongFile } from './file-capabilities'
 
 export const BOOK_DETAIL_TABS = ['details', 'edit', 'files', 'chapters', 'reading-log', 'highlights', 'story'] as const
@@ -19,6 +19,17 @@ export function hasChaptersTab(book: Pick<BookDetail, 'files'> | null | undefine
 }
 
 /** Fork: the Story tab has a series to recap the earlier books of. */
-export function hasStoryTab(book: Pick<BookDetail, 'seriesMemberships'> | null | undefined): boolean {
+export function hasSeriesRecap(book: Pick<BookDetail, 'seriesMemberships'> | null | undefined): boolean {
   return (book?.seriesMemberships ?? []).some((membership) => membership.seriesIndex !== null)
+}
+
+/** Fork: Constellations can read a story guide from the book's own ebook or a linked edition's. */
+export function mayHaveStoryGuide(book: Pick<BookDetail, 'files' | 'linkedBooks'> | null | undefined): boolean {
+  if (!book) return false
+  return book.files.some((file) => isContentBookFile(file) && isStoryGuideTextFormat(file.format)) || (book.linkedBooks?.length ?? 0) > 0
+}
+
+/** Fork: the Story tab has a series to recap, or a story guide for Constellations. */
+export function hasStoryTab(book: Pick<BookDetail, 'seriesMemberships' | 'files' | 'linkedBooks'> | null | undefined): boolean {
+  return hasSeriesRecap(book) || mayHaveStoryGuide(book)
 }
