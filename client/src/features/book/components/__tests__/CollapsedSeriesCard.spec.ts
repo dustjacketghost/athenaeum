@@ -93,8 +93,16 @@ function makeBook(overrides?: Partial<BookCard>): BookCard {
 const expectedCoverUrl = (bookId: number, version = '2024-01-01T00:00:00.000Z') =>
   `/api/v1/books/${bookId}/thumbnail?t=${new Date(version).getTime()}`
 
-const { bookSpineOverlay, bookCoverDisplayMode, seriesCardCoverMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode, cardOverlays } =
-  useDisplaySettings()
+const {
+  bookSpineOverlay,
+  bookCoverDisplayMode,
+  seriesCardCoverMode,
+  gridCardPrimaryLabel,
+  gridCardSecondaryLabel,
+  cardInfoMode,
+  cardOverlays,
+  coverStyle,
+} = useDisplaySettings()
 
 describe('CollapsedSeriesCard', () => {
   beforeEach(() => {
@@ -111,6 +119,23 @@ describe('CollapsedSeriesCard', () => {
     gridCardSecondaryLabel.value = 'hidden'
     cardInfoMode.value = 'hover-overlay'
     cardOverlays.value = ['progress-bar', 'format', 'rating', 'read-status', 'series-position']
+    coverStyle.value = 'auto'
+  })
+
+  it('asks only for covers of the chosen style and takes its shape', () => {
+    coverStyle.value = 'audio'
+    const wrapper = mount(CollapsedSeriesCard, {
+      props: {
+        book: makeBook({ collapsedSeries: { bookCount: 2, readCount: 0, coverBookIds: [10, 20], seriesLatestAddedAt: null } }),
+        coverAspectRatio: '2/3',
+      },
+    })
+
+    expect(wrapper.findAll('img').map((img) => img.attributes('src'))).toEqual([
+      `${expectedCoverUrl(10)}&medium=audio&strict=true`,
+      `${expectedCoverUrl(20)}&medium=audio&strict=true`,
+    ])
+    expect(wrapper.get('.book-cover-surface').attributes('style')).toContain('aspect-ratio: 1 / 1')
   })
 
   it('renders four cover tiles when all books are represented by covers', () => {
