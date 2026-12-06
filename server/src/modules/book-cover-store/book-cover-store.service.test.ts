@@ -166,6 +166,33 @@ describe('BookCoverStore', () => {
     expect(card).toMatchObject({ coverAspectRatio: '1/1', coverVersion: 'audio:2026-01-01T00:00:00.000Z:2026-01-01T00:00:00.000Z' });
   });
 
+  it('tells a card which of its cover slots it shows, and leaves that out before its covers have slots', async () => {
+    const { store, repository } = makeStore(join(tmpdir(), 'unused-cover-store'), context());
+    repository.slotsFor.mockResolvedValue(
+      new Map([
+        [7, [slot('ebook'), slot('audio', 'custom')]],
+        [8, [slot('ebook'), slot('audio')]],
+      ]),
+    );
+    const card = (id: number) => ({
+      id,
+      coverAspectRatio: '1/1',
+      addedAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: null,
+      coverVersion: 'legacy:x',
+      files: [{ id: id * 10, format: 'epub', role: 'primary', sizeBytes: null }],
+    });
+    const chosenAudio = card(7);
+    const extractedAudioOnEbook = card(8);
+    const legacy = card(9);
+
+    await store.enrichCardFaces([chosenAudio, extractedAudioOnEbook, legacy] as never[]);
+
+    expect(chosenAudio).toMatchObject({ coverAspectRatio: '2/3', coverSlots: { ebook: true, audio: true } });
+    expect(extractedAudioOnEbook).toMatchObject({ coverSlots: { ebook: true, audio: false } });
+    expect(legacy).not.toHaveProperty('coverSlots');
+  });
+
   it('gives a card whose primary file is a read-along EPUB the shape of its library', async () => {
     const { store, repository } = makeStore(join(tmpdir(), 'unused-cover-store'), context());
     repository.slotsFor.mockResolvedValue(new Map([[7, [slot('ebook'), slot('audio')]]]));

@@ -65,6 +65,8 @@ export function useCoverVersions() {
     type: 'thumbnail' | 'display' | 'cover' = 'thumbnail',
     sourceVersion?: CoverVersionInput,
     medium?: CoverMedium,
+    /** With a medium, serve only that slot, never the other one in its place. */
+    strict = false,
   ): string {
     const base = `/api/v1/books/${bookId}/${type === 'thumbnail' ? 'thumbnail' : 'cover'}`
     const localVersion = versions.value.get(bookId)
@@ -73,6 +75,7 @@ export function useCoverVersions() {
     const params = new URLSearchParams()
     if (token) params.set('t', token)
     if (medium) params.set('medium', medium)
+    if (medium && strict) params.set('strict', 'true')
     if (type === 'display') params.set('size', 'display')
     const query = params.toString()
     return query ? `${base}?${query}` : base

@@ -9,6 +9,8 @@ import BookCoverSkeleton from './BookCoverSkeleton.vue'
 import CollapsedSeriesCard from './CollapsedSeriesCard.vue'
 import { cardMediaView } from '../lib/card-media'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '../lib/cover-aspect-ratio'
+import { coverStyleShape } from '../lib/cover-style'
+import { useStyledGridAspectRatio } from '../composables/useCoverStyle'
 import { isBookPlaceholder, type BookSlot } from '../composables/useBookWindow'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 
@@ -117,13 +119,13 @@ const gridItems = computed(() => {
 const itemSecondarySize = computed(() => {
   return Math.max(1, Math.floor((availableWidth.value + gapPx.value) / gridItems.value))
 })
-const coverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
+const coverAspectRatio = useStyledGridAspectRatio(inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO)))
 const aspectMultiplier = computed(() => (coverAspectRatio.value === '1/1' ? 1 : 3 / 2))
 
 const cardWidth = computed(() => Math.max(1, itemSecondarySize.value - gapPx.value))
 const cardHeight = computed(() => Math.max(1, Math.round(cardWidth.value * aspectMultiplier.value)))
 
-const { gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
+const { gridCardSecondaryLabel, cardInfoMode, coverStyle } = useDisplaySettings()
 const textScale = useUiTextScale()
 const labelAreaHeight = computed(() => {
   if (cardInfoMode.value !== 'below-cover') return 0
@@ -166,6 +168,8 @@ function staticItemStyle(book: BookCard): { width: string; maxWidth: string } {
 }
 
 function staticCoverAspectRatio(book: BookCard): CoverAspectRatio {
+  const styledShape = coverStyleShape(coverStyle.value)
+  if (styledShape) return styledShape
   return cardMediaView(book, props.mediaKind)?.coverAspectRatio ?? book.coverAspectRatio ?? coverAspectRatio.value
 }
 

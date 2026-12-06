@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import CardHoverStyleSetting from './components/CardHoverStyleSetting.vue'
 import { useI18n } from 'vue-i18n'
-import { Circle, Square } from '@lucide/vue'
+import { BookOpen, Circle, Headphones, LayoutGrid, Square } from '@lucide/vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import {
   useDisplaySettings,
   type AuthorCoverShape,
   type CardInfoMode,
   type CoverSizeScope,
+  type CoverStyle,
   type GridCardLabelField,
   type SeriesCardCoverMode,
 } from '@/composables/useDisplaySettings'
@@ -28,7 +29,30 @@ const {
   gridCardPrimaryLabel,
   gridCardSecondaryLabel,
   cardInfoMode,
+  coverStyle,
 } = useDisplaySettings()
+
+const coverStyleOptions = computed<{ id: CoverStyle; label: string; icon: typeof BookOpen }[]>(() => [
+  {
+    id: 'auto',
+    label: t('settings.appearance.layout.coverStyle.auto'),
+    icon: LayoutGrid,
+  },
+  {
+    id: 'audio',
+    label: t('settings.appearance.layout.coverStyle.audio'),
+    icon: Headphones,
+  },
+  {
+    id: 'ebook',
+    label: t('settings.appearance.layout.coverStyle.ebook'),
+    icon: BookOpen,
+  },
+])
+
+function setCoverStyle(style: CoverStyle) {
+  coverStyle.value = style
+}
 
 const syncModeEnabled = computed(() => coverSizeScope.value === 'synced')
 const showLabelFields = computed(() => cardInfoMode.value === 'below-cover')
@@ -110,6 +134,32 @@ function handleAuthorCoverSizeInput(event: Event) {
         {{ t('settings.appearance.layout.gridLayout.title') }}
       </p>
       <div class="settings-card">
+        <div class="settings-row">
+          <div>
+            <p class="settings-label">
+              {{ t('settings.appearance.layout.coverStyle.label') }}
+            </p>
+            <p class="settings-hint">
+              {{ t('settings.appearance.layout.coverStyle.hint') }}
+            </p>
+          </div>
+          <div class="flex items-center gap-1 self-start rounded-lg border border-border bg-muted/50 p-1" data-testid="cover-style-control">
+            <button
+              v-for="opt in coverStyleOptions"
+              :key="opt.id"
+              type="button"
+              class="flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+              :class="coverStyle === opt.id ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
+              :aria-pressed="coverStyle === opt.id"
+              :data-testid="`cover-style-${opt.id}`"
+              @click="setCoverStyle(opt.id)"
+            >
+              <component :is="opt.icon" class="size-3.5 shrink-0" />
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
         <div class="settings-row">
           <div>
             <p class="settings-label">

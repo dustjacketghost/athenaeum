@@ -7,6 +7,7 @@ import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverPlaceholder from './BookCoverPlaceholder.vue'
 import BookCoverSurface from './BookCoverSurface.vue'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO, coverAspectRatioValue, fittedCoverFrameStyle } from '../lib/cover-aspect-ratio'
+import { coverStyleMedium, coverStyleShape } from '../lib/cover-style'
 import { useCoverVersions } from '../composables/useCoverVersions'
 import { useDisplaySettings, type GridCardLabelField } from '@/composables/useDisplaySettings'
 import { fetchAuthors } from '@/features/author/api/author'
@@ -28,9 +29,14 @@ const route = useRoute()
 const router = useRouter()
 const { openInNewTabIfRequested } = useOpenInNewTab()
 const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
-const effectiveCoverAspectRatio = computed(() => props.coverAspectRatio ?? props.book.coverAspectRatio ?? injectedCoverAspectRatio.value)
 const { coverUrl } = useCoverVersions()
-const { seriesCardCoverMode, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode, cardOverlays } = useDisplaySettings()
+const { seriesCardCoverMode, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode, cardOverlays, coverStyle } =
+  useDisplaySettings()
+/** Fork. Under a cover style the series shows only covers of that kind; a book without one drops out like a failed cover. */
+const styledMedium = computed(() => coverStyleMedium(coverStyle.value))
+const effectiveCoverAspectRatio = computed(
+  () => coverStyleShape(coverStyle.value) ?? props.coverAspectRatio ?? props.book.coverAspectRatio ?? injectedCoverAspectRatio.value,
+)
 
 const collapsed = computed(() => props.book.collapsedSeries!)
 const seriesName = computed(() => props.book.seriesName ?? '')
@@ -95,6 +101,7 @@ watch(
 )
 const mediaProfile = computed(() => getBookMediaProfile(props.book.files))
 const isAudiobook = computed(() => mediaProfile.value.primaryMediaKind === 'audiobook')
+const squareFrame = computed(() => (styledMedium.value ? styledMedium.value === 'audio' : isAudiobook.value))
 const isComic = computed(() => mediaProfile.value.primaryMediaKind === 'comic')
 
 function handleCoverLoad(bookId: number) {
@@ -117,6 +124,11 @@ function handleSingleCoverError() {
 function coverVersionFor(bookId: number): string | null | undefined {
   if (bookId === props.book.id) return props.book.coverVersion
   return collapsed.value.coverUpdatedAtByBookId?.[bookId]
+}
+
+function seriesCoverUrl(bookId: number): string {
+  const medium = styledMedium.value ?? undefined
+  return coverUrl(bookId, 'thumbnail', coverVersionFor(bookId), medium, medium !== undefined)
 }
 
 const seriesLocation = computed<RouteLocationRaw | null>(() =>
@@ -230,7 +242,7 @@ const secondaryLabelLocation = computed(() => (gridCardSecondaryLabel.value === 
         class="relative w-full rounded-sm overflow-hidden transition-[box-shadow,transform] duration-150 will-change-transform group-hover:[transform:var(--cover-hover-transform)] motion-reduce:group-hover:[transform:none]"
         :class="isStack || showSingleCover ? 'book-cover-surface--spine-fitted' : ''"
         interactive
-        :disable-spine="isAudiobook"
+        :disable-spine="squareFrame"
         :is-comic="isComic"
         :style="{ aspectRatio: effectiveCoverAspectRatio, ...(isStack ? { backgroundColor: 'transparent', boxShadow: 'none' } : {}) }"
       >
@@ -244,7 +256,7 @@ const secondaryLabelLocation = computed(() => (gridCardSecondaryLabel.value === 
             data-testid="series-stack-cover"
           >
             <BookCoverArtwork
-              :src="coverUrl(bookId, 'thumbnail', coverVersionFor(bookId))"
+              :src="seriesCoverUrl(bookId)"
               :has-cover="true"
               :title="seriesName"
               :author-line="authorLine"
@@ -253,7 +265,7 @@ const secondaryLabelLocation = computed(() => (gridCardSecondaryLabel.value === 
               alt=""
               loading="lazy"
               decoding="async"
-              :spine="!isAudiobook"
+              :spine="!squareFrame"
               :is-comic="isComic"
               @error="() => handleCoverError(bookId)"
             />
@@ -272,14 +284,14 @@ const secondaryLabelLocation = computed(() => (gridCardSecondaryLabel.value === 
             class="absolute inset-x-[24%] bottom-[6%] top-[6%] overflow-hidden rounded-md shadow-[0_12px_28px_-18px_rgba(15,23,42,0.7)]"
             data-testid="series-cover-stack-fallback"
           >
-            <BookCoverPlaceholder title="" author-line="" :is-audio="false" seed="series-empty" />
+            <BookCoverPlaceholder title="" author-line="" :is-audio="styledMedium === 'audio'" seed="series-empty" />
           </div>
         </div>
 
         <!-- Single cover mode -->
         <div v-else-if="!isMosaic && resolvedCoverId != null" class="absolute inset-0" data-testid="series-single-cover">
           <BookCoverArtwork
-            :src="coverUrl(resolvedCoverId, 'thumbnail', coverVersionFor(resolvedCoverId))"
+            :src="seriesCoverUrl(resolvedCoverId)"
             :has-cover="true"
             :title="seriesName"
             :author-line="authorLine"
@@ -288,7 +300,7 @@ const secondaryLabelLocation = computed(() => (gridCardSecondaryLabel.value === 
             alt=""
             loading="lazy"
             decoding="async"
-            :spine="!isAudiobook"
+            :spine="!squareFrame"
             :is-comic="isComic"
             @load="handleSingleCoverLoad"
             @error="handleSingleCoverError"
@@ -304,11 +316,11 @@ const secondaryLabelLocation = computed(() => (gridCardSecondaryLabel.value === 
                 :class="loadedCovers.has(bookId) && !failedCovers.has(bookId) ? 'opacity-0 pointer-events-none' : 'opacity-100'"
                 aria-hidden="true"
               >
-                <BookCoverPlaceholder title="" author-line="" :is-audio="false" :seed="`series-${bookId}`" />
+                <BookCoverPlaceholder title="" author-line="" :is-audio="styledMedium === 'audio'" :seed="`series-${bookId}`" />
               </div>
               <img
                 v-if="!failedCovers.has(bookId)"
-                :src="coverUrl(bookId, 'thumbnail', coverVersionFor(bookId))"
+                :src="seriesCoverUrl(bookId)"
                 class="absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ease-out"
                 :class="loadedCovers.has(bookId) ? 'opacity-100' : 'opacity-0'"
                 loading="lazy"
@@ -320,7 +332,7 @@ const secondaryLabelLocation = computed(() => (gridCardSecondaryLabel.value === 
             </div>
           </template>
           <div v-if="mosaicCoverIds.length === 0" class="relative overflow-hidden" :class="tileClass(0)" data-testid="series-cover-fallback">
-            <BookCoverPlaceholder title="" author-line="" :is-audio="false" seed="series-empty" />
+            <BookCoverPlaceholder title="" author-line="" :is-audio="styledMedium === 'audio'" seed="series-empty" />
           </div>
         </div>
 

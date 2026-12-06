@@ -129,6 +129,7 @@ export function initDisplaySettingsSync(): void {
         settings.cardInfoMode.value,
         settings.openHighlightsInPeek.value,
         settings.bookDetailsButtonAction.value,
+        settings.coverStyle.value,
         settings.placeholderCoverStyle.value,
       ] as const,
     () => {

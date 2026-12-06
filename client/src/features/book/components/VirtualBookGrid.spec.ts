@@ -49,6 +49,7 @@ const displaySettingsState = {
   gridCardPrimaryLabel: ref('hidden'),
   gridCardSecondaryLabel: ref('hidden'),
   cardInfoMode: ref('hover-overlay'),
+  coverStyle: ref('auto'),
 }
 
 vi.mock('@/composables/useDisplaySettings', () => ({
@@ -195,6 +196,26 @@ describe('VirtualBookGrid', () => {
 
     expect(wrapper.findAll('[data-testid="book-card"]').map((card) => card.attributes('data-cover-ratio'))).toEqual(['1/1', '1/1'])
     expect(wrapper.get('[data-testid="collapsed-series-card"]').attributes('data-cover-ratio')).toBe('1/1')
+  })
+
+  it.each([false, true])("gives every tile the cover style's shape over the grid's and the book's own when virtualized=%s", (virtualized) => {
+    displaySettingsState.coverStyle.value = 'audio'
+    try {
+      const wrapper = mount(VirtualBookGrid, {
+        props: {
+          books: [makeBook(1, { coverAspectRatio: '2/3' }), makeBook(2, { coverAspectRatio: '1/1' })],
+          coverSize: 120,
+          gridGap: 12,
+          virtualized,
+          squareCoverScale: 1.25,
+        },
+        global: { provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
+      })
+
+      expect(wrapper.findAll('[data-testid="book-card"]').map((card) => card.attributes('data-cover-ratio'))).toEqual(['1/1', '1/1'])
+    } finally {
+      displaySettingsState.coverStyle.value = 'auto'
+    }
   })
 
   it.each([false, true])('forwards selection mode to collapsed series cards when virtualized=%s', (virtualized) => {

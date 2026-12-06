@@ -72,6 +72,7 @@ import { useScanProgress } from '@/features/scanner/composables/useScanProgress'
 import { useViewSort } from '@/features/book/composables/useViewSort'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '@/features/book/lib/cover-aspect-ratio'
+import { useStyledGridAspectRatio } from '@/features/book/composables/useCoverStyle'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookViewContext } from '@/features/book/composables/useBookViewContext'
@@ -97,7 +98,8 @@ const { hasPermission, isDemoRestrictedAccount } = usePermissions()
 const libraryId = shallowRef<number | null>(route.params.id ? Number(route.params.id) : null)
 const currentLibrary = computed(() => libraries.value.find((l) => l.id === libraryId.value))
 const currentCoverAspectRatio = computed(() => currentLibrary.value?.coverAspectRatio ?? DEFAULT_COVER_ASPECT_RATIO)
-const { coverSize, gridGap } = useViewDisplaySettings('library', libraryId, currentCoverAspectRatio)
+const gridCoverAspectRatio = useStyledGridAspectRatio(currentCoverAspectRatio)
+const { coverSize, gridGap } = useViewDisplaySettings('library', libraryId, gridCoverAspectRatio)
 const { tableDensity, showJumpRails } = useDisplaySettings()
 
 const libraryNotFound = computed(() => librariesLoaded.value && libraryId.value !== null && !currentLibrary.value)
@@ -109,7 +111,7 @@ const pageTitle = computed(() => {
 })
 usePageTitle(pageTitle)
 
-provide(COVER_ASPECT_RATIO_KEY, currentCoverAspectRatio)
+provide(COVER_ASPECT_RATIO_KEY, gridCoverAspectRatio)
 
 const { getEffectivePreference, setPreference, prefs } = useSeriesCollapsePreference()
 const collapseEnabledRef = ref(libraryId.value !== null ? getEffectivePreference({ libraryId: libraryId.value }) : false)
