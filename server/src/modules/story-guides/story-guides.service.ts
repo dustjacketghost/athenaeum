@@ -342,25 +342,34 @@ export class StoryGuidesService {
       // Apps released before `quota` existed read an unknown reason on a paused job as a failure.
       job.reason = row.reason === 'quota' ? 'provider-down' : row.reason;
       if (row.reason === 'quota') job.quota = (await this.jobs.quotaWait(row)) ?? {};
+      const cause = await this.jobs.failureCause(row);
+      if (cause) job.cause = cause;
     }
     if (state === 'queued' && ahead !== null) job.position = ahead + 1;
     if (state === 'running') {
       job.done = row.done;
       job.total = row.total;
-      job.minutesLeft = context.text ? await this.minutesLeft(row, context.text, context.artifact, context.models) : null;
+      const progress = context.text ? await this.runProgress(row, context.text, context.artifact, context.models) : null;
+      job.minutesLeft = progress?.minutesLeft ?? null;
+      job.overall = progress?.overall ?? null;
     }
     return job;
   }
 
   /** From the job's progress and the speed its own models have shown, not from the clock. */
-  private minutesLeft(row: AiJobRow, text: BookFileTextRow, artifact: AiArtifactInfo | null, current: AiJobModels): Promise<number | null> {
+  private runProgress(
+    row: AiJobRow,
+    text: BookFileTextRow,
+    artifact: AiArtifactInfo | null,
+    current: AiJobModels,
+  ): Promise<{ minutesLeft: number | null; overall: number | null }> {
     const models: AiJobModels = { ...current, ...row.models };
     const steps = this.feature.stepsToRun({
       kind: row.kind as AiJobKind,
       models,
       artifact: artifact ? { pipeline: artifact.pipeline, generation: artifact.generation, models: artifact.models } : null,
     });
-    return this.estimator.minutesLeft(text, steps, models, {
+    return this.estimator.runProgress(text, steps, models, {
       order: this.feature.steps.map((step) => step.id),
       phase: row.phase,
       done: row.done,

@@ -1,4 +1,11 @@
-import type { AiJobModels, StoryGuideEstimate, StoryGuideJob, StoryGuideStatus } from '@bookorbit/types'
+import {
+  AI_JOB_SKIP_REASONS,
+  type AiJobModels,
+  type AiJobSkipReason,
+  type StoryGuideEstimate,
+  type StoryGuideJob,
+  type StoryGuideStatus,
+} from '@bookorbit/types'
 
 /** Something a manager can do to a book's guide, from the card's menu or a row's own button. */
 export type StoryGuideAction =
@@ -36,7 +43,6 @@ export type StoryGuideNotice =
         | 'tooLarge'
         | 'tooShort'
         | 'unreadable'
-        | 'lowCoverage'
         /** Fork: the model kept running out of room. */
         | 'cutShort'
         | 'requester'
@@ -46,6 +52,8 @@ export type StoryGuideNotice =
         /** `error`, and any reason this version does not know. */
         | 'couldNotBuild'
     }
+  /** Fork: `cause` is why most of a step was left out, when the server says. */
+  | { kind: 'lowCoverage'; cause?: AiJobSkipReason }
   /** Waiting on a used-up quota; `until` only when the provider said when it resets. */
   | { kind: 'pausedQuota'; until: string | null }
   | { kind: 'tooLong'; limit: number | null }
@@ -76,7 +84,15 @@ export type StoryGuideRow =
     }
   /** A queued job; `ahead` only when someone is ahead. */
   | { kind: 'waiting'; title: StoryGuideProgressTitle; ahead: number | null }
-  | { kind: 'progress'; title: StoryGuideProgressTitle; phase: StoryGuidePhase; fraction: number | null; minutesLeft: number | null }
+  | {
+      kind: 'progress'
+      title: StoryGuideProgressTitle
+      phase: StoryGuidePhase
+      fraction: number | null
+      /** Fork: how far through the whole build, weighted by what each step takes; null from a server that does not say. */
+      overall: number | null
+      minutesLeft: number | null
+    }
   /** An outdated guide, or one built with models the slots no longer use. */
   | { kind: 'update' }
 
@@ -150,6 +166,14 @@ function pausedNotice(reason: string | null | undefined): StoryGuideNotice {
 
 function failedNotice(reason: string | null | undefined): StoryGuideNotice {
   return { kind: lookup(FAILED_NOTICES, reason) ?? 'couldNotBuild' } as StoryGuideNotice
+}
+
+const SKIP_REASONS: ReadonlySet<string> = new Set(AI_JOB_SKIP_REASONS)
+
+function failedJobNotice(job: StoryGuideJob): StoryGuideNotice {
+  const notice = failedNotice(job.reason)
+  if (notice.kind !== 'lowCoverage' || typeof job.cause !== 'string' || !SKIP_REASONS.has(job.cause)) return notice
+  return { kind: 'lowCoverage', cause: job.cause }
 }
 
 /** The server names a quota in `quota`, keeping `reason` at `provider-down` for apps that predate it. */
@@ -227,6 +251,12 @@ export function storyGuideFraction(job: StoryGuideJob): number | null {
   return Math.min(1, Math.max(0, done / total))
 }
 
+export function storyGuideOverall(job: Pick<StoryGuideJob, 'overall'>): number | null {
+  const value = job.overall
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return Math.min(1, Math.max(0, value))
+}
+
 /** The slots' models, fast first, each named once. */
 function modelNames(models: AiJobModels | null | undefined): string[] {
   if (!models) return []
@@ -302,7 +332,7 @@ export function storyGuidePresentation({
         break
       }
       case 'failed': {
-        const notice: StoryGuideNotice = isQuota(job) ? { kind: 'quotaGaveUp' } : failedNotice(job.reason)
+        const notice: StoryGuideNotice = isQuota(job) ? { kind: 'quotaGaveUp' } : failedJobNotice(job)
         rows.push({ kind: 'notice', title, notice, actions: ['retry', 'dismiss'], settingsHint: hint(notice), stillTheCase: false })
         menu.push('retry', 'dismiss')
         break
@@ -314,6 +344,7 @@ export function storyGuidePresentation({
           title,
           phase: storyGuidePhase(job),
           fraction: storyGuideFraction(job),
+          overall: storyGuideOverall(job),
           minutesLeft: count(job.minutesLeft),
         })
         menu.push('cancelBuild')

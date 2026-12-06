@@ -238,8 +238,28 @@ describe('AiJobRunner outcomes for each client answer', () => {
       reason: 'low-coverage',
       detail: 'Step names finished 8 of 10 units',
       step: 'names',
+      cause: 'refused',
     });
     expect(h.client.callsFor('careful')).toHaveLength(0);
+  });
+
+  it("names the most common reason a low-coverage step left units out, with the model's words", async () => {
+    const h = createRunnerHarness();
+    const unreadable = Object.assign(new AiError('invalid-json', 'The reply did not match'), {
+      details: { providerMessage: "I can't summarize this book." },
+    });
+    h.client.handler = (request) => {
+      if (/^Passage [0-2] /.test(request.user)) return Promise.reject(unreadable);
+      if (/^Passage 3 /.test(request.user)) return { ...defaultAnswer(request), finish: 'refused', json: undefined };
+      return defaultAnswer(request);
+    };
+    expect(await h.run(h.job(10))).toMatchObject({
+      kind: 'failed',
+      reason: 'low-coverage',
+      step: 'names',
+      cause: 'invalid-json',
+      providerMessage: "I can't summarize this book.",
+    });
   });
 
   it('neither fails nor lowers coverage for units an optional step could not finish', async () => {

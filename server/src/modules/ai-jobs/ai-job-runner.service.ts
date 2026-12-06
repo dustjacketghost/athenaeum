@@ -52,7 +52,15 @@ export type AiRunOutcome =
   | { kind: 'completed'; artifact: AiArtifactValues; timings: AiStepTiming[] }
   | { kind: 'paused'; reason: AiJobPauseReason; detail: string | null }
   /** `providerMessage`: the provider's own words when it refused a request, for those who manage AI. */
-  | { kind: 'failed'; reason: AiJobFailureReason; detail: string | null; step: string | null; providerMessage?: string }
+  /** `cause` (fork): for `low-coverage`, why most of the step's units were left out. */
+  | {
+      kind: 'failed';
+      reason: AiJobFailureReason;
+      detail: string | null;
+      step: string | null;
+      providerMessage?: string;
+      cause?: AiJobSkipReason;
+    }
   /** Cancelled, or no longer this worker's: whoever moved the job owns what happens next. */
   | { kind: 'stopped' };
 
@@ -213,7 +221,10 @@ export class AiJobRunner {
       coverage: Math.round(coverage * 1000) / 1000,
     });
     if (!step.optional && coverage < AI_JOBS_MIN_COVERAGE) {
-      throw new AiStepError(step.id, new AiJobFailure('low-coverage', `Step ${step.id} finished ${finished} of ${units.length} units`));
+      throw new AiStepError(
+        step.id,
+        new AiJobFailure('low-coverage', `Step ${step.id} finished ${finished} of ${units.length} units`, run.leftOutCause(step.id)),
+      );
     }
     const use = step.slot ? run.models[step.slot] : undefined;
     if (use && ran > 0) {
@@ -246,6 +257,7 @@ export class AiJobRunner {
       const reason = skipReasonOf(error);
       if (!reason || run.signal.aborted) throw error;
       value = { outcome: 'skipped', reason };
+      run.heard(step.id, aiProviderMessage(error));
       await this.activity.record(run.row.id, 'warn', step.id, 'unit_skipped', { unit: unit.id, reason });
     }
     await this.steps.save(scope, {
@@ -333,6 +345,8 @@ class JobRun {
   readonly timings: AiStepTiming[] = [];
   private readonly ok = new Map<string, Map<string, unknown>>();
   private readonly left = new Map<string, Map<string, AiJobSkipReason>>();
+  /** Fork: the latest words a provider or model gave for a unit left out, by step. */
+  private readonly words = new Map<string, string>();
   private lastStateCheck = 0;
   private cutShortReplies = 0;
   costMicros: number | null;
@@ -389,6 +403,21 @@ class JobRun {
       if (!this.left.has(stepId)) this.left.set(stepId, new Map());
       this.left.get(stepId)!.set(unitId, value.reason);
     }
+  }
+
+  heard(stepId: string, message: string | null): void {
+    if (message) this.words.set(stepId, message);
+  }
+
+  /** Fork: why most of a step's units were left out, the first such reason on a tie. */
+  leftOutCause(stepId: string): { skip: AiJobSkipReason; providerMessage?: string } | undefined {
+    const counts = new Map<AiJobSkipReason, number>();
+    for (const reason of this.skipped(stepId).values()) counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    let skip: AiJobSkipReason | undefined;
+    for (const [reason, count] of counts) if (skip === undefined || count > counts.get(skip)!) skip = reason;
+    if (skip === undefined) return undefined;
+    const providerMessage = this.words.get(stepId);
+    return { skip, ...(providerMessage ? { providerMessage } : {}) };
   }
 
   /** Fork: counts a reply cut short even with more room, and returns how many this run has had. */
@@ -490,7 +519,16 @@ function outcomeOf(error: unknown, signal: AbortSignal): AiRunOutcome {
   const cause = error instanceof AiStepError ? error.cause : error;
   if (cause instanceof AiRunStopped) return { kind: 'stopped' };
   if (cause instanceof AiJobPause) return { kind: 'paused', reason: cause.reason, detail: cause.message };
-  if (cause instanceof AiJobFailure) return { kind: 'failed', reason: cause.reason, detail: cause.message, step };
+  if (cause instanceof AiJobFailure) {
+    return {
+      kind: 'failed',
+      reason: cause.reason,
+      detail: cause.message,
+      step,
+      ...(cause.cause ? { cause: cause.cause.skip } : {}),
+      ...(cause.cause?.providerMessage ? { providerMessage: cause.cause.providerMessage } : {}),
+    };
+  }
   const code = aiErrorCode(cause);
   if (code === 'cancelled' || (signal.aborted && code !== null)) return { kind: 'stopped' };
   if (code && PAUSE_CODES.has(code))

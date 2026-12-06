@@ -4,6 +4,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { JobChangesService } from '../jobs/job-changes.service';
 import { JobSourceRegistry } from '../jobs/job-source.registry';
 import { AiJobChanges } from './ai-job-changes.service';
+import type { AiJobFailureDetails } from './ai-job-event.repository';
 import type { AiJobPageRow } from './ai-job.repository';
 import type { AiQuotaHold } from './ai-jobs.ports';
 import { StoryGuideJobSource } from './story-guide-job-source';
@@ -59,7 +60,9 @@ function makeSource() {
       Promise.resolve({ results: ids.map((id) => ({ id, outcome: 'done', status: 'cancelled', reason: null })) }),
     ),
   };
-  const events = { latestFailureProviderMessages: vi.fn<(ids: readonly string[]) => Promise<Map<string, string>>>(() => Promise.resolve(new Map())) };
+  const events = {
+    latestFailureDetails: vi.fn<(ids: readonly string[]) => Promise<Map<string, AiJobFailureDetails>>>(() => Promise.resolve(new Map())),
+  };
   const quota = vi.fn<(feature: string, models: unknown) => Promise<AiQuotaHold | null>>(() => Promise.resolve(null));
   const ports = { health: { quota } };
   const source = new StoryGuideJobSource(
@@ -117,19 +120,28 @@ describe('StoryGuideJobSource', () => {
     const failed = page({ status: 'failed', reason: 'error', rank: 0 });
     const running = page({ id: 'a1b2c3d4-0000-4000-8000-000000000000', status: 'running', rank: 0 });
     jobs.pageForJobs.mockResolvedValue([failed, running]);
-    events.latestFailureProviderMessages.mockImplementation((ids) =>
-      Promise.resolve(new Map(ids.filter((id) => id === JOB_ID).map((id) => [id, 'Rate limit exceeded']))),
+    events.latestFailureDetails.mockImplementation((ids) =>
+      Promise.resolve(new Map(ids.filter((id) => id === JOB_ID).map((id) => [id, { providerMessage: 'Rate limit exceeded' }]))),
     );
     const query = { view: 'failed' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 51 };
 
     const managed = await source.list(query, viewerOf(manager, true));
-    expect(events.latestFailureProviderMessages).toHaveBeenCalledWith([JOB_ID]);
+    expect(events.latestFailureDetails).toHaveBeenCalledWith([JOB_ID]);
     expect(managed.map((row) => row.item.extra)).toEqual([{ providerMessage: 'Rate limit exceeded' }, null]);
 
-    events.latestFailureProviderMessages.mockClear();
+    events.latestFailureDetails.mockClear();
     const own = await source.list({ ...query, owner: { id: 4, ownerless: false } }, viewerOf(builder));
-    expect(events.latestFailureProviderMessages).toHaveBeenCalledWith([]);
+    expect(events.latestFailureDetails).toHaveBeenCalledWith([]);
     expect(own.map((row) => row.item.extra)).toEqual([null, null]);
+  });
+
+  it("says why a low-coverage build left most of a step out, with the model's words", async () => {
+    const { source, jobs, events } = makeSource();
+    jobs.pageForJobs.mockResolvedValue([page({ status: 'failed', reason: 'low-coverage', rank: 0 })]);
+    events.latestFailureDetails.mockResolvedValue(new Map([[JOB_ID, { cause: 'invalid-json', providerMessage: "I can't help with that." }]]));
+    const query = { view: 'failed' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 51 };
+    const rows = await source.list(query, viewerOf(manager, true));
+    expect(rows[0].item.extra).toEqual({ providerMessage: "I can't help with that.", cause: 'invalid-json' });
   });
 
   it('says when a build waiting on a quota tries again, looking each set of models up once', async () => {

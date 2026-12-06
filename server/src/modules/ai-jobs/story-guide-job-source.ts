@@ -18,7 +18,7 @@ import { JobSourceRegistry } from '../jobs/job-source.registry';
 import { AiFeatureRegistry } from './ai-feature.registry';
 import { AI_JOB_CHANGED, AiJobChanges, type AiJobChange } from './ai-job-changes.service';
 import { mayRun } from './ai-job-checks.service';
-import { AiJobEventRepository } from './ai-job-event.repository';
+import { AiJobEventRepository, type AiJobFailureDetails } from './ai-job-event.repository';
 import { AiJobQueueService, managesAiJobs } from './ai-job-queue.service';
 import { AiJobRepository, type AiJobPageRow } from './ai-job.repository';
 import { AI_JOBS_FAILED_VISIBLE_MS } from './ai-jobs.constants';
@@ -30,9 +30,11 @@ export interface StoryGuideJobRow extends SourceRow {
   job: AiJobPageRow;
 }
 
-function extraOf(providerMessage: string | undefined, quota: JobExtra['quota']): JobExtra | null {
-  if (!providerMessage && !quota) return null;
-  return { ...(providerMessage ? { providerMessage } : {}), ...(quota ? { quota } : {}) };
+function extraOf(failure: AiJobFailureDetails | undefined, quota: JobExtra['quota']): JobExtra | null {
+  const providerMessage = failure?.providerMessage;
+  const cause = failure?.cause;
+  if (!providerMessage && !cause && !quota) return null;
+  return { ...(providerMessage ? { providerMessage } : {}), ...(cause ? { cause } : {}), ...(quota ? { quota } : {}) };
 }
 
 /** A job waiting on, or stopped by, a used-up quota; a paused one says when it tries again. */
@@ -103,7 +105,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
     });
     // The provider's words are for those who manage AI; a reader who asked for the guide sees the reason alone.
     const failed = viewer.access.all ? rows.filter((job) => job.status === 'failed').map((job) => job.id) : [];
-    const providerMessages = await this.events.latestFailureProviderMessages(failed);
+    const failures = await this.events.latestFailureDetails(failed);
     const holds = await this.quotaHolds(rows);
     return rows.map((job) => ({
       nativeId: job.id,
@@ -126,7 +128,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
         startedAt: job.startedAt?.toISOString() ?? null,
         pausedAt: job.pausedAt?.toISOString() ?? null,
         finishedAt: job.finishedAt?.toISOString() ?? null,
-        extra: extraOf(providerMessages.get(job.id), quotaOf(job, holds)),
+        extra: extraOf(failures.get(job.id), quotaOf(job, holds)),
       },
     }));
   }

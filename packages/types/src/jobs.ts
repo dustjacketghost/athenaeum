@@ -1,4 +1,4 @@
-import type { AiJobQuotaWait } from "./ai-jobs";
+import type { AiJobQuotaWait, AiJobSkipReason } from "./ai-jobs";
 import { Permission } from "./permissions";
 
 /**
@@ -94,6 +94,8 @@ export interface JobExtra {
   expiresAt?: string;
   /** A failed AI job's provider refusal in the provider's own words, for viewers who manage AI. */
   providerMessage?: string;
+  /** Fork: why a `low-coverage` AI job left most of a step's units out, for viewers who manage AI. */
+  cause?: AiJobSkipReason;
   /** An AI job paused or failed on a used-up quota; `until` is when a paused one tries again. */
   quota?: Partial<AiJobQuotaWait>;
 }

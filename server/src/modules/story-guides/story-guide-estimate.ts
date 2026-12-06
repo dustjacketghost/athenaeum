@@ -172,3 +172,37 @@ export function storyGuideMinutesLeft(input: StoryGuideProgressInput): number | 
   }
   return toMinutes(ms);
 }
+
+/**
+ * Fork: how far a running build is through all of its work, 0 to 1. Each step that runs weighs
+ * what its units take: the learned time when every step has one, else its tokens, written ones
+ * counting ten times read ones as models write far slower than they read, shared out over the
+ * same lanes. Null when no step that runs calls a model.
+ */
+export function storyGuideOverallProgress(input: StoryGuideProgressInput): number | null {
+  const calls = unitCounts(input.sections, input.language);
+  const storyTokens = input.sections.reduce((total, section) => total + section.words, 0) * proseOf(input.language).tokensPerWord;
+  const runs = new Set(input.steps);
+  const current = input.phase === null ? -1 : input.order.indexOf(input.phase);
+  const timed = input.order.every((step, index) => {
+    if (!STORY_GUIDE_STEP_COSTS[step] || (index !== current && !runs.has(step))) return true;
+    return input.rates[step] != null;
+  });
+
+  let whole = 0;
+  let done = 0;
+  for (const [index, step] of input.order.entries()) {
+    if (index !== current && !runs.has(step)) continue;
+    const shape = STORY_GUIDE_STEP_COSTS[step];
+    if (!shape) continue;
+    const units = calls[shape.unit];
+    const weight = timed
+      ? stepMs(shape, units, input.rates[step]!)
+      : stepMs(shape, units, shape.callOut + (shape.callIn + (storyTokens * shape.read) / units) / 10);
+    whole += weight;
+    if (index < current) done += weight;
+    else if (index === current && input.total > 0) done += weight * Math.min(1, Math.max(0, input.done / input.total));
+  }
+  if (whole <= 0) return null;
+  return Math.min(1, done / whole);
+}

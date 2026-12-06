@@ -1,6 +1,14 @@
 import { gunzipSync } from 'zlib';
 import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { AuditAction, type AiJobKind, type AiJobModels, type AiJobPauseReason, type AiJobQuotaWait, type AiJobSubjectRef } from '@bookorbit/types';
+import {
+  AuditAction,
+  type AiJobKind,
+  type AiJobModels,
+  type AiJobPauseReason,
+  type AiJobQuotaWait,
+  type AiJobSkipReason,
+  type AiJobSubjectRef,
+} from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { isUniqueViolation } from '../../common/utils/db-error.utils';
@@ -397,6 +405,12 @@ export class AiJobsService {
     if (row.status !== 'paused' || row.reason !== 'quota') return null;
     const hold = await this.ports.health.quota(row.feature, row.models ?? {});
     return hold ? { until: hold.until.toISOString(), known: hold.known } : null;
+  }
+
+  /** Fork: why a job that failed `low-coverage` left most of a step out; null for any other job. */
+  async failureCause(row: Pick<AiJobRow, 'id' | 'status' | 'reason'>): Promise<AiJobSkipReason | null> {
+    if (row.status !== 'failed' || row.reason !== 'low-coverage') return null;
+    return await this.activity.failureCause(row.id);
   }
 
   async countUnfinishedUsing(connectionId: number): Promise<number> {

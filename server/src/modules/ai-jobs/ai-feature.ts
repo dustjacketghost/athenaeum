@@ -156,6 +156,8 @@ export class AiJobFailure extends Error {
   constructor(
     readonly reason: AiJobFailureReason,
     message?: string,
+    /** Fork: for `low-coverage`, why most units were left out, and the provider's or model's own words. */
+    readonly cause?: { skip: AiJobSkipReason; providerMessage?: string },
   ) {
     super(message ?? reason);
   }

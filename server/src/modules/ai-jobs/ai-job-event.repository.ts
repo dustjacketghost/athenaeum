@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { AI_JOB_SKIP_REASONS, type AiJobSkipReason } from '@bookorbit/types';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
@@ -30,18 +31,28 @@ export class AiJobEventRepository {
     }
   }
 
-  /** The provider's words from each job's latest failure, for the jobs whose latest failure has them. */
-  async latestFailureProviderMessages(jobIds: readonly string[]): Promise<Map<string, string>> {
+  /**
+   * The provider's words from each job's latest failure, and (fork) why a `low-coverage` one left
+   * units out, for the jobs whose latest failure has either.
+   */
+  async latestFailureDetails(jobIds: readonly string[]): Promise<Map<string, AiJobFailureDetails>> {
     if (jobIds.length === 0) return new Map();
     const rows = await this.db
       .selectDistinctOn([aiJobEvents.jobId], {
         jobId: aiJobEvents.jobId,
         message: sql<string | null>`${aiJobEvents.data} ->> 'providerMessage'`,
+        cause: sql<string | null>`${aiJobEvents.data} ->> 'cause'`,
       })
       .from(aiJobEvents)
       .where(and(inArray(aiJobEvents.jobId, [...jobIds]), eq(aiJobEvents.code, 'failed')))
       .orderBy(aiJobEvents.jobId, desc(aiJobEvents.id));
-    return new Map(rows.flatMap((row) => (row.message ? [[row.jobId, row.message] as const] : [])));
+    const found = new Map<string, AiJobFailureDetails>();
+    for (const row of rows) {
+      const cause = isSkipReason(row.cause) ? row.cause : undefined;
+      if (!row.message && !cause) continue;
+      found.set(row.jobId, { ...(row.message ? { providerMessage: row.message } : {}), ...(cause ? { cause } : {}) });
+    }
+    return found;
   }
 
   async list(jobId: string, afterId: number | null): Promise<AiJobEventRow[]> {
@@ -52,4 +63,15 @@ export class AiJobEventRepository {
       .orderBy(asc(aiJobEvents.id))
       .limit(AI_JOBS_EVENTS_PAGE);
   }
+}
+
+export interface AiJobFailureDetails {
+  providerMessage?: string;
+  cause?: AiJobSkipReason;
+}
+
+const SKIP_REASONS: ReadonlySet<string> = new Set(AI_JOB_SKIP_REASONS);
+
+function isSkipReason(value: string | null): value is AiJobSkipReason {
+  return value !== null && SKIP_REASONS.has(value);
 }
