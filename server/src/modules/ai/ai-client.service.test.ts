@@ -352,6 +352,25 @@ describe('AiClient', () => {
       expect(bodyOf(sent[2]).max_tokens).toBe(800);
     });
 
+    it("leaves out temperature, then the provider filter, on OpenRouter's no-endpoint answer, then gives up", async () => {
+      const noEndpoint = (): AiHttpResponse => ({
+        status: 404,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: JSON.stringify({ error: { message: 'No endpoints found that can handle the requested parameters.', code: 404 } }),
+        durationMs: 5,
+      });
+      const { client, respondInOrder, sent } = setup();
+      respondInOrder(noEndpoint(), reply(VALID_JSON));
+      await client.complete(request());
+      expect(bodyOf(sent[0]).temperature).toBe(0);
+      expect(bodyOf(sent[1]).temperature).toBeUndefined();
+
+      const again = setup();
+      again.respond(noEndpoint);
+      await expect(errorOf(again.client.complete(request()))).resolves.toMatchObject({ code: 'bad-request' });
+      expect(again.sent).toHaveLength(3);
+    });
+
     it('gives up as bad-request when the same parameter is rejected again', async () => {
       const { client, respond } = setup();
       respond(() => loadFixture('openai-chat', 'rejected-parameter'));

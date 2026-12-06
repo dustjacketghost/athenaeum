@@ -499,10 +499,11 @@ export class AiClient {
           await this.markSlotFailing(run, 'effort-rejected', reason);
           throw new AiError('bad-request', `${reason}: ${message}`, { ...details, failure: 'effort-rejected' });
         }
-        if (error.parameter && !omitted.has(error.parameter)) {
-          omitted.add(error.parameter);
+        const parameter = [error.parameter, ...(error.fallbackParameters ?? [])].find((name) => name !== undefined && !omitted.has(name));
+        if (parameter) {
+          omitted.add(parameter);
           this.logger.log(
-            `[ai-client] [parameter] host=${sanitizeLogValue(run.host)} model=${sanitizeLogValue(run.choice.model)} parameter=${sanitizeLogValue(error.parameter)} - Retrying without a rejected parameter`,
+            `[ai-client] [parameter] host=${sanitizeLogValue(run.host)} model=${sanitizeLogValue(run.choice.model)} parameter=${sanitizeLogValue(parameter)} - Retrying without a rejected parameter`,
           );
           return { retry: true };
         }
