@@ -12,7 +12,7 @@ import { useBookDetail } from '@/features/book/composables/useBookDetail'
 import { useBookEvents } from '@/features/book/composables/useBookEvents'
 import { useScanProgress } from '@/features/scanner/composables/useScanProgress'
 import { usePageTitle } from '@/composables/usePageTitle'
-import { hasChaptersTab, normalizeBookDetailTab } from '@/features/book/lib/book-detail-tabs'
+import { hasChaptersTab, hasStoryTab, normalizeBookDetailTab } from '@/features/book/lib/book-detail-tabs'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '@/features/book/lib/cover-aspect-ratio'
@@ -25,9 +25,11 @@ import { prefetchPdfReader } from '@/features/reader/pdf-v4/prefetch-pdf-reader'
 const loadReadingLogTab = () => import('@/features/book/components/detail/tabs/ReadingLogTab.vue')
 const loadHighlightsTab = () => import('@/features/book/components/detail/tabs/HighlightsTab.vue')
 const loadChaptersTab = () => import('@/features/book/components/detail/tabs/ChaptersTab.vue')
+const loadStoryTab = () => import('@/features/book/components/detail/tabs/StoryTab.vue')
 const ReadingLogTab = defineAsyncComponent(loadReadingLogTab)
 const HighlightsTab = defineAsyncComponent(loadHighlightsTab)
 const ChaptersTab = defineAsyncComponent(loadChaptersTab)
+const StoryTab = defineAsyncComponent(loadStoryTab)
 
 const KEPT_ALIVE_TABS = ['ReadingLogTab', 'HighlightsTab', 'ChaptersTab']
 
@@ -59,10 +61,13 @@ const parentLibrary = computed(() =>
   detail.value?.libraryId != null && detail.value.libraryName ? { id: detail.value.libraryId, name: detail.value.libraryName } : null,
 )
 const hasChapters = computed(() => hasChaptersTab(detail.value))
+const hasStory = computed(() => hasStoryTab(detail.value))
 
-// A chapters link to a book without audio or read-along narration (or one whose audio was removed) lands on the details.
+// A chapters link to a book without audio or read-along narration (or one whose audio was removed), or a story link to a book
+// in no series, lands on the details.
 watch([tab, detail], ([current, book]) => {
-  if (current === 'chapters' && book && book.id === bookId.value && !hasChapters.value) {
+  const unavailable = (current === 'chapters' && !hasChapters.value) || (current === 'story' && !hasStory.value)
+  if (unavailable && book && book.id === bookId.value) {
     void router.replace({ name: 'book-detail', params: { bookId: book.id }, query: { ...route.query, tab: 'details' } })
   }
 })
@@ -173,6 +178,7 @@ onMounted(() => {
     void loadReadingLogTab()
     void loadHighlightsTab()
     if (hasChapters.value) void loadChaptersTab()
+    if (hasStory.value) void loadStoryTab()
   }
   if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 2000 })
   else setTimeout(warm, 500)
@@ -213,6 +219,7 @@ function onChaptersChanged() {
     :can-edit-metadata="canEditMetadata"
     :parent-library="parentLibrary"
     :has-chapters="hasChapters"
+    :has-story="hasStory"
   >
     <Transition name="content" mode="out-in">
       <div v-if="detail" key="detail" class="@container/book-detail h-full">
@@ -242,6 +249,7 @@ function onChaptersChanged() {
           <ChaptersTab v-else-if="tab === 'chapters' && hasChapters" :book="detail" @changed="onChaptersChanged" />
           <ReadingLogTab v-else-if="tab === 'reading-log'" :book="detail" @saved="onMetadataSaved" @refetch="handleBookRefetch" />
           <HighlightsTab v-else-if="tab === 'highlights'" :book="detail" />
+          <StoryTab v-else-if="tab === 'story' && hasStory" :book="detail" />
         </KeepAlive>
       </div>
 
@@ -291,6 +299,10 @@ function onChaptersChanged() {
         </div>
         <div v-else-if="tab === 'highlights'" class="flex h-full min-h-0 flex-col">
           <div class="min-h-80 flex-1 rounded-xl bg-muted animate-shimmer xl:min-h-0" />
+        </div>
+        <div v-else-if="tab === 'story'" class="mx-auto w-full max-w-3xl space-y-3">
+          <div class="h-5 w-56 rounded-xs bg-muted animate-shimmer" />
+          <div class="h-40 rounded-xl bg-muted animate-shimmer" />
         </div>
       </div>
 

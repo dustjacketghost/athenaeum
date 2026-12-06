@@ -1,7 +1,7 @@
 import type { BookDetail } from '@bookorbit/types'
 import { hasAudioFile, hasReadAlongFile } from './file-capabilities'
 
-export const BOOK_DETAIL_TABS = ['details', 'edit', 'files', 'chapters', 'reading-log', 'highlights'] as const
+export const BOOK_DETAIL_TABS = ['details', 'edit', 'files', 'chapters', 'reading-log', 'highlights', 'story'] as const
 
 export type BookDetailTab = (typeof BOOK_DETAIL_TABS)[number]
 
@@ -16,4 +16,9 @@ export function normalizeBookDetailTab(value: unknown): BookDetailTab {
 export function hasChaptersTab(book: Pick<BookDetail, 'files'> | null | undefined): boolean {
   if (!book) return false
   return hasAudioFile(book.files) || hasReadAlongFile(book.files)
+}
+
+/** Fork: the Story tab has a series to recap the earlier books of. */
+export function hasStoryTab(book: Pick<BookDetail, 'seriesMemberships'> | null | undefined): boolean {
+  return (book?.seriesMemberships ?? []).some((membership) => membership.seriesIndex !== null)
 }
