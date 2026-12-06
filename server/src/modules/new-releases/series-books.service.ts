@@ -18,7 +18,7 @@ import { languageFilterOf, NewReleasesService } from './new-releases.service';
 import { nameKey, type ReleaseSourceKey } from './release-merge';
 import { formatsToRequest } from './release-request';
 import { ReleaseSourcesService } from './release-sources.service';
-import { toSeriesBooks, type SeriesBookRow } from './series-books';
+import { toSeriesBooks, withoutDuplicates, type SeriesBookRow } from './series-books';
 
 const EVENT = 'series_books';
 export const SERIES_REQUEST_NOTE = 'Requested from the series list';
@@ -208,7 +208,7 @@ export class SeriesBooksService {
     for (let start = 0; start < queries.length; start += AVAILABILITY_BATCH) {
       answers.push(...(await this.bookRequests.checkAvailability(queries.slice(start, start + AVAILABILITY_BATCH), user)));
     }
-    return rows.map((row, index) => ({
+    const items = rows.map((row, index) => ({
       key: row.workKey,
       title: row.title,
       authors: row.authors,
@@ -222,5 +222,6 @@ export class SeriesBooksService {
         formats.map((_, offset) => answers[index * formats.length + offset]),
       ),
     }));
+    return withoutDuplicates(rows.map((row, index) => ({ row, item: items[index]! })));
   }
 }

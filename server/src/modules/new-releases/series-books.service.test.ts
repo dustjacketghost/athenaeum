@@ -103,6 +103,22 @@ describe('SeriesBooksService', () => {
     ]);
   });
 
+  it('shows a book a site lists twice under a misspelled title only once', async () => {
+    lookupSeries.mockResolvedValue({
+      releases: [
+        report('Book Two', 2, '2025-08-01'),
+        report('Vengeful Destruction', 3, '2027-02-02'),
+        { ...report('Vengeful Desruction', 3, '2027-02-02'), sourceId: '33:ebook' },
+      ],
+      failedSources: [],
+      attempted: 1,
+    });
+
+    const result = await service.list(user, 'Accidents Happen');
+
+    expect(result.books.map((book) => book.title)).toEqual(['Book Two', 'Vengeful Destruction']);
+  });
+
   it('asks the book sites once, then answers from memory', async () => {
     await service.list(user, 'Accidents Happen');
     await service.list(user, 'Accidents Happen');

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import type { SeriesBookItem } from '@bookorbit/types';
+
 import type { SourceRelease } from './release-merge';
-import { matchesLanguage, toSeriesBooks } from './series-books';
+import { matchesLanguage, toSeriesBooks, withoutDuplicates, type SeriesBookRow } from './series-books';
 import { bookStatus } from './series-books.service';
 
 const TODAY = '2026-11-28';
@@ -63,6 +65,48 @@ describe('toSeriesBooks', () => {
       ANY,
     );
     expect(rows.map((row) => row.title)).toEqual(['Book Two', 'A Novella']);
+  });
+});
+
+describe('withoutDuplicates', () => {
+  function entry(title: string, overrides: { status?: SeriesBookItem['status']; sites?: number; index?: number | null; day?: string | null } = {}) {
+    const { status = 'missing', sites = 1, index = 3, day = '2026-12-08' } = overrides;
+    const row = {
+      title,
+      seriesIndex: index,
+      releasedOn: null,
+      comingOn: day,
+      sources: Array.from({ length: sites }, () => report()),
+    } as unknown as SeriesBookRow;
+    const item = { key: title, title, seriesIndex: index, status } as SeriesBookItem;
+    return { row, item };
+  }
+
+  it('keeps the first of two entries with the same place in the series and the same date', () => {
+    expect(withoutDuplicates([entry('Vengeful Destruction'), entry('Vengeful Desruction')]).map((item) => item.title)).toEqual([
+      'Vengeful Destruction',
+    ]);
+  });
+
+  it('keeps the entry the user has or asked for, else the one more sites report', () => {
+    expect(withoutDuplicates([entry('Typo'), entry('Requested', { status: 'requested' })]).map((item) => item.title)).toEqual(['Requested']);
+    expect(withoutDuplicates([entry('Requested', { status: 'requested' }), entry('Owned', { status: 'owned' })]).map((item) => item.title)).toEqual([
+      'Owned',
+    ]);
+    expect(withoutDuplicates([entry('One site'), entry('Two sites', { sites: 2 })]).map((item) => item.title)).toEqual(['Two sites']);
+  });
+
+  it('keeps entries with a different date, a different place, or no place or date at all', () => {
+    const kept = withoutDuplicates([
+      entry('Book 3'),
+      entry('Book 3 audiobook', { day: '2027-01-15' }),
+      entry('Book 4', { index: 4 }),
+      entry('Novella A', { index: null }),
+      entry('Novella B', { index: null }),
+      entry('Undated A', { day: null }),
+      entry('Undated B', { day: null }),
+    ]);
+    expect(kept).toHaveLength(7);
   });
 });
 

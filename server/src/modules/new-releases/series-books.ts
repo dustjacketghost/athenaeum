@@ -1,3 +1,5 @@
+import type { SeriesBookItem, SeriesBookStatus } from '@bookorbit/types';
+
 import { fullDate, mergeReleases, type MergedRelease, type ReleaseMediaKind, type SourceRelease } from './release-merge';
 
 /** Fork: the most books the series pop-up lists. Longer series are rare and the rest are cut. */
@@ -61,4 +63,37 @@ export function toSeriesBooks(
     })
     .sort(byReadingOrder)
     .slice(0, SERIES_BOOKS_LIMIT);
+}
+
+const STATUS_RANK: Record<SeriesBookStatus, number> = { owned: 0, requested: 1, missing: 2 };
+
+function sameBookKey(row: SeriesBookRow): string | null {
+  const day = row.releasedOn ?? row.comingOn;
+  return row.seriesIndex === null || !day ? null : `${row.seriesIndex}|${day}`;
+}
+
+function isBetter(a: { row: SeriesBookRow; item: SeriesBookItem }, b: { row: SeriesBookRow; item: SeriesBookItem }): boolean {
+  const byStatus = STATUS_RANK[a.item.status] - STATUS_RANK[b.item.status];
+  return byStatus !== 0 ? byStatus < 0 : a.row.sources.length > b.row.sources.length;
+}
+
+/**
+ * A site sometimes lists one book twice, such as an early entry with a typo in the title, which
+ * the title match cannot fold together. Entries with the same place in the series and the same
+ * date are one book: the one the user has or asked for stays, else the one more sites report.
+ */
+export function withoutDuplicates(entries: { row: SeriesBookRow; item: SeriesBookItem }[]): SeriesBookItem[] {
+  const kept = new Map<string, number>();
+  entries.forEach((entry, index) => {
+    const key = sameBookKey(entry.row);
+    if (!key) return;
+    const current = kept.get(key);
+    if (current === undefined || isBetter(entry, entries[current]!)) kept.set(key, index);
+  });
+  return entries
+    .filter((entry, index) => {
+      const key = sameBookKey(entry.row);
+      return key === null || kept.get(key) === index;
+    })
+    .map((entry) => entry.item);
 }
