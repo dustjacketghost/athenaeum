@@ -138,6 +138,18 @@ export interface AiFeature<Subject extends AiSubject = AiSubject, Artifact = unk
   notice(job: AiJobInfo, outcome: AiJobOutcome, reason: AiJobFailureReason | null): Promise<AiNotice | null>;
   /** Where audit entries for this subject point. */
   auditTarget(ref: AiJobSubjectRef): { resource: AuditResource; resourceId: number } | null;
+  /** Fork: how far a running job is through all of its work, 0 to 1, or null when it cannot tell. */
+  overall?(job: AiRunningJob): Promise<number | null>;
+}
+
+/** Fork: what `overall` reads of a running job. */
+export interface AiRunningJob {
+  kind: AiJobKind;
+  subjectRef: AiJobSubjectRef;
+  models: AiJobModels;
+  phase: string | null;
+  done: number;
+  total: number;
 }
 
 /** Leaves one unit out for a reason another try would not fix. Only these lower coverage. */

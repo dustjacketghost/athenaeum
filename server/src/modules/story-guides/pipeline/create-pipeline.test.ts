@@ -38,3 +38,37 @@ describe('createStoryGuidePipeline', () => {
     expect(feature.stepsToRun({ kind: 'rebuild', models, artifact })).toEqual(pipeline.steps.map((step) => step.id));
   });
 });
+
+describe('StoryGuideFeature.overall', () => {
+  const pipeline = createStoryGuidePipeline({ read: vi.fn() });
+  const models: AiJobModels = { fast: { connectionId: 1, model: 'fast-model' } };
+  const job = { kind: 'build' as const, subjectRef: { bookId: 7, fileId: 70 }, models, phase: 'names', done: 3, total: 12 };
+
+  function feature(text: unknown) {
+    const texts = { file: vi.fn(() => Promise.resolve({ id: 70 })), cached: vi.fn(() => Promise.resolve(text)) };
+    const estimator = { runProgress: vi.fn(() => Promise.resolve({ minutesLeft: 4, overall: 0.2 })) };
+    return { texts, estimator, feature: new StoryGuideFeature(texts as never, {} as never, {} as never, {} as never, estimator as never, pipeline) };
+  }
+
+  it("reads every step's progress from the cached text", async () => {
+    const { feature: built, estimator } = feature({ textKey: 'k', sections: [] });
+    expect(await built.overall(job)).toBe(0.2);
+    expect(estimator.runProgress).toHaveBeenCalledWith(
+      { textKey: 'k', sections: [] },
+      pipeline.steps.map((step) => step.id),
+      models,
+      {
+        order: pipeline.steps.map((step) => step.id),
+        phase: 'names',
+        done: 3,
+        total: 12,
+      },
+    );
+  });
+
+  it('has none while the text is not cached', async () => {
+    const { feature: built, estimator } = feature(null);
+    expect(await built.overall(job)).toBeNull();
+    expect(estimator.runProgress).not.toHaveBeenCalled();
+  });
+});

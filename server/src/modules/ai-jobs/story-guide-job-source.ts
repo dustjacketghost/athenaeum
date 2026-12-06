@@ -1,7 +1,8 @@
-import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import {
   AI_JOB_ACTIONS,
   STORY_GUIDE_FEATURE,
+  type AiJobKind,
   type AiJobModels,
   type AiJobQueueAction,
   type JobActionKind,
@@ -12,6 +13,7 @@ import {
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { JobChangesService } from '../jobs/job-changes.service';
 import type { JobAccess, JobSource, JobViewer, SourceActionResult, SourceCountQuery, SourceListQuery, SourceRow } from '../jobs/job-source';
 import { JobSourceRegistry } from '../jobs/job-source.registry';
@@ -62,6 +64,7 @@ function isAiAction(action: JobActionKind): action is AiJobQueueAction {
 export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModuleInit, OnModuleDestroy {
   readonly type = 'story-guide' as const;
   readonly failedWindowMs = AI_JOBS_FAILED_VISIBLE_MS;
+  private readonly logger = new Logger(StoryGuideJobSource.name);
   private readonly bridge = (change: AiJobChange): void => {
     if (change.feature !== STORY_GUIDE_FEATURE) return;
     this.changes.notify({ type: this.type, ownerId: change.requestedBy, state: change.kind === 'state' });
@@ -107,6 +110,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
     const failed = viewer.access.all ? rows.filter((job) => job.status === 'failed').map((job) => job.id) : [];
     const failures = await this.events.latestFailureDetails(failed);
     const holds = await this.quotaHolds(rows);
+    const overall = await this.overallOf(rows);
     return rows.map((job) => ({
       nativeId: job.id,
       key: job.key,
@@ -120,7 +124,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
         done: job.done,
         // A build counts its work once it has planned it.
         total: job.total > 0 ? job.total : null,
-        percent: null,
+        percent: overall.get(job.id) ?? null,
         position: job.status === 'queued' ? job.rank : null,
         requester: job.requestedBy === null ? null : { id: job.requestedBy, name: job.requesterName ?? '' },
         cost: viewer.access.all && job.costMicros !== null ? job.costMicros / 1_000_000 : null,
@@ -131,6 +135,35 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
         extra: extraOf(failures.get(job.id), quotaOf(job, holds)),
       },
     }));
+  }
+
+  /** Fork: how far each running build is through all of its work, as a percent, for the row's bar. */
+  private async overallOf(rows: AiJobPageRow[]): Promise<Map<string, number>> {
+    const feature = this.features.get(STORY_GUIDE_FEATURE);
+    const found = new Map<string, number>();
+    if (!feature?.overall) return found;
+    const running = rows.filter((job) => job.status === 'running');
+    await Promise.all(
+      running.map(async (job) => {
+        const startedAt = Date.now();
+        try {
+          const value = await feature.overall!({
+            kind: job.kind as AiJobKind,
+            subjectRef: job.subjectRef,
+            models: job.models ?? {},
+            phase: job.phase,
+            done: job.done,
+            total: job.total,
+          });
+          if (value !== null) found.set(job.id, Math.round(value * 1000) / 10);
+        } catch (error) {
+          this.logger.warn(
+            `[story_guide.jobs_overall] [fail] jobId=${job.id} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'unknown'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - overall progress failed`,
+          );
+        }
+      }),
+    );
+    return found;
   }
 
   /** One look per set of models: every job waiting on the same connection and model shares it. */
