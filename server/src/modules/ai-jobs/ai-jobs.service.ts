@@ -75,6 +75,9 @@ const AUDIT_ACTION_BY_KIND: Record<AiJobKind, AuditAction> = {
   rebuild: AuditAction.AiJobRebuild,
 };
 
+/** Fork: failures a different model can fix, so Try again uses the slots' models from settings now. */
+const PICK_MODELS_ON_RETRY: ReadonlySet<string> = new Set(['cut-short', 'low-coverage']);
+
 /** What features and their routes call: start, retry, cancel and read jobs. */
 @Injectable()
 export class AiJobsService {
@@ -238,8 +241,7 @@ export class AiJobsService {
     if (refusal) return { kind: 'refused', refusal };
     let retried: AiJobRow | null;
     try {
-      // Fork: a model that kept running out of room is changed in the settings before trying again.
-      retried = await this.jobs.retryFailed(job.id, actor.id, job.reason === 'cut-short');
+      retried = await this.jobs.retryFailed(job.id, actor.id, PICK_MODELS_ON_RETRY.has(job.reason ?? ''));
     } catch (error) {
       const other = isUniqueViolation(error) ? await this.jobs.findUnfinished(feature.id, subject.key) : null;
       if (other) return { kind: 'conflict', job: other };
