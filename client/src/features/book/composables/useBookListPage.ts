@@ -30,6 +30,7 @@ import { useScrollRestoreOnActivate } from './useScrollRestoreOnActivate'
 import { useSeriesCollapsePreference, type CollapseScope } from './useSeriesCollapsePreference'
 import { useViewSearch } from './useViewSearch'
 import { useViewSort } from './useViewSort'
+import { useStyledGridAspectRatio } from './useCoverStyle'
 
 /** The book listings that share one page shell: everything but the library and the author page. */
 export type BookListViewType = 'smartScope' | 'collection' | 'genre' | 'tag'
@@ -109,8 +110,9 @@ export function useBookListPage(options: BookListPageOptions) {
   const coverAspectRatio = computed<CoverAspectRatio>(() => options.coverAspectRatio?.value ?? DEFAULT_COVER_ASPECT_RATIO)
   // A square shelf reads as an audiobook shelf, so a book that also has an ebook still shows its audiobook.
   const gridMediaKind = computed<ConcreteBookMediaKind | null>(() => (coverAspectRatio.value === '1/1' ? 'audiobook' : null))
-  provide(COVER_ASPECT_RATIO_KEY, coverAspectRatio)
-  const { coverSize, gridGap } = useViewDisplaySettings(options.viewType, scopeId, coverAspectRatio)
+  const gridCoverAspectRatio = useStyledGridAspectRatio(coverAspectRatio)
+  provide(COVER_ASPECT_RATIO_KEY, gridCoverAspectRatio)
+  const { coverSize, gridGap } = useViewDisplaySettings(options.viewType, scopeId, gridCoverAspectRatio)
 
   const { sortModel: tableSortModel, isDefaultSort, resetSort, loadSort } = useViewSort(tableSort, options.viewType, scopeId, defaultSort)
   const sortLabel = computed(() => (tableSort.value[0] ? sortFieldLabel(tableSort.value[0].field) : ''))

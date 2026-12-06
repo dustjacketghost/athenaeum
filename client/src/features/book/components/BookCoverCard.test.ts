@@ -72,6 +72,7 @@ const mockGridCardPrimaryLabel = ref('hidden')
 const mockGridCardSecondaryLabel = ref('hidden')
 const mockCardInfoMode = ref('hover-overlay')
 const mockBookDetailsButtonAction = ref('details')
+const mockCoverStyle = ref('auto')
 vi.mock('@/composables/useDisplaySettings', () => ({
   useDisplaySettings: () => ({
     cardOverlays: mockCardOverlays,
@@ -83,6 +84,7 @@ vi.mock('@/composables/useDisplaySettings', () => ({
     gridCardSecondaryLabel: mockGridCardSecondaryLabel,
     cardInfoMode: mockCardInfoMode,
     bookDetailsButtonAction: mockBookDetailsButtonAction,
+    coverStyle: mockCoverStyle,
   }),
 }))
 
@@ -253,6 +255,7 @@ describe('BookCoverCard', () => {
     mockGridCardSecondaryLabel.value = 'hidden'
     mockCardInfoMode.value = 'hover-overlay'
     mockBookDetailsButtonAction.value = 'details'
+    mockCoverStyle.value = 'auto'
     mockFetchAuthors.mockResolvedValue({
       items: [{ id: 7, name: 'Frank Herbert', sortName: null, bookCount: 1, lastAddedAt: '2024-01-01T00:00:00Z' }],
       total: 1,
@@ -833,6 +836,68 @@ describe('BookCoverCard', () => {
     it('lets an explicit grid frame win over the medium frame', () => {
       const wrapper = mountCard({ book: dualFormatBook('epub'), mediaKind: 'audiobook', coverAspectRatio: '2/3' })
 
+      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:2/3')
+    })
+  })
+
+  // ── cover style ───────────────────────────────────────────────────────────
+
+  describe('cover style', () => {
+    const ebookOnly = (audio: boolean) =>
+      makeBook({
+        id: 42,
+        hasCover: true,
+        coverAspectRatio: '2/3',
+        coverVersion: 'ebook:2026-01-01T00:00:00.000Z:-',
+        coverSlots: { ebook: true, audio },
+      })
+
+    function coverFrameStyle(wrapper: ReturnType<typeof mountCard>) {
+      return (wrapper.get('[style*="aspect-ratio"]').attributes('style') ?? '').replace(/\s/g, '')
+    }
+
+    it('shows the chosen audiobook cover of an ebook-only book in a square frame', () => {
+      mockCoverStyle.value = 'audio'
+      const book = ebookOnly(true)
+      const wrapper = mountCard({ book, coverAspectRatio: '2/3' })
+
+      expect(mockCoverUrl).toHaveBeenLastCalledWith(42, 'thumbnail', book.coverVersion, 'audio')
+      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:1/1')
+      const artwork = wrapper.getComponent({ name: 'BookCoverArtwork' })
+      expect(artwork.props('hasCover')).toBe(true)
+      expect(artwork.props('isAudio')).toBe(true)
+    })
+
+    it('draws the square placeholder, not the ebook cover, when the book has no audiobook cover', () => {
+      mockCoverStyle.value = 'audio'
+      const wrapper = mountCard({ book: ebookOnly(false) })
+
+      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:1/1')
+      const artwork = wrapper.getComponent({ name: 'BookCoverArtwork' })
+      expect(artwork.props('hasCover')).toBe(false)
+      expect(artwork.props('isAudio')).toBe(true)
+    })
+
+    it('wins over a grid that shows one medium', () => {
+      mockCoverStyle.value = 'ebook'
+      const book = makeBook({
+        id: 42,
+        hasCover: true,
+        coverAspectRatio: '1/1',
+        coverSlots: { ebook: true, audio: true },
+        files: [makeFile({ id: 11, format: 'm4b', role: 'primary' }), makeFile({ id: 10, format: 'epub', role: 'content' })],
+      })
+      const wrapper = mountCard({ book, mediaKind: 'audiobook' })
+
+      expect(mockCoverUrl).toHaveBeenLastCalledWith(42, 'thumbnail', book.coverVersion, 'ebook')
+      expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:2/3')
+    })
+
+    it('leaves every card as it was when automatic', () => {
+      const book = ebookOnly(true)
+      const wrapper = mountCard({ book })
+
+      expect(mockCoverUrl).toHaveBeenLastCalledWith(42, 'thumbnail', book.coverVersion, undefined)
       expect(coverFrameStyle(wrapper)).toContain('aspect-ratio:2/3')
     })
   })

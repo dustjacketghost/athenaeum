@@ -49,6 +49,13 @@ export type BookThumbnailClickAction = (typeof BOOK_THUMBNAIL_CLICK_ACTION)[numb
 export const BOOK_DETAILS_BUTTON_ACTIONS = ["details", "edit-metadata"] as const;
 export type BookDetailsButtonAction = (typeof BOOK_DETAILS_BUTTON_ACTIONS)[number];
 
+/**
+ * Fork. Which cover every book card shows: each book's own (`auto`), or always its audiobook or ebook cover, with the
+ * placeholder in that shape when the book has none.
+ */
+export const COVER_STYLES = ["auto", "audio", "ebook"] as const;
+export type CoverStyle = (typeof COVER_STYLES)[number];
+
 /** The artwork drawn for a book that has no cover. */
 export const PLACEHOLDER_COVER_STYLES = [
   "bauhaus",
@@ -100,5 +107,7 @@ export interface DisplayPreferences {
   openHighlightsInPeek: boolean;
   /** Fork. Optional so a row stored before it existed still parses; absent means "details". */
   bookDetailsButtonAction?: BookDetailsButtonAction;
+  /** Fork. Optional so a row stored before it existed still parses; absent means "auto". */
+  coverStyle?: CoverStyle;
   placeholderCoverStyle: PlaceholderCoverStyle;
 }

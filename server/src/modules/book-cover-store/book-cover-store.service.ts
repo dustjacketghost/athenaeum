@@ -467,20 +467,28 @@ export class BookCoverStore {
     const slotsByBookId = await this.repository.slotsFor(cards.map((card) => card.id));
     for (const card of cards) {
       const primary = card.files.find((file) => file.role === 'primary');
+      const media = getCoverMediaFromDatabaseFiles(
+        card.files.map((file) => ({ format: file.format, role: file.role, mediaOverlayAvailable: file.mediaOverlay?.available === true })),
+      );
+      const slots = slotsByBookId.get(card.id) ?? [];
       const face = this.faceOf({
         libraryCoverAspectRatio: card.coverAspectRatio,
         primaryFormat: primary?.format,
         primaryReadAlong:
           primary !== undefined && isReadAlongBookFile({ format: primary.format, mediaOverlayAvailable: primary.mediaOverlay?.available }),
-        media: getCoverMediaFromDatabaseFiles(
-          card.files.map((file) => ({ format: file.format, role: file.role, mediaOverlayAvailable: file.mediaOverlay?.available === true })),
-        ),
-        slots: slotsByBookId.get(card.id) ?? [],
+        media,
+        slots,
         legacyVersion: card.updatedAt ?? card.addedAt,
       });
       card.coverAspectRatio = face.coverAspectRatio;
       card.coverVersion = face.coverVersion;
+      if (slots.length > 0) card.coverSlots = this.servedSlots(slots, media);
     }
+  }
+
+  private servedSlots(slots: readonly BookCoverSlotRow[], media: CoverMedia): Record<CoverMedium, boolean> {
+    const served = (medium: CoverMedium) => slots.some((slot) => slot.medium === medium && isServedSlot(slot, media));
+    return { ebook: served('ebook'), audio: served('audio') };
   }
 
   slotDtos(context: Pick<BookCoverContext, 'media' | 'slots'>): Record<CoverMedium, BookCoverSlot | null> {

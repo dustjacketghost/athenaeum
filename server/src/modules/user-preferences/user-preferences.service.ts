@@ -11,6 +11,7 @@ import {
   BOOK_SPINE_OVERLAYS,
   BOOK_THUMBNAIL_CLICK_ACTION,
   BOOK_DETAILS_BUTTON_ACTIONS,
+  COVER_STYLES,
   BOOK_VIEW_MODES,
   CARD_INFO_MODES,
   CARD_OVERLAY_KEYS,
@@ -110,6 +111,7 @@ const DISPLAY_PREFERENCES_SCHEMA = z
     thumbnailClickAction: z.enum(BOOK_THUMBNAIL_CLICK_ACTION).default('details'),
     openHighlightsInPeek: z.boolean().default(false),
     bookDetailsButtonAction: z.enum(BOOK_DETAILS_BUTTON_ACTIONS).default('details'),
+    coverStyle: z.enum(COVER_STYLES).default('auto'),
     placeholderCoverStyle: z.enum(PLACEHOLDER_COVER_STYLES).default('bauhaus'),
   })
   .strict()

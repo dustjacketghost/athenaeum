@@ -8,6 +8,7 @@ import { currentCardHoverStyle } from '../lib/card-hover-style'
 import BookCardLabel from './BookCardLabel.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
 import { cardMediaView } from '../lib/card-media'
+import { styledCardCover } from '../lib/cover-style'
 import { cardEditionCount } from '../lib/book-editions'
 import { readStatusLabel } from '../lib/read-status-label'
 import { formatNumber, formatPercent } from '@/i18n/formatters'
@@ -132,7 +133,12 @@ const isComic = computed(() => displayMediaKind.value === 'comic')
 const isMultiTrackAudio = computed(() => formatEntries.value.some((entry) => entry.audio && entry.files.length > 1))
 
 const { coverUrl, bumpVersion } = useCoverVersions()
-const coverSrc = computed(() => coverUrl(props.book.id, 'thumbnail', props.book.coverVersion, mediaView.value?.coverMedium))
+const { coverStyle } = useDisplaySettings()
+/** Fork. The reader's cover style, when not automatic, picks the cover over the grid's medium and shape. */
+const styledCover = computed(() => styledCardCover(props.book, coverStyle.value))
+const coverMedium = computed(() => (styledCover.value ? styledCover.value.coverMedium : mediaView.value?.coverMedium))
+const coverSrc = computed(() => coverUrl(props.book.id, 'thumbnail', props.book.coverVersion, coverMedium.value))
+const squareFrame = computed(() => (styledCover.value ? styledCover.value.coverAspectRatio === '1/1' : isAudiobook.value))
 
 const { refreshing, refreshWithFeedback } = useRefreshMetadata()
 const { isRefreshing } = useRefreshingBooks()
@@ -197,14 +203,19 @@ const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVE
  * the square placeholder instead, so the grid stays square and it reads as having no audiobook art.
  */
 const squarePlaceholder = computed(
-  () => !props.coverAspectRatio && !mediaView.value && injectedCoverAspectRatio.value === '1/1' && props.book.coverAspectRatio === '2/3',
+  () =>
+    !styledCover.value &&
+    !props.coverAspectRatio &&
+    !mediaView.value &&
+    injectedCoverAspectRatio.value === '1/1' &&
+    props.book.coverAspectRatio === '2/3',
 )
-const showsCoverArt = computed(() => props.book.hasCover && !squarePlaceholder.value)
-const effectiveCoverAspectRatio = computed<CoverAspectRatio>(() =>
-  squarePlaceholder.value
-    ? '1/1'
-    : (props.coverAspectRatio ?? mediaView.value?.coverAspectRatio ?? props.book.coverAspectRatio ?? injectedCoverAspectRatio.value),
-)
+const showsCoverArt = computed(() => (styledCover.value ? styledCover.value.hasArt : props.book.hasCover && !squarePlaceholder.value))
+const effectiveCoverAspectRatio = computed<CoverAspectRatio>(() => {
+  if (styledCover.value) return styledCover.value.coverAspectRatio
+  if (squarePlaceholder.value) return '1/1'
+  return props.coverAspectRatio ?? mediaView.value?.coverAspectRatio ?? props.book.coverAspectRatio ?? injectedCoverAspectRatio.value
+})
 const showSendDialog = ref(false)
 
 const hasProgress = computed(() => props.book.readingProgress != null && props.book.readingProgress > 0)
@@ -623,7 +634,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
         class="book-cover-surface--spine-fitted relative w-full rounded-sm overflow-hidden transition-[box-shadow,transform,ring] duration-150 will-change-transform"
         :class="coverLiftClass"
         :interactive="!isMissing && !selectionMode"
-        :disable-spine="isAudiobook"
+        :disable-spine="squareFrame"
         :is-comic="isComic"
         :style="{ aspectRatio: effectiveCoverAspectRatio }"
       >
@@ -635,12 +646,12 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
           :has-cover="showsCoverArt"
           :title="book.title"
           :author-line="authorLine"
-          :is-audio="isAudiobook || squarePlaceholder"
+          :is-audio="squareFrame || squarePlaceholder"
           :seed="book.title ?? String(book.id)"
           :alt="book.title ?? ''"
           :frame-aspect-ratio="effectiveCoverAspectRatio"
           :image-class="isMissing ? 'brightness-50' : ''"
-          :spine="!isAudiobook"
+          :spine="!squareFrame"
           :is-comic="isComic"
           :authors="book.authors"
           :subtitle="book.subtitle"

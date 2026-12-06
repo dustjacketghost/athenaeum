@@ -12,6 +12,8 @@ import DeleteBookDialog from '@/features/book/components/DeleteBookDialog.vue'
 import { useDashboardScroller } from '../composables/useDashboardScroller'
 import { useDeleteBook } from '@/features/book/composables/useDeleteBook'
 import { cardMediaView } from '@/features/book/lib/card-media'
+import { coverStyleShape } from '@/features/book/lib/cover-style'
+import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { MIN_SHELF_ROWS, chunkIntoBands, effectiveShelfRows, shelfBookLimit } from '../lib/shelf-rows'
 
 defineOptions({
@@ -32,6 +34,7 @@ const { t } = useI18n()
 const DEFAULT_BOOKS_PER_ROW = 20
 
 const { sm } = useBreakpoints(breakpointsTailwind)
+const { coverStyle } = useDisplaySettings()
 const shelfRows = computed(() => effectiveShelfRows(props.rows ?? MIN_SHELF_ROWS, !sm.value))
 
 // Snapshotted at setup so resizing across the breakpoint re-flows the books
@@ -104,6 +107,8 @@ function handleBookAction(book: BookCard, action: BookActionType) {
 }
 
 function shelfCoverAspectRatio(book: BookCard): CoverAspectRatio {
+  const styledShape = coverStyleShape(coverStyle.value)
+  if (styledShape) return styledShape
   return cardMediaView(book, shelfMediaKind.value)?.coverAspectRatio ?? book.coverAspectRatio
 }
 

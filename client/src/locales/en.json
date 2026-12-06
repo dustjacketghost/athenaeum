@@ -507,6 +507,13 @@
         "gridLayout": {
           "title": "Library Grid Layout"
         },
+        "coverStyle": {
+          "label": "Cover style",
+          "hint": "Automatic shows each book's main format. Audiobook or Ebook makes every book show that cover, or a placeholder in its shape when it has none.",
+          "auto": "Automatic",
+          "audio": "Audiobook",
+          "ebook": "Ebook"
+        },
         "coverSizeBehavior": {
           "label": "Cover size behavior",
           "hint": "Control whether portrait/square sizes and grid spacing are shared across all views or kept per-view",

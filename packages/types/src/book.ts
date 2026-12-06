@@ -272,6 +272,11 @@ export type BookCard = {
   addedAt: string;
   updatedAt: string | null;
   coverVersion: string;
+  /**
+   * Fork. Which cover slots hold a cover the book shows, so a card can ask for one by name. Absent until the book's
+   * covers have been moved into slots.
+   */
+  coverSlots?: Record<CoverMedium, boolean>;
   metadataScore: number | null;
   hasCover: boolean;
   hasMetadataLocks: boolean;

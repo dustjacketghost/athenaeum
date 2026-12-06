@@ -98,6 +98,7 @@ const validDisplayPreferences: DisplayPreferences = {
   thumbnailClickAction: 'reader',
   openHighlightsInPeek: false,
   bookDetailsButtonAction: 'details',
+  coverStyle: 'auto',
   placeholderCoverStyle: 'bauhaus',
 };
 
@@ -564,6 +565,22 @@ describe('UserPreferencesService', () => {
       unknown
     >);
     expect(repo.upsert).toHaveBeenLastCalledWith(11, 'display', expect.objectContaining({ bookDetailsButtonAction: 'edit-metadata' }));
+  });
+
+  it('upsertDisplayPreferences defaults coverStyle to auto, accepts audio and ebook, and rejects anything else', async () => {
+    const { coverStyle, ...withoutStyle } = validDisplayPreferences;
+    void coverStyle;
+    await service.upsertDisplayPreferences(11, withoutStyle as unknown as Record<string, unknown>);
+    expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.objectContaining({ coverStyle: 'auto' }));
+
+    for (const style of ['audio', 'ebook'] as const) {
+      await service.upsertDisplayPreferences(11, { ...validDisplayPreferences, coverStyle: style } as unknown as Record<string, unknown>);
+      expect(repo.upsert).toHaveBeenLastCalledWith(11, 'display', expect.objectContaining({ coverStyle: style }));
+    }
+
+    await expect(
+      service.upsertDisplayPreferences(11, { ...validDisplayPreferences, coverStyle: 'square' } as unknown as Record<string, unknown>),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('upsertDisplayPreferences rejects invalid thumbnailClickAction values', async () => {
