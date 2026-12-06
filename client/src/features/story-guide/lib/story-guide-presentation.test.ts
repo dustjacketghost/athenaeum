@@ -114,9 +114,16 @@ describe('storyGuidePresentation', () => {
   })
 
   it('shows a running build with its phase, progress and time left', () => {
-    const result = present(status({ job: job({ state: 'running', phase: 'lines', done: 11, total: 34, minutesLeft: 3 }) }))
+    const result = present(status({ job: job({ state: 'running', phase: 'lines', done: 11, total: 34, overall: 0.8, minutesLeft: 3 }) }))
     expect(result.rows).toEqual([
-      { kind: 'progress', title: 'storyGuide', phase: { kind: 'writing', chapter: 12, total: 34 }, fraction: 11 / 34, minutesLeft: 3 },
+      {
+        kind: 'progress',
+        title: 'storyGuide',
+        phase: { kind: 'writing', chapter: 12, total: 34 },
+        fraction: 11 / 34,
+        overall: 0.8,
+        minutesLeft: 3,
+      },
     ])
     expect(result.menu).toEqual(['cancelBuild'])
   })
@@ -147,8 +154,15 @@ describe('storyGuidePresentation', () => {
     expect(present(status({ job: job({ phase: 'lines' }) })).rows[0]).toMatchObject({
       phase: { kind: 'writing', chapter: null, total: null },
       fraction: null,
+      overall: null,
       minutesLeft: null,
     })
+  })
+
+  it('keeps the overall progress between none and all of it', () => {
+    expect(present(status({ job: job({ phase: 'names', overall: 1.2 }) })).rows[0]).toMatchObject({ overall: 1 })
+    expect(present(status({ job: job({ phase: 'names', overall: -0.1 }) })).rows[0]).toMatchObject({ overall: 0 })
+    expect(present(status({ job: job({ phase: 'names', overall: Number.NaN }) })).rows[0]).toMatchObject({ overall: null })
   })
 
   it('treats a job state this version does not know as still building', () => {

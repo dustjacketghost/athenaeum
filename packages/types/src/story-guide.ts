@@ -69,6 +69,8 @@ export interface StoryGuideJob {
   total?: number;
   /** Null until a finished build has shown how fast the job's models are. */
   minutesLeft?: number | null;
+  /** Fork, managers only, running: how far the build is through all of its work, 0 to 1, weighted by what each step takes. */
+  overall?: number | null;
   /** Dollars this job has spent so far, sent only to callers who manage app settings; absent while no call has a price. */
   spentCost?: number;
 }

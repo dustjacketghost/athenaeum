@@ -7,6 +7,7 @@ import {
   estimateStoryGuide,
   STORY_GUIDE_STEP_COSTS,
   storyGuideMinutesLeft,
+  storyGuideOverallProgress,
   type StoryGuideStepRates,
 } from './story-guide-estimate';
 import { publicDomainText } from './testing/story-guide-fixtures';
@@ -162,5 +163,50 @@ describe('storyGuideMinutesLeft', () => {
   it('is unknown while a step still to run has no learned speed, whatever came before', () => {
     expect(left({ phase: 'names', done: 0, total: 10, rates: { ...RATES, lines: null } })).toBeNull();
     expect(left({ phase: 'lines', done: 0, total: 2, rates: { lines: MINUTE } })).toBe(2);
+  });
+});
+
+describe('storyGuideOverallProgress', () => {
+  const sections = books[1].sections;
+  const passages = estimatedPassages(sections);
+  const linesUnits = estimatedLinesUnits(sections);
+  const overall = (input: Partial<Parameters<typeof storyGuideOverallProgress>[0]>) =>
+    storyGuideOverallProgress({ sections, order: ALL_STEPS, steps: ALL_STEPS, rates: RATES, phase: null, done: 0, total: 0, ...input });
+
+  it('weighs each step by the time its units take', () => {
+    const names = passages / Math.min(AI_JOBS_UNIT_CONCURRENCY, passages);
+    const whole = names + 1 + names + linesUnits;
+    expect(overall({ phase: null })).toBe(0);
+    expect(overall({ phase: 'text', done: 0, total: 1 })).toBe(0);
+    expect(overall({ phase: 'names', done: passages / 2, total: passages })).toBeCloseTo(names / 2 / whole, 5);
+    expect(overall({ phase: 'lines', done: 0, total: linesUnits })).toBeCloseTo((whole - linesUnits) / whole, 5);
+    expect(overall({ phase: 'lines', done: linesUnits, total: linesUnits })).toBe(1);
+  });
+
+  it('moves steadily from start to end and never past it', () => {
+    const points = [
+      overall({ phase: 'names', done: 0, total: passages }),
+      overall({ phase: 'names', done: passages, total: passages }),
+      overall({ phase: 'review', done: 1, total: 1 }),
+      overall({ phase: 'ties', done: 3, total: passages }),
+      overall({ phase: 'lines', done: 2, total: linesUnits }),
+      overall({ phase: 'lines', done: linesUnits + 5, total: linesUnits }),
+    ] as number[];
+    for (const [index, point] of points.entries()) if (index > 0) expect(point).toBeGreaterThanOrEqual(points[index - 1]);
+    expect(points.at(-1)).toBe(1);
+  });
+
+  it('weighs by tokens while a step has no learned speed, so long steps still count for more', () => {
+    const unlearned = (input: Partial<Parameters<typeof storyGuideOverallProgress>[0]>) => overall({ rates: {}, ...input });
+    const afterNames = unlearned({ phase: 'names', done: passages, total: passages })!;
+    const afterReview = unlearned({ phase: 'review', done: 1, total: 1 })!;
+    expect(afterNames).toBeGreaterThan(0.1);
+    expect(afterReview - afterNames).toBeLessThan(afterNames);
+    expect(unlearned({ phase: 'lines', done: linesUnits, total: linesUnits })).toBe(1);
+  });
+
+  it('leaves out steps that reuse their units', () => {
+    expect(overall({ phase: 'lines', done: 1, total: 2, steps: ['lines'] })).toBeCloseTo(0.5, 5);
+    expect(overall({ phase: 'text', steps: ['text'] })).toBeNull();
   });
 });

@@ -74,7 +74,15 @@ export type StoryGuideRow =
     }
   /** A queued job; `ahead` only when someone is ahead. */
   | { kind: 'waiting'; title: StoryGuideProgressTitle; ahead: number | null }
-  | { kind: 'progress'; title: StoryGuideProgressTitle; phase: StoryGuidePhase; fraction: number | null; minutesLeft: number | null }
+  | {
+      kind: 'progress'
+      title: StoryGuideProgressTitle
+      phase: StoryGuidePhase
+      fraction: number | null
+      /** Fork: how far through the whole build, weighted by what each step takes; null from a server that does not say. */
+      overall: number | null
+      minutesLeft: number | null
+    }
   /** An outdated guide, or one built with models the slots no longer use. */
   | { kind: 'update' }
 
@@ -223,6 +231,12 @@ export function storyGuideFraction(job: StoryGuideJob): number | null {
   return Math.min(1, Math.max(0, done / total))
 }
 
+export function storyGuideOverall(job: Pick<StoryGuideJob, 'overall'>): number | null {
+  const value = job.overall
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return Math.min(1, Math.max(0, value))
+}
+
 /** The slots' models, fast first, each named once. */
 function modelNames(models: AiJobModels | null | undefined): string[] {
   if (!models) return []
@@ -310,6 +324,7 @@ export function storyGuidePresentation({
           title,
           phase: storyGuidePhase(job),
           fraction: storyGuideFraction(job),
+          overall: storyGuideOverall(job),
           minutesLeft: count(job.minutesLeft),
         })
         menu.push('cancelBuild')

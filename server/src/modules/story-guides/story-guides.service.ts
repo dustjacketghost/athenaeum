@@ -347,20 +347,27 @@ export class StoryGuidesService {
     if (state === 'running') {
       job.done = row.done;
       job.total = row.total;
-      job.minutesLeft = context.text ? await this.minutesLeft(row, context.text, context.artifact, context.models) : null;
+      const progress = context.text ? await this.runProgress(row, context.text, context.artifact, context.models) : null;
+      job.minutesLeft = progress?.minutesLeft ?? null;
+      job.overall = progress?.overall ?? null;
     }
     return job;
   }
 
   /** From the job's progress and the speed its own models have shown, not from the clock. */
-  private minutesLeft(row: AiJobRow, text: BookFileTextRow, artifact: AiArtifactInfo | null, current: AiJobModels): Promise<number | null> {
+  private runProgress(
+    row: AiJobRow,
+    text: BookFileTextRow,
+    artifact: AiArtifactInfo | null,
+    current: AiJobModels,
+  ): Promise<{ minutesLeft: number | null; overall: number | null }> {
     const models: AiJobModels = { ...current, ...row.models };
     const steps = this.feature.stepsToRun({
       kind: row.kind as AiJobKind,
       models,
       artifact: artifact ? { pipeline: artifact.pipeline, generation: artifact.generation, models: artifact.models } : null,
     });
-    return this.estimator.minutesLeft(text, steps, models, {
+    return this.estimator.runProgress(text, steps, models, {
       order: this.feature.steps.map((step) => step.id),
       phase: row.phase,
       done: row.done,

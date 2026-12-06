@@ -14,7 +14,13 @@ import {
 import { AiConnectionService } from '../ai/ai-connection.service';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { AiStepRates } from '../ai-jobs/ai-step-rates.service';
-import { estimateStoryGuide, STORY_GUIDE_STEP_COSTS, storyGuideMinutesLeft, type StoryGuideStepRates } from './story-guide-estimate';
+import {
+  estimateStoryGuide,
+  STORY_GUIDE_STEP_COSTS,
+  storyGuideMinutesLeft,
+  storyGuideOverallProgress,
+  type StoryGuideStepRates,
+} from './story-guide-estimate';
 
 type Sections = { sections: readonly { words: number }[]; language?: string | null };
 
@@ -53,9 +59,17 @@ export class StoryGuideEstimator {
     });
   }
 
-  /** Minutes a running build has left on its own models, or null while one of them has no learned speed. */
-  async minutesLeft(text: Sections, steps: readonly string[], models: AiJobModels, progress: StoryGuideRunProgress): Promise<number | null> {
-    return storyGuideMinutesLeft({
+  /**
+   * Minutes a running build has left on its own models, or null while one of them has no learned speed,
+   * and (fork) how far it is through all of its work.
+   */
+  async runProgress(
+    text: Sections,
+    steps: readonly string[],
+    models: AiJobModels,
+    progress: StoryGuideRunProgress,
+  ): Promise<{ minutesLeft: number | null; overall: number | null }> {
+    const input = {
       sections: text.sections,
       language: text.language,
       order: progress.order,
@@ -64,7 +78,8 @@ export class StoryGuideEstimator {
       phase: progress.phase,
       done: progress.done,
       total: progress.total,
-    });
+    };
+    return { minutesLeft: storyGuideMinutesLeft(input), overall: storyGuideOverallProgress(input) };
   }
 
   private async ratesFor(steps: readonly string[], models: AiJobModels): Promise<StoryGuideStepRates> {

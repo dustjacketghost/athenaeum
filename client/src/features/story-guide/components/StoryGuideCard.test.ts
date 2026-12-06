@@ -190,6 +190,27 @@ describe('StoryGuideCard', () => {
       expect(menuItems(wrapper)).toEqual(['Cancel build'])
     })
 
+    it('building: a bar for the current step and one for the whole build', async () => {
+      const wrapper = await mountCard(
+        status({ job: { kind: 'build', state: 'running', phase: 'names', done: 30, total: 120, overall: 0.125, minutesLeft: 20 } }),
+      )
+      const bars = wrapper.find('[data-testid="story-guide-bars"]')
+      expect(bars.text()).toContain('This step')
+      expect(bars.text()).toContain('Overall')
+      const step = bars.find('[data-testid="story-guide-step-bar"]')
+      expect(step.attributes('aria-valuenow')).toBe('25')
+      expect(step.attributes('aria-label')).toBe('This step: Finding names')
+      const overall = bars.find('[data-testid="story-guide-overall-bar"]')
+      expect(overall.attributes('aria-valuenow')).toBe('13')
+      expect(overall.attributes('aria-label')).toBe('Overall progress')
+    })
+
+    it('building: only the overall bar while the step has no count yet', async () => {
+      const wrapper = await mountCard(status({ job: { kind: 'build', state: 'running', phase: 'text', overall: 0, minutesLeft: null } }))
+      expect(wrapper.find('[data-testid="story-guide-step-bar"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="story-guide-overall-bar"]').attributes('aria-valuenow')).toBe('0')
+    })
+
     it('rebuilding beside the guide: its own title, and the guide still deletable', async () => {
       const wrapper = await mountCard(
         status({ guide: GUIDE, job: { kind: 'rebuild', state: 'running', phase: 'ties', done: 4, total: 8, minutesLeft: 2 } }),

@@ -209,20 +209,66 @@ function handleCloseConfirmation() {
               {{ t('book.detail.storyGuide.minutesLeft', { count: row.minutesLeft }) }}
             </p>
           </div>
-          <div
-            v-if="row.fraction !== null"
-            class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-valuenow="percent(row.fraction)"
-            :aria-valuetext="progressLabel(row.fraction)"
-            :aria-label="phaseText(row.phase)"
-          >
+          <template v-if="row.overall === null">
             <div
-              class="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
-              :style="{ width: `${percent(row.fraction)}%` }"
-            />
+              v-if="row.fraction !== null"
+              class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-valuenow="percent(row.fraction)"
+              :aria-valuetext="progressLabel(row.fraction)"
+              :aria-label="phaseText(row.phase)"
+            >
+              <div
+                class="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
+                :style="{ width: `${percent(row.fraction)}%` }"
+              />
+            </div>
+          </template>
+          <div v-else class="mt-2 space-y-2" data-testid="story-guide-bars">
+            <div v-if="row.fraction !== null">
+              <div class="flex items-baseline justify-between gap-3 text-[11px] tabular-nums text-muted-foreground">
+                <span>{{ t('book.detail.storyGuide.progress.step') }}</span>
+                <span>{{ progressLabel(row.fraction) }}</span>
+              </div>
+              <div
+                class="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                :aria-valuenow="percent(row.fraction)"
+                :aria-valuetext="progressLabel(row.fraction)"
+                :aria-label="t('book.detail.storyGuide.progress.stepLabel', { step: phaseText(row.phase) })"
+                data-testid="story-guide-step-bar"
+              >
+                <div
+                  class="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
+                  :style="{ width: `${percent(row.fraction)}%` }"
+                />
+              </div>
+            </div>
+            <div>
+              <div class="flex items-baseline justify-between gap-3 text-[11px] tabular-nums text-muted-foreground">
+                <span>{{ t('book.detail.storyGuide.progress.overall') }}</span>
+                <span>{{ progressLabel(row.overall) }}</span>
+              </div>
+              <div
+                class="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                :aria-valuenow="percent(row.overall)"
+                :aria-valuetext="progressLabel(row.overall)"
+                :aria-label="t('book.detail.storyGuide.progress.overallLabel')"
+                data-testid="story-guide-overall-bar"
+              >
+                <div
+                  class="h-full rounded-full bg-primary/60 transition-[width] duration-500 motion-reduce:transition-none"
+                  :style="{ width: `${percent(row.overall)}%` }"
+                />
+              </div>
+            </div>
           </div>
         </div>
 

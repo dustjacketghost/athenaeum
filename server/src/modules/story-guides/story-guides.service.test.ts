@@ -199,6 +199,18 @@ describe('StoryGuidesService.status', () => {
       expect((await service.status(3, undefined, builder)).status.job).toMatchObject({ minutesLeft: 1 });
     });
 
+    it('says how far the build is through all of its work, rising as it goes', async () => {
+      const { service, jobs } = setup({ rates: learned(['old-m', 'old-c']) });
+      const models = { fast: { connectionId: 1, model: 'old-m' }, careful: { connectionId: 1, model: 'old-c' } };
+      jobs.status.mockResolvedValue(running(models, 3));
+      const early = (await service.status(3, undefined, builder)).status.job?.overall;
+      jobs.status.mockResolvedValue(running(models, 13));
+      const late = (await service.status(3, undefined, builder)).status.job?.overall;
+      expect(early).toBeGreaterThan(0);
+      expect(late).toBeGreaterThan(early!);
+      expect(late).toBeLessThanOrEqual(1);
+    });
+
     it('has no minutes left while its models have no learned speed', async () => {
       const { service, jobs } = setup({ rates: learned(['m', 'c']) });
       jobs.status.mockResolvedValue(running({ fast: { connectionId: 1, model: 'new-m' }, careful: { connectionId: 1, model: 'c' } }, 3));

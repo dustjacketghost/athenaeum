@@ -10311,6 +10311,12 @@
         "waiting": "Story guide waiting to start",
         "ahead": "{count, plural, one {# book ahead} other {# books ahead}}",
         "minutesLeft": "{count, plural, one {About # minute left} other {About # minutes left}}",
+        "progress": {
+          "step": "This step",
+          "stepLabel": "This step: {step}",
+          "overall": "Overall",
+          "overallLabel": "Overall progress"
+        },
         "updating": "Updating the story guide",
         "rebuilding": "Rebuilding the story guide",
         "updateAvailable": "An improved story guide is available",
