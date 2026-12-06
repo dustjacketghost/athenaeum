@@ -14,6 +14,7 @@ vi.mock('vue-i18n', () => ({
       if (key === 'components.sidebar.jobs.running') return `${count} running`
       if (key === 'components.sidebar.jobs.waiting') return `${count} waiting`
       if (key === 'components.sidebar.jobs.needsYou') return `${count} need you`
+      if (key === 'components.sidebar.jobs.inQueue') return `${count} in the queue`
       if (key === 'components.sidebar.jobs.failed') return `${count} failed`
       if (key === 'components.sidebar.jobs.background') return `Also running: ${params?.types}`
       if (key === 'jobsArea.types.library-scan.label') return 'Library scan'
@@ -330,10 +331,18 @@ describe('sidebar nav registry', () => {
     expect(jobs?.signal?.description).toContain('2 running')
   })
 
+  it('counts running and waiting jobs on the badge while nothing needs the viewer', () => {
+    mocks.permissions.add(Permission.LibraryEditMetadata)
+    mocks.jobsSummary.value = { running: 1, waiting: 2, needsYou: 0, failed: 0, background: [] }
+
+    expect(jobsEntry().jobs?.badge).toEqual({ value: 3, label: '3 in the queue' })
+  })
+
   it('holds a still tint while jobs only wait, and names background work without lighting the icon', () => {
     mocks.permissions.add(Permission.ManageAppSettings)
     mocks.jobsSummary.value = { running: 0, waiting: 1, needsYou: 0, failed: 0, background: [] }
     expect(jobsEntry().jobs?.signal).toMatchObject({ activity: 'waiting', failed: false, attention: false })
+    expect(jobsEntry().jobs?.badge).toEqual({ value: 1, label: '1 in the queue' })
 
     mocks.jobsSummary.value = { running: 0, waiting: 0, needsYou: 0, failed: 0, background: ['library-scan'] }
     const { jobs } = jobsEntry()

@@ -13352,6 +13352,7 @@
         "running": "{count, plural, one {# running} other {# running}}",
         "waiting": "{count, plural, one {# waiting} other {# waiting}}",
         "needsYou": "{count, plural, one {# job needs you} other {# jobs need you}}",
+        "inQueue": "{count, plural, one {# job in the queue} other {# jobs in the queue}}",
         "failed": "{count, plural, one {# failed} other {# failed}}",
         "background": "Also running: {types}"
       },
