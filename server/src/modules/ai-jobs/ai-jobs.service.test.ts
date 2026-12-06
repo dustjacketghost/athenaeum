@@ -347,7 +347,15 @@ describe('AiJobsService.retryJob', () => {
 
     s.jobs.findById.mockResolvedValue(failed);
     expect(await s.service.retryJob(failed.id, s.actor)).toMatchObject({ kind: 'resumed' });
-    expect(s.jobs.retryFailed).toHaveBeenCalledWith(failed.id, s.actor.id);
+    expect(s.jobs.retryFailed).toHaveBeenCalledWith(failed.id, s.actor.id, false);
+  });
+
+  it.each(['cut-short', 'low-coverage'])('picks the current slot models again when retrying a job that failed %s', async (reason) => {
+    const s = makeService();
+    const failed = s.h.job(1, { status: 'failed', reason, finishedAt: new Date() });
+    s.jobs.findById.mockResolvedValue(failed);
+    expect(await s.service.retryJob(failed.id, s.actor)).toMatchObject({ kind: 'resumed' });
+    expect(s.jobs.retryFailed).toHaveBeenCalledWith(failed.id, s.actor.id, true);
   });
 
   it('has nothing to try again on a running job, a failed one no longer shown, or no job', async () => {

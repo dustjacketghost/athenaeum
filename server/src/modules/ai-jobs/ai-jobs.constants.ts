@@ -17,6 +17,13 @@ export const AI_JOBS_STATE_CHECK_MS = 1_000;
 /** Below this share of finished units, a step fails the job with `low-coverage`. */
 export const AI_JOBS_MIN_COVERAGE = 0.9;
 
+/**
+ * Fork: a run fails `cut-short` once this many replies were cut short even with twice the room. Each
+ * one is billed at the full output allowance, and the split that follows sends more of them, so a
+ * model that rambles on every passage would otherwise spend many times the estimate.
+ */
+export const AI_JOBS_CUT_SHORT_LIMIT = 8;
+
 /** A unit whose reply is still cut short at this many characters of input is left out as `too-long`. */
 export const AI_JOBS_SPLIT_FLOOR_CHARS = 1_000;
 

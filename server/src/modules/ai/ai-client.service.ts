@@ -452,7 +452,10 @@ export class AiClient {
       await this.record(run, attempt, 'length', reply.usage, cost, response.durationMs);
       const next = Math.min(run.maxOutputTokens * 2, choice.maxOutputTokens ?? Number.POSITIVE_INFINITY);
       if (run.lengthRetried || next <= run.maxOutputTokens) {
-        throw new AiError('too-long', 'The reply was cut short even with twice the output allowance', { connectionId: run.connection.id });
+        throw new AiError('too-long', 'The reply was cut short even with twice the output allowance', {
+          connectionId: run.connection.id,
+          cutShort: true,
+        });
       }
       run.lengthRetried = true;
       run.maxOutputTokens = next;

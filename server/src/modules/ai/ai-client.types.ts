@@ -77,6 +77,8 @@ export interface AiErrorDetails {
   connectionId?: number;
   /** The provider's message with secrets removed. */
   providerMessage?: string;
+  /** Fork: for `too-long`, the model's reply was cut short, as opposed to an input the model refused as too long. */
+  cutShort?: boolean;
   /** For `invalid-json`: what the validator found. */
   validation?: string;
   /** For `quota`: when work on the model tries again, as recorded. */

@@ -24,10 +24,17 @@ import { AiJobActivityService } from './ai-job-activity.service';
 import { AiJobChecks } from './ai-job-checks.service';
 import { AiJobRepository } from './ai-job.repository';
 import { AiJobStepRepository, type CachedUnit, type CacheScope } from './ai-job-step.repository';
-import { AI_JOBS_MIN_COVERAGE, AI_JOBS_OVER_ESTIMATE_FACTOR, AI_JOBS_STATE_CHECK_MS, AI_JOBS_UNIT_CONCURRENCY } from './ai-jobs.constants';
+import {
+  AI_JOBS_CUT_SHORT_LIMIT,
+  AI_JOBS_MIN_COVERAGE,
+  AI_JOBS_OVER_ESTIMATE_FACTOR,
+  AI_JOBS_STATE_CHECK_MS,
+  AI_JOBS_UNIT_CONCURRENCY,
+} from './ai-jobs.constants';
 import {
   AI_JOBS_PORTS,
   aiErrorCode,
+  aiErrorCutShort,
   aiErrorSpent,
   aiProviderMessage,
   type AiFeatureSettings,
@@ -276,6 +283,9 @@ export class AiJobRunner {
     } catch (error) {
       const spent = aiErrorSpent(error);
       if (spent) await this.count(run, usage, spent);
+      if (aiErrorCutShort(error) && run.cutShort() >= AI_JOBS_CUT_SHORT_LIMIT) {
+        throw new AiJobFailure('cut-short', `The model's replies were cut short ${AI_JOBS_CUT_SHORT_LIMIT} times`);
+      }
       throw error;
     }
     usage.model = result.model || usage.model;
@@ -324,6 +334,7 @@ class JobRun {
   private readonly ok = new Map<string, Map<string, unknown>>();
   private readonly left = new Map<string, Map<string, AiJobSkipReason>>();
   private lastStateCheck = 0;
+  private cutShortReplies = 0;
   costMicros: number | null;
 
   constructor(
@@ -378,6 +389,11 @@ class JobRun {
       if (!this.left.has(stepId)) this.left.set(stepId, new Map());
       this.left.get(stepId)!.set(unitId, value.reason);
     }
+  }
+
+  /** Fork: counts a reply cut short even with more room, and returns how many this run has had. */
+  cutShort(): number {
+    return ++this.cutShortReplies;
   }
 
   spend(costMicros: number | null): void {

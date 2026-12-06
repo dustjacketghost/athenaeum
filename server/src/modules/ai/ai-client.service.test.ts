@@ -316,6 +316,7 @@ describe('AiClient', () => {
       respond(() => reply('{', 'length'));
       await expect(errorOf(client.complete(request()))).resolves.toMatchObject({
         code: 'too-long',
+        details: { cutShort: true },
         spent: { input: 2000, output: 400, cost: 0.0036 },
       });
       expect(rows.map((row) => row.outcome)).toEqual(['length', 'length']);
@@ -326,6 +327,7 @@ describe('AiClient', () => {
       respondInOrder(loadFixture('openai-chat', 'context-length'));
       const error = await errorOf(client.complete(request()));
       expect(error).toMatchObject({ code: 'too-long' });
+      expect(error?.details.cutShort).toBeUndefined();
       expect(error?.spent).toBeUndefined();
     });
   });
