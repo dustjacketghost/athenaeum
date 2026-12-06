@@ -258,6 +258,16 @@ export function useBookListPage(options: BookListPageOptions) {
     metadataExportOpen.value = true
   }
 
+  const storyGuideExportOpen = ref(false)
+
+  function openStoryGuideExport() {
+    storyGuideExportOpen.value = true
+  }
+
+  function closeStoryGuideExport() {
+    storyGuideExportOpen.value = false
+  }
+
   const { submit: submitBulkEdit, submitting: bulkEditSubmitting, selectedCount: bulkEditCount } = useBulkEditMetadata(selectedIds, books)
 
   function handleEditSelected() {
@@ -472,6 +482,9 @@ export function useBookListPage(options: BookListPageOptions) {
     metadataExportOpen,
     visibleExportColumns,
     openMetadataExport,
+    storyGuideExportOpen,
+    openStoryGuideExport,
+    closeStoryGuideExport,
     bulkEditSubmitting,
     bulkEditCount,
     handleEditSelected,

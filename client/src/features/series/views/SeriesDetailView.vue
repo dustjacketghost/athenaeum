@@ -103,6 +103,7 @@ const leadBookError = ref<string | null>(null)
 const leadDescriptionExpanded = ref(false)
 const leadGenresExpanded = ref(false)
 const leadCoverBookIds = ref<number[]>([])
+const leadCoverVersions = ref(new Map<number, string>())
 const failedLeadCovers = ref(new Set<number>())
 const leadCoverRatios = ref(new Map<number, number>())
 const leadBook = ref<{
@@ -319,6 +320,10 @@ function handleLeadCoverLoad(bookId: number, ratio: number | null) {
   leadCoverRatios.value = new Map(leadCoverRatios.value).set(bookId, ratio)
 }
 
+function leadCoverSrc(bookId: number): string {
+  return coverUrl(bookId, 'thumbnail', leadCoverVersions.value.get(bookId))
+}
+
 function leadCoverRatioAt(index: number): number | null {
   const bookId = visibleLeadCoverBookIds.value[index]
   return bookId == null ? null : (leadCoverRatios.value.get(bookId) ?? null)
@@ -356,6 +361,7 @@ async function loadLeadBookPreview(preserveCurrent = false) {
     leadBookError.value = null
     loadingLeadBook.value = false
     leadCoverBookIds.value = []
+    leadCoverVersions.value = new Map()
     leadCoverRatios.value = new Map<number, number>()
     return
   }
@@ -365,6 +371,7 @@ async function loadLeadBookPreview(preserveCurrent = false) {
   if (!preserveCurrent) {
     leadBook.value = null
     leadCoverBookIds.value = []
+    leadCoverVersions.value = new Map()
     failedLeadCovers.value = new Set<number>()
     leadCoverRatios.value = new Map<number, number>()
   }
@@ -382,10 +389,9 @@ async function loadLeadBookPreview(preserveCurrent = false) {
     })
 
     if (token !== leadBookRequestToken) return
-    leadCoverBookIds.value = firstPage.items
-      .filter((book) => book.hasCover)
-      .map((book) => book.id)
-      .slice(0, MAX_STACK_VISIBLE)
+    const leadCovers = firstPage.items.filter((book) => book.hasCover).slice(0, MAX_STACK_VISIBLE)
+    leadCoverBookIds.value = leadCovers.map((book) => book.id)
+    leadCoverVersions.value = new Map(leadCovers.map((book) => [book.id, book.coverVersion]))
     const firstBook = firstPage.items[0]
 
     if (!firstBook) {
@@ -594,7 +600,7 @@ defineOptions({ name: 'SeriesDetailView' })
                   }"
                 >
                   <BookCoverArtwork
-                    :src="coverUrl(bookId)"
+                    :src="leadCoverSrc(bookId)"
                     :has-cover="true"
                     :title="seriesInfo.name"
                     :seed="`${seriesInfo.name}-${bookId}`"

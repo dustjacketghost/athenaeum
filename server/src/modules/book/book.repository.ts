@@ -10,7 +10,6 @@ import type {
   CustomMetadataFieldTypeMap,
   JumpBucketKind,
   JumpBucketsResponse,
-  MetadataSeriesMembership,
   SeriesUnit,
   SortField,
   SortSpec,
@@ -21,6 +20,7 @@ import type { BookCardLinkInfo, UnscopedBookRecommendation } from '@bookorbit/ty
 import {
   PLAIN_EPUB_FILTER_FORMAT,
   READ_ALONG_FORMAT_PRIORITY,
+  STORY_GUIDE_FEATURE,
   getBookMediaKind,
   isAudioFormat,
   isComicFormat,
@@ -30,12 +30,12 @@ import { buildContentFilterClauses } from '../../common/utils/content-filter-sql
 import { chunk } from '../../common/utils/batch.utils';
 import { ratingColumns } from '../../common/utils/rating.utils';
 import { rankFileRowsByBook } from '../../common/utils/primary-file-selection.utils';
+import type { PatternSeriesMembership } from '../../common/utils/pattern-tokens.utils';
 import { accentInsensitiveIlike } from '../../common/utils/accent-insensitive-search.utils';
 import { advanceIsoTimestamp } from '../../common/utils/iso-timestamp.utils';
 import { parsePgTimestamptz } from '../../common/utils/pg-timestamp.utils';
 import { scanStateInvalidationPaths } from '../../common/utils/scan-state-paths.utils';
-import { seriesIndexSortKeySql, seriesVolumeSortKeySql } from '../../common/utils/series-index-sql.utils';
-import { seriesUnitRankSql } from '../../common/utils/series-unit.utils';
+import { seriesIndexSortKeySql, seriesOrderRankSql, seriesVolumeSortKeySql } from '../../common/utils/series-index-sql.utils';
 import { hasReachedProgressThreshold } from '../../common/utils/progress-threshold.utils';
 import { SeriesIdentityService } from '../../common/services/series-identity.service';
 import { SeriesMembershipService } from '../../common/services/series-membership.service';
@@ -48,11 +48,13 @@ import { bookLastReadAtSql, bookLastReadJoinSql, bookLastReadOnSql, bookLastRead
 import { workCountSql } from '../../db/book-work-key';
 import * as schema from '../../db/schema';
 import {
+  aiArtifacts,
   authors,
   bookAuthors,
   bookFileAudioTimelines,
   bookCommunityRatings,
   bookFiles,
+  bookFileTexts,
   bookGenres,
   bookLinks,
   bookMetadata,
@@ -142,7 +144,7 @@ type PatternMetadataRow = {
   publishedDate: string | null;
   publishedYear: number | null;
   originalPublishedYear: number | null;
-  seriesMemberships: MetadataSeriesMembership[] | null;
+  seriesMemberships: PatternSeriesMembership[] | null;
   language: string | null;
   seriesId: number | null;
   seriesName: string | null;
@@ -178,7 +180,7 @@ const PROGRESS_EPSILON = 0.0001;
 // drift from listing offsets. Guarded by the jump-buckets invariant e2e test.
 const COLLAPSE_GROUP_KEY_SQL = `base.library_id, COALESCE(base.series_id::text, 'book_' || base.id::text)`;
 const COLLAPSE_REPRESENTATIVE_PICK_SQL = `${COLLAPSE_GROUP_KEY_SQL},
-          ${seriesUnitRankSql('base.series_unit')} ASC,
+          ${seriesOrderRankSql('base.series_unit', 'base.series_index', 'ASC')} ASC,
           ${seriesVolumeSortKeySql('base.series_volume_index')} ASC,
           ${seriesIndexSortKeySql('base.series_index')} ASC NULLS LAST,
           base.series_index COLLATE "C" ASC NULLS LAST,
@@ -722,6 +724,21 @@ export class BookRepository {
   }
 
   /**
+   * Which of these books have a file whose text has a built story guide: one query for the page, the
+   * same test as the `storyGuide` filter. Shown to anyone who sees the book, as the guide's status is.
+   */
+  async findBookIdsWithStoryGuide(bookIds: number[]): Promise<Set<number>> {
+    if (bookIds.length === 0) return new Set();
+    const rows = await this.db
+      .selectDistinct({ bookId: bookFiles.bookId })
+      .from(bookFiles)
+      .innerJoin(bookFileTexts, eq(bookFileTexts.fileId, bookFiles.id))
+      .innerJoin(aiArtifacts, and(eq(aiArtifacts.feature, STORY_GUIDE_FEATURE), eq(aiArtifacts.subjectKey, bookFileTexts.textKey)))
+      .where(inArray(bookFiles.bookId, bookIds));
+    return new Set(rows.map((row) => row.bookId));
+  }
+
+  /**
    * What each card is linked with: the other present members of its group that pass `accessWhere`
    * (the viewer's libraries and content filters), with the distinct formats of their content files,
    * primary first. Cards with no such member are left out, so a hidden member leaves no trace.
@@ -1166,7 +1183,7 @@ export class BookRepository {
           base.added_at,
           ROW_NUMBER() OVER (
             PARTITION BY base.series_id, base.library_id
-            ORDER BY ${sql.raw(seriesUnitRankSql('base.series_unit'))} ASC, ${sql.raw(seriesVolumeSortKeySql('base.series_volume_index'))} ASC,
+            ORDER BY ${sql.raw(seriesOrderRankSql('base.series_unit', 'base.series_index', 'ASC'))} ASC, ${sql.raw(seriesVolumeSortKeySql('base.series_volume_index'))} ASC,
               ${sql.raw(seriesIndexSortKeySql('base.series_index'))} ASC NULLS LAST,
               base.series_index COLLATE "C" ASC NULLS LAST, base.added_at ASC, base.id ASC
           ) AS rn
@@ -1178,7 +1195,7 @@ export class BookRepository {
           scc.series_id,
           scc.library_id,
           COALESCE(
-            ARRAY_AGG(scc.id ORDER BY ${sql.raw(seriesUnitRankSql('scc.series_unit'))} ASC, ${sql.raw(seriesVolumeSortKeySql('scc.series_volume_index'))} ASC,
+            ARRAY_AGG(scc.id ORDER BY ${sql.raw(seriesOrderRankSql('scc.series_unit', 'scc.series_index', 'ASC'))} ASC, ${sql.raw(seriesVolumeSortKeySql('scc.series_volume_index'))} ASC,
               ${sql.raw(seriesIndexSortKeySql('scc.series_index'))} ASC NULLS LAST,
               scc.series_index COLLATE "C" ASC NULLS LAST, scc.added_at ASC, scc.id ASC) FILTER (WHERE scc.rn <= 4),
             ARRAY[]::int[]
@@ -1200,7 +1217,7 @@ export class BookRepository {
             base.id,
             ROW_NUMBER() OVER (
               PARTITION BY base.series_id, base.library_id
-              ORDER BY ${sql.raw(seriesUnitRankSql('base.series_unit'))} ASC, ${sql.raw(seriesVolumeSortKeySql('base.series_volume_index'))} DESC,
+              ORDER BY ${sql.raw(seriesOrderRankSql('base.series_unit', 'base.series_index', 'ASC'))} ASC, ${sql.raw(seriesVolumeSortKeySql('base.series_volume_index'))} DESC,
               ${sql.raw(seriesIndexSortKeySql('base.series_index'))} DESC NULLS LAST,
                 base.series_index COLLATE "C" DESC NULLS LAST, base.added_at DESC, base.id DESC
             ) AS rn
@@ -1218,7 +1235,7 @@ export class BookRepository {
             base.id,
             ROW_NUMBER() OVER (
               PARTITION BY base.series_id, base.library_id
-              ORDER BY ${sql.raw(seriesUnitRankSql('base.series_unit'))} ASC, ${sql.raw(seriesVolumeSortKeySql('base.series_volume_index'))} ASC,
+              ORDER BY ${sql.raw(seriesOrderRankSql('base.series_unit', 'base.series_index', 'ASC'))} ASC, ${sql.raw(seriesVolumeSortKeySql('base.series_volume_index'))} ASC,
               ${sql.raw(seriesIndexSortKeySql('base.series_index'))} ASC NULLS LAST,
                 base.series_index COLLATE "C" ASC NULLS LAST, base.added_at ASC, base.id ASC
             ) AS rn
@@ -2313,13 +2330,17 @@ export class BookRepository {
       .where(inArray(bookFiles.bookId, bookIds));
   }
 
-  async findDeletionAuditBooksByIds(bookIds: number[]): Promise<{ id: number; title: string | null }[]> {
-    if (bookIds.length === 0) return [];
+  findDeletionAuditBooksByIds(bookIds: number[]): Promise<{ id: number; title: string | null }[]> {
+    return this.findTitlesByIds(bookIds);
+  }
+
+  findTitlesByIds(bookIds: number[], scope?: SQL): Promise<{ id: number; title: string | null }[]> {
+    if (bookIds.length === 0) return Promise.resolve([]);
     return this.db
       .select({ id: books.id, title: bookMetadata.title })
       .from(books)
       .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
-      .where(inArray(books.id, bookIds));
+      .where(and(inArray(books.id, bookIds), scope));
   }
 
   /** What the recycle bin needs to file deleted books: each file with its library folder and the book's title. */
@@ -2855,6 +2876,17 @@ export class BookRepository {
       await this.seriesMemberships?.syncPrimaryFromMetadataForBooks(bookIds, executor);
     }
     await executor.update(books).set({ updatedAt: new Date() }).where(inArray(books.id, bookIds));
+  }
+
+  /** For edits that change what a book lists (authors, genres, tags, narrators) without writing a metadata column. */
+  async touchUpdatedAt(bookIds: readonly number[], executor: MetadataUpdateExecutor = this.db): Promise<void> {
+    const uniqueIds = [...new Set(bookIds)];
+    if (uniqueIds.length === 0) return;
+
+    const updatedAt = new Date();
+    for (const ids of chunk(uniqueIds, 1000)) {
+      await executor.update(books).set({ updatedAt }).where(inArray(books.id, ids));
+    }
   }
 
   async upsertProgress(

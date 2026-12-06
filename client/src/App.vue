@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useChangePasswordDialog } from '@/composables/useChangePasswordDialog'
 import ChangePasswordDialog from '@/features/auth/ChangePasswordDialog.vue'
@@ -17,7 +17,10 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { resolveRouteViewKey } from '@/router/view-key'
 import LegalNotices from '@/components/legal/LegalNotices.vue'
 import StoryGuideBuildDialog from '@/features/story-guide/components/StoryGuideBuildDialog.vue'
+import { useReadAloudMenuRequest } from '@/features/read-aloud/composables/useReadAloudMenuRequest'
 import { useStoryGuideBuildRequest } from '@/features/story-guide/composables/useStoryGuideBuildRequest'
+
+const ReadAloudMenuDialog = defineAsyncComponent(() => import('@/features/read-aloud/components/ReadAloudMenuDialog.vue'))
 
 // Toasts sit at the bottom centre, above the TTS mini player and the chapter save bar, which publish their measured heights.
 const TOASTER_BOTTOM = 'max(16px, var(--tts-mini-player-clearance, 0px), var(--chapter-save-bar-clearance, 0px))'
@@ -30,6 +33,8 @@ const TOASTER_SWIPE_DIRECTIONS = ['left', 'right', 'bottom'] as const
 const { isOpen } = useChangePasswordDialog()
 const { request: storyGuideBuildRequest, closeStoryGuideBuild } = useStoryGuideBuildRequest()
 
+const { request: readAloudMenuRequest, closeReadAloudMenu } = useReadAloudMenuRequest()
+
 const route = useRoute()
 const { user } = useAuth()
 syncRatingScale()
@@ -40,7 +45,10 @@ const { popupOpen, evaluate, syncPopup } = useWhatsNew()
 watch(
   () => user.value,
   async (current) => {
-    if (!current) return
+    if (!current) {
+      closeReadAloudMenu()
+      return
+    }
     await evaluate()
     syncPopup(route.name as string | undefined)
   },
@@ -69,6 +77,7 @@ watch(
       :request="storyGuideBuildRequest"
       @close="closeStoryGuideBuild"
     />
+    <ReadAloudMenuDialog v-if="readAloudMenuRequest" :key="readAloudMenuRequest.bookId" :request="readAloudMenuRequest" @close="closeReadAloudMenu" />
     <LegalNotices />
     <TtsMiniPlayer />
     <MediaOverlayMiniPlayer />
