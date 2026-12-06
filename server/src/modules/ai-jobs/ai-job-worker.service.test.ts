@@ -204,6 +204,27 @@ describe('AiJobWorker', () => {
     expect(w.notifier.notify).toHaveBeenCalledTimes(1);
   });
 
+  it('records why a low-coverage step left units out, with the words the model gave', async () => {
+    const w = makeWorker({
+      kind: 'failed',
+      reason: 'low-coverage',
+      detail: 'Step review finished 0 of 1 units',
+      step: 'review',
+      cause: 'invalid-json',
+      providerMessage: "I can't help with that.",
+    });
+    const row = w.h.job();
+    w.queue.push(row);
+    await w.worker.tick();
+    await w.worker.idle();
+    expect(w.activity.record).toHaveBeenCalledWith(row.id, 'error', 'review', 'failed', {
+      reason: 'low-coverage',
+      detail: 'Step review finished 0 of 1 units',
+      cause: 'invalid-json',
+      providerMessage: "I can't help with that.",
+    });
+  });
+
   it('keeps the raw message of an unexpected error out of the job log', async () => {
     const w = makeWorker({ kind: 'failed', reason: 'error', detail: 'relation "x" does not exist', step: null });
     const row = w.h.job();

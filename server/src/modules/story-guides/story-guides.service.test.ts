@@ -81,6 +81,7 @@ function setup(options: { text?: BookFileTextRow | null; enabled?: boolean; arti
     models: vi.fn().mockResolvedValue({ fast: { connectionId: 1, model: 'm' }, careful: { connectionId: 1, model: 'c' } }),
     request: vi.fn(),
     quotaWait: vi.fn().mockResolvedValue(null),
+    failureCause: vi.fn().mockResolvedValue(null),
   };
   const repository = {
     findBook: vi.fn().mockResolvedValue({ id: 3, primaryFileId: null, formatPriority: null, title: 'A Book' }),
@@ -496,5 +497,14 @@ describe('StoryGuidesService.status for a job waiting on a used-up quota', () =>
     jobs.status.mockResolvedValue(waiting('paused'));
     expect((await service.status(3, undefined, user())).status.job).toEqual({ kind: 'build', state: 'paused', phase: 'names' });
     expect(jobs.quotaWait).not.toHaveBeenCalled();
+  });
+
+  it('says why a low-coverage build left most of a step out', async () => {
+    const { service, jobs } = setup();
+    const failed = waiting('failed');
+    jobs.status.mockResolvedValue({ ...failed, job: { ...failed.job, reason: 'low-coverage', phase: 'review' } });
+    jobs.failureCause.mockResolvedValue('filtered');
+    expect((await service.status(3, undefined, builder)).status.job).toMatchObject({ state: 'failed', reason: 'low-coverage', cause: 'filtered' });
+    expect((await service.status(3, undefined, user())).status.job).not.toHaveProperty('cause');
   });
 });

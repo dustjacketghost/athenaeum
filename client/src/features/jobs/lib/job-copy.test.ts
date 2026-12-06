@@ -152,6 +152,14 @@ describe('job copy', () => {
     )
   })
 
+  it('names why a story guide step was left out, when the server says', () => {
+    const guide = { type: 'story-guide' as const, status: 'failed' as const, reason: 'low-coverage' }
+    expect(jobReasonText(job({ ...guide, extra: { cause: 'refused' } }))).toBe('The AI model refused to work on too much of the book.')
+    expect(jobReasonText(job({ ...guide, extra: { cause: 'filtered' } }))).toBe("The AI provider's content filter blocked too much of the book.")
+    expect(jobReasonText(job({ ...guide, extra: { cause: 'invalid-json' } }))).toBe("Too many of the AI model's answers couldn't be read.")
+    expect(jobReasonText(job({ ...guide, extra: { cause: 'too-long' } }))).toBe("Too many of the AI model's answers were cut off.")
+  })
+
   it('spells out every status, including one only the Jobs area has', () => {
     expect(jobStatusLabel('needs-you')).toBe('Needs you')
     expect(jobStatusLabel('failed')).toBe('Failed')

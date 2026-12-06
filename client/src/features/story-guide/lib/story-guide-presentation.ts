@@ -1,4 +1,11 @@
-import type { AiJobModels, StoryGuideEstimate, StoryGuideJob, StoryGuideStatus } from '@bookorbit/types'
+import {
+  AI_JOB_SKIP_REASONS,
+  type AiJobModels,
+  type AiJobSkipReason,
+  type StoryGuideEstimate,
+  type StoryGuideJob,
+  type StoryGuideStatus,
+} from '@bookorbit/types'
 
 /** Something a manager can do to a book's guide, from the card's menu or a row's own button. */
 export type StoryGuideAction =
@@ -36,7 +43,6 @@ export type StoryGuideNotice =
         | 'tooLarge'
         | 'tooShort'
         | 'unreadable'
-        | 'lowCoverage'
         | 'requester'
         | 'sourceChanged'
         /** The provider's quota stayed used up past the wait. */
@@ -44,6 +50,8 @@ export type StoryGuideNotice =
         /** `error`, and any reason this version does not know. */
         | 'couldNotBuild'
     }
+  /** Fork: `cause` is why most of a step was left out, when the server says. */
+  | { kind: 'lowCoverage'; cause?: AiJobSkipReason }
   /** Waiting on a used-up quota; `until` only when the provider said when it resets. */
   | { kind: 'pausedQuota'; until: string | null }
   | { kind: 'tooLong'; limit: number | null }
@@ -154,6 +162,14 @@ function pausedNotice(reason: string | null | undefined): StoryGuideNotice {
 
 function failedNotice(reason: string | null | undefined): StoryGuideNotice {
   return { kind: lookup(FAILED_NOTICES, reason) ?? 'couldNotBuild' } as StoryGuideNotice
+}
+
+const SKIP_REASONS: ReadonlySet<string> = new Set(AI_JOB_SKIP_REASONS)
+
+function failedJobNotice(job: StoryGuideJob): StoryGuideNotice {
+  const notice = failedNotice(job.reason)
+  if (notice.kind !== 'lowCoverage' || typeof job.cause !== 'string' || !SKIP_REASONS.has(job.cause)) return notice
+  return { kind: 'lowCoverage', cause: job.cause }
 }
 
 /** The server names a quota in `quota`, keeping `reason` at `provider-down` for apps that predate it. */
@@ -312,7 +328,7 @@ export function storyGuidePresentation({
         break
       }
       case 'failed': {
-        const notice: StoryGuideNotice = isQuota(job) ? { kind: 'quotaGaveUp' } : failedNotice(job.reason)
+        const notice: StoryGuideNotice = isQuota(job) ? { kind: 'quotaGaveUp' } : failedJobNotice(job)
         rows.push({ kind: 'notice', title, notice, actions: ['retry', 'dismiss'], settingsHint: hint(notice), stillTheCase: false })
         menu.push('retry', 'dismiss')
         break

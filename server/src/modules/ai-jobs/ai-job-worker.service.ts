@@ -162,6 +162,7 @@ export class AiJobWorker implements OnApplicationShutdown {
         await this.activity.record(row.id, 'error', outcome.step, 'failed', {
           reason: outcome.reason,
           ...(outcome.reason === 'error' ? {} : { detail: outcome.detail }),
+          ...(outcome.cause ? { cause: outcome.cause } : {}),
           ...(outcome.providerMessage ? { providerMessage: outcome.providerMessage } : {}),
         });
         if (outcome.reason === 'error') {

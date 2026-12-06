@@ -28,6 +28,7 @@ export const AI_MAX_TRIES = AI_RETRY_DELAYS_MS.length + 1;
 /** Enough of a provider's error to tell throttling from a refused parameter. */
 const PROVIDER_MESSAGE_LOG_LENGTH = 300;
 /** Outcomes that mean the provider took the request, so any quota wait on the model is over. */
+const REPLY_EXCERPT_CHARS = 280;
 const ANSWERED: ReadonlySet<AiUsageOutcome> = new Set(['ok', 'length', 'refused', 'filtered', 'invalid-json']);
 /** Every attempt of one request, retries of all kinds together; a backstop against loops. */
 const MAX_ATTEMPTS = 12;
@@ -469,6 +470,7 @@ export class AiClient {
           throw new AiError('invalid-json', 'The reply did not match the expected JSON after one repair', {
             connectionId: run.connection.id,
             validation: problem,
+            ...replyExcerpt(reply.text),
           });
         }
         run.repaired = true;
@@ -833,4 +835,11 @@ function hostOf(baseUrl: string): string {
   } catch {
     return 'invalid-url';
   }
+}
+
+/** Fork: the start of a reply that could not be read, so a manager sees what the model said instead. */
+function replyExcerpt(text: string): { providerMessage?: string } {
+  const trimmed = text.trim().replace(/\s+/g, ' ');
+  if (!trimmed) return {};
+  return { providerMessage: trimmed.length > REPLY_EXCERPT_CHARS ? `${trimmed.slice(0, REPLY_EXCERPT_CHARS)}...` : trimmed };
 }

@@ -342,6 +342,8 @@ export class StoryGuidesService {
       // Apps released before `quota` existed read an unknown reason on a paused job as a failure.
       job.reason = row.reason === 'quota' ? 'provider-down' : row.reason;
       if (row.reason === 'quota') job.quota = (await this.jobs.quotaWait(row)) ?? {};
+      const cause = await this.jobs.failureCause(row);
+      if (cause) job.cause = cause;
     }
     if (state === 'queued' && ahead !== null) job.position = ahead + 1;
     if (state === 'running') {

@@ -266,8 +266,16 @@ describe('AiClient', () => {
       expect(error).toBeInstanceOf(AiError);
       expect(error?.code).toBe('invalid-json');
       expect(error?.details.validation).toBe('The reply did not contain a JSON object');
+      expect(error?.details.providerMessage).toBe('I cannot produce JSON for this.');
       expect(error?.spent).toEqual({ input: 2000, output: 400, cost: 0.0036 });
       expect(rows).toHaveLength(2);
+    });
+
+    it("keeps only the start of a long unreadable reply as the model's words", async () => {
+      const { client, respond } = setup();
+      respond(() => reply(`${'No.  '.repeat(100)}`));
+      const error = await errorOf(client.complete(request()));
+      expect(error?.details.providerMessage).toBe(`${'No. '.repeat(70).slice(0, 280)}...`);
     });
 
     it('returns plain text when no schema is asked', async () => {

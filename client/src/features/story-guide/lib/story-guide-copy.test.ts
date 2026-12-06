@@ -90,6 +90,16 @@ describe('story guide copy', () => {
       [{ kind: 'tooShort' }, 'This book is too short for a story guide.'],
       [{ kind: 'unreadable' }, "This book's file couldn't be read."],
       [{ kind: 'lowCoverage' }, 'The AI provider refused too much of this book. A different model may work.'],
+      [{ kind: 'lowCoverage', cause: 'refused' }, 'The AI model refused to work on too much of this book. A different model may work.'],
+      [
+        { kind: 'lowCoverage', cause: 'filtered' },
+        "The AI provider's content filter blocked too much of this book. A different model or provider may work.",
+      ],
+      [{ kind: 'lowCoverage', cause: 'invalid-json' }, "Too many of the AI model's answers couldn't be read. A stronger model may work."],
+      [
+        { kind: 'lowCoverage', cause: 'too-long' },
+        "Too many of the AI model's answers were cut off before they finished. A different model may work.",
+      ],
       [{ kind: 'requester' }, 'The person who started this build can no longer build story guides.'],
       [{ kind: 'sourceChanged' }, "This book's file changed during the build."],
       [{ kind: 'couldNotBuild' }, "The story guide couldn't be built."],

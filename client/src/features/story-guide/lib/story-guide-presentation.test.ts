@@ -159,6 +159,14 @@ describe('storyGuidePresentation', () => {
     })
   })
 
+  it('carries why a low-coverage build left most of a step out, and drops a cause it does not know', () => {
+    const failed = (cause: unknown) =>
+      present(status({ job: job({ state: 'failed', reason: 'low-coverage', cause } as Partial<StoryGuideJob>) })).rows[0]
+    expect(failed('invalid-json')).toMatchObject({ notice: { kind: 'lowCoverage', cause: 'invalid-json' } })
+    expect(failed('something-new')).toMatchObject({ notice: { kind: 'lowCoverage' } })
+    expect(failed('something-new')).not.toHaveProperty('notice.cause')
+  })
+
   it('keeps the overall progress between none and all of it', () => {
     expect(present(status({ job: job({ phase: 'names', overall: 1.2 }) })).rows[0]).toMatchObject({ overall: 1 })
     expect(present(status({ job: job({ phase: 'names', overall: -0.1 }) })).rows[0]).toMatchObject({ overall: 0 })

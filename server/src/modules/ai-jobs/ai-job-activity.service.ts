@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { AiJobEventLevel } from '@bookorbit/types';
+import type { AiJobEventLevel, AiJobSkipReason } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { AiJobEventRow } from '../../db/schema';
@@ -27,6 +27,11 @@ export class AiJobActivityService {
         `[ai_jobs.activity] [fail] jobId=${jobId} code=${code} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - activity log write failed`,
       );
     }
+  }
+
+  /** Fork: why a failed `low-coverage` job left most of a step out, from its latest failure. */
+  async failureCause(jobId: string): Promise<AiJobSkipReason | null> {
+    return (await this.events.latestFailureDetails([jobId])).get(jobId)?.cause ?? null;
   }
 
   async list(jobId: string, afterId: number | null): Promise<AiJobEventRow[]> {

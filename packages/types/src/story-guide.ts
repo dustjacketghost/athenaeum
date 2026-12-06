@@ -1,5 +1,5 @@
 import type { AiEffort, AiSlotEffort } from "./ai";
-import type { AiJobKind, AiJobModels, AiJobQuotaWait } from "./ai-jobs";
+import type { AiJobKind, AiJobModels, AiJobQuotaWait, AiJobSkipReason } from "./ai-jobs";
 
 /** The AI feature id story guides run under. */
 export const STORY_GUIDE_FEATURE = "story-guides";
@@ -61,6 +61,8 @@ export interface StoryGuideJob {
    * once it failed, or while no time is known.
    */
   quota?: Partial<AiJobQuotaWait>;
+  /** Fork, managers only, failed `low-coverage`: why most of a step was left out. */
+  cause?: AiJobSkipReason;
   /** Managers only, queued: this job's place, 1 for next. */
   position?: number;
   phase?: string | null;

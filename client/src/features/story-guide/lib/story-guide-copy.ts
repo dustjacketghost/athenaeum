@@ -1,4 +1,4 @@
-import type { StoryGuideEstimate } from '@bookorbit/types'
+import type { AiJobSkipReason, StoryGuideEstimate } from '@bookorbit/types'
 
 import { quotaResetTime } from '@/features/ai/lib/ai-format'
 import { i18n } from '@/i18n'
@@ -107,6 +107,22 @@ export function storyGuidePhaseText(phase: StoryGuidePhase): string {
   }
 }
 
+/** Fork: names why the model left most of a step out, when the server says. */
+function lowCoverageSentence(cause: AiJobSkipReason | undefined): string {
+  switch (cause) {
+    case 'refused':
+      return t('book.detail.storyGuide.reasons.lowCoverageRefused')
+    case 'filtered':
+      return t('book.detail.storyGuide.reasons.lowCoverageFiltered')
+    case 'invalid-json':
+      return t('book.detail.storyGuide.reasons.lowCoverageUnreadable')
+    case 'too-long':
+      return t('book.detail.storyGuide.reasons.lowCoverageCutOff')
+    default:
+      return t('book.detail.storyGuide.reasons.lowCoverage')
+  }
+}
+
 /** The server's default longest-book setting, for a `too-long` that somehow came without its limit. */
 const DEFAULT_WORD_LIMIT = 400_000
 
@@ -158,7 +174,7 @@ export function storyGuideNoticeSentence(notice: StoryGuideNotice): string {
     case 'unreadable':
       return t('book.detail.storyGuide.reasons.unreadable')
     case 'lowCoverage':
-      return t('book.detail.storyGuide.reasons.lowCoverage')
+      return lowCoverageSentence(notice.cause)
     case 'requester':
       return t('book.detail.storyGuide.reasons.requester')
     case 'sourceChanged':

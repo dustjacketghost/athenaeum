@@ -1,4 +1,4 @@
-import type { JobActionKind, JobListItem, JobStatus } from '@bookorbit/types'
+import type { AiJobSkipReason, JobActionKind, JobListItem, JobStatus } from '@bookorbit/types'
 
 import { i18n } from '@/i18n'
 import { formatDate, formatNumber } from '@/i18n/formatters'
@@ -118,6 +118,9 @@ export function jobReasonText(item: Pick<JobListItem, 'type' | 'shape' | 'status
     return t('aiArea.activity.reasons.providerRefused')
   }
   if (item.type === 'story-guide' && item.reason === 'quota') return quotaReasonText(item)
+  if (item.type === 'story-guide' && item.status === 'failed' && item.reason === 'low-coverage' && item.extra?.cause) {
+    return lowCoverageReasonText(item.extra.cause)
+  }
   if (item.type === 'story-guide' && item.reason && AI_REASONS.has(item.reason)) return t(`aiArea.activity.reasons.${item.reason}`)
   const key = reasonKey(item.type, item.reason)
   if (key) return t(key)
@@ -127,6 +130,22 @@ export function jobReasonText(item: Pick<JobListItem, 'type' | 'shape' | 'status
 }
 
 /** A build waiting on a used-up quota says when it picks up again, when the provider said. */
+/** Fork: why most of a step was left out, as the server recorded it. */
+function lowCoverageReasonText(cause: AiJobSkipReason): string {
+  switch (cause) {
+    case 'refused':
+      return t('aiArea.activity.reasons.lowCoverageRefused')
+    case 'filtered':
+      return t('aiArea.activity.reasons.lowCoverageFiltered')
+    case 'invalid-json':
+      return t('aiArea.activity.reasons.lowCoverageUnreadable')
+    case 'too-long':
+      return t('aiArea.activity.reasons.lowCoverageCutOff')
+    default:
+      return t('aiArea.activity.reasons.low-coverage')
+  }
+}
+
 function quotaReasonText(item: Pick<JobListItem, 'status' | 'extra'>): string {
   if (item.status === 'failed') return t('aiArea.activity.reasons.quotaGaveUp')
   const quota = item.extra?.quota
