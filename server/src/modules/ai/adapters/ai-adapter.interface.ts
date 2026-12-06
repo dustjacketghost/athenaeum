@@ -85,6 +85,8 @@ export interface AiProviderError {
   /** The provider's message, unscrubbed: the caller scrubs it before it goes anywhere. */
   message: string;
   parameter?: string;
+  /** Fork: parameters to leave out next, in order, once `parameter` already was. */
+  fallbackParameters?: string[];
   retryAfterSeconds?: number;
   /** Seconds until the provider expects requests to go through, from every place it says so; the longest wins. */
   resetAfterSeconds?: number;

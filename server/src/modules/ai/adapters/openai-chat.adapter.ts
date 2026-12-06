@@ -29,6 +29,8 @@ import {
   streamedError,
 } from './ai-adapter-common';
 
+const OPENROUTER_NO_ENDPOINT = /no endpoints found that can handle the requested parameters/i;
+
 function isOpenRouter(baseUrl: string): boolean {
   try {
     return new URL(baseUrl).hostname.toLowerCase() === 'openrouter.ai';
@@ -136,6 +138,11 @@ export class OpenAiChatAdapter implements AiAdapter {
 
   parseError(response: AiHttpResponse): AiProviderError {
     const error = parseOpenAiStyleError(response);
+    // Fork: OpenRouter answers 404 when `require_parameters` rules out every provider of a model,
+    // without naming the parameter. `temperature` is the one reasoning models most often lack.
+    if (OPENROUTER_NO_ENDPOINT.test(error.message)) {
+      return { ...error, kind: 'bad-parameter', parameter: 'temperature', fallbackParameters: ['provider'] };
+    }
     // Servers name it bare, with no param ("Unrecognized request argument supplied: reasoning_effort"),
     // refuse the level instead ("Invalid reasoning_effort: minimal"), or, like Ollama, refuse any level
     // for a model that does not think ("does not support thinking").
