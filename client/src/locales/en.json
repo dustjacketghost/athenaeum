@@ -10365,6 +10365,7 @@
           "lowCoverageFiltered": "The AI provider's content filter blocked too much of this book. A different model or provider may work.",
           "lowCoverageUnreadable": "Too many of the AI model's answers couldn't be read. A stronger model may work.",
           "lowCoverageCutOff": "Too many of the AI model's answers were cut off before they finished. A different model may work.",
+          "cutShort": "Stopped: the AI model kept running out of room before finishing its answers. Try a different model for the Fast slot.",
           "requester": "The person who started this build can no longer build story guides.",
           "sourceChanged": "This book's file changed during the build.",
           "couldNotBuild": "The story guide couldn't be built."
@@ -13362,6 +13363,7 @@
         "running": "{count, plural, one {# running} other {# running}}",
         "waiting": "{count, plural, one {# waiting} other {# waiting}}",
         "needsYou": "{count, plural, one {# job needs you} other {# jobs need you}}",
+        "inQueue": "{count, plural, one {# job in the queue} other {# jobs in the queue}}",
         "failed": "{count, plural, one {# failed} other {# failed}}",
         "background": "Also running: {types}"
       },
@@ -18630,6 +18632,7 @@
         "lowCoverageFiltered": "The AI provider's content filter blocked too much of the book.",
         "lowCoverageUnreadable": "Too many of the AI model's answers couldn't be read.",
         "lowCoverageCutOff": "Too many of the AI model's answers were cut off.",
+        "cut-short": "The AI model kept running out of room before finishing its answers.",
         "requester": "The person who asked can no longer build it.",
         "source-changed": "The book's file changed during the build.",
         "unreadable": "The book's file couldn't be read.",

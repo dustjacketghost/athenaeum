@@ -97,6 +97,13 @@ export function aiProviderMessage(error: unknown): string | null {
   return typeof message === 'string' && message.trim() ? message.trim() : null;
 }
 
+/** Fork: true when the model's reply was cut short even with more room, recognised by shape like `aiErrorCode`. */
+export function aiErrorCutShort(error: unknown): boolean {
+  if (aiErrorCode(error) !== 'too-long') return false;
+  const details = (error as { details?: unknown }).details;
+  return !!details && typeof details === 'object' && (details as { cutShort?: unknown }).cutShort === true;
+}
+
 /** What a failed request was billed, recognised by shape like `aiErrorCode`. */
 export function aiErrorSpent(error: unknown): AiUsage | null {
   if (aiErrorCode(error) === null) return null;

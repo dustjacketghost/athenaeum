@@ -453,7 +453,10 @@ export class AiClient {
       await this.record(run, attempt, 'length', reply.usage, cost, response.durationMs);
       const next = Math.min(run.maxOutputTokens * 2, choice.maxOutputTokens ?? Number.POSITIVE_INFINITY);
       if (run.lengthRetried || next <= run.maxOutputTokens) {
-        throw new AiError('too-long', 'The reply was cut short even with twice the output allowance', { connectionId: run.connection.id });
+        throw new AiError('too-long', 'The reply was cut short even with twice the output allowance', {
+          connectionId: run.connection.id,
+          cutShort: true,
+        });
       }
       run.lengthRetried = true;
       run.maxOutputTokens = next;
@@ -501,10 +504,11 @@ export class AiClient {
           await this.markSlotFailing(run, 'effort-rejected', reason);
           throw new AiError('bad-request', `${reason}: ${message}`, { ...details, failure: 'effort-rejected' });
         }
-        if (error.parameter && !omitted.has(error.parameter)) {
-          omitted.add(error.parameter);
+        const parameter = [error.parameter, ...(error.fallbackParameters ?? [])].find((name) => name !== undefined && !omitted.has(name));
+        if (parameter) {
+          omitted.add(parameter);
           this.logger.log(
-            `[ai-client] [parameter] host=${sanitizeLogValue(run.host)} model=${sanitizeLogValue(run.choice.model)} parameter=${sanitizeLogValue(error.parameter)} - Retrying without a rejected parameter`,
+            `[ai-client] [parameter] host=${sanitizeLogValue(run.host)} model=${sanitizeLogValue(run.choice.model)} parameter=${sanitizeLogValue(parameter)} - Retrying without a rejected parameter`,
           );
           return { retry: true };
         }

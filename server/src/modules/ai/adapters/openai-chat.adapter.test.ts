@@ -248,6 +248,12 @@ describe('OpenAiChatAdapter', () => {
       expect(adapter.parseError(response)).toMatchObject({ kind: 'bad-request', message: 'Invalid value for messages[0].role' });
     });
 
+    it("reads OpenRouter's no-endpoint answer as a parameter to leave out, temperature first", () => {
+      const text = JSON.stringify({ error: { message: 'No endpoints found that can handle the requested parameters.', code: 404 } });
+      const response = { status: 404, headers: new Headers({ 'content-type': 'application/json' }), text, durationMs: 1 };
+      expect(adapter.parseError(response)).toMatchObject({ kind: 'bad-parameter', parameter: 'temperature', fallbackParameters: ['provider'] });
+    });
+
     it('tells a missing endpoint from a missing model', () => {
       const response = { status: 404, headers: new Headers({ 'content-type': 'text/plain' }), text: '404 page not found', durationMs: 1 };
       expect(adapter.parseError(response).kind).toBe('endpoint-missing');

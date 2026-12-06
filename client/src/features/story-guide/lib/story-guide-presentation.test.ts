@@ -267,6 +267,7 @@ describe('storyGuidePresentation', () => {
 
   it.each([
     ['low-coverage', 'lowCoverage', true],
+    ['cut-short', 'cutShort', true],
     ['requester', 'requester', false],
     ['source-changed', 'sourceChanged', false],
     ['unreadable', 'unreadable', false],

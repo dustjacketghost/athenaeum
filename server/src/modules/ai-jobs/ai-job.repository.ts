@@ -399,9 +399,10 @@ export class AiJobRepository {
   /**
    * Try again on a failed job: back to the queue in the same generation, so it reuses every saved
    * unit, as the person who asked. Throws a unique violation when the subject has another
-   * unfinished job by now.
+   * unfinished job by now. Fork: `pickModels` drops the recorded models, so the run takes the
+   * slots' models as they are now.
    */
-  async retryFailed(id: string, requestedBy: number): Promise<AiJobRow | null> {
+  async retryFailed(id: string, requestedBy: number, pickModels = false): Promise<AiJobRow | null> {
     const [row] = await this.db
       .update(aiJobs)
       .set({
@@ -415,6 +416,7 @@ export class AiJobRepository {
         nextAttemptAt: DB_NOW,
         finishedAt: null,
         dismissedAt: null,
+        ...(pickModels ? { models: null } : {}),
         ...LEASE_CLEARED,
       })
       .where(and(eq(aiJobs.id, id), eq(aiJobs.status, 'failed')))

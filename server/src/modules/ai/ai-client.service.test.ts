@@ -324,6 +324,7 @@ describe('AiClient', () => {
       respond(() => reply('{', 'length'));
       await expect(errorOf(client.complete(request()))).resolves.toMatchObject({
         code: 'too-long',
+        details: { cutShort: true },
         spent: { input: 2000, output: 400, cost: 0.0036 },
       });
       expect(rows.map((row) => row.outcome)).toEqual(['length', 'length']);
@@ -334,6 +335,7 @@ describe('AiClient', () => {
       respondInOrder(loadFixture('openai-chat', 'context-length'));
       const error = await errorOf(client.complete(request()));
       expect(error).toMatchObject({ code: 'too-long' });
+      expect(error?.details.cutShort).toBeUndefined();
       expect(error?.spent).toBeUndefined();
     });
   });
@@ -358,6 +360,25 @@ describe('AiClient', () => {
       await client.complete(request());
       await client.complete(request({ use: { slot: 'fast', connectionId: 1, model: 'other-model', prices: null, jsonMode: 'auto' } }));
       expect(bodyOf(sent[2]).max_tokens).toBe(800);
+    });
+
+    it("leaves out temperature, then the provider filter, on OpenRouter's no-endpoint answer, then gives up", async () => {
+      const noEndpoint = (): AiHttpResponse => ({
+        status: 404,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: JSON.stringify({ error: { message: 'No endpoints found that can handle the requested parameters.', code: 404 } }),
+        durationMs: 5,
+      });
+      const { client, respondInOrder, sent } = setup();
+      respondInOrder(noEndpoint(), reply(VALID_JSON));
+      await client.complete(request());
+      expect(bodyOf(sent[0]).temperature).toBe(0);
+      expect(bodyOf(sent[1]).temperature).toBeUndefined();
+
+      const again = setup();
+      again.respond(noEndpoint);
+      await expect(errorOf(again.client.complete(request()))).resolves.toMatchObject({ code: 'bad-request' });
+      expect(again.sent).toHaveLength(3);
     });
 
     it('gives up as bad-request when the same parameter is rejected again', async () => {

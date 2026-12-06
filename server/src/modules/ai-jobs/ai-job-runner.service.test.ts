@@ -203,6 +203,20 @@ describe('AiJobRunner outcomes for each client answer', () => {
     expect(h.jobState.usage).toEqual({ tokens: 10_000 + 9 * 120, costMicros: 50_000 + 9 * 100 });
   });
 
+  it('fails cut-short once the model has run out of room on too many replies', async () => {
+    const h = createRunnerHarness();
+    const cutShort = () =>
+      Object.assign(new AiError('too-long'), { details: { cutShort: true }, spent: { input: 1000, output: 16_000, cost: 0.001 } });
+    h.client.handler = () => Promise.reject(cutShort());
+    expect(await h.run(h.job(20))).toMatchObject({ kind: 'failed', reason: 'cut-short', step: 'names' });
+  });
+
+  it('leaves a unit out, without counting toward cut-short, when the input is too long for the model', async () => {
+    const h = createRunnerHarness();
+    h.client.handler = (request) => (request.user.startsWith('Passage 0 ') ? Promise.reject(new AiError('too-long')) : defaultAnswer(request));
+    expect(await h.run(h.job(10))).toMatchObject({ kind: 'completed' });
+  });
+
   it.each([
     ['5', 5, 'paused'],
     ['10', 10, 'completed'],

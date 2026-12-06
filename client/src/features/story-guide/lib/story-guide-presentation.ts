@@ -43,6 +43,8 @@ export type StoryGuideNotice =
         | 'tooLarge'
         | 'tooShort'
         | 'unreadable'
+        /** Fork: the model kept running out of room. */
+        | 'cutShort'
         | 'requester'
         | 'sourceChanged'
         /** The provider's quota stayed used up past the wait. */
@@ -123,6 +125,7 @@ const PAUSED_NOTICES: Record<string, StoryGuideNotice['kind']> = {
 
 const FAILED_NOTICES: Record<string, StoryGuideNotice['kind']> = {
   'low-coverage': 'lowCoverage',
+  'cut-short': 'cutShort',
   requester: 'requester',
   'source-changed': 'sourceChanged',
   unreadable: 'unreadable',
@@ -145,6 +148,7 @@ const FIXABLE_IN_SETTINGS: ReadonlySet<StoryGuideNotice['kind']> = new Set([
   'turnedOff',
   'tooLong',
   'lowCoverage',
+  'cutShort',
 ])
 
 const OVER_ESTIMATE = 'over-estimate'

@@ -100,6 +100,7 @@ describe('story guide copy', () => {
         { kind: 'lowCoverage', cause: 'too-long' },
         "Too many of the AI model's answers were cut off before they finished. A different model may work.",
       ],
+      [{ kind: 'cutShort' }, 'Stopped: the AI model kept running out of room before finishing its answers. Try a different model for the Fast slot.'],
       [{ kind: 'requester' }, 'The person who started this build can no longer build story guides.'],
       [{ kind: 'sourceChanged' }, "This book's file changed during the build."],
       [{ kind: 'couldNotBuild' }, "The story guide couldn't be built."],

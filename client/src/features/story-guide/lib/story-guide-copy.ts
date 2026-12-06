@@ -175,6 +175,8 @@ export function storyGuideNoticeSentence(notice: StoryGuideNotice): string {
       return t('book.detail.storyGuide.reasons.unreadable')
     case 'lowCoverage':
       return lowCoverageSentence(notice.cause)
+    case 'cutShort':
+      return t('book.detail.storyGuide.reasons.cutShort')
     case 'requester':
       return t('book.detail.storyGuide.reasons.requester')
     case 'sourceChanged':
