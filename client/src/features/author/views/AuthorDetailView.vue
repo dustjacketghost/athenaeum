@@ -3,7 +3,7 @@ import { useWindowSize } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ArrowRight, ChevronLeft, ImageMinus, Layers, LayoutGrid, Link, List, Upload } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, CheckSquare, ChevronLeft, ImageMinus, Layers, LayoutGrid, Link, List, Square, Upload } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
 import type { AuthorDetail, AuthorNames, AuthorNeighbors, AuthorSummary, BookCard } from '@bookorbit/types'
@@ -28,6 +28,7 @@ import AuthorMatchSheet from '../components/AuthorMatchSheet.vue'
 import AuthorAliasesCard from '../components/AuthorAliasesCard.vue'
 import AuthorPenNameBooks from '../components/AuthorPenNameBooks.vue'
 import AuthorPenNameChooser from '../components/AuthorPenNameChooser.vue'
+import AuthorBookSelectionDialogs from '../components/AuthorBookSelectionDialogs.vue'
 import { authorFactsDraft, authorFactsPayload, sameFactsDraft, type AuthorFactsDraft, type AuthorFactsField } from '../lib/author-facts'
 import {
   deleteAuthorImage,
@@ -43,6 +44,7 @@ import {
   uploadAuthorImageFromUrl,
 } from '../api/author'
 import { useAuthorBooks } from '../composables/useAuthorBooks'
+import { useAuthorBookSelection } from '../composables/useAuthorBookSelection'
 import type { AuthorBookSort, SortDirection } from '../types/author'
 import { authorListParamsFromQuery } from '../lib/author-list-route'
 import { useAuthorDetail } from '../composables/useAuthorDetail'
@@ -90,11 +92,29 @@ useLibraryQueryParam(libraryId)
 // because on a cold load of an author URL the signed-in user - and so the preference - can
 // arrive after this component is set up.
 const { getEffectivePreference, setPreference } = useSeriesCollapsePreference()
+const collapsePreference = ref(false)
 watch(
   () => getEffectivePreference({ authorPages: true }),
-  (value) => (collapseSeries.value = value),
+  (value) => (collapsePreference.value = value),
   { immediate: true },
 )
+
+// Fork: pick several of the author's books and act on them as in the library. A collapsed series
+// card cannot be picked, so series open up while picking, as they do there.
+const bookSelection = useAuthorBookSelection(books, reloadAfterBookChange)
+watch([collapsePreference, () => bookSelection.selectionMode], ([preference, selecting]) => (collapseSeries.value = preference && !selecting), {
+  immediate: true,
+})
+
+function reloadAfterBookChange() {
+  void Promise.all([loadAuthor(), loadBooks(true)])
+}
+
+const selectToggleLabel = computed(() => t('components.viewHeader.select'))
+
+function handleToggleSelection() {
+  bookSelection.toggleSelectionMode()
+}
 const authorName = computed(() => author.value?.name ?? '')
 const pinnedMatch = computed(() => {
   const value = author.value
@@ -364,7 +384,10 @@ function handleBookAction(book: BookCard, action: BookActionType) {
 
   if (action === 'delete') {
     promptDelete(book.id, book)
+    return
   }
+
+  if (action === 'add-to-collection' || action === 'move-to-library') bookSelection.handleBookAction(book, action)
 }
 
 function handleBookUpdate(updated: BookCard) {
@@ -375,8 +398,9 @@ function handleBookUpdate(updated: BookCard) {
 const collapseToggleLabel = computed(() => (collapseSeries.value ? t('views.bookView.expandSeries') : t('views.bookView.collapseSeries')))
 
 async function handleToggleCollapse() {
-  const next = !collapseSeries.value
-  collapseSeries.value = next
+  if (bookSelection.selectionMode) return
+  const next = !collapsePreference.value
+  collapsePreference.value = next
   await setPreference({ authorPages: true }, next)
 }
 
@@ -889,7 +913,7 @@ defineOptions({ name: 'AuthorDetailView' })
           <div class="mb-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <h2 class="text-sm font-semibold text-foreground">{{ hasPenNames && author ? author.name : t('author.detail.books.heading') }}</h2>
             <div class="w-full space-y-2 sm:hidden">
-              <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
+              <div class="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2">
                 <div class="flex min-w-0 items-center">
                   <SingleSortControl
                     :field="sort"
@@ -903,8 +927,26 @@ defineOptions({ name: 'AuthorDetailView' })
                 </div>
 
                 <button
+                  data-testid="author-select-toggle-mobile"
+                  class="flex h-8 items-center justify-center gap-1.5 rounded-md border px-2 text-sm transition-colors"
+                  :class="
+                    bookSelection.selectionMode
+                      ? 'border-primary text-primary bg-primary/10'
+                      : 'border-input text-muted-foreground bg-background hover:text-foreground hover:bg-muted'
+                  "
+                  :aria-label="selectToggleLabel"
+                  :aria-pressed="bookSelection.selectionMode"
+                  :title="selectToggleLabel"
+                  @click="handleToggleSelection"
+                >
+                  <CheckSquare v-if="bookSelection.selectionMode" :size="14" />
+                  <Square v-else :size="14" />
+                  <span class="hidden lg:inline">{{ selectToggleLabel }}</span>
+                </button>
+
+                <button
                   data-testid="author-collapse-series-toggle-mobile"
-                  class="flex h-8 w-8 items-center justify-center rounded-md border transition-colors"
+                  class="flex h-8 w-8 items-center justify-center rounded-md border transition-colors disabled:pointer-events-none disabled:opacity-50"
                   :class="
                     collapseSeries
                       ? 'border-primary text-primary bg-primary/10'
@@ -913,6 +955,7 @@ defineOptions({ name: 'AuthorDetailView' })
                   :aria-label="collapseToggleLabel"
                   :aria-pressed="collapseSeries"
                   :title="collapseToggleLabel"
+                  :disabled="bookSelection.selectionMode"
                   @click="handleToggleCollapse"
                 >
                   <Layers :size="14" />
@@ -968,8 +1011,26 @@ defineOptions({ name: 'AuthorDetailView' })
               />
 
               <button
+                data-testid="author-select-toggle"
+                class="flex h-8 items-center justify-center gap-1.5 rounded-md border px-2 text-sm transition-colors"
+                :class="
+                  bookSelection.selectionMode
+                    ? 'border-primary text-primary bg-primary/10'
+                    : 'border-input text-muted-foreground bg-background hover:text-foreground hover:bg-muted'
+                "
+                :aria-label="selectToggleLabel"
+                :aria-pressed="bookSelection.selectionMode"
+                :title="selectToggleLabel"
+                @click="handleToggleSelection"
+              >
+                <CheckSquare v-if="bookSelection.selectionMode" :size="14" />
+                <Square v-else :size="14" />
+                <span class="hidden lg:inline">{{ selectToggleLabel }}</span>
+              </button>
+
+              <button
                 data-testid="author-collapse-series-toggle"
-                class="flex h-8 w-8 items-center justify-center rounded-md border transition-colors"
+                class="flex h-8 w-8 items-center justify-center rounded-md border transition-colors disabled:pointer-events-none disabled:opacity-50"
                 :class="
                   collapseSeries
                     ? 'border-primary text-primary bg-primary/10'
@@ -978,6 +1039,7 @@ defineOptions({ name: 'AuthorDetailView' })
                 :aria-label="collapseToggleLabel"
                 :aria-pressed="collapseSeries"
                 :title="collapseToggleLabel"
+                :disabled="bookSelection.selectionMode"
                 @click="handleToggleCollapse"
               >
                 <Layers :size="14" />
@@ -1024,12 +1086,26 @@ defineOptions({ name: 'AuthorDetailView' })
             :cover-size="authorBookCoverSize"
             :grid-gap="authorBookGridGap"
             :virtualized="false"
+            :selection-mode="bookSelection.selectionMode"
+            :is-selected="bookSelection.isSelected"
+            :allow-move-to-library="true"
             @action="handleBookAction"
+            @select="bookSelection.handleSelect"
             @update:book="handleBookUpdate"
           />
 
           <div v-if="authorBooksViewMode === 'list' && books.length > 0" class="flex flex-col divide-y divide-border">
-            <BookListRow v-for="book in books" :key="book.id" :book="book" @action="handleBookAction(book, $event)" @update:book="handleBookUpdate" />
+            <BookListRow
+              v-for="book in books"
+              :key="book.id"
+              :book="book"
+              :selection-mode="bookSelection.selectionMode"
+              :selected="bookSelection.isSelected(book.id)"
+              :allow-move-to-library="true"
+              @select="bookSelection.handleSelect(book.id, $event)"
+              @action="handleBookAction(book, $event)"
+              @update:book="handleBookUpdate"
+            />
           </div>
 
           <div ref="sentinel" class="mt-4 flex h-8 items-center justify-center">
@@ -1082,7 +1158,6 @@ defineOptions({ name: 'AuthorDetailView' })
       @cancel="handleCancelPenNameChooser"
     />
 
-    <DeleteBookDialog :open="deleteBookId !== null" :deleting="deletingBook" @confirm="confirmDelete" @cancel="cancelDelete" />
     <DeleteBookDialog
       :open="deleteBookId !== null"
       :deleting="deletingBook"
@@ -1090,5 +1165,7 @@ defineOptions({ name: 'AuthorDetailView' })
       @confirm="confirmDelete"
       @cancel="cancelDelete"
     />
+
+    <AuthorBookSelectionDialogs :selection="bookSelection" :total-count="workTotal" />
   </div>
 </template>

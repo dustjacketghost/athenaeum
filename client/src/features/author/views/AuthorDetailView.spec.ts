@@ -52,7 +52,8 @@ vi.mock('vue-sonner', () => ({
   toast: { success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>(), warning: vi.fn<(message: string) => void>() },
 }))
 
-vi.mock('@vueuse/core', () => ({
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
   useWindowSize: () => ({ width: ref(1024) }),
 }))
 
@@ -155,8 +156,16 @@ const VirtualBookGridStub = defineComponent({
       type: Boolean,
       default: true,
     },
+    selectionMode: {
+      type: Boolean,
+      default: false,
+    },
+    isSelected: {
+      type: Function,
+      default: undefined,
+    },
   },
-  emits: ['action', 'update:book'],
+  emits: ['action', 'select', 'update:book'],
   template: '<div data-test="virtual-book-grid" />',
 })
 
@@ -251,6 +260,11 @@ async function mountView() {
         },
         EntityNotFound: true,
         VirtualBookGrid: VirtualBookGridStub,
+        AuthorBookSelectionDialogs: {
+          name: 'AuthorBookSelectionDialogs',
+          props: ['selection', 'totalCount'],
+          template: '<div data-test="selection-bar" :data-visible="String(selection.selectionMode)" :data-count="selection.selectedCount" />',
+        },
       },
     },
   })
@@ -367,6 +381,23 @@ describe('AuthorDetailView', () => {
 
       expect(mocks.collapseSeries.value).toBe(false)
       expect(mocks.setCollapsePreference).toHaveBeenCalledWith({ authorPages: true }, false)
+    })
+
+    it('opens series up while picking books and keeps the saved preference (fork)', async () => {
+      mocks.collapsePreference = true
+
+      const wrapper = await mountView()
+      await wrapper.get('[data-testid="author-select-toggle"]').trigger('click')
+      await flushPromises()
+
+      expect(mocks.collapseSeries.value).toBe(false)
+      expect(wrapper.get('[data-testid="author-collapse-series-toggle"]').attributes('disabled')).toBeDefined()
+
+      await wrapper.get('[data-testid="author-select-toggle"]').trigger('click')
+      await flushPromises()
+
+      expect(mocks.collapseSeries.value).toBe(true)
+      expect(mocks.setCollapsePreference).not.toHaveBeenCalled()
     })
 
     it('does not announce that every book has loaded (fork)', async () => {
@@ -647,6 +678,50 @@ describe('AuthorDetailView', () => {
     it('shows no buttons when the author is not in the list', async () => {
       const wrapper = await mountView()
       expect(wrapper.find('[data-testid="author-neighbors"]').exists()).toBe(false)
+    })
+  })
+
+  describe('picking several books (fork)', () => {
+    it('shows the selection bar once Select is pressed and passes selection to the grid', async () => {
+      const wrapper = await mountView()
+
+      expect(wrapper.get('[data-test="selection-bar"]').attributes('data-visible')).toBe('false')
+      expect(wrapper.getComponent({ name: 'VirtualBookGrid' }).props('selectionMode')).toBe(false)
+
+      await wrapper.get('[data-testid="author-select-toggle"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="author-select-toggle"]').attributes('aria-pressed')).toBe('true')
+      expect(wrapper.get('[data-test="selection-bar"]').attributes('data-visible')).toBe('true')
+      expect(wrapper.getComponent({ name: 'VirtualBookGrid' }).props('selectionMode')).toBe(true)
+    })
+
+    it('counts the books picked in the grid, shift-click picking a run', async () => {
+      mocks.books = ref([makeBook(101), makeBook(102), makeBook(103)])
+      const wrapper = await mountView()
+      await wrapper.get('[data-testid="author-select-toggle"]').trigger('click')
+
+      const grid = wrapper.getComponent({ name: 'VirtualBookGrid' })
+      grid.vm.$emit('select', 101, new MouseEvent('click'))
+      grid.vm.$emit('select', 103, new MouseEvent('click', { shiftKey: true }))
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="selection-bar"]').attributes('data-count')).toBe('3')
+      const isSelected = grid.props('isSelected') as (id: number) => boolean
+      expect([101, 102, 103].map(isSelected)).toEqual([true, true, true])
+    })
+
+    it('clears the picked books when Select is pressed again', async () => {
+      const wrapper = await mountView()
+      await wrapper.get('[data-testid="author-select-toggle"]').trigger('click')
+      wrapper.getComponent({ name: 'VirtualBookGrid' }).vm.$emit('select', 101, new MouseEvent('click'))
+      await flushPromises()
+
+      await wrapper.get('[data-testid="author-select-toggle"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="selection-bar"]').attributes('data-visible')).toBe('false')
+      expect(wrapper.get('[data-test="selection-bar"]').attributes('data-count')).toBe('0')
     })
   })
 })
