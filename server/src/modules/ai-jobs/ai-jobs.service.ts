@@ -238,7 +238,8 @@ export class AiJobsService {
     if (refusal) return { kind: 'refused', refusal };
     let retried: AiJobRow | null;
     try {
-      retried = await this.jobs.retryFailed(job.id, actor.id);
+      // Fork: a model that kept running out of room is changed in the settings before trying again.
+      retried = await this.jobs.retryFailed(job.id, actor.id, job.reason === 'cut-short');
     } catch (error) {
       const other = isUniqueViolation(error) ? await this.jobs.findUnfinished(feature.id, subject.key) : null;
       if (other) return { kind: 'conflict', job: other };
