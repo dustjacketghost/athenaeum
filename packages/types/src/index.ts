@@ -127,3 +127,4 @@ export * from "./backup";
 export * from "./recycle-bin";
 export * from "./setup-overview";
 export * from "./read-history-import";
+export * from "./story-recap";

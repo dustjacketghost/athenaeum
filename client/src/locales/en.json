@@ -8224,7 +8224,8 @@
         "files": "Files",
         "chapters": "Chapters",
         "readingLog": "Reading Log",
-        "highlights": "Highlights"
+        "highlights": "Highlights",
+        "story": "Story"
       },
       "discover": {
         "editions": "Editions",
@@ -10401,6 +10402,39 @@
           "retry": "Couldn't restart the story guide build.",
           "cancel": "Couldn't stop the story guide build.",
           "delete": "Couldn't delete the story guide."
+        }
+      },
+      "story": {
+        "recap": {
+          "title": "Previously in {series}",
+          "firstBook": "This is the first book in {series}, so there is nothing to recap yet.",
+          "bookNumber": "Book {number}",
+          "noGuide": "No story guide yet. Open the book and build one from its ebook to get a recap.",
+          "openBook": "Open book",
+          "noRecap": "No recap written yet.",
+          "noRecapAsk": "No recap written yet. Someone who can build story guides can write one.",
+          "write": "Write recap",
+          "writing": "Writing recap...",
+          "writeAgain": "Write again",
+          "writeHint": "Uses your AI connection once, usually a cent or two.",
+          "outdated": "The story guide was rebuilt after this recap was written.",
+          "whereThingsStand": "Where things stand",
+          "written": "Written {date}",
+          "showChapters": "Chapter by chapter",
+          "hideChapters": "Hide chapters",
+          "chaptersLoading": "Loading chapters...",
+          "noChapters": "This story guide has no chapter summaries.",
+          "part": "Part {number}",
+          "expand": "Show recap of {title}",
+          "collapse": "Hide recap of {title}",
+          "untitled": "Untitled book",
+          "failed": {
+            "load": "Could not load the series recap.",
+            "write": "Could not write the recap."
+          }
+        },
+        "guide": {
+          "failed": "Could not load the story guide."
         }
       }
     },
@@ -14300,7 +14334,16 @@
       "LIBRARY_RELOCATION_SAME_PATH": "Choose a different location than the current one.",
       "LIBRARY_RELOCATION_NESTED": "The new location cannot sit inside the current folder or contain it.",
       "LIBRARY_RELOCATION_NOT_FOUND": "The new location is not a folder the app can read.",
-      "LIBRARY_RELOCATION_BLOCKED": "The new location does not hold every file yet. Check it again to see what is missing."
+      "LIBRARY_RELOCATION_BLOCKED": "The new location does not hold every file yet. Check it again to see what is missing.",
+      "STORY_RECAP_NO_GUIDE": "This book has no story guide yet.",
+      "STORY_RECAP_NO_SUMMARIES": "This story guide has no chapter summaries. Update the guide, then try again.",
+      "STORY_RECAP_AI_OFF": "Story guides are turned off in AI settings.",
+      "STORY_RECAP_NO_MODEL": "Choose an AI model in AI settings first.",
+      "STORY_RECAP_BUDGET": "This month's AI budget is used up.",
+      "STORY_RECAP_REFUSED": "The AI model would not write this recap.",
+      "STORY_RECAP_TIMEOUT": "The AI model took too long to answer. Try again.",
+      "STORY_RECAP_FAILED": "The AI model could not write the recap. Try again later.",
+      "STORY_GUIDE_WEB_NONE": "This book has no story guide yet."
     }
   },
   "hardcover": {
