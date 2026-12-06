@@ -187,6 +187,8 @@ describe('job presentation', () => {
     expect(jobProgress({ status: 'running', done: null, total: null, percent: 40 })).toBe(0.4)
     expect(jobProgress({ status: 'running', done: 0, total: null, percent: null })).toBeNull()
     expect(jobProgress({ status: 'queued', done: 3, total: 4, percent: null })).toBeNull()
+    expect(jobProgress({ type: 'story-guide', status: 'running', done: 3, total: 4, percent: 12.5 })).toBe(0.125)
+    expect(jobProgress({ type: 'story-guide', status: 'running', done: 3, total: 4, percent: null })).toBe(0.75)
   })
 
   it('dates a row by what last happened to it', () => {

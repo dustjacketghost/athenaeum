@@ -4,6 +4,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { JobChangesService } from '../jobs/job-changes.service';
 import { JobSourceRegistry } from '../jobs/job-source.registry';
 import { AiJobChanges } from './ai-job-changes.service';
+import type { AiRunningJob } from './ai-feature';
 import type { AiJobFailureDetails } from './ai-job-event.repository';
 import type { AiJobPageRow } from './ai-job.repository';
 import type { AiQuotaHold } from './ai-jobs.ports';
@@ -48,7 +49,10 @@ function makeSource() {
   const registry = new JobSourceRegistry();
   const changes = new JobChangesService();
   const aiChanges = new AiJobChanges();
-  const features = { get: vi.fn((id: string) => (id === STORY_GUIDE_FEATURE ? { id, permission: Permission.LibraryGenerateStoryGuide } : null)) };
+  const overall = vi.fn<(job: AiRunningJob) => Promise<number | null>>(() => Promise.resolve(null));
+  const features = {
+    get: vi.fn((id: string) => (id === STORY_GUIDE_FEATURE ? { id, permission: Permission.LibraryGenerateStoryGuide, overall } : null)),
+  };
   const jobs = {
     pageForJobs: vi.fn((): Promise<AiJobPageRow[]> => Promise.resolve([])),
     countForJobs: vi.fn(() => Promise.resolve({ queue: 3, failed: 1, history: 0, running: 1, queued: 1, paused: 1 })),
@@ -76,7 +80,7 @@ function makeSource() {
     ports as never,
   );
   source.onModuleInit();
-  return { source, registry, changes, aiChanges, jobs, events, queue, quota };
+  return { source, registry, changes, aiChanges, jobs, events, queue, quota, overall };
 }
 
 const viewerOf = (who: RequestUser, all = false) => ({ user: who, access: { own: true, all } });
@@ -113,6 +117,29 @@ describe('StoryGuideJobSource', () => {
       viewerOf(manager, true),
     );
     expect(row?.item).toMatchObject({ status: 'running', position: null, done: 4, total: 10, startedAt: '2026-11-15T10:05:00.000Z' });
+  });
+
+  it('gives a running build its overall progress as a percent, and none to other builds', async () => {
+    const { source, jobs, overall } = makeSource();
+    const running = page({ status: 'running', rank: 0, phase: 'names', done: 4, total: 10, models: { fast: { connectionId: 1, model: 'm' } } });
+    const queued = page({ id: 'a1b2c3d4-0000-4000-8000-000000000000' });
+    jobs.pageForJobs.mockResolvedValue([running, queued]);
+    overall.mockResolvedValue(0.1234);
+    const query = { view: 'queue' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 51 };
+    const rows = await source.list(query, viewerOf(manager, true));
+    expect(rows.map((row) => row.item.percent)).toEqual([12.3, null]);
+    expect(overall).toHaveBeenCalledTimes(1);
+    expect(overall).toHaveBeenCalledWith({
+      kind: 'build',
+      subjectRef: { bookId: 7, fileId: 70 },
+      models: { fast: { connectionId: 1, model: 'm' } },
+      phase: 'names',
+      done: 4,
+      total: 10,
+    });
+
+    overall.mockRejectedValue(new Error('text gone'));
+    expect((await source.list(query, viewerOf(manager, true))).map((row) => row.item.percent)).toEqual([null, null]);
   });
 
   it("shows a failed build's provider refusal to managers only", async () => {

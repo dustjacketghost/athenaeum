@@ -71,8 +71,10 @@ export function jobQueueBand(item: Pick<JobListItem, 'status' | 'position'>): Jo
 }
 
 /** How far a running job is, as a fraction; null while unknown. */
-export function jobProgress(item: Pick<JobListItem, 'status' | 'done' | 'total' | 'percent'>): number | null {
+export function jobProgress(item: Pick<JobListItem, 'status' | 'done' | 'total' | 'percent'> & { type?: JobListItem['type'] }): number | null {
   if (item.status !== 'running') return null
+  // Fork: a story guide's percent is the whole build, while done and total count only its current step.
+  if (item.type === 'story-guide' && item.percent !== null) return Math.min(1, Math.max(0, item.percent / 100))
   if (item.total !== null && item.total > 0 && item.done !== null) return Math.min(1, Math.max(0, item.done / item.total))
   if (item.percent !== null) return Math.min(1, Math.max(0, item.percent / 100))
   return null

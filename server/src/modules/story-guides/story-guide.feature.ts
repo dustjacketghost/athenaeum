@@ -22,6 +22,7 @@ import {
   type AiJobOutcome,
   type AiNotice,
   type AiRefusal,
+  type AiRunningJob,
   type AiStep,
   type AiSubjectLabel,
 } from '../ai-jobs/ai-feature';
@@ -163,6 +164,22 @@ export class StoryGuideFeature implements AiFeature<StoryGuideSubject, unknown> 
   auditTarget(ref: AiJobSubjectRef): { resource: AuditResource; resourceId: number } | null {
     const { bookId } = refFile(ref);
     return Number.isInteger(bookId) ? { resource: AuditResource.Book, resourceId: bookId } : null;
+  }
+
+  /** Fork: from the cached text only, so a Jobs list never reads a book file. An update counts every step. */
+  async overall(job: AiRunningJob): Promise<number | null> {
+    const { fileId } = refFile(job.subjectRef);
+    const file = Number.isInteger(fileId) ? await this.texts.file(fileId) : null;
+    const text = file ? await this.texts.cached(file) : null;
+    if (!text) return null;
+    const steps = this.stepsToRun({ kind: job.kind, models: job.models, artifact: null });
+    const progress = await this.estimator.runProgress(text, steps, job.models, {
+      order: this.steps.map((step) => step.id),
+      phase: job.phase,
+      done: job.done,
+      total: job.total,
+    });
+    return progress.overall;
   }
 }
 
