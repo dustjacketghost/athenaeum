@@ -114,6 +114,8 @@ describe('sameBook', () => {
     expect(sameBook(poems, found({ title: 'Collected Poems', authors: ['Langston Hughes'] }))).toBe(false);
     expect(sameBook({ ...poems, authors: ['Smith, John'] }, found({ title: 'Collected Poems', authors: ['John Brown'] }))).toBe(false);
     expect(sameBook({ ...poems, authors: ['T. Hughes'] }, found({ title: 'Collected Poems', authors: ['Ted Hughes'] }))).toBe(true);
+    expect(sameBook({ ...poems, authors: ['Hughes'] }, found({ title: 'Collected Poems', authors: ['Langston Hughes'] }))).toBe(false);
+    expect(sameBook({ title: 'The Odyssey', authors: ['Homer'], isbns: [] }, found({ title: 'The Odyssey', authors: ['Homer'] }))).toBe(true);
   });
 
   it('does not confirm a match when either side names no author', () => {

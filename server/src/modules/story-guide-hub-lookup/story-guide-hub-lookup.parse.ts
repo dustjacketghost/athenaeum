@@ -115,14 +115,14 @@ function personName(name: string): { family: string; given: string[] } {
   return { family: words[words.length - 1] ?? '', given: words.slice(0, -1) };
 }
 
-/** Same family name, and first given names that agree, so "J. Smith" fits "John Smith" but "Ted Hughes" not "Langston Hughes". */
+/** Same family name, and first given names that agree, so "J. Smith" fits "John Smith" but neither "Langston Hughes" nor a bare "Hughes" fits "Ted Hughes". */
 function samePerson(a: string, b: string): boolean {
   const x = personName(a);
   const y = personName(b);
   if (!x.family || x.family !== y.family) return false;
   const first = x.given[0];
   const other = y.given[0];
-  if (!first || !other) return true;
+  if (!first || !other) return !first && !other;
   return first === other || (first.length === 1 && other.startsWith(first)) || (other.length === 1 && first.startsWith(other));
 }
 
