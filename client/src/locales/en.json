@@ -7865,7 +7865,8 @@
       "none": "Nobody has shared a guide for this book on BookOrbit Guides yet.",
       "unavailable": "Couldn't check BookOrbit Guides.",
       "searchYourself": "Search there yourself",
-      "buildAnyway": "Build anyway"
+      "buildAnyway": "Build anyway",
+      "buildWaiting": "Checking first..."
     },
     "refreshMetadata": {
       "success": "Metadata refreshed",

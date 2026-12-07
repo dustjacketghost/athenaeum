@@ -595,6 +595,27 @@ describe('StoryGuideCard', () => {
       expect(storyGuideApi.buildStoryGuide).toHaveBeenCalledWith(7, 812, 'build')
     })
 
+    it('Build waits for a Check that is still looking', async () => {
+      let answer: (value: Awaited<ReturnType<typeof hubLookupApi.getStoryGuideHubLookup>>) => void = () => {}
+      vi.mocked(hubLookupApi.getStoryGuideHubLookup).mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+      )
+      const wrapper = await mountCard(status())
+      await wrapper.find('[data-testid="story-guide-hub-check"]').trigger('click')
+      await wrapper.find('[data-testid="story-guide-build"]').trigger('click')
+      await flushPromises()
+      choose('Checking first...')
+      await flushPromises()
+      expect(storyGuideApi.buildStoryGuide).not.toHaveBeenCalled()
+      answer({ state: 'none', matches: [], searchUrl: 'https://guides.bookorbit.app/search?q=Emma' })
+      await flushPromises()
+      choose('Build')
+      await flushPromises()
+      expect(storyGuideApi.buildStoryGuide).toHaveBeenCalledWith(7, 812, 'build')
+    })
+
     it('Build asks the usual way when Check was not pressed', async () => {
       const wrapper = await mountCard(status())
       await wrapper.find('[data-testid="story-guide-build"]').trigger('click')

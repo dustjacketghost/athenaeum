@@ -111,12 +111,11 @@ watch(
 const { lookup: hubLookup, checking: hubChecking, found: hubFound, shown: hubShown, check: checkHub } = useStoryGuideHubLookup(() => props.bookId)
 const shownConfirmation = computed<StoryGuideConfirmation | null>(() => {
   const confirmation = confirming.value
-  if (!confirmation || !hubFound.value) return confirmation
+  if (!confirmation || (!hubFound.value && !hubChecking.value)) return confirmation
+  const label = hubChecking.value ? t('book.storyGuideHub.buildWaiting') : t('book.storyGuideHub.buildAnyway')
   return {
     ...confirmation,
-    choices: confirmation.choices.map((choice) =>
-      choice.id === 'build' ? { ...choice, label: t('book.storyGuideHub.buildAnyway'), variant: 'outline' as const } : choice,
-    ),
+    choices: confirmation.choices.map((choice) => (choice.id === 'build' ? { ...choice, label, variant: 'outline' as const } : choice)),
   }
 })
 
@@ -289,6 +288,7 @@ function returnFocusToMenu(): HTMLElement | null {
 
 async function handleChoice(choice: StoryGuideConfirmationChoice) {
   if (!choice.action) return
+  if (choice.id === 'build' && hubChecking.value) return
   busyChoice.value = choice.id
   try {
     await perform(choice.action, choice.fixes, choice.copies)
