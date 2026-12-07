@@ -89,6 +89,24 @@ describe('sameBook', () => {
     expect(sameBook(miserables, found({ title: 'les miserables', authors: ['HUGO, Victor'] }))).toBe(true);
   });
 
+  it('rejects a different book whose title starts the same', () => {
+    expect(sameBook({ title: 'Dune', authors: ['Frank Herbert'], isbns: [] }, found({ title: 'Dune Messiah', authors: ['Frank Herbert'] }))).toBe(
+      false,
+    );
+  });
+
+  it('rejects another author who only shares a family name', () => {
+    const poems = { title: 'Collected Poems', authors: ['Ted Hughes'], isbns: [] };
+    expect(sameBook(poems, found({ title: 'Collected Poems', authors: ['Langston Hughes'] }))).toBe(false);
+    expect(sameBook({ ...poems, authors: ['Smith, John'] }, found({ title: 'Collected Poems', authors: ['John Brown'] }))).toBe(false);
+    expect(sameBook({ ...poems, authors: ['T. Hughes'] }, found({ title: 'Collected Poems', authors: ['Ted Hughes'] }))).toBe(true);
+  });
+
+  it('does not confirm a match when either side names no author', () => {
+    expect(sameBook(book, found({ authors: [] }))).toBe(false);
+    expect(sameBook({ ...book, authors: [] }, found())).toBe(false);
+  });
+
   it('rejects other books by the same author', () => {
     expect(sameBook(book, found({ title: 'The Sunlit Man' }))).toBe(false);
   });

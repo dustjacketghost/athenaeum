@@ -43,7 +43,7 @@ const {
   shown: hubShown,
   check: checkHub,
 } = useStoryGuideHubLookup(() => props.request.bookId)
-const canImport = computed(() => presentation.value.rows.some((row) => row.kind === 'buildCard' && row.canImport))
+const canImport = computed(() => presentation.value.menu.includes('import'))
 const importFlow = useStoryGuideImport({
   bookId: () => props.request.bookId,
   fileId: () => status.value?.fileId ?? null,
@@ -51,8 +51,10 @@ const importFlow = useStoryGuideImport({
 })
 /** The import dialog takes this one's place; closing it closes both. */
 const importing = ref(false)
-watch(importFlow.open, (open, wasOpen) => {
-  if (importing.value && wasOpen && !open) emit('close')
+/** A file still on its way or being checked would stop if this dialog went, so it stays until then. */
+const importSettled = computed(() => !importFlow.open.value && importFlow.step.value !== 'sending' && importFlow.step.value !== 'checking')
+watch(importSettled, (settled) => {
+  if (importing.value && settled) emit('close')
 })
 
 const title = computed(() => {
@@ -211,7 +213,7 @@ function handleSettingsLink() {
           v-if="view.kind === 'confirm' && hubShown"
           :lookup="hubLookup"
           :checking="hubChecking"
-          :can-import="canImport"
+          :can-import="canImport && !busy"
           @import="handleHubImport"
         />
         <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

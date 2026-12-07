@@ -420,7 +420,13 @@ function handleCloseConfirmation() {
               {{ storyGuideEstimateLine(row.estimate) }}
             </span>
           </div>
-          <StoryGuideHubMatches v-if="hubShown" :lookup="hubLookup" :checking="hubChecking" :can-import="row.canImport" @import="handleHubImport" />
+          <StoryGuideHubMatches
+            v-if="hubShown"
+            :lookup="hubLookup"
+            :checking="hubChecking"
+            :can-import="row.canImport && !busy"
+            @import="handleHubImport"
+          />
         </div>
 
         <div v-else-if="row.kind === 'importCard'" data-testid="story-guide-import-card">

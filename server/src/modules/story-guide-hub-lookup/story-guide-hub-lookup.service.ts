@@ -7,6 +7,7 @@ import { BookService } from '../book/book.service';
 import { StoryGuideHubLookupRepository } from './story-guide-hub-lookup.repository';
 import {
   MAX_HUB_MATCHES,
+  authorsFit,
   hubSearchQuery,
   hubSearchUrl,
   parseHubSearchPage,
@@ -27,6 +28,25 @@ const FAILURE_TTL_MS = 5 * 60 * 1000;
 const MAX_CACHED = 500;
 
 class HubUnavailableError extends Error {}
+
+/** The body as text, stopping as soon as it passes the size limit. */
+async function readLimited(response: Response): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_PAGE_BYTES) {
+      await reader.cancel();
+      throw new HubUnavailableError('page too large');
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
 
 interface Cached {
   until: number;
@@ -82,7 +102,8 @@ export class StoryGuideHubLookupService {
     this.logger.log(`[story_guide.hub_lookup] [start] bookId=${bookId} hasIsbn=${book.isbns.length > 0} - looking on BookOrbit Guides`);
     try {
       let found: HubSearchBook[] = [];
-      if (book.isbns[0]) found = await this.search(book.isbns[0]);
+      // An ISBN names one edition, whose title can differ from this copy's, so only the author is checked.
+      if (book.isbns[0]) found = (await this.search(book.isbns[0])).filter((entry) => authorsFit(book.authors, entry.authors));
       if (found.length === 0) found = (await this.search(query)).filter((entry) => sameBook(book, entry));
       const matches = found.slice(0, MAX_HUB_MATCHES).map(toHubMatch);
       this.logger.log(
@@ -108,8 +129,7 @@ export class StoryGuideHubLookupService {
     if (!response.ok) throw new HubUnavailableError(`status ${response.status}`);
     const length = Number(response.headers.get('content-length'));
     if (Number.isFinite(length) && length > MAX_PAGE_BYTES) throw new HubUnavailableError('page too large');
-    const html = await response.text();
-    if (html.length > MAX_PAGE_BYTES) throw new HubUnavailableError('page too large');
+    const html = await readLimited(response);
     const books = parseHubSearchPage(html);
     if (!books) throw new HubUnavailableError('not a search page');
     return books;

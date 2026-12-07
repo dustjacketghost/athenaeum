@@ -70,6 +70,20 @@ describe('StoryGuideHubLookupService', () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain('q=9780765311788');
   });
 
+  it('drops an ISBN hit by another author and falls back to title and author', async () => {
+    const { service } = setup({ title: 'The Final Empire', authors: ['Brandon Sanderson'], isbns: ['9780765311788'] });
+    const fetchMock = respond(searchPage([{ ...sunlitMan, authors: ['Someone Else'] }]), searchPage([finalEmpire]));
+    const result = await service.lookup(1, user);
+    expect(result.matches.map((match) => match.id)).toEqual(['f79wmcw6wr']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('says unavailable when the page is far too large', async () => {
+    const { service } = setup();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('x'.repeat(3 * 1024 * 1024), { status: 200 })));
+    await expect(service.lookup(1, user)).resolves.toMatchObject({ state: 'unavailable' });
+  });
+
   it('falls back to title and author when the ISBN finds nothing', async () => {
     const { service } = setup({ title: 'The Final Empire', authors: ['Brandon Sanderson'], isbns: ['9780765311788'] });
     const fetchMock = respond(searchPage([]), searchPage([finalEmpire]));

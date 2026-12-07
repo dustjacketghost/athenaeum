@@ -95,23 +95,53 @@ export function parseHubSearchPage(html: string): HubSearchBook[] | null {
   return data.data.books.map(parseBook).filter((book): book is HubSearchBook => book !== null);
 }
 
-function surname(name: string): string {
-  const words = normalizeHubText(name).split(' ');
-  return words[words.length - 1] ?? '';
+/** A credit as family name and given names: "Victor Hugo" and "Hugo, Victor" read the same. */
+function personName(name: string): { family: string; given: string[] } {
+  const comma = name.indexOf(',');
+  if (comma > 0) {
+    const family = normalizeHubText(name.slice(0, comma)).split(' ').filter(Boolean);
+    const given = normalizeHubText(name.slice(comma + 1))
+      .split(' ')
+      .filter(Boolean);
+    return { family: family[family.length - 1] ?? '', given };
+  }
+  const words = normalizeHubText(name).split(' ').filter(Boolean);
+  return { family: words[words.length - 1] ?? '', given: words.slice(0, -1) };
 }
 
+/** Same family name, and first given names that agree, so "J. Smith" fits "John Smith" but "Ted Hughes" not "Langston Hughes". */
+function samePerson(a: string, b: string): boolean {
+  const x = personName(a);
+  const y = personName(b);
+  if (!x.family || x.family !== y.family) return false;
+  const first = x.given[0];
+  const other = y.given[0];
+  if (!first || !other) return true;
+  return first === other || (first.length === 1 && other.startsWith(first)) || (other.length === 1 && first.startsWith(other));
+}
+
+/** The main title and, when there is one, the part before a subtitle ("Mistborn: The Final Empire"). */
+function titleForms(title: string): Set<string> {
+  const bare = bareTitle(title);
+  const forms = new Set([normalizeHubText(bare)]);
+  const main = bare.split(/\s*(?::|\s[-\u2013]\s)\s*/u)[0];
+  if (main && main !== bare) forms.add(normalizeHubText(main));
+  forms.delete('');
+  return forms;
+}
+
+/** Equal titles, or one is the other without its subtitle; "Dune" does not fit "Dune Messiah". */
 function titleFits(ours: string, theirs: string): boolean {
   const a = normalizeHubText(bareTitle(ours));
   const b = normalizeHubText(bareTitle(theirs));
   if (!a || !b) return false;
-  return a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
+  return a === b || titleForms(ours).has(b) || titleForms(theirs).has(a);
 }
 
-/** Credits are written "Victor Hugo" or "Hugo, Victor": a surname among the other side's words is enough. */
-function authorsFit(ours: readonly string[], theirs: readonly string[]): boolean {
-  if (ours.length === 0 || theirs.length === 0) return true;
-  const words = new Set(theirs.flatMap((name) => normalizeHubText(name).split(' ')).filter(Boolean));
-  return ours.some((name) => words.has(surname(name)));
+/** Both sides must name an author, and one of them must be the same person. */
+export function authorsFit(ours: readonly string[], theirs: readonly string[]): boolean {
+  if (ours.length === 0 || theirs.length === 0) return false;
+  return ours.some((name) => theirs.some((other) => samePerson(name, other)));
 }
 
 /** A search by words also finds other books of the author or series: keep the ones that are this book. */
