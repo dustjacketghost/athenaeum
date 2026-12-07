@@ -70,6 +70,8 @@ export interface AiJobSlotModel {
   model: string;
   /** The level the slot set; absent when it left effort to the feature. */
   effort?: AiEffort;
+  /** Fork: the slot's backup models, in the order they are tried; absent when it had none. */
+  backups?: Array<{ connectionId: number; model: string }>;
 }
 
 export type AiJobModels = Partial<Record<"fast" | "careful", AiJobSlotModel>>;

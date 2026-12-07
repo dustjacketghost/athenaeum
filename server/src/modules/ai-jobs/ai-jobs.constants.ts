@@ -24,6 +24,12 @@ export const AI_JOBS_MIN_COVERAGE = 0.9;
  */
 export const AI_JOBS_CUT_SHORT_LIMIT = 8;
 
+/**
+ * Fork: once a slot's model has failed this many times in one run and a backup answered instead,
+ * the run tries it last, so a build does not pay for the same failure on every unit.
+ */
+export const AI_JOBS_FALLBACK_DEMOTE_AFTER = 3;
+
 /** A unit whose reply is still cut short at this many characters of input is left out as `too-long`. */
 export const AI_JOBS_SPLIT_FLOOR_CHARS = 1_000;
 

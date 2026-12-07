@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AiJobFailureReason, AiJobModels, AiJobPauseReason, AiJobSkipReason } from '@bookorbit/types';
+import type { AiJobFailureReason, AiJobModels, AiJobPauseReason, AiJobSkipReason, AiJobSlotModel } from '@bookorbit/types';
 
 import type { AiJobRow, NewAiArtifactRow, NewAiStepTimingRow } from '../../db/schema';
 import {
@@ -25,6 +25,7 @@ import { AiJobRepository } from './ai-job.repository';
 import { AiJobStepRepository, type CachedUnit, type CacheScope } from './ai-job-step.repository';
 import {
   AI_JOBS_CUT_SHORT_LIMIT,
+  AI_JOBS_FALLBACK_DEMOTE_AFTER,
   AI_JOBS_MIN_COVERAGE,
   AI_JOBS_OVER_ESTIMATE_FACTOR,
   AI_JOBS_STATE_CHECK_MS,
@@ -39,6 +40,7 @@ import {
   type AiFeatureSettings,
   type AiJobsPorts,
   type AiResult,
+  type AiSlot,
   type AiUsage,
 } from './ai-jobs.ports';
 
@@ -156,17 +158,16 @@ export class AiJobRunner {
     validateUnits(step, units);
     const upstream = upstreamDigest(step.dependsOn.map((id) => ({ id, data: { results: run.results(id), skipped: run.skipped(id) } })));
     const model = step.slot ? (run.models[step.slot]?.model ?? null) : null;
+    // Fork: a unit left out is kept under every model it was tried on, so adding a backup tries it again.
+    const chain = step.slot ? chainKey(run.models[step.slot]) : null;
     const scope: CacheScope = { feature: run.feature.id, subjectKey: run.row.subjectKey, step: step.id };
-    const fingerprint = (unit: AiUnit) =>
-      unitFingerprint({
-        feature: run.feature.id,
-        step: step.id,
-        version: step.version,
-        model,
-        generation: run.row.generation,
-        upstream,
-        own: step.fingerprint(run.context(), unit),
-      });
+    const fingerprint = (unit: AiUnit): UnitPrints => {
+      const own = step.fingerprint(run.context(), unit);
+      const print = (key: string | null) =>
+        unitFingerprint({ feature: run.feature.id, step: step.id, version: step.version, model: key, generation: run.row.generation, upstream, own });
+      const ok = print(model);
+      return { ok, skipped: chain ? print(chain) : ok };
+    };
     const progress = run.progress(step.id, units.length);
     await progress.start();
     const startedAt = Date.now();
@@ -178,7 +179,7 @@ export class AiJobRunner {
       for (const unit of units) {
         run.throwIfStopped();
         const print = fingerprint(unit);
-        const hit = (await this.steps.lookup(scope, [{ unit: unit.id, fingerprint: print }], run.row.id)).get(unit.id);
+        const hit = (await this.lookup(scope, [{ unit, prints: print }], run.row.id)).get(unit.id);
         if (hit) {
           run.apply(step.id, unit.id, hit);
           reused++;
@@ -189,19 +190,15 @@ export class AiJobRunner {
         await progress.advance();
       }
     } else {
-      const entries = units.map((unit) => ({ unit, fingerprint: fingerprint(unit) }));
-      const hits = await this.steps.lookup(
-        scope,
-        entries.map((entry) => ({ unit: entry.unit.id, fingerprint: entry.fingerprint })),
-        run.row.id,
-      );
+      const entries = units.map((unit) => ({ unit, prints: fingerprint(unit) }));
+      const hits = await this.lookup(scope, entries, run.row.id);
       for (const [unitId, hit] of hits) run.apply(step.id, unitId, hit);
       reused = hits.size;
       await progress.advance(hits.size);
       const misses = entries.filter((entry) => !hits.has(entry.unit.id));
       lanes = Math.max(1, Math.min(AI_JOBS_UNIT_CONCURRENCY, misses.length));
       await runPool(misses, AI_JOBS_UNIT_CONCURRENCY, run.signal, async (entry) => {
-        await this.runUnit(run, step, entry.unit, entry.fingerprint, scope, model);
+        await this.runUnit(run, step, entry.unit, entry.prints, scope, model);
         ran++;
         await progress.advance();
       });
@@ -241,8 +238,35 @@ export class AiJobRunner {
     }
   }
 
-  private async runUnit(run: JobRun, step: AiStep, unit: AiUnit, fingerprint: string, scope: CacheScope, model: string | null): Promise<void> {
-    const usage = { tokens: 0, costMicros: null as number | null, model };
+  /**
+   * Fork: the cached units among these. A unit that finished is found under the slot's own model; one
+   * left out only under the whole list of models it was tried on.
+   */
+  private async lookup(
+    scope: CacheScope,
+    entries: ReadonlyArray<{ unit: AiUnit; prints: UnitPrints }>,
+    jobId: string,
+  ): Promise<Map<string, CachedUnit>> {
+    const hits = await this.steps.lookup(
+      scope,
+      entries.map((entry) => ({ unit: entry.unit.id, fingerprint: entry.prints.ok })),
+      jobId,
+    );
+    if (entries.every((entry) => entry.prints.skipped === entry.prints.ok)) return hits;
+    for (const [unit, hit] of hits) if (hit.outcome === 'skipped') hits.delete(unit);
+    const rest = entries.filter((entry) => !hits.has(entry.unit.id));
+    if (rest.length === 0) return hits;
+    const skipped = await this.steps.lookup(
+      scope,
+      rest.map((entry) => ({ unit: entry.unit.id, fingerprint: entry.prints.skipped })),
+      jobId,
+    );
+    for (const [unit, hit] of skipped) if (hit.outcome === 'skipped') hits.set(unit, hit);
+    return hits;
+  }
+
+  private async runUnit(run: JobRun, step: AiStep, unit: AiUnit, prints: UnitPrints, scope: CacheScope, model: string | null): Promise<void> {
+    const usage: UnitUsage = { tokens: 0, costMicros: null, model, from: 0, answered: 0 };
     const context: AiStepContext = {
       ...run.context(),
       step: step.id,
@@ -250,18 +274,28 @@ export class AiJobRunner {
       complete: (request) => this.request(run, step, request, usage),
     };
     let value: CachedUnit;
-    try {
-      value = { outcome: 'ok', result: await step.run(context, unit) };
-    } catch (error) {
-      const reason = skipReasonOf(error);
-      if (!reason || run.signal.aborted) throw error;
-      value = { outcome: 'skipped', reason };
-      run.heard(step.id, aiProviderMessage(error));
-      await this.activity.record(run.row.id, 'warn', step.id, 'unit_skipped', { unit: unit.id, reason });
+    for (;;) {
+      usage.answered = usage.from;
+      try {
+        value = { outcome: 'ok', result: await step.run(context, unit) };
+        break;
+      } catch (error) {
+        const reason = skipReasonOf(error);
+        if (!reason || run.signal.aborted) throw error;
+        // Fork: an answer the step could not use runs the unit again from the slot's next model.
+        if (usage.chain && usage.answered + 1 < chainSize(usage.chain)) {
+          usage.from = usage.answered + 1;
+          continue;
+        }
+        value = { outcome: 'skipped', reason };
+        run.heard(step.id, aiProviderMessage(error));
+        await this.activity.record(run.row.id, 'warn', step.id, 'unit_skipped', { unit: unit.id, reason });
+        break;
+      }
     }
     await this.steps.save(scope, {
       unit: unit.id,
-      fingerprint,
+      fingerprint: value.outcome === 'ok' ? prints.ok : prints.skipped,
       generation: run.row.generation,
       value,
       model: usage.model,
@@ -272,16 +306,14 @@ export class AiJobRunner {
     run.apply(step.id, unit.id, value);
   }
 
-  private async request(
-    run: JobRun,
-    step: AiStep,
-    request: AiStepRequest,
-    usage: { tokens: number; costMicros: number | null; model: string | null },
-  ): Promise<AiResult> {
+  private async request(run: JobRun, step: AiStep, request: AiStepRequest, usage: UnitUsage): Promise<AiResult> {
     if (!step.slot) throw new Error(`Step ${step.id} runs code only and cannot send requests`);
     await run.ensureStillRunning();
     if (run.overCap()) throw new AiJobPause('over-estimate');
     let result: AiResult;
+    // Fork: one order of the slot's models for the whole unit, so a model moved last mid-unit does not shift it.
+    usage.chain ??= run.use(step.slot);
+    const use = startingAt(usage.chain, usage.from);
     try {
       result = await this.ports.client.complete({
         ...request,
@@ -289,18 +321,23 @@ export class AiJobRunner {
         slot: step.slot,
         jobId: run.row.id,
         signal: run.signal,
-        use: run.models[step.slot],
+        use,
       });
     } catch (error) {
       const spent = aiErrorSpent(error);
       if (spent) await this.count(run, usage, spent);
+      usage.answered = usage.from + (use?.backups?.length ?? 0);
       if (aiErrorCutShort(error) && run.cutShort() >= AI_JOBS_CUT_SHORT_LIMIT) {
         throw new AiJobFailure('cut-short', `The model's replies were cut short ${AI_JOBS_CUT_SHORT_LIMIT} times`);
       }
       throw error;
     }
     usage.model = result.model || usage.model;
+    usage.answered = usage.from + (result.fellThrough?.length ?? 0);
     await this.count(run, usage, result.usage);
+    for (const model of run.missed(step.slot, result.fellThrough ?? [])) {
+      await this.activity.record(run.row.id, 'warn', step.id, 'model_tried_last', { slot: step.slot, model });
+    }
     if (result.finish === 'refused' || result.finish === 'filtered') throw new AiUnitSkipped(result.finish);
     return result;
   }
@@ -344,6 +381,8 @@ class JobRun {
   private readonly words = new Map<string, string>();
   private lastStateCheck = 0;
   private cutShortReplies = 0;
+  /** Fork: how often each slot's model failed before a backup answered, this run. */
+  private readonly misses = new Map<string, number>();
   costMicros: number | null;
 
   constructor(
@@ -413,6 +452,36 @@ class JobRun {
     if (skip === undefined) return undefined;
     const providerMessage = this.words.get(stepId);
     return { skip, ...(providerMessage ? { providerMessage } : {}) };
+  }
+
+  /** Fork: the slot's models for the next unit, with any that failed too often this run moved last. */
+  use(slot: AiSlot): AiJobSlotModel | undefined {
+    const recorded = this.models[slot];
+    if (!recorded?.backups?.length) return recorded;
+    const chain: AiJobSlotModel[] = [
+      { connectionId: recorded.connectionId, model: recorded.model, ...(recorded.effort ? { effort: recorded.effort } : {}) },
+      ...recorded.backups,
+    ];
+    const last = (entry: AiJobSlotModel) => (this.misses.get(`${slot}\u0000${entry.model}`) ?? 0) >= AI_JOBS_FALLBACK_DEMOTE_AFTER;
+    const [first, ...rest] = [...chain.filter((entry) => !last(entry)), ...chain.filter(last)];
+    return {
+      connectionId: first!.connectionId,
+      model: first!.model,
+      ...(first!.effort ? { effort: first!.effort } : {}),
+      backups: rest.map(({ connectionId, model }) => ({ connectionId, model })),
+    };
+  }
+
+  /** Fork: counts the models that failed before a backup answered; returns those just moved last. */
+  missed(slot: AiSlot, models: readonly string[]): string[] {
+    const moved: string[] = [];
+    for (const model of models) {
+      const key = `${slot}\u0000${model}`;
+      const count = (this.misses.get(key) ?? 0) + 1;
+      this.misses.set(key, count);
+      if (count === AI_JOBS_FALLBACK_DEMOTE_AFTER) moved.push(model);
+    }
+    return moved;
   }
 
   /** Fork: counts a reply cut short even with more room, and returns how many this run has had. */
@@ -487,6 +556,41 @@ async function runPool<T>(items: readonly T[], limit: number, signal: AbortSigna
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
   if (failures.length > 0) throw failures[0];
+}
+
+/** What one unit's requests were billed, and (fork) where in the slot's models its requests start and last answered. */
+interface UnitUsage {
+  tokens: number;
+  costMicros: number | null;
+  model: string | null;
+  chain?: AiJobSlotModel;
+  from: number;
+  answered: number;
+}
+
+/** Fork: how many models a slot's chain holds. */
+function chainSize(chain: AiJobSlotModel): number {
+  return 1 + (chain.backups?.length ?? 0);
+}
+
+/** Fork: the chain from its `from`th model on; that model leads and keeps the effort only if it is the slot's own. */
+function startingAt(chain: AiJobSlotModel | undefined, from: number): AiJobSlotModel | undefined {
+  if (!chain?.backups?.length || from === 0) return chain;
+  const all: AiJobSlotModel[] = [chain, ...chain.backups];
+  const [first, ...rest] = all.slice(Math.min(from, all.length - 1));
+  return { connectionId: first!.connectionId, model: first!.model, backups: rest.map(({ connectionId, model }) => ({ connectionId, model })) };
+}
+
+/** Fork: a unit's cache keys: `ok` names the slot's model, `skipped` every model in the order tried. */
+interface UnitPrints {
+  ok: string;
+  skipped: string;
+}
+
+/** Fork: the slot's model and backups as one key, or null when it has no backups. */
+function chainKey(use: AiJobSlotModel | undefined): string | null {
+  if (!use?.backups?.length) return null;
+  return [use, ...use.backups].map((entry) => `${entry.connectionId}:${entry.model}`).join('|');
 }
 
 function validateUnits(step: AiStep, units: readonly AiUnit[]): void {

@@ -30,7 +30,9 @@ export class AiTryService {
     const snapshot = await this.settings.snapshot();
     let choice: AiSlotChoice;
     try {
+      // Fork: Try it asks the slot's own model, never a backup.
       choice = await this.client.resolveSlot(slot, snapshot);
+      delete choice.backups;
     } catch {
       throw new BadRequestException({ message: `Choose a connection and model for the ${slot} slot first`, errorCode: 'AI_SLOT_EMPTY' });
     }

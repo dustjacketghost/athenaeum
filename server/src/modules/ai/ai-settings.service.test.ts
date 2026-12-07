@@ -15,7 +15,15 @@ function setup(stored: Record<string, string> = {}) {
 describe('AiSettingsService', () => {
   it('has empty slots, features off with their default limits, and no budget when nothing is stored', async () => {
     const snapshot = await setup().service.snapshot();
-    expect(snapshot.slots.fast).toEqual({ connectionId: null, model: null, prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' });
+    expect(snapshot.slots.fast).toEqual({
+      connectionId: null,
+      model: null,
+      prices: null,
+      jsonMode: 'auto',
+      maxOutputTokens: null,
+      effort: 'auto',
+      backups: [],
+    });
     expect(snapshot.features['story-guides']).toEqual({
       enabled: false,
       limits: { maxWords: 400_000, concurrentBuilds: 1, overEstimateFactor: 3 },
@@ -25,6 +33,34 @@ describe('AiSettingsService', () => {
     expect(snapshot.budget).toEqual({ monthlyBudget: null, buildsPerMonth: null });
     expect(snapshot.slotHealth).toEqual({});
     expect(snapshot.privacy).toEqual({});
+  });
+
+  it('reads up to two backups, dropping broken ones, and none for a slot without a model', async () => {
+    const { service } = setup({
+      [AI_SETTING_KEYS.SLOTS]: JSON.stringify({
+        fast: {
+          connectionId: 1,
+          model: 'a',
+          backups: [
+            { connectionId: 2, model: 'b', prices: { input: 1, output: 2 }, maxOutputTokens: 4000 },
+            { connectionId: 0, model: 'broken' },
+            { connectionId: 1, model: '' },
+            'nonsense',
+            { connectionId: 1, model: 'c' },
+            { connectionId: 1, model: 'd' },
+          ],
+        },
+        careful: { backups: [{ connectionId: 1, model: 'b' }] },
+        vision: { connectionId: 1, model: 'v', backups: 'nonsense' },
+      }),
+    });
+    const slots = await service.slots();
+    expect(slots.fast.backups).toEqual([
+      { connectionId: 2, model: 'b', prices: { input: 1, output: 2 }, maxOutputTokens: 4000 },
+      { connectionId: 1, model: 'c', prices: null, maxOutputTokens: null },
+    ]);
+    expect(slots.careful.backups).toEqual([]);
+    expect(slots.vision.backups).toEqual([]);
   });
 
   it('degrades values it does not understand without dropping the rest', async () => {
@@ -42,7 +78,15 @@ describe('AiSettingsService', () => {
       [AI_SETTING_KEYS.BUDGET]: '{not json',
     });
     const snapshot = await service.snapshot();
-    expect(snapshot.slots.fast).toEqual({ connectionId: 3, model: 'm', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' });
+    expect(snapshot.slots.fast).toEqual({
+      connectionId: 3,
+      model: 'm',
+      prices: null,
+      jsonMode: 'auto',
+      maxOutputTokens: null,
+      effort: 'auto',
+      backups: [],
+    });
     expect(snapshot.slots.careful.connectionId).toBeNull();
     expect(snapshot.features['story-guides']).toMatchObject({ enabled: true, limits: { maxWords: 400_000, concurrentBuilds: 2 } });
     expect(snapshot.slotHealth.fast).toMatchObject({ code: 'provider-error', model: 'm' });

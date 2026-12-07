@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, gte, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -40,6 +40,14 @@ export interface AiUsageJobTotal {
   feature: string;
   requests: number;
   costMicros: number;
+}
+
+/** Fork: one model's tries for one job. */
+export interface AiJobModelTotal {
+  model: string;
+  tries: number;
+  failed: number;
+  costMicros: number | null;
 }
 
 export interface AiUsageErrorRow {
@@ -154,6 +162,35 @@ export class AiLedgerRepository {
       requests: Number(row.requests),
       costMicros: Number(row.costMicros),
     }));
+  }
+
+  /** Fork: each job's tries by model, in the order the models were first sent to. */
+  async jobModels(jobIds: readonly string[]): Promise<Map<string, AiJobModelTotal[]>> {
+    const found = new Map<string, AiJobModelTotal[]>();
+    if (jobIds.length === 0) return found;
+    const rows = await this.db
+      .select({
+        jobId: aiUsage.jobId,
+        model: aiUsage.model,
+        tries: sql<string>`count(*)`,
+        failed: sql<string>`count(*) filter (where ${aiUsage.outcome} <> 'ok')`,
+        costMicros: sql<string | null>`sum(${aiUsage.costMicros})`,
+      })
+      .from(aiUsage)
+      .where(inArray(aiUsage.jobId, [...jobIds]))
+      .groupBy(aiUsage.jobId, aiUsage.model)
+      .orderBy(asc(sql`min(${aiUsage.at})`));
+    for (const row of rows) {
+      const list = found.get(row.jobId as string) ?? [];
+      list.push({
+        model: row.model,
+        tries: Number(row.tries),
+        failed: Number(row.failed),
+        costMicros: row.costMicros === null ? null : Number(row.costMicros),
+      });
+      found.set(row.jobId as string, list);
+    }
+    return found;
   }
 
   async recentErrors(from: string, to: string, limit: number): Promise<AiUsageErrorRow[]> {

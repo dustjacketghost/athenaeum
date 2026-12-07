@@ -9,6 +9,7 @@ import { AiConnectionService } from '../ai/ai-connection.service';
 import { AiQuotaService } from '../ai/ai-quota.service';
 import { AI_EVENTS, AiEventsService } from '../ai/ai-events.service';
 import { AiJobsBridge } from '../ai/ai-jobs-bridge.service';
+import { AiLedgerRepository } from '../ai/ai-ledger.repository';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { AiJobLifecycle } from '../ai-jobs/ai-job-lifecycle.service';
 import { AiJobsService } from '../ai-jobs/ai-jobs.service';
@@ -50,16 +51,32 @@ export function createAiJobsPorts(deps: {
   connections: ConnectionsView;
   tests: Pick<AiConnectionTestService, 'testSaved'>;
   quotas: Pick<AiQuotaService, 'holding'>;
+  usage: Pick<AiLedgerRepository, 'jobModels'>;
 }): AiJobsPorts {
-  const { client, budget, settings, connections, tests, quotas } = deps;
+  const { client, budget, settings, connections, tests, quotas, usage } = deps;
 
   /** The job's recorded choice, with the slot's current terms while it still names the same model. */
   async function choiceFor(slot: AiSlot, use: AiJobSlotModel | undefined): Promise<AiSlotChoice | undefined> {
     if (!use) return undefined;
-    // The effort stays what the job recorded, so a level changed mid-build does not move it either.
     const current = await client.resolveSlot(slot).catch(() => null);
-    if (current && current.connectionId === use.connectionId && current.model === use.model) return { ...current, effort: use.effort };
-    return { slot, connectionId: use.connectionId, model: use.model, prices: null, jsonMode: 'auto', effort: use.effort };
+    // Fork: the slot's model and backups as settings have them now; a backup may lead once the job moved a model last.
+    const known = [current, ...(current?.backups ?? [])].filter((choice): choice is AiSlotChoice => choice !== null);
+    const termsOf = (entry: { connectionId: number; model: string }): AiSlotChoice => {
+      const match = known.find((choice) => choice.connectionId === entry.connectionId && choice.model === entry.model);
+      if (!match) return { slot, connectionId: entry.connectionId, model: entry.model, prices: null, jsonMode: 'auto' };
+      return {
+        slot,
+        connectionId: match.connectionId,
+        model: match.model,
+        prices: match.prices,
+        jsonMode: match.jsonMode,
+        maxOutputTokens: match.maxOutputTokens,
+      };
+    };
+    // The effort stays what the job recorded, so a level changed mid-build does not move it either.
+    const own: AiSlotChoice = { ...termsOf(use), ...(use.effort ? { effort: use.effort } : {}) };
+    if (use.backups?.length) own.backups = use.backups.map(termsOf);
+    return own;
   }
 
   async function health(models: Parameters<AiJobsPorts['health']['check']>[1], retest: boolean): Promise<AiHealthReason | null> {
@@ -103,8 +120,14 @@ export function createAiJobsPorts(deps: {
         const missing: AiJobSlot[] = [];
         for (const slot of slots) {
           const choice = await client.resolveSlot(slot).catch(() => null);
-          if (choice) models[slot] = { connectionId: choice.connectionId, model: choice.model, ...(choice.effort ? { effort: choice.effort } : {}) };
-          else missing.push(slot);
+          if (choice) {
+            models[slot] = {
+              connectionId: choice.connectionId,
+              model: choice.model,
+              ...(choice.effort ? { effort: choice.effort } : {}),
+              ...(choice.backups?.length ? { backups: choice.backups.map(({ connectionId, model }) => ({ connectionId, model })) } : {}),
+            };
+          } else missing.push(slot);
         }
         return { models, missing };
       },
@@ -117,6 +140,9 @@ export function createAiJobsPorts(deps: {
     budget: {
       reserve: (input) => budget.reserve(input),
       release: (jobId) => budget.release(jobId),
+    },
+    usage: {
+      byModel: (jobIds) => usage.jobModels(jobIds),
     },
     settings: {
       async get(feature) {
@@ -141,8 +167,9 @@ export const AI_JOBS_PORTS_PROVIDER: Provider = {
     connections: AiConnectionService,
     tests: AiConnectionTestService,
     quotas: AiQuotaService,
-  ): AiJobsPorts => createAiJobsPorts({ client, budget, settings, connections, tests, quotas }),
-  inject: [AiClient, AiBudgetService, AiSettingsService, AiConnectionService, AiConnectionTestService, AiQuotaService],
+    usage: AiLedgerRepository,
+  ): AiJobsPorts => createAiJobsPorts({ client, budget, settings, connections, tests, quotas, usage }),
+  inject: [AiClient, AiBudgetService, AiSettingsService, AiConnectionService, AiConnectionTestService, AiQuotaService, AiLedgerRepository],
 };
 
 /**

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Ban, CircleCheck, Clock, Info, Pause, ScanEye, TriangleAlert } from '@lucide/vue'
+import { Ban, CircleCheck, Clock, Info, Layers, Pause, ScanEye, TriangleAlert } from '@lucide/vue'
 import type { JobListItem } from '@bookorbit/types'
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -27,6 +27,14 @@ const costText = computed(() => {
   if (props.compact || !props.showCost || cost === null) return null
   return formatNumber(cost, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 })
+
+/** Fork: each model an AI job sent to once a backup took over; the server sends it only to those who manage AI. */
+const modelUses = computed(() => (props.compact ? [] : (props.item.extra?.models ?? [])))
+
+function modelCost(cost: number | null): string {
+  if (cost === null) return t('jobsArea.modelUse.noCost')
+  return formatNumber(cost, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 })
+}
 
 /** A failed AI job's refusal in the provider's own words; the server sends it only to those who manage AI. */
 const providerMessage = computed(() => (props.item.status === 'failed' ? props.item.extra?.providerMessage?.trim() || null : null))
@@ -106,6 +114,31 @@ const mark = computed<Mark | null>(() => {
       <PopoverContent align="start" class="w-80 max-w-[calc(100vw-2rem)]" data-testid="job-provider-message-content">
         <p class="text-xs font-medium text-muted-foreground">{{ t('jobsArea.providerMessage.title') }}</p>
         <p class="mt-1.5 font-mono text-xs break-words text-foreground">{{ providerMessage }}</p>
+      </PopoverContent>
+    </Popover>
+    <Popover v-if="modelUses.length">
+      <PopoverTrigger as-child>
+        <button
+          type="button"
+          class="-my-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          :aria-label="t('jobsArea.modelUse.show', { name: jobSubjectLabel(item) })"
+          :title="t('jobsArea.modelUse.title')"
+          data-testid="job-model-use"
+        >
+          <Layers class="size-3.5" aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" class="w-80 max-w-[calc(100vw-2rem)]" data-testid="job-model-use-content">
+        <p class="text-xs font-medium text-muted-foreground">{{ t('jobsArea.modelUse.title') }}</p>
+        <ul class="mt-1.5 flex flex-col gap-1.5">
+          <li v-for="use in modelUses" :key="use.model" class="flex items-baseline gap-2 text-xs">
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-mono text-foreground" :title="use.model">{{ use.model }}</span>
+              <span class="text-muted-foreground">{{ t('jobsArea.modelUse.line', { tries: use.tries, failed: formatNumber(use.failed) }) }}</span>
+            </span>
+            <span class="shrink-0 text-muted-foreground tabular-nums">{{ modelCost(use.cost) }}</span>
+          </li>
+        </ul>
       </PopoverContent>
     </Popover>
     <span v-if="costText && item.status !== 'queued'" class="shrink-0 text-[12.5px] text-muted-foreground tabular-nums" :title="t('jobsArea.cost')">{{

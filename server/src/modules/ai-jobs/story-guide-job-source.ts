@@ -8,6 +8,7 @@ import {
   type JobActionKind,
   type JobCounts,
   type JobExtra,
+  type JobModelUse,
   type JobStatus,
   type JobSubject,
 } from '@bookorbit/types';
@@ -24,7 +25,7 @@ import { AiJobEventRepository, type AiJobFailureDetails } from './ai-job-event.r
 import { AiJobQueueService, managesAiJobs } from './ai-job-queue.service';
 import { AiJobRepository, type AiJobPageRow } from './ai-job.repository';
 import { AI_JOBS_FAILED_VISIBLE_MS } from './ai-jobs.constants';
-import { AI_JOBS_PORTS, type AiJobsPorts, type AiQuotaHold } from './ai-jobs.ports';
+import { AI_JOBS_PORTS, type AiJobModelUse, type AiJobsPorts, type AiQuotaHold } from './ai-jobs.ports';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -32,11 +33,30 @@ export interface StoryGuideJobRow extends SourceRow {
   job: AiJobPageRow;
 }
 
-function extraOf(failure: AiJobFailureDetails | undefined, quota: JobExtra['quota']): JobExtra | null {
+function extraOf(failure: AiJobFailureDetails | undefined, quota: JobExtra['quota'], models: JobModelUse[] | undefined): JobExtra | null {
   const providerMessage = failure?.providerMessage;
   const cause = failure?.cause;
-  if (!providerMessage && !cause && !quota) return null;
-  return { ...(providerMessage ? { providerMessage } : {}), ...(cause ? { cause } : {}), ...(quota ? { quota } : {}) };
+  if (!providerMessage && !cause && !quota && !models) return null;
+  return {
+    ...(providerMessage ? { providerMessage } : {}),
+    ...(cause ? { cause } : {}),
+    ...(quota ? { quota } : {}),
+    ...(models ? { models } : {}),
+  };
+}
+
+/** Fork: the job's tries by model, once a backup model was sent anything; undefined before that. */
+function modelUseOf(job: AiJobPageRow, uses: ReadonlyMap<string, AiJobModelUse[]>): JobModelUse[] | undefined {
+  const list = uses.get(job.id);
+  if (!list) return undefined;
+  const own = new Set(Object.values(job.models ?? {}).map((slot) => slot?.model));
+  if (list.every((use) => own.has(use.model))) return undefined;
+  return list.map((use) => ({
+    model: use.model,
+    tries: use.tries,
+    failed: use.failed,
+    cost: use.costMicros === null ? null : use.costMicros / 1_000_000,
+  }));
 }
 
 /** A job waiting on, or stopped by, a used-up quota; a paused one says when it tries again. */
@@ -111,6 +131,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
     const failures = await this.events.latestFailureDetails(failed);
     const holds = await this.quotaHolds(rows);
     const overall = await this.overallOf(rows);
+    const uses = viewer.access.all ? await this.modelUses(rows) : new Map<string, AiJobModelUse[]>();
     return rows.map((job) => ({
       nativeId: job.id,
       key: job.key,
@@ -132,7 +153,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
         startedAt: job.startedAt?.toISOString() ?? null,
         pausedAt: job.pausedAt?.toISOString() ?? null,
         finishedAt: job.finishedAt?.toISOString() ?? null,
-        extra: extraOf(failures.get(job.id), quotaOf(job, holds)),
+        extra: extraOf(failures.get(job.id), quotaOf(job, holds), modelUseOf(job, uses)),
       },
     }));
   }
@@ -164,6 +185,13 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
       }),
     );
     return found;
+  }
+
+  /** Fork: tries by model for the jobs that recorded backup models; only those can have used one. */
+  private async modelUses(rows: AiJobPageRow[]): Promise<Map<string, AiJobModelUse[]>> {
+    const ids = rows.filter((job) => Object.values(job.models ?? {}).some((slot) => slot?.backups?.length)).map((job) => job.id);
+    if (ids.length === 0 || !this.ports.usage) return new Map();
+    return await this.ports.usage.byModel(ids);
   }
 
   /** One look per set of models: every job waiting on the same connection and model shares it. */

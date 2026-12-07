@@ -260,6 +260,21 @@ export interface AiModelList {
   models: AiModelInfo[];
 }
 
+/** Fork: the most backup models a slot keeps, tried in order after its own model. */
+export const AI_SLOT_MAX_BACKUPS = 2;
+
+/**
+ * Fork: a model a slot falls back to when its own model runs out of room, refuses, sends JSON that
+ * cannot be read, or is gone. It asks for JSON as its connection's test found and leaves effort to
+ * the feature.
+ */
+export interface AiSlotBackup {
+  connectionId: number;
+  model: string;
+  prices: AiModelPrices | null;
+  maxOutputTokens: number | null;
+}
+
 export interface AiSlotSettings {
   connectionId: number | null;
   model: string | null;
@@ -269,6 +284,8 @@ export interface AiSlotSettings {
   maxOutputTokens: number | null;
   /** A level chosen here is sent on every request and never dropped quietly when refused. */
   effort: AiSlotEffort;
+  /** Fork: tried in this order when the slot's model fails in a way another model may not. */
+  backups: AiSlotBackup[];
 }
 
 export type AiSlotsSettings = Record<AiSlot, AiSlotSettings>;
@@ -386,6 +403,8 @@ export interface UpdateAiSlotRequest {
   maxOutputTokens?: number | null;
   /** Left out: kept for the same model, `auto` for a new one. */
   effort?: AiSlotEffort;
+  /** Fork: left out, kept as they are; cleared with the slot's model. */
+  backups?: AiSlotBackup[];
 }
 
 /** What saving the slots returns: the settings, and which slots the save changed. */

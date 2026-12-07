@@ -712,7 +712,8 @@ export class AiJobRepository {
       .where(
         and(
           inArray(aiJobs.status, UNFINISHED),
-          sql`exists (select 1 from jsonb_each(coalesce(${aiJobs.models}, '{}'::jsonb)) slot where slot.value ->> 'connectionId' = ${String(connectionId)})`,
+          // Fork: a slot's backups count too.
+          sql`exists (select 1 from jsonb_each(coalesce(${aiJobs.models}, '{}'::jsonb)) slot where slot.value ->> 'connectionId' = ${String(connectionId)} or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(slot.value -> 'backups') = 'array' then slot.value -> 'backups' else '[]'::jsonb end) backup where backup ->> 'connectionId' = ${String(connectionId)}))`,
         ),
       );
     return row?.value ?? 0;

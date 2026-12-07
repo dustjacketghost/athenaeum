@@ -44,6 +44,8 @@ export interface AiResult {
   finish: 'stop' | 'length' | 'refused' | 'filtered';
   /** As the provider reported it. */
   model: string;
+  /** Fork: the slot's models that failed before a backup answered, in order. */
+  fellThrough?: string[];
 }
 
 /** Codes the engine acts on. A code it does not know ends the job with `error`. */
@@ -169,12 +171,28 @@ export interface AiFeatureSettingsPort {
   get(feature: string): Promise<AiFeatureSettings>;
 }
 
+/** Fork: what one model did for a job, from the usage ledger. */
+export interface AiJobModelUse {
+  model: string;
+  tries: number;
+  failed: number;
+  /** Millionths of a dollar; null when none of its tries had a price. */
+  costMicros: number | null;
+}
+
+export interface AiUsagePort {
+  /** Each job's tries by model, for the jobs asked about. */
+  byModel(jobIds: readonly string[]): Promise<Map<string, AiJobModelUse[]>>;
+}
+
 export interface AiJobsPorts {
   client: AiClientPort;
   slots: AiSlotsPort;
   health: AiHealthPort;
   budget: AiBudgetPort;
   settings: AiFeatureSettingsPort;
+  /** Fork: absent where no usage ledger is connected. */
+  usage?: AiUsagePort;
 }
 
 export const AI_JOBS_PORTS = Symbol('AI_JOBS_PORTS');

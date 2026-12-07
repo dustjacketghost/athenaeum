@@ -14,6 +14,8 @@ export interface AiSlotChoice {
   maxOutputTokens?: number | null;
   /** The level the slot set, which wins over the request's; absent leaves it to the request. */
   effort?: AiEffort;
+  /** Fork: tried in order when this model fails in a way another model may not. */
+  backups?: AiSlotChoice[];
 }
 
 export type { AiEffort };
@@ -69,6 +71,8 @@ export interface AiResult {
   finish: AiFinish;
   /** As the provider reported it. */
   model: string;
+  /** Fork: the models tried before the one that answered, in order; absent when the first one did. */
+  fellThrough?: string[];
 }
 
 export interface AiErrorDetails {
