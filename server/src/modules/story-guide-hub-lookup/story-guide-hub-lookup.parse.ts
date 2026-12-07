@@ -119,16 +119,23 @@ function personName(name: string): { family: string; given: string[]; suffix: st
   return { family: words[words.length - 1] ?? '', given: words.slice(0, -1), suffix };
 }
 
-/** Same family name, and first given names that agree, so "J. Smith" fits "John Smith" but neither "Langston Hughes" nor a bare "Hughes" fits "Ted Hughes". */
+/** Same family name, and first given names that agree, so "J. Smith" fits "John Smith" but neither "Langston Hughes" nor a bare "Hughes" fits "Ted Hughes"; a middle name either side leaves out is not held against it. */
 function samePerson(a: string, b: string): boolean {
   const x = personName(a);
   const y = personName(b);
   if (!x.family || x.family !== y.family) return false;
   if (x.suffix && y.suffix && x.suffix !== y.suffix) return false;
-  const first = x.given[0];
-  const other = y.given[0];
-  if (!first || !other) return !first && !other;
-  return first === other || (first.length === 1 && other.startsWith(first)) || (other.length === 1 && first.startsWith(other));
+  if (x.given.length === 0 || y.given.length === 0) return x.given.length === y.given.length;
+  const shared = Math.min(x.given.length, y.given.length);
+  for (let i = 0; i < shared; i++) {
+    if (!sameGivenName(x.given[i], y.given[i])) return false;
+  }
+  return true;
+}
+
+/** A given name agrees with itself or with its initial. */
+function sameGivenName(a: string, b: string): boolean {
+  return a === b || (a.length === 1 && b.startsWith(a)) || (b.length === 1 && a.startsWith(b));
 }
 
 /** The main title and, when there is one, the part before a subtitle ("Mistborn: The Final Empire"). */

@@ -116,6 +116,9 @@ describe('sameBook', () => {
     expect(sameBook({ ...poems, authors: ['Smith, John'] }, found({ title: 'Collected Poems', authors: ['John Brown'] }))).toBe(false);
     expect(sameBook({ ...poems, authors: ['T. Hughes'] }, found({ title: 'Collected Poems', authors: ['Ted Hughes'] }))).toBe(true);
     expect(sameBook({ ...poems, authors: ['Hughes'] }, found({ title: 'Collected Poems', authors: ['Langston Hughes'] }))).toBe(false);
+    expect(sameBook({ ...poems, authors: ['John Andrew Smith'] }, found({ title: 'Collected Poems', authors: ['John Benjamin Smith'] }))).toBe(false);
+    expect(sameBook({ ...poems, authors: ['John Andrew Smith'] }, found({ title: 'Collected Poems', authors: ['John A. Smith'] }))).toBe(true);
+    expect(sameBook({ ...poems, authors: ['John Andrew Smith'] }, found({ title: 'Collected Poems', authors: ['John Smith'] }))).toBe(true);
     expect(sameBook({ title: 'The Odyssey', authors: ['Homer'], isbns: [] }, found({ title: 'The Odyssey', authors: ['Homer'] }))).toBe(true);
   });
 
