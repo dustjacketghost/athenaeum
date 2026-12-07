@@ -103,16 +103,20 @@ function nameWords(text: string): string[] {
     .filter((word) => word && !NAME_SUFFIXES.has(word));
 }
 
-/** A credit as family name and given names: "Victor Hugo", "Hugo, Victor" and "King, Martin Luther, Jr." read as expected. */
-function personName(name: string): { family: string; given: string[] } {
+/** A credit as family name, given names and suffix: "Victor Hugo", "Hugo, Victor" and "King, Martin Luther, Jr." read as expected. */
+function personName(name: string): { family: string; given: string[]; suffix: string | null } {
+  const suffix =
+    normalizeHubText(name)
+      .split(' ')
+      .find((word) => NAME_SUFFIXES.has(word)) ?? null;
   const comma = name.indexOf(',');
   if (comma > 0) {
     const family = nameWords(name.slice(0, comma));
     const given = nameWords(name.slice(comma + 1));
-    if (given.length > 0) return { family: family[family.length - 1] ?? '', given };
+    if (given.length > 0) return { family: family[family.length - 1] ?? '', given, suffix };
   }
   const words = nameWords(name);
-  return { family: words[words.length - 1] ?? '', given: words.slice(0, -1) };
+  return { family: words[words.length - 1] ?? '', given: words.slice(0, -1), suffix };
 }
 
 /** Same family name, and first given names that agree, so "J. Smith" fits "John Smith" but neither "Langston Hughes" nor a bare "Hughes" fits "Ted Hughes". */
@@ -120,6 +124,7 @@ function samePerson(a: string, b: string): boolean {
   const x = personName(a);
   const y = personName(b);
   if (!x.family || x.family !== y.family) return false;
+  if (x.suffix && y.suffix && x.suffix !== y.suffix) return false;
   const first = x.given[0];
   const other = y.given[0];
   if (!first || !other) return !first && !other;

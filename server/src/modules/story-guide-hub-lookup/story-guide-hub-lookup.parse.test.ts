@@ -96,6 +96,7 @@ describe('sameBook', () => {
     expect(sameBook(dream, found({ title: 'Strength to Love', authors: ['King, Martin Luther, Jr.'] }))).toBe(true);
     expect(sameBook(dream, found({ title: 'Strength to Love', authors: ['Martin Luther King'] }))).toBe(true);
     expect(sameBook(dream, found({ title: 'Strength to Love', authors: ['Billie Jean King'] }))).toBe(false);
+    expect(sameBook(dream, found({ title: 'Strength to Love', authors: ['Martin Luther King Sr.'] }))).toBe(false);
   });
 
   it('ignores accents, case and punctuation', () => {
