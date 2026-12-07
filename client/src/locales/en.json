@@ -2081,7 +2081,26 @@
           "factsPrices": "From {provider}'s model list: {input} in and {output} out per million tokens.",
           "factsContext": "From {provider}'s model list: {context}. It lists no prices.",
           "jsonOutput": "JSON output",
-          "saveAndTry": "Save and try"
+          "saveAndTry": "Save and try",
+          "backups": {
+            "title": "Backup models",
+            "brief": "Tried in order when the model above runs out of room, refuses, sends a reply that can't be read, or is no longer offered. Every try is billed, and counts toward the build's pause and your monthly limit.",
+            "position": "Backup {number}",
+            "providerLabel": "Provider for backup {number}",
+            "modelLabel": "Model for backup {number}",
+            "moveUp": "Move backup {number} up",
+            "moveUpShort": "Try sooner",
+            "makeFirst": "Make this the main model",
+            "moveDown": "Move backup {number} down",
+            "moveDownShort": "Try later",
+            "remove": "Remove backup {number}",
+            "removeShort": "Remove",
+            "add": "Add a backup model",
+            "needModel": "Choose the main model first.",
+            "incomplete": "Choose a provider and a model for each backup, or remove it.",
+            "repeated": "Each model can be listed only once in a slot.",
+            "summary": "Then {models}"
+          }
         },
         "features": {
           "title": "Features",
@@ -19173,6 +19192,12 @@
     "providerMessage": {
       "show": "What the AI provider said about {name}",
       "title": "The provider said"
+    },
+    "modelUse": {
+      "show": "Models used for {name}",
+      "title": "A backup model took over",
+      "line": "{tries, plural, one {# try} other {# tries}}, {failed} failed",
+      "noCost": "cost unknown"
     },
     "noBulkActions": "Nothing applies to these jobs.",
     "bulkAppliesTo": "{total, plural, one {Applies to {count} of # selected job} other {Applies to {count} of # selected jobs}}",

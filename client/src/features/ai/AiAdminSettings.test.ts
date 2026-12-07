@@ -8,7 +8,15 @@ import { ApiError } from '@/lib/api-json'
 import * as aiApi from './api/ai.api'
 import AiAdminSettings from './AiAdminSettings.vue'
 
-const EMPTY_SLOT: AiSlotSettings = { connectionId: null, model: null, prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' }
+const EMPTY_SLOT: AiSlotSettings = {
+  connectionId: null,
+  model: null,
+  prices: null,
+  jsonMode: 'auto',
+  maxOutputTokens: null,
+  effort: 'auto',
+  backups: [],
+}
 
 function connection(overrides: Partial<AiConnection> = {}): AiConnection {
   return {

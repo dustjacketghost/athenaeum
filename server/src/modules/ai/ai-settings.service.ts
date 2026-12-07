@@ -6,6 +6,7 @@ import {
   AI_FEATURES,
   AI_JSON_MODES,
   AI_SLOT_EFFORTS,
+  AI_SLOT_MAX_BACKUPS,
   AI_SLOTS,
   type AiBudgetSettings,
   type AiFailureCode,
@@ -17,6 +18,7 @@ import {
   type AiModelPrices,
   type AiPrivacyConfirmation,
   type AiSlot,
+  type AiSlotBackup,
   type AiSlotEffort,
   type AiSlotHealth,
   type AiSlotSettings,
@@ -154,7 +156,7 @@ export function isAiFeature(value: string): value is AiFeatureId {
 }
 
 export function emptySlot(): AiSlotSettings {
-  return { connectionId: null, model: null, prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' };
+  return { connectionId: null, model: null, prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] };
 }
 
 export function defaultFeatureSettings(feature: AiFeatureId): AiFeatureSettings {
@@ -185,7 +187,23 @@ function decodeSlot(raw: unknown): AiSlotSettings {
     maxOutputTokens: positiveInt(record.maxOutputTokens),
     // A level a newer server saved that this one does not know is left to the features.
     effort: (AI_SLOT_EFFORTS as readonly unknown[]).includes(record.effort) ? (record.effort as AiSlotEffort) : 'auto',
+    backups: connectionId === null || model === null ? [] : decodeBackups(record.backups),
   };
+}
+
+/** Fork: the slot's backups, dropping any entry that lost its connection or model. */
+function decodeBackups(raw: unknown): AiSlotBackup[] {
+  if (!Array.isArray(raw)) return [];
+  const backups: AiSlotBackup[] = [];
+  for (const entry of raw) {
+    const record = asRecord(entry);
+    const connectionId = positiveInt(record.connectionId);
+    const model = typeof record.model === 'string' && record.model.trim() ? record.model : null;
+    if (connectionId === null || model === null) continue;
+    backups.push({ connectionId, model, prices: decodePrices(record.prices), maxOutputTokens: positiveInt(record.maxOutputTokens) });
+    if (backups.length === AI_SLOT_MAX_BACKUPS) break;
+  }
+  return backups;
 }
 
 function decodePrices(raw: unknown): AiModelPrices | null {

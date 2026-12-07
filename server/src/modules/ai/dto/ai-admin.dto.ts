@@ -27,6 +27,7 @@ import {
   AI_MODEL_MAX_LENGTH,
   AI_NAME_MAX_LENGTH,
   AI_SLOT_EFFORTS,
+  AI_SLOT_MAX_BACKUPS,
   AI_SLOTS,
   AI_URL_MAX_LENGTH,
   type AiApiType,
@@ -197,6 +198,29 @@ export class AiModelPricesDto {
   output!: number;
 }
 
+/** Fork: one backup model of a slot. */
+export class AiSlotBackupDto {
+  @IsInt()
+  @Min(1)
+  connectionId!: number;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(AI_MODEL_MAX_LENGTH)
+  model!: string;
+
+  @ValidateIf((_dto, value) => value !== null)
+  @ValidateNested()
+  @Type(() => AiModelPricesDto)
+  prices!: AiModelPricesDto | null;
+
+  @ValidateIf((_dto, value) => value !== null)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_OUTPUT_TOKENS)
+  maxOutputTokens!: number | null;
+}
+
 export class UpdateAiSlotDto {
   @ValidateIf((_dto, value) => value !== null)
   @IsInt()
@@ -226,6 +250,13 @@ export class UpdateAiSlotDto {
   @IsOptional()
   @IsIn(AI_SLOT_EFFORTS)
   effort?: AiSlotEffort;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(AI_SLOT_MAX_BACKUPS)
+  @ValidateNested({ each: true })
+  @Type(() => AiSlotBackupDto)
+  backups?: AiSlotBackupDto[];
 }
 
 /** Slots left out stay as they are. */

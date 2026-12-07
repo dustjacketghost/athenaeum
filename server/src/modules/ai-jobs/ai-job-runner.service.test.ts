@@ -109,6 +109,63 @@ describe('AiJobRunner', () => {
     expect(h.jobState.models).toBeNull();
   });
 
+  it('tries a unit left out again once the slot lists backups, and reuses the units that finished', async () => {
+    const h = createRunnerHarness();
+    const row = h.job(10);
+    h.client.handler = (request) =>
+      request.user.startsWith('Passage 0 ') ? { ...defaultAnswer(request), finish: 'refused', json: undefined } : defaultAnswer(request);
+    expect(await h.run(row)).toMatchObject({ kind: 'completed', artifact: { coverage: 0.9 } });
+
+    h.client.handler = (request) => defaultAnswer(request);
+    const calls = h.client.callsFor('fast').length;
+    const models = {
+      fast: { connectionId: 1, model: 'fast-model', backups: [{ connectionId: 1, model: 'fast-backup' }] },
+      careful: { connectionId: 1, model: 'careful-model' },
+    };
+    expect(await h.run({ ...row, models })).toMatchObject({ kind: 'completed', artifact: { coverage: 1 } });
+    const again = h.client.callsFor('fast').slice(calls);
+    expect(again.map((call) => [call.user.slice(0, 10), call.use?.backups])).toEqual([['Passage 0 ', [{ connectionId: 1, model: 'fast-backup' }]]]);
+  });
+
+  it("runs a unit again from the slot's next model when the step cannot use an answer", async () => {
+    const h = createRunnerHarness();
+    const models = {
+      fast: { connectionId: 1, model: 'fast-model', backups: [{ connectionId: 1, model: 'fast-backup' }] },
+      careful: { connectionId: 1, model: 'careful-model' },
+    };
+    h.client.handler = (request) =>
+      request.user.startsWith('Passage 0 ') && request.use?.model === 'fast-model'
+        ? { ...defaultAnswer(request), finish: 'refused', json: undefined }
+        : defaultAnswer(request);
+    expect(await h.run(h.job(10, { models }))).toMatchObject({ kind: 'completed', artifact: { coverage: 1 } });
+    expect(
+      h.client
+        .callsFor('fast')
+        .filter((call) => call.user.startsWith('Passage 0 '))
+        .map((call) => call.use?.model),
+    ).toEqual(['fast-model', 'fast-backup']);
+    expect(h.events.filter((event) => event.code === 'unit_skipped')).toEqual([]);
+  });
+
+  it('tries a model last for the rest of the run once a backup has answered for it three times', async () => {
+    const h = createRunnerHarness();
+    const models = {
+      fast: { connectionId: 1, model: 'fast-model', backups: [{ connectionId: 1, model: 'fast-backup' }] },
+      careful: { connectionId: 1, model: 'careful-model' },
+    };
+    h.client.handler = (request) =>
+      request.use?.model === 'fast-model' ? { ...defaultAnswer(request), fellThrough: ['fast-model'] } : defaultAnswer(request);
+    expect(await h.run(h.job(40, { models }))).toMatchObject({ kind: 'completed' });
+    expect(h.client.callsFor('fast').at(-1)?.use).toEqual({
+      connectionId: 1,
+      model: 'fast-backup',
+      backups: [{ connectionId: 1, model: 'fast-model' }],
+    });
+    expect(h.events.filter((event) => event.code === 'model_tried_last')).toEqual([
+      { code: 'model_tried_last', step: 'names', data: { slot: 'fast', model: 'fast-model' } },
+    ]);
+  });
+
   it('stops without an outcome once the job is no longer its to run', async () => {
     const h = createRunnerHarness();
     h.jobState.running = false;

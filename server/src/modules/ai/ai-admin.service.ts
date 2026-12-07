@@ -16,6 +16,7 @@ import {
   type AiOverview,
   type AiSettings,
   type AiSlot,
+  type AiSlotBackup,
   type AiSlotSettings,
   type AiSlotsUpdateResult,
   type AiTryResult,
@@ -150,7 +151,7 @@ export class AiAdminService {
   async deleteConnection(id: number): Promise<void> {
     await this.connections.getRow(id);
     const slots = await this.settings.slots();
-    const usedBy = AI_SLOTS.filter((slot) => slots[slot].connectionId === id);
+    const usedBy = AI_SLOTS.filter((slot) => slots[slot].connectionId === id || slots[slot].backups.some((backup) => backup.connectionId === id));
     const unfinishedJobs = await this.bridge.countUnfinishedJobsUsing(id);
     if (usedBy.length > 0 || unfinishedJobs > 0) {
       throw new ConflictException({
@@ -224,6 +225,7 @@ export class AiAdminService {
         jsonMode: patch.jsonMode ?? before.jsonMode,
         maxOutputTokens: patch.maxOutputTokens !== undefined ? patch.maxOutputTokens : sameModel ? before.maxOutputTokens : null,
         effort: patch.effort ?? (sameModel ? before.effort : 'auto'),
+        backups: model === null ? [] : await this.checkedBackups(slot, connectionId!, model, patch.backups ?? before.backups),
       };
       if (JSON.stringify(updated) !== JSON.stringify(before)) changed.push(slot);
       if (!sameModel || updated.effort !== before.effort) cleared.push(slot);
@@ -236,6 +238,27 @@ export class AiAdminService {
       this.events.emit(AI_EVENTS.SLOTS_CHANGED);
     }
     return { ...(await this.getSettings()), changed };
+  }
+
+  /** Fork: each backup on a saved connection, none repeating the slot's model or another backup. */
+  private async checkedBackups(slot: AiSlot, connectionId: number, model: string, backups: AiSlotBackup[]): Promise<AiSlotBackup[]> {
+    const seen = new Set([`${connectionId}\u0000${model}`]);
+    const checked: AiSlotBackup[] = [];
+    for (const backup of backups) {
+      const name = backup.model.trim();
+      if (!name) throw new BadRequestException(`Choose a model for each backup of the ${slot} slot`);
+      const key = `${backup.connectionId}\u0000${name}`;
+      if (seen.has(key)) throw new BadRequestException(`The ${slot} slot lists ${name} more than once`);
+      seen.add(key);
+      await this.connections.getRow(backup.connectionId);
+      checked.push({
+        connectionId: backup.connectionId,
+        model: name,
+        prices: backup.prices ?? null,
+        maxOutputTokens: backup.maxOutputTokens ?? null,
+      });
+    }
+    return checked;
   }
 
   async updateFeature(feature: string, request: UpdateAiFeatureRequest, actor: AiActor): Promise<AiSettings> {

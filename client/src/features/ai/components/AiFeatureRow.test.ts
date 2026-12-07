@@ -18,9 +18,9 @@ function feature(overrides: Partial<AiFeatureState> = {}): AiFeatureState {
 function settingsWith(state: AiFeatureState): AiSettings {
   return {
     slots: {
-      fast: { connectionId: 1, model: 'a', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' },
-      careful: { connectionId: 1, model: 'b', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' },
-      vision: { connectionId: 1, model: 'c', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' },
+      fast: { connectionId: 1, model: 'a', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] },
+      careful: { connectionId: 1, model: 'b', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] },
+      vision: { connectionId: 1, model: 'c', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] },
     },
     slotHealth: {},
     features: [state],

@@ -7,7 +7,7 @@ import { AiJobChanges } from './ai-job-changes.service';
 import type { AiRunningJob } from './ai-feature';
 import type { AiJobFailureDetails } from './ai-job-event.repository';
 import type { AiJobPageRow } from './ai-job.repository';
-import type { AiQuotaHold } from './ai-jobs.ports';
+import type { AiJobModelUse, AiQuotaHold } from './ai-jobs.ports';
 import { StoryGuideJobSource } from './story-guide-job-source';
 
 const JOB_ID = '3f2a7c1e-0b5d-4e8a-9c3f-1d2e3f4a5b6c';
@@ -68,7 +68,8 @@ function makeSource() {
     latestFailureDetails: vi.fn<(ids: readonly string[]) => Promise<Map<string, AiJobFailureDetails>>>(() => Promise.resolve(new Map())),
   };
   const quota = vi.fn<(feature: string, models: unknown) => Promise<AiQuotaHold | null>>(() => Promise.resolve(null));
-  const ports = { health: { quota } };
+  const byModel = vi.fn<(ids: readonly string[]) => Promise<Map<string, AiJobModelUse[]>>>(() => Promise.resolve(new Map()));
+  const ports = { health: { quota }, usage: { byModel } };
   const source = new StoryGuideJobSource(
     registry,
     changes,
@@ -80,7 +81,7 @@ function makeSource() {
     ports as never,
   );
   source.onModuleInit();
-  return { source, registry, changes, aiChanges, jobs, events, queue, quota, overall };
+  return { source, registry, changes, aiChanges, jobs, events, queue, quota, overall, byModel };
 }
 
 const viewerOf = (who: RequestUser, all = false) => ({ user: who, access: { own: true, all } });
@@ -169,6 +170,54 @@ describe('StoryGuideJobSource', () => {
     const query = { view: 'failed' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 51 };
     const rows = await source.list(query, viewerOf(manager, true));
     expect(rows[0].item.extra).toEqual({ providerMessage: "I can't help with that.", cause: 'invalid-json' });
+  });
+
+  it('shows managers each model a build sent to once a backup model took over, and asks only about builds with backups', async () => {
+    const { source, jobs, byModel } = makeSource();
+    const withBackups = page({
+      status: 'completed',
+      rank: 0,
+      models: { fast: { connectionId: 1, model: 'cheap', backups: [{ connectionId: 1, model: 'pricey' }] } },
+    });
+    const plain = page({
+      id: 'a1b2c3d4-0000-4000-8000-000000000000',
+      status: 'completed',
+      rank: 0,
+      models: { fast: { connectionId: 1, model: 'cheap' } },
+    });
+    const untouched = page({ id: 'b1b2c3d4-0000-4000-8000-000000000000', status: 'completed', rank: 0, models: withBackups.models });
+    jobs.pageForJobs.mockResolvedValue([withBackups, plain, untouched]);
+    byModel.mockResolvedValue(
+      new Map([
+        [
+          JOB_ID,
+          [
+            { model: 'cheap', tries: 10, failed: 3, costMicros: 20_000 },
+            { model: 'pricey', tries: 3, failed: 0, costMicros: null },
+          ],
+        ],
+        [untouched.id, [{ model: 'cheap', tries: 4, failed: 0, costMicros: 1000 }]],
+      ]),
+    );
+    const query = { view: 'history' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 51 };
+
+    const rows = await source.list(query, viewerOf(manager, true));
+    expect(byModel).toHaveBeenCalledWith([JOB_ID, untouched.id]);
+    expect(rows.map((row) => row.item.extra)).toEqual([
+      {
+        models: [
+          { model: 'cheap', tries: 10, failed: 3, cost: 0.02 },
+          { model: 'pricey', tries: 3, failed: 0, cost: null },
+        ],
+      },
+      null,
+      null,
+    ]);
+
+    byModel.mockClear();
+    const own = await source.list({ ...query, owner: { id: 4, ownerless: false } }, viewerOf(builder));
+    expect(byModel).not.toHaveBeenCalled();
+    expect(own.map((row) => row.item.extra)).toEqual([null, null, null]);
   });
 
   it('says when a build waiting on a quota tries again, looking each set of models up once', async () => {

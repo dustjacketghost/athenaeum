@@ -30,6 +30,11 @@ const PROVIDER_MESSAGE_LOG_LENGTH = 300;
 /** Outcomes that mean the provider took the request, so any quota wait on the model is over. */
 const REPLY_EXCERPT_CHARS = 280;
 const ANSWERED: ReadonlySet<AiUsageOutcome> = new Set(['ok', 'length', 'refused', 'filtered', 'invalid-json']);
+/**
+ * Fork: errors and refusals a slot's next model may not meet. Budget, key and network errors would
+ * meet it the same way, so they stop at once.
+ */
+const FALL_BACK_ON: ReadonlySet<string> = new Set(['model-missing', 'too-long', 'invalid-json', 'bad-request', 'refused', 'filtered']);
 /** Every attempt of one request, retries of all kinds together; a backstop against loops. */
 const MAX_ATTEMPTS = 12;
 /** A conservative token count for text: three bytes of UTF-8 per token. */
@@ -140,11 +145,65 @@ export class AiClient {
       jsonMode: chosen.jsonMode,
       maxOutputTokens: chosen.maxOutputTokens,
       ...(chosen.effort !== 'auto' ? { effort: chosen.effort } : {}),
+      ...(chosen.backups.length > 0
+        ? {
+            backups: chosen.backups.map((backup) => ({
+              slot,
+              connectionId: backup.connectionId,
+              model: backup.model,
+              prices: backup.prices,
+              jsonMode: 'auto' as const,
+              maxOutputTokens: backup.maxOutputTokens,
+            })),
+          }
+        : {}),
     };
   }
 
+  /**
+   * Fork: one request on the slot's model, then on each backup in turn while the model before it
+   * ran out of room, refused, sent JSON that could not be read, or is gone. Errors another model
+   * would meet the same way (budget, key, provider down) stop at once. What every model was billed
+   * is counted together in the result or the error.
+   */
   async complete(request: AiRequest, options: AiCompleteOptions = {}): Promise<AiResult> {
-    const run = await this.prepare(request, options, false);
+    let run = await this.prepare(request, options, false);
+    const backups = run.choice.backups ?? [];
+    const fellThrough: string[] = [];
+    let earlier: AiUsage | null = null;
+    for (let index = 0; ; index++) {
+      let outcome: { result: AiResult } | { error: AiError };
+      try {
+        outcome = { result: await this.completeOne(run) };
+      } catch (err) {
+        if (!(err instanceof AiError)) throw err;
+        if (earlier) err.spent = addUsage(earlier, err.spent);
+        outcome = { error: err };
+      }
+      const reason = 'error' in outcome ? outcome.error.code : outcome.result.finish;
+      const next = FALL_BACK_ON.has(reason) ? backups[index] : undefined;
+      const nextRun = next ? await this.prepare({ ...request, use: next }, options, false).catch(() => null) : null;
+      if ('error' in outcome && !nextRun) throw outcome.error;
+      if ('result' in outcome) {
+        const result: AiResult = earlier ? { ...outcome.result, usage: addUsage(earlier, outcome.result.usage), fellThrough } : outcome.result;
+        if (!nextRun) return result;
+        earlier = result.usage;
+      } else {
+        earlier = outcome.error.spent ?? earlier;
+      }
+      this.logFallBack(run, nextRun!.choice, reason);
+      fellThrough.push(run.choice.model);
+      run = nextRun!;
+    }
+  }
+
+  private logFallBack(run: Run, next: AiSlotChoice, reason: string): void {
+    this.logger.warn(
+      `[ai-client] [fallback] feature=${sanitizeLogValue(run.request.feature)} slot=${run.choice.slot} model=${sanitizeLogValue(run.choice.model)} next=${sanitizeLogValue(next.model)} reason=${reason} - Trying the slot's next model`,
+    );
+  }
+
+  private async completeOne(run: Run): Promise<AiResult> {
     try {
       for (let number = 1; number <= MAX_ATTEMPTS; number++) {
         const step = await this.attempt(run, number);
@@ -781,6 +840,21 @@ function spentUsage(run: Run): AiUsage {
 function hasSpent(run: Run): boolean {
   const { usage, cost } = run.spent;
   return cost !== null || usage.input + usage.output + usage.reasoning > 0;
+}
+
+/** Fork: two requests' usage as one; absent on either side counts as nothing. */
+function addUsage(a: AiUsage | null | undefined, b: AiUsage | null | undefined): AiUsage {
+  const sum = (x?: number, y?: number) => (x ?? 0) + (y ?? 0);
+  const cost = a?.cost === undefined && b?.cost === undefined ? undefined : sum(a?.cost, b?.cost);
+  const reasoning = sum(a?.reasoning, b?.reasoning);
+  const cached = sum(a?.cached, b?.cached);
+  return {
+    input: sum(a?.input, b?.input),
+    output: sum(a?.output, b?.output),
+    ...(reasoning ? { reasoning } : {}),
+    ...(cached ? { cached } : {}),
+    ...(cost !== undefined ? { cost } : {}),
+  };
 }
 
 function toUsage(usage: AiAdapterUsage, cost: number | null): AiUsage {

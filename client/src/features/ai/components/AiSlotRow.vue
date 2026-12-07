@@ -36,6 +36,8 @@ import {
   tryKindLabel,
 } from '../lib/ai-format'
 import { aiColumns, aiTable, slotDotClass, type AiStatusTone } from '../lib/ai-settings-ui'
+import { backupDrafts, backupIncomplete, backupRepeats, backupRequest, type AiBackupDraft } from '../lib/ai-slot-backups'
+import AiSlotBackups from './AiSlotBackups.vue'
 import AiStatusText from './AiStatusText.vue'
 
 const props = defineProps<{
@@ -77,6 +79,7 @@ interface SlotDraft {
   jsonMode: AiJsonMode
   maxOutputTokens: number | null
   effort: AiSlotEffort
+  backups: AiBackupDraft[]
 }
 
 function draftOf(value: AiSlotSettings): SlotDraft {
@@ -88,6 +91,7 @@ function draftOf(value: AiSlotSettings): SlotDraft {
     jsonMode: value.jsonMode,
     maxOutputTokens: value.maxOutputTokens,
     effort: value.effort,
+    backups: backupDrafts(value.backups),
   }
 }
 
@@ -209,13 +213,20 @@ const pricesInvalid = computed(() => {
 })
 
 const incomplete = computed(() => Boolean(draft.value.connectionId) !== Boolean(draft.value.model.trim()))
+/** Fork: a backup missing its provider or model, or one listed twice. */
+const backupsProblem = computed(() => {
+  if (!draft.value.model.trim()) return null
+  if (draft.value.backups.some(backupIncomplete)) return t('settings.admin.ai.models.backups.incomplete')
+  if (backupRepeats(draft.value, draft.value.backups)) return t('settings.admin.ai.models.backups.repeated')
+  return null
+})
 const dirty = computed(() => JSON.stringify(draftOf(props.value)) !== JSON.stringify(draft.value))
-const canSave = computed(() => dirty.value && !props.saving && !incomplete.value && !pricesInvalid.value)
+const canSave = computed(() => dirty.value && !props.saving && !incomplete.value && !pricesInvalid.value && !backupsProblem.value)
 /** Edits are saved before trying, so a draft without a model has nothing to try. */
 const canTry = computed(() => {
   if (props.trying || props.saving) return false
   if (!dirty.value) return filled.value
-  return !incomplete.value && !pricesInvalid.value && Boolean(draft.value.model.trim())
+  return !incomplete.value && !pricesInvalid.value && !backupsProblem.value && Boolean(draft.value.model.trim())
 })
 
 function handleConnectionChange() {
@@ -224,6 +235,30 @@ function handleConnectionChange() {
   draft.value.priceOutput = ''
   draft.value.maxOutputTokens = null
   draft.value.effort = 'auto'
+}
+
+/** Fork: the first backup becomes the slot's own model, and the slot's model its first backup. */
+function handlePromote() {
+  const [first, ...rest] = draft.value.backups
+  const own = draft.value
+  if (!first || !own.connectionId || !own.model.trim() || pricesInvalid.value) return
+  const priced = own.priceInput.trim() !== '' && own.priceOutput.trim() !== ''
+  const demoted: AiBackupDraft = {
+    connectionId: own.connectionId,
+    model: own.model.trim(),
+    prices: priced ? { input: Number(own.priceInput), output: Number(own.priceOutput) } : null,
+    maxOutputTokens: own.maxOutputTokens,
+  }
+  draft.value = {
+    ...own,
+    connectionId: first.connectionId,
+    model: first.model,
+    priceInput: first.prices ? String(first.prices.input) : '',
+    priceOutput: first.prices ? String(first.prices.output) : '',
+    maxOutputTokens: first.maxOutputTokens,
+    effort: 'auto',
+    backups: [demoted, ...rest],
+  }
 }
 
 function request(): UpdateAiSlotRequest {
@@ -237,6 +272,7 @@ function request(): UpdateAiSlotRequest {
     jsonMode: draft.value.jsonMode,
     maxOutputTokens: model === null ? null : draft.value.maxOutputTokens,
     effort: model === null ? 'auto' : draft.value.effort,
+    backups: model === null ? [] : backupRequest(draft.value.backups),
   }
 }
 
@@ -261,6 +297,10 @@ function handleOpen() {
 function handleCancel() {
   draft.value = draftOf(props.value)
   emit('setOpen', false)
+}
+
+function handleNeedModels(connectionId: number, force: boolean) {
+  emit('needModels', connectionId, force)
 }
 
 function handleRetryModels() {
@@ -311,6 +351,13 @@ const problem = computed(() => {
   return null
 })
 
+/** Fork: the saved backups, in the order they are tried. */
+const backupsLine = computed(() =>
+  props.value.backups?.length
+    ? t('settings.admin.ai.models.backups.summary', { models: props.value.backups.map((entry) => entry.model).join(', ') })
+    : '',
+)
+
 const modelSub = computed(() => {
   const parts = [savedConnection.value?.name ?? '']
   const context = savedInfo.value ? contextLabel(savedInfo.value) : null
@@ -351,6 +398,7 @@ const tryLine = computed(() => {
         <template v-if="filled">
           <p :class="[aiTable.mono, 'truncate text-foreground']">{{ value.model }}</p>
           <p :class="[aiTable.sub, 'truncate']">{{ modelSub }}</p>
+          <p v-if="backupsLine" :class="[aiTable.sub, 'truncate']" :title="backupsLine" data-testid="ai-slot-backups-line">{{ backupsLine }}</p>
         </template>
         <template v-else>
           <p class="text-muted-foreground">{{ t('settings.admin.ai.models.notSet') }}</p>
@@ -510,6 +558,24 @@ const tryLine = computed(() => {
           {{ t('settings.admin.ai.models.anthropicAdd') }}
         </Button>
       </div>
+
+      <AiSlotBackups
+        v-model="draft.backups"
+        :connections="connections"
+        :model-lists="modelLists"
+        :disabled="!draft.connectionId || !draft.model.trim()"
+        @need-models="handleNeedModels"
+        @promote="handlePromote"
+      />
+      <p
+        v-if="backupsProblem"
+        class="mt-2 flex items-start gap-2 text-xs leading-4 text-destructive"
+        role="alert"
+        data-testid="ai-slot-backups-problem"
+      >
+        <CircleAlert class="mt-px size-3.5 shrink-0" aria-hidden="true" />
+        <span class="min-w-0">{{ backupsProblem }}</span>
+      </p>
 
       <details :open="advancedOpen" class="group mt-3">
         <summary

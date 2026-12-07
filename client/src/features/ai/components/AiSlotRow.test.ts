@@ -4,7 +4,7 @@ import type { AiConnection, AiModelList, AiSlotSettings, AiTryResult } from '@bo
 
 import AiSlotRow from './AiSlotRow.vue'
 
-const EMPTY: AiSlotSettings = { connectionId: null, model: null, prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' }
+const EMPTY: AiSlotSettings = { connectionId: null, model: null, prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] }
 
 function connection(overrides: Partial<AiConnection> = {}): AiConnection {
   return {
@@ -89,8 +89,86 @@ describe('AiSlotRow', () => {
 
     await wrapper.find('[data-testid="ai-slot-save"]').trigger('click')
     expect(wrapper.emitted('save')?.[0]).toEqual([
-      { connectionId: 1, model: 'vendor/fast-model', prices: { input: 0.1, output: 0.5 }, jsonMode: 'auto', maxOutputTokens: 16_000, effort: 'auto' },
+      {
+        connectionId: 1,
+        model: 'vendor/fast-model',
+        prices: { input: 0.1, output: 0.5 },
+        jsonMode: 'auto',
+        maxOutputTokens: 16_000,
+        effort: 'auto',
+        backups: [],
+      },
     ])
+  })
+
+  it('adds backups in order, with prices from the model list, and saves them', async () => {
+    const wrapper = mountRow({ value: { ...EMPTY, connectionId: 1, model: 'vendor/plain-model' } })
+    await wrapper.find('[data-testid="ai-slot-backup-add"]').trigger('click')
+    await wrapper.find('[data-testid="ai-slot-backup-model"]').setValue('vendor/fast-model')
+    expect(wrapper.find('[data-testid="ai-slot-backup-price"]').text()).toBe('$0.10 / $0.50')
+    await wrapper.find('[data-testid="ai-slot-backup-add"]').trigger('click')
+    await wrapper.findAll('[data-testid="ai-slot-backup-model"]')[1]!.setValue('vendor/quiet-model')
+    expect(wrapper.find('[data-testid="ai-slot-backup-add"]').exists()).toBe(false)
+
+    await wrapper.findAll('[data-testid="ai-slot-backup-up"]')[1]!.trigger('click')
+    await wrapper.find('[data-testid="ai-slot-save"]').trigger('click')
+    expect(wrapper.emitted('save')?.[0]?.[0]).toMatchObject({
+      model: 'vendor/plain-model',
+      backups: [
+        { connectionId: 1, model: 'vendor/quiet-model', prices: null, maxOutputTokens: null },
+        { connectionId: 1, model: 'vendor/fast-model', prices: { input: 0.1, output: 0.5 }, maxOutputTokens: 16_000 },
+      ],
+    })
+  })
+
+  it('makes the first backup the main model, and the main model its first backup', async () => {
+    const wrapper = mountRow({
+      value: {
+        ...EMPTY,
+        connectionId: 1,
+        model: 'vendor/plain-model',
+        prices: { input: 1, output: 2 },
+        effort: 'high',
+        backups: [{ connectionId: 1, model: 'vendor/fast-model', prices: { input: 0.1, output: 0.5 }, maxOutputTokens: 16_000 }],
+      },
+    })
+    await wrapper.find('[data-testid="ai-slot-backup-up"]').trigger('click')
+    expect((wrapper.find('[data-testid="ai-slot-model"]').element as HTMLInputElement).value).toBe('vendor/fast-model')
+    await wrapper.find('[data-testid="ai-slot-save"]').trigger('click')
+    expect(wrapper.emitted('save')?.[0]?.[0]).toMatchObject({
+      model: 'vendor/fast-model',
+      prices: { input: 0.1, output: 0.5 },
+      effort: 'auto',
+      backups: [{ connectionId: 1, model: 'vendor/plain-model', prices: { input: 1, output: 2 }, maxOutputTokens: null }],
+    })
+  })
+
+  it('will not save a backup without a model, or one that repeats the main model', async () => {
+    const wrapper = mountRow({ value: { ...EMPTY, connectionId: 1, model: 'vendor/plain-model' } })
+    await wrapper.find('[data-testid="ai-slot-backup-add"]').trigger('click')
+    expect(wrapper.find('[data-testid="ai-slot-backups-problem"]').text()).toContain('Choose a provider and a model')
+    expect((wrapper.find('[data-testid="ai-slot-save"]').element as HTMLButtonElement).disabled).toBe(true)
+
+    await wrapper.find('[data-testid="ai-slot-backup-model"]').setValue('vendor/plain-model')
+    expect(wrapper.find('[data-testid="ai-slot-backups-problem"]').text()).toContain('only once')
+    await wrapper.find('[data-testid="ai-slot-backup-remove"]').trigger('click')
+    expect(wrapper.find('[data-testid="ai-slot-backups-problem"]').exists()).toBe(false)
+  })
+
+  it('lists the saved backups under the model when the slot is closed', () => {
+    const wrapper = mountRow({
+      open: false,
+      value: {
+        ...EMPTY,
+        connectionId: 1,
+        model: 'vendor/plain-model',
+        backups: [
+          { connectionId: 1, model: 'vendor/fast-model', prices: null, maxOutputTokens: null },
+          { connectionId: 1, model: 'vendor/quiet-model', prices: null, maxOutputTokens: null },
+        ],
+      },
+    })
+    expect(wrapper.find('[data-testid="ai-slot-backups-line"]').text()).toBe('Then vendor/fast-model, vendor/quiet-model')
   })
 
   it('keeps prices typed by hand for the saved model when the list arrives', () => {
@@ -116,7 +194,7 @@ describe('AiSlotRow', () => {
     await wrapper.find('[data-testid="ai-slot-connection"]').setValue('')
     await wrapper.find('[data-testid="ai-slot-save"]').trigger('click')
     expect(wrapper.emitted('save')?.[0]).toEqual([
-      { connectionId: null, model: null, prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto' },
+      { connectionId: null, model: null, prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] },
     ])
   })
 

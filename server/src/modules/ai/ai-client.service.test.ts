@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import type { AiSlotBackup } from '@bookorbit/types';
 
 import type { NewAiUsageRow } from '../../db/schema';
 import { loadFixture } from './adapters/fixtures/load-fixture';
@@ -73,6 +74,7 @@ function setup(
     slotModel?: string | null;
     prices?: boolean;
     maxOutputTokens?: number | null;
+    backups?: AiSlotBackup[];
   } = {},
 ) {
   const conn = options.conn ?? connection();
@@ -82,6 +84,7 @@ function setup(
     model: options.slotModel === undefined ? 'gpt-6-luna' : options.slotModel,
     prices: options.prices === false ? null : { input: 1, output: 4 },
     maxOutputTokens: options.maxOutputTokens ?? null,
+    backups: options.backups ?? [],
   };
   const snapshot: AiSettingsSnapshot = {
     slots: { fast: slot, careful: { ...slot }, vision: { ...slot } },
@@ -625,6 +628,90 @@ describe('AiClient', () => {
       respondInOrder(loadFixture('openai-chat', 'refusal'));
       await expect(client.complete(request())).resolves.toMatchObject({ finish: 'refused', text: '' });
       expect(rows[0].outcome).toBe('refused');
+    });
+  });
+
+  describe('backup models', () => {
+    const backups: AiSlotBackup[] = [
+      { connectionId: 1, model: 'backup-one', prices: { input: 2, output: 8 }, maxOutputTokens: null },
+      { connectionId: 1, model: 'backup-two', prices: null, maxOutputTokens: null },
+    ];
+    const byModel =
+      (answers: Record<string, () => AiHttpResponse>): Responder =>
+      (sent) =>
+        (answers[bodyOf(sent).model as string] ?? (() => reply(VALID_JSON)))();
+
+    it("lists the slot's backups after its own model", async () => {
+      const { client } = setup({ backups });
+      const choice = await client.resolveSlot('fast');
+      expect(choice.backups?.map((backup) => [backup.model, backup.jsonMode, backup.prices])).toEqual([
+        ['backup-one', 'auto', { input: 2, output: 8 }],
+        ['backup-two', 'auto', null],
+      ]);
+    });
+
+    it('tries the next model when a reply is cut short even with more room, and counts every try', async () => {
+      const { client, respond, rows } = setup({ backups });
+      respond(byModel({ 'gpt-6-luna': () => reply('{', 'length') }));
+      const result = await client.complete(request());
+      expect(result.fellThrough).toEqual(['gpt-6-luna']);
+      expect(rows.map((row) => [row.model, row.outcome])).toEqual([
+        ['gpt-6-luna', 'length'],
+        ['gpt-6-luna', 'length'],
+        ['backup-one', 'ok'],
+      ]);
+      expect(result.usage).toEqual({ input: 3000, output: 600, cost: 0.0036 + 0.0036 });
+    });
+
+    it('tries the next model on a refusal or JSON it cannot read', async () => {
+      const refused = setup({ backups });
+      refused.respond(byModel({ 'gpt-6-luna': () => loadFixture('openai-chat', 'refusal') }));
+      await expect(refused.client.complete(request())).resolves.toMatchObject({ finish: 'stop', fellThrough: ['gpt-6-luna'] });
+
+      const unreadable = setup({ backups });
+      unreadable.respond(byModel({ 'gpt-6-luna': () => reply('not json'), 'backup-one': () => reply('still not json') }));
+      const result = await unreadable.client.complete(request());
+      expect(result.fellThrough).toEqual(['gpt-6-luna', 'backup-one']);
+      expect(unreadable.rows.at(-1)).toMatchObject({ model: 'backup-two', outcome: 'ok' });
+    });
+
+    it('stops at once on errors every model would meet, without sending to a backup', async () => {
+      const { client, respond, sent } = setup({ backups });
+      respond(() => status(401, {}, { error: { message: 'Invalid API key' } }));
+      await expect(errorOf(client.complete(request()))).resolves.toMatchObject({ code: 'provider-auth' });
+      expect(sent.map((entry) => bodyOf(entry).model)).toEqual(['gpt-6-luna']);
+    });
+
+    it("throws the last model's error with what all of them were billed", async () => {
+      const { client, respond } = setup({ backups: backups.slice(0, 1) });
+      respond(() => reply('{', 'length'));
+      await expect(errorOf(client.complete(request()))).resolves.toMatchObject({
+        code: 'too-long',
+        details: { cutShort: true },
+        spent: { input: 4000, output: 800, cost: 0.0036 + 0.0072 },
+      });
+    });
+
+    it("returns the last model's refusal when every model refused", async () => {
+      const { client, respond, rows } = setup({ backups });
+      respond(() => loadFixture('openai-chat', 'refusal'));
+      await expect(client.complete(request())).resolves.toMatchObject({ finish: 'refused', fellThrough: ['gpt-6-luna', 'backup-one'] });
+      expect(rows.map((row) => row.model)).toEqual(['gpt-6-luna', 'backup-one', 'backup-two']);
+    });
+
+    it('follows the backups a job recorded', async () => {
+      const { client, respond, sent } = setup();
+      respond(byModel({ pinned: () => reply('{', 'length') }));
+      const use = {
+        slot: 'fast' as const,
+        connectionId: 1,
+        model: 'pinned',
+        prices: null,
+        jsonMode: 'auto' as const,
+        backups: [{ slot: 'fast' as const, connectionId: 1, model: 'recorded-backup', prices: null, jsonMode: 'auto' as const }],
+      };
+      await expect(client.complete(request({ use }))).resolves.toMatchObject({ fellThrough: ['pinned'] });
+      expect(sent.map((entry) => bodyOf(entry).model)).toEqual(['pinned', 'pinned', 'recorded-backup']);
     });
   });
 

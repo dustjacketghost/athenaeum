@@ -52,6 +52,28 @@ describe('JobDetailLine', () => {
     expect(content?.textContent).toContain('Rate limit exceeded: 10 requests per minute')
   })
 
+  it('lists each model a build sent to once a backup took over, with tries and cost', async () => {
+    const wrapper = mountLine({
+      status: 'completed',
+      reason: null,
+      extra: {
+        models: [
+          { model: 'cheap/flash', tries: 12, failed: 4, cost: 0.0123 },
+          { model: 'pricey/pro', tries: 1, failed: 0, cost: null },
+        ],
+      },
+    })
+    const trigger = wrapper.get('[data-testid="job-model-use"]')
+    expect(trigger.attributes('aria-label')).toBe('Models used for The Hound of the Baskervilles')
+    await trigger.trigger('click')
+    await flushPromises()
+
+    const content = document.body.querySelector('[data-testid="job-model-use-content"]')
+    expect(content?.textContent).toContain('cheap/flash12 tries, 4 failed$0.0123')
+    expect(content?.textContent).toContain('pricey/pro1 try, 0 failedcost unknown')
+    expect(mountLine({ status: 'completed', reason: null }).find('[data-testid="job-model-use"]').exists()).toBe(false)
+  })
+
   it('offers nothing more without the words, or once the job is no longer failed', () => {
     expect(mountLine().find('[data-testid="job-provider-message"]').exists()).toBe(false)
     expect(

@@ -54,6 +54,7 @@ function setup(
     quotas: {
       holding: vi.fn((connectionId: number, model: string) => Promise.resolve(options.holds?.[`${connectionId}/${model}`] ?? null)),
     } as unknown as Pick<AiQuotaService, 'holding'>,
+    usage: { jobModels: vi.fn(() => Promise.resolve(new Map())) },
   });
   return { ports, sent };
 }
@@ -97,6 +98,38 @@ describe('createAiJobsPorts', () => {
 
 describe('createAiJobsPorts with a used-up quota', () => {
   const models = { fast: { connectionId: 1, model: 'f' }, careful: { connectionId: 2, model: 'c' } };
+
+  it("records a slot's backups, and sends a job's backups with the slot's terms for those it still lists", async () => {
+    const backup = careful({ model: 'b', prices: { input: 2, output: 8 }, maxOutputTokens: 9000 });
+    const { ports, sent } = setup({ careful: careful({ effort: 'high', backups: [backup] }) });
+    const resolved = await ports.slots.resolve('story-guides', ['careful']);
+    expect(resolved.models.careful).toEqual({ connectionId: 1, model: 'm', effort: 'high', backups: [{ connectionId: 1, model: 'b' }] });
+
+    await ports.client.complete(
+      jobRequest({
+        connectionId: 1,
+        model: 'm',
+        effort: 'high',
+        backups: [
+          { connectionId: 1, model: 'b' },
+          { connectionId: 2, model: 'gone-from-settings' },
+        ],
+      }),
+    );
+    expect(sent[0].use).toMatchObject({ model: 'm', effort: 'high' });
+    expect(sent[0].use?.backups).toEqual([
+      expect.objectContaining({ model: 'b', prices: { input: 2, output: 8 }, maxOutputTokens: 9000 }),
+      { slot: 'careful', connectionId: 2, model: 'gone-from-settings', prices: null, jsonMode: 'auto' },
+    ]);
+
+    expect(sent[0].use?.backups?.[0]?.effort).toBeUndefined();
+
+    await ports.client.complete(jobRequest({ connectionId: 1, model: 'm' }));
+    expect(sent[1].use?.backups).toBeUndefined();
+
+    await ports.client.complete(jobRequest({ connectionId: 1, model: 'b', backups: [{ connectionId: 1, model: 'm' }] }));
+    expect(sent[2].use).toMatchObject({ model: 'b', prices: { input: 2, output: 8 }, backups: [{ model: 'm', prices: { input: 1, output: 4 } }] });
+  });
 
   it('pauses for the quota of any model the job needs, and only that model', async () => {
     const waiting = setup({}, { connections: { 1: healthy, 2: { ...healthy, quotas: [{ model: 'c' }] } } });

@@ -153,9 +153,40 @@ describe('AiAdminService', () => {
         jsonMode: 'instructions',
         maxOutputTokens: null,
         effort: 'auto',
+        backups: [],
       });
       expect(moved.slotHealth.fast).toBeUndefined();
       expect(emitted.filter((name) => name === AI_EVENTS.SLOTS_CHANGED)).toHaveLength(3);
+    });
+
+    it('saves backups in order, keeps them when left out, and clears them with the model', async () => {
+      const { service } = setup();
+      const backups = [
+        { connectionId: 2, model: 'model-b', prices: { input: 3, output: 4 }, maxOutputTokens: 8000 },
+        { connectionId: 1, model: 'model-c', prices: null, maxOutputTokens: null },
+      ];
+      const saved = await service.updateSlots({ fast: { connectionId: 1, model: 'model-a', backups } });
+      expect(saved.slots.fast.backups).toEqual(backups);
+
+      const kept = await service.updateSlots({ fast: { connectionId: 1, model: 'model-a', jsonMode: 'json' } });
+      expect(kept.slots.fast.backups).toEqual(backups);
+
+      const cleared = await service.updateSlots({ fast: { connectionId: null, model: null } });
+      expect(cleared.slots.fast.backups).toEqual([]);
+    });
+
+    it('refuses a backup that repeats a model or names a connection that does not exist', async () => {
+      const { service } = setup();
+      await expect(
+        service.updateSlots({
+          fast: { connectionId: 1, model: 'model-a', backups: [{ connectionId: 1, model: 'model-a', prices: null, maxOutputTokens: null }] },
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.updateSlots({
+          fast: { connectionId: 1, model: 'model-a', backups: [{ connectionId: 9, model: 'model-b', prices: null, maxOutputTokens: null }] },
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('keeps the effort for the same model, resets it for a new one, and clears health when it changes', async () => {
@@ -211,6 +242,15 @@ describe('AiAdminService', () => {
         errorCode: 'AI_CONNECTION_IN_USE',
         errorMeta: { slots: 'fast,careful', unfinishedJobs: 0 },
       });
+      expect(connections.remove).not.toHaveBeenCalled();
+    });
+
+    it('is refused while a slot keeps it for a backup', async () => {
+      const { service, connections } = setup();
+      await service.updateSlots({
+        fast: { connectionId: 1, model: 'model-a', backups: [{ connectionId: 2, model: 'model-b', prices: null, maxOutputTokens: null }] },
+      });
+      await expect(service.deleteConnection(2)).rejects.toMatchObject({ response: { errorMeta: { slots: 'fast' } } });
       expect(connections.remove).not.toHaveBeenCalled();
     });
 
