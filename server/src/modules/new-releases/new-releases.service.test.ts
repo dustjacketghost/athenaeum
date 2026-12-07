@@ -367,6 +367,121 @@ describe('NewReleasesService', () => {
   });
 });
 
+describe('NewReleasesService lists, follows and states (fork)', () => {
+  const followRow = {
+    id: 4,
+    kind: 'series',
+    name: 'The Expanse',
+    authorHint: 'James S. A. Corey',
+    authorId: null,
+    seriesId: 12,
+    createdAt: new Date('2026-11-01T00:00:00Z'),
+  };
+
+  function setup() {
+    const repository = {
+      findFollow: vi.fn().mockResolvedValue(followRow),
+      listFollows: vi.fn().mockResolvedValue({ items: [followRow], total: 1 }),
+      releaseExists: vi.fn().mockResolvedValue(true),
+      setUserState: vi.fn().mockResolvedValue(undefined),
+      findLinkedAuthorNames: vi.fn().mockResolvedValue([]),
+      findUserSettings: vi.fn().mockResolvedValue({ userId: 3, delivery: null, retentionDays: 30 }),
+      countFollows: vi.fn().mockResolvedValue({ author: 1, series: 2 }),
+      lastCheckedAt: vi.fn().mockResolvedValue(new Date('2026-11-12T08:00:00Z')),
+      countUncheckedFollows: vi.fn().mockResolvedValue(0),
+      listForUser: vi.fn().mockResolvedValue([
+        {
+          id: 9,
+          title: 'Leviathan Falls',
+          authors: ['Jane Writer'],
+          seriesName: 'The Expanse',
+          seriesIndex: '9',
+          coverUrl: null,
+          ebookDate: '2026-11-17',
+          audiobookDate: null,
+          releaseDate: '2026-11-17',
+          matchedFollows: ['series'],
+          state: null,
+          isbn13: '9780316332910',
+          sources: [
+            { source: 'hardcover', slug: 'leviathan-falls', mediaKind: 'ebook', asin: 'B08' },
+            { source: 'audible', sourceId: 'B09' },
+            { source: 'google', sourceId: 'g-1' },
+          ],
+        },
+      ]),
+      findLibraryLinks: vi.fn().mockResolvedValue({
+        authors: new Map([['jane writer', 21]]),
+        series: new Map([['the expanse', 12]]),
+      }),
+    };
+    const sources = { status: vi.fn().mockResolvedValue([]) };
+    const appSettings = { getValues: vi.fn().mockResolvedValue(new Map([['new_releases_default_delivery', 'suggest']])) };
+    const libraries = { findAccessibleLibraryIds: vi.fn().mockResolvedValue([1]) };
+    const service = new NewReleasesService(
+      repository as unknown as NewReleasesRepository,
+      sources as unknown as ReleaseSourcesService,
+      appSettings as unknown as AppSettingsService,
+      libraries as unknown as LibraryService,
+      {} as BookRequestService,
+      {} as AuthService,
+    );
+    return { service, repository, libraries };
+  }
+
+  it('finds a follow by its name key and finds none for a name with no letters', async () => {
+    const { service, repository } = setup();
+    await expect(service.findFollow(user, 'series', 'The Expanse')).resolves.toMatchObject({ id: 4, createdAt: '2026-11-01T00:00:00.000Z' });
+    await expect(service.findFollow(user, 'series', '  ')).resolves.toBeNull();
+    expect(repository.findFollow).toHaveBeenCalledTimes(1);
+    repository.findFollow.mockResolvedValueOnce(null);
+    await expect(service.findFollow(user, 'author', 'Nobody')).resolves.toBeNull();
+  });
+
+  it('keeps the follows page within bounds and trims the search', async () => {
+    const { service, repository } = setup();
+    await expect(service.listFollows(user, { search: '  expanse ', offset: -5, limit: 1000 })).resolves.toMatchObject({ total: 1 });
+    expect(repository.listFollows).toHaveBeenCalledWith(3, null, 'expanse', 0, 200);
+    await service.listFollows(user, { kind: 'author', search: '   ' });
+    expect(repository.listFollows).toHaveBeenLastCalledWith(3, 'author', null, 0, 50);
+  });
+
+  it('refuses to set the state of a release that does not exist', async () => {
+    const { service, repository } = setup();
+    await service.setState(user, 9, 'dismissed');
+    expect(repository.setUserState).toHaveBeenCalledWith(3, 9, 'dismissed');
+    repository.releaseExists.mockResolvedValueOnce(false);
+    await expect(service.setState(user, 10, null)).rejects.toThrow('Release not found');
+  });
+
+  it('links listed authors and series to the library and gathers each book site id', async () => {
+    const { service, repository, libraries } = setup();
+    const overview = await service.overview(user);
+
+    expect(libraries.findAccessibleLibraryIds).toHaveBeenCalledWith(user);
+    expect(repository.findLibraryLinks).toHaveBeenCalledWith(['jane writer'], ['The Expanse'], [1]);
+    expect(overview.items[0]).toMatchObject({
+      authorLinks: [{ name: 'Jane Writer', authorId: 21 }],
+      seriesId: 12,
+      providerIds: { hardcover: 'leviathan-falls', amazon: 'B08', audible: 'B09', google: 'g-1' },
+    });
+    expect(overview).toMatchObject({ effectiveDelivery: 'suggest', lastCheckedAt: '2026-11-12T08:00:00.000Z', checking: false });
+  });
+
+  it('skips the library lookup when nothing listed names an author or series', async () => {
+    const { service, repository, libraries } = setup();
+    repository.listForUser.mockResolvedValueOnce([]);
+    await expect(service.overview(user, { includeHidden: true })).resolves.toMatchObject({ items: [] });
+    expect(libraries.findAccessibleLibraryIds).not.toHaveBeenCalled();
+    expect(repository.listForUser).toHaveBeenCalledWith(
+      3,
+      { retentionDays: 30 },
+      expect.any(Number),
+      expect.objectContaining({ includeHidden: true }),
+    );
+  });
+});
+
 describe('comingTuesday', () => {
   it('is today on a Tuesday and the next Tuesday otherwise', () => {
     expect(comingTuesday('2026-11-17')).toBe('2026-11-17');

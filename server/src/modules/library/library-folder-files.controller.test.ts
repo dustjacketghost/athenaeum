@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 
+import { AUDITABLE_KEY, type AuditableOptions } from '../../common/decorators/auditable.decorator';
 import { LibraryFolderFilesController } from './library-folder-files.controller';
 
 function makeController(libraryExists = true) {
@@ -35,5 +36,12 @@ describe('LibraryFolderFilesController', () => {
     const { controller, folderFiles } = makeController(false);
     await expect(controller.writeAll(9, { id: 42 } as never)).rejects.toBeInstanceOf(NotFoundException);
     expect(folderFiles.startWriteAll).not.toHaveBeenCalled();
+  });
+
+  it('records which library a write-all ran on in the audit log', () => {
+    const audit = Reflect.getMetadata(AUDITABLE_KEY, LibraryFolderFilesController.prototype.writeAll) as AuditableOptions;
+    const req = { params: { id: '7' } } as never;
+    expect(audit.getResourceId?.(req, undefined)).toBe(7);
+    expect(typeof audit.description === 'function' && audit.description(req, undefined)).toBe('Wrote folder covers and metadata.json for library #7');
   });
 });

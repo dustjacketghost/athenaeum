@@ -1,6 +1,6 @@
 {
-  "id": "6d5eabbe-9f28-41f1-9b0b-3bdba34e19b2",
-  "prevId": "c4295ee1-5b6d-45fa-bce7-16b7670c639f",
+  "id": "838f610f-9745-407c-97de-4cf388345363",
+  "prevId": "9e789e10-19ec-4810-b105-64af16261f81",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3699,13 +3699,6 @@
           "notNull": true,
           "default": 98
         },
-        "read_only": {
-          "name": "read_only",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "file_write_enabled": {
           "name": "file_write_enabled",
           "type": "boolean",
@@ -4690,12 +4683,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "pinned_primary_file_id": {
-          "name": "pinned_primary_file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "primary_author_sort_name": {
           "name": "primary_author_sort_name",
           "type": "varchar(500)",
@@ -4933,19 +4920,6 @@
           "tableTo": "book_files",
           "columnsFrom": [
             "primary_file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "books_pinned_primary_file_id_book_files_id_fk": {
-          "name": "books_pinned_primary_file_id_book_files_id_fk",
-          "tableFrom": "books",
-          "tableTo": "book_files",
-          "columnsFrom": [
-            "pinned_primary_file_id"
           ],
           "columnsTo": [
             "id"
@@ -5215,7 +5189,7 @@
         },
         "book_duplicate_dismissals_kind_chk": {
           "name": "book_duplicate_dismissals_kind_chk",
-          "value": "\"book_duplicate_dismissals\".\"kind\" in ('duplicate', 'other_format', 'other_edition')"
+          "value": "\"book_duplicate_dismissals\".\"kind\" in ('duplicate', 'other_format')"
         }
       },
       "isRLSEnabled": false
@@ -5563,7 +5537,7 @@
         },
         "book_duplicate_groups_kind_chk": {
           "name": "book_duplicate_groups_kind_chk",
-          "value": "\"book_duplicate_groups\".\"kind\" in ('duplicate', 'other_format', 'other_edition')"
+          "value": "\"book_duplicate_groups\".\"kind\" in ('duplicate', 'other_format')"
         }
       },
       "isRLSEnabled": false
@@ -5749,7 +5723,7 @@
         },
         "book_duplicate_pairs_kind_chk": {
           "name": "book_duplicate_pairs_kind_chk",
-          "value": "\"book_duplicate_pairs\".\"kind\" in ('duplicate', 'other_format', 'other_edition')"
+          "value": "\"book_duplicate_pairs\".\"kind\" in ('duplicate', 'other_format')"
         }
       },
       "isRLSEnabled": false
@@ -6099,12 +6073,6 @@
         },
         "total_other_format_pairs": {
           "name": "total_other_format_pairs",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "total_other_edition_pairs": {
-          "name": "total_other_edition_pairs",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -7429,13 +7397,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name_variant": {
-          "name": "name_variant",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "name_sort_key": {
           "name": "name_sort_key",
           "type": "text",
@@ -7480,38 +7441,17 @@
         }
       },
       "indexes": {
-        "book_series_normalized_name_variant_uidx": {
-          "name": "book_series_normalized_name_variant_uidx",
+        "book_series_normalized_name_uidx": {
+          "name": "book_series_normalized_name_uidx",
           "columns": [
             {
               "expression": "normalized_name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "name_variant",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "book_series_normalized_name_idx": {
-          "name": "book_series_normalized_name_idx",
-          "columns": [
-            {
-              "expression": "normalized_name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -7612,18 +7552,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "series_unit": {
-          "name": "series_unit",
-          "type": "varchar(10)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "series_volume_index": {
-          "name": "series_volume_index",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "display_order": {
           "name": "display_order",
           "type": "integer",
@@ -7668,25 +7596,13 @@
           "method": "btree",
           "with": {}
         },
-        "book_series_memberships_series_order_book_idx": {
-          "name": "book_series_memberships_series_order_book_idx",
+        "book_series_memberships_series_index_book_idx": {
+          "name": "book_series_memberships_series_index_book_idx",
           "columns": [
             {
               "expression": "series_id",
               "isExpression": false,
               "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(CASE WHEN \"series_unit\" IN ('chapter', 'issue') THEN 1 ELSE 0 END)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(ARRAY[split_part(\"series_volume_index\", '.', 1)::numeric, CASE WHEN \"series_volume_index\" IS NULL THEN NULL WHEN strpos(\"series_volume_index\", '.') = 0 THEN -1::numeric ELSE split_part(\"series_volume_index\", '.', 2)::numeric END])",
-              "asc": true,
-              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -7782,142 +7698,8 @@
         "book_series_memberships_series_index_format_chk": {
           "name": "book_series_memberships_series_index_format_chk",
           "value": "\"book_series_memberships\".\"series_index\" is null or \"book_series_memberships\".\"series_index\" ~ '^[0-9]+([.][0-9]+)?$'"
-        },
-        "book_series_memberships_series_unit_chk": {
-          "name": "book_series_memberships_series_unit_chk",
-          "value": "\"book_series_memberships\".\"series_unit\" is null or \"book_series_memberships\".\"series_unit\" in ('volume', 'chapter', 'issue')"
-        },
-        "book_series_memberships_series_volume_index_format_chk": {
-          "name": "book_series_memberships_series_volume_index_format_chk",
-          "value": "\"book_series_memberships\".\"series_volume_index\" is null or \"book_series_memberships\".\"series_volume_index\" ~ '^[0-9]+([.][0-9]+)?$'"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.book_series_pending": {
-      "name": "book_series_pending",
-      "schema": "",
-      "columns": {
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "series_name": {
-          "name": "series_name",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "series_index": {
-          "name": "series_index",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "display_order": {
-          "name": "display_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "book_series_pending_book_id_books_id_fk": {
-          "name": "book_series_pending_book_id_books_id_fk",
-          "tableFrom": "book_series_pending",
-          "tableTo": "books",
-          "columnsFrom": [
-            "book_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "book_series_pending_book_id_display_order_pk": {
-          "name": "book_series_pending_book_id_display_order_pk",
-          "columns": [
-            "book_id",
-            "display_order"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.series_review_dismissals": {
-      "name": "series_review_dismissals",
-      "schema": "",
-      "columns": {
-        "series_id": {
-          "name": "series_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dismissed_by": {
-          "name": "dismissed_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "series_review_dismissals_series_id_book_series_id_fk": {
-          "name": "series_review_dismissals_series_id_book_series_id_fk",
-          "tableFrom": "series_review_dismissals",
-          "tableTo": "book_series",
-          "columnsFrom": [
-            "series_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "series_review_dismissals_dismissed_by_users_id_fk": {
-          "name": "series_review_dismissals_dismissed_by_users_id_fk",
-          "tableFrom": "series_review_dismissals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "dismissed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.author_aliases": {
@@ -8402,7 +8184,7 @@
           "name": "authors_name_normalized_key_idx",
           "columns": [
             {
-              "expression": "lower(regexp_replace(btrim(regexp_replace(replace(\"name\", chr(160), ' '), '[[:space:]]+', ' ', 'g')), '(?<![[:alpha:]])([[:upper:]])\\.[[:space:]]+(?=[[:upper:]]\\.)', '\\1.', 'g'))",
+              "expression": "lower(btrim(regexp_replace(replace(\"name\", chr(160), ' '), '[[:space:]]+', ' ', 'g')))",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
@@ -9190,18 +8972,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "original_published_year": {
-          "name": "original_published_year",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "edition_name": {
-          "name": "edition_name",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "language": {
           "name": "language",
           "type": "varchar(100)",
@@ -9238,18 +9008,6 @@
         },
         "series_index": {
           "name": "series_index",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "series_unit": {
-          "name": "series_unit",
-          "type": "varchar(10)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "series_volume_index": {
-          "name": "series_volume_index",
           "type": "varchar(20)",
           "primaryKey": false,
           "notNull": false
@@ -9677,25 +9435,13 @@
           "method": "btree",
           "with": {}
         },
-        "bm_series_id_order_book_id_idx": {
-          "name": "bm_series_id_order_book_id_idx",
+        "bm_series_id_index_book_id_idx": {
+          "name": "bm_series_id_index_book_id_idx",
           "columns": [
             {
               "expression": "series_id",
               "isExpression": false,
               "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(CASE WHEN \"series_unit\" IN ('chapter', 'issue') THEN 1 ELSE 0 END)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(ARRAY[split_part(\"series_volume_index\", '.', 1)::numeric, CASE WHEN \"series_volume_index\" IS NULL THEN NULL WHEN strpos(\"series_volume_index\", '.') = 0 THEN -1::numeric ELSE split_part(\"series_volume_index\", '.', 2)::numeric END])",
-              "asc": true,
-              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -9722,21 +9468,9 @@
           "method": "btree",
           "with": {}
         },
-        "bm_series_order_sort_idx": {
-          "name": "bm_series_order_sort_idx",
+        "bm_series_index_sort_idx": {
+          "name": "bm_series_index_sort_idx",
           "columns": [
-            {
-              "expression": "(CASE WHEN \"series_unit\" IN ('chapter', 'issue') THEN 1 ELSE 0 END)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(ARRAY[split_part(\"series_volume_index\", '.', 1)::numeric, CASE WHEN \"series_volume_index\" IS NULL THEN NULL WHEN strpos(\"series_volume_index\", '.') = 0 THEN -1::numeric ELSE split_part(\"series_volume_index\", '.', 2)::numeric END])",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
             {
               "expression": "(CASE WHEN \"series_index\" IS NULL THEN NULL ELSE ARRAY[split_part(\"series_index\", '.', 1)::numeric, CASE WHEN strpos(\"series_index\", '.') = 0 THEN -1::numeric ELSE split_part(\"series_index\", '.', 2)::numeric END] END)",
               "asc": true,
@@ -9883,21 +9617,6 @@
           "method": "btree",
           "with": {}
         },
-        "bm_original_published_year_idx": {
-          "name": "bm_original_published_year_idx",
-          "columns": [
-            {
-              "expression": "original_published_year",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "bm_page_count_idx": {
           "name": "bm_page_count_idx",
           "columns": [
@@ -9935,12 +9654,6 @@
               "expression": "series_name",
               "isExpression": false,
               "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(CASE WHEN \"series_unit\" IN ('chapter', 'issue') THEN 1 ELSE 0 END)",
-              "asc": true,
-              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -10160,10 +9873,6 @@
           "name": "book_metadata_published_year_range_chk",
           "value": "\"book_metadata\".\"published_year\" is null or (\"book_metadata\".\"published_year\" >= 1000 and \"book_metadata\".\"published_year\" <= 2200)"
         },
-        "book_metadata_original_published_year_range_chk": {
-          "name": "book_metadata_original_published_year_range_chk",
-          "value": "\"book_metadata\".\"original_published_year\" is null or (\"book_metadata\".\"original_published_year\" >= 1000 and \"book_metadata\".\"original_published_year\" <= 2200)"
-        },
         "book_metadata_page_count_nonnegative_chk": {
           "name": "book_metadata_page_count_nonnegative_chk",
           "value": "\"book_metadata\".\"page_count\" is null or \"book_metadata\".\"page_count\" >= 0"
@@ -10171,14 +9880,6 @@
         "book_metadata_series_index_format_chk": {
           "name": "book_metadata_series_index_format_chk",
           "value": "\"book_metadata\".\"series_index\" is null or \"book_metadata\".\"series_index\" ~ '^[0-9]+([.][0-9]+)?$'"
-        },
-        "book_metadata_series_unit_chk": {
-          "name": "book_metadata_series_unit_chk",
-          "value": "\"book_metadata\".\"series_unit\" is null or \"book_metadata\".\"series_unit\" in ('volume', 'chapter', 'issue')"
-        },
-        "book_metadata_series_volume_index_format_chk": {
-          "name": "book_metadata_series_volume_index_format_chk",
-          "value": "\"book_metadata\".\"series_volume_index\" is null or \"book_metadata\".\"series_volume_index\" ~ '^[0-9]+([.][0-9]+)?$'"
         },
         "book_metadata_duration_seconds_nonnegative_chk": {
           "name": "book_metadata_duration_seconds_nonnegative_chk",
@@ -10959,7 +10660,7 @@
           "name": "narrators_name_normalized_key_idx",
           "columns": [
             {
-              "expression": "lower(regexp_replace(btrim(regexp_replace(replace(\"name\", chr(160), ' '), '[[:space:]]+', ' ', 'g')), '(?<![[:alpha:]])([[:upper:]])\\.[[:space:]]+(?=[[:upper:]]\\.)', '\\1.', 'g'))",
+              "expression": "lower(btrim(regexp_replace(replace(\"name\", chr(160), ' '), '[[:space:]]+', ' ', 'g')))",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
@@ -11074,144 +10775,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.scan_job_changes": {
-      "name": "scan_job_changes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "scan_job_id": {
-          "name": "scan_job_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "varchar(1000)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "authors": {
-          "name": "authors",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "folder_path": {
-          "name": "folder_path",
-          "type": "varchar(4096)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "change_type": {
-          "name": "change_type",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_changes": {
-          "name": "field_changes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "occurred_at": {
-          "name": "occurred_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "scan_job_changes_job_idx": {
-          "name": "scan_job_changes_job_idx",
-          "columns": [
-            {
-              "expression": "scan_job_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "scan_job_changes_book_idx": {
-          "name": "scan_job_changes_book_idx",
-          "columns": [
-            {
-              "expression": "book_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "scan_job_changes_scan_job_id_scan_jobs_id_fk": {
-          "name": "scan_job_changes_scan_job_id_scan_jobs_id_fk",
-          "tableFrom": "scan_job_changes",
-          "tableTo": "scan_jobs",
-          "columnsFrom": [
-            "scan_job_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "scan_job_changes_book_id_books_id_fk": {
-          "name": "scan_job_changes_book_id_books_id_fk",
-          "tableFrom": "scan_job_changes",
-          "tableTo": "books",
-          "columnsFrom": [
-            "book_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "scan_job_changes_type_chk": {
-          "name": "scan_job_changes_type_chk",
-          "value": "\"scan_job_changes\".\"change_type\" in ('added', 'updated', 'missing', 'restored')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.scan_jobs": {
       "name": "scan_jobs",
       "schema": "",
@@ -11267,13 +10830,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "changes_truncated": {
-          "name": "changes_truncated",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "started_at": {
           "name": "started_at",
@@ -11598,7 +11154,7 @@
       "checkConstraints": {
         "annotation_positions_format_chk": {
           "name": "annotation_positions_format_chk",
-          "value": "\"annotation_positions\".\"format\" in ('cfi', 'xpointer', 'pdf', 'kobo_span', 'page')"
+          "value": "\"annotation_positions\".\"format\" in ('cfi', 'xpointer', 'pdf', 'kobo_span')"
         },
         "annotation_positions_status_chk": {
           "name": "annotation_positions_status_chk",
@@ -13175,12 +12731,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "rating_exact": {
-          "name": "rating_exact",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
         "book_title_snapshot": {
           "name": "book_title_snapshot",
           "type": "varchar(1000)",
@@ -13410,10 +12960,6 @@
         "reading_attempts_rating_range_chk": {
           "name": "reading_attempts_rating_range_chk",
           "value": "\"reading_attempts\".\"rating\" is null or (\"reading_attempts\".\"rating\" >= 1 and \"reading_attempts\".\"rating\" <= 5)"
-        },
-        "reading_attempts_rating_exact_chk": {
-          "name": "reading_attempts_rating_exact_chk",
-          "value": "\"reading_attempts\".\"rating_exact\" is null or (\"reading_attempts\".\"rating_exact\" in (0.5, 1.5, 2.5, 3.5, 4.5) and \"reading_attempts\".\"rating\" is not null and \"reading_attempts\".\"rating\" = ceil(\"reading_attempts\".\"rating_exact\"))"
         }
       },
       "isRLSEnabled": false
@@ -13783,12 +13329,6 @@
         "book_file_id": {
           "name": "book_file_id",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "file_format_snapshot": {
-          "name": "file_format_snapshot",
-          "type": "varchar(20)",
           "primaryKey": false,
           "notNull": false
         },
@@ -14283,12 +13823,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "rating_exact": {
-          "name": "rating_exact",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -14393,10 +13927,6 @@
         "user_book_ratings_rating_range_chk": {
           "name": "user_book_ratings_rating_range_chk",
           "value": "\"user_book_ratings\".\"rating\" is null or (\"user_book_ratings\".\"rating\" >= 1 and \"user_book_ratings\".\"rating\" <= 5)"
-        },
-        "user_book_ratings_rating_exact_chk": {
-          "name": "user_book_ratings_rating_exact_chk",
-          "value": "\"user_book_ratings\".\"rating_exact\" is null or (\"user_book_ratings\".\"rating_exact\" in (0.5, 1.5, 2.5, 3.5, 4.5) and \"user_book_ratings\".\"rating\" is not null and \"user_book_ratings\".\"rating\" = ceil(\"user_book_ratings\".\"rating_exact\"))"
         }
       },
       "isRLSEnabled": false
@@ -18556,93 +18086,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.book_request_saved_views": {
-      "name": "book_request_saved_views",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filters": {
-          "name": "filters",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "book_request_saved_views_user_name_uidx": {
-          "name": "book_request_saved_views_user_name_uidx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "book_request_saved_views_user_id_users_id_fk": {
-          "name": "book_request_saved_views_user_id_users_id_fk",
-          "tableFrom": "book_request_saved_views",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.book_request_subscribers": {
       "name": "book_request_subscribers",
       "schema": "",
@@ -19388,12 +18831,6 @@
           "notNull": true,
           "default": false
         },
-        "uploaded_by_user_id": {
-          "name": "uploaded_by_user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "release_title": {
           "name": "release_title",
           "type": "varchar(500)",
@@ -19691,19 +19128,6 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "book_request_downloads_uploaded_by_user_id_users_id_fk": {
-          "name": "book_request_downloads_uploaded_by_user_id_users_id_fk",
-          "tableFrom": "book_request_downloads",
-          "tableTo": "users",
-          "columnsFrom": [
-            "uploaded_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "book_request_downloads_book_dock_file_id_book_dock_files_id_fk": {
           "name": "book_request_downloads_book_dock_file_id_book_dock_files_id_fk",
           "tableFrom": "book_request_downloads",
@@ -19724,7 +19148,7 @@
       "checkConstraints": {
         "book_request_downloads_source_chk": {
           "name": "book_request_downloads_source_chk",
-          "value": "\"book_request_downloads\".\"source\" in ('magnet', 'torrent_file', 'direct_url', 'nzb_file', 'upload')"
+          "value": "\"book_request_downloads\".\"source\" in ('magnet', 'torrent_file', 'direct_url', 'nzb_file')"
         },
         "book_request_downloads_status_chk": {
           "name": "book_request_downloads_status_chk",
@@ -19733,126 +19157,6 @@
         "book_request_downloads_progress_range_chk": {
           "name": "book_request_downloads_progress_range_chk",
           "value": "\"book_request_downloads\".\"progress_percent\" >= 0 and \"book_request_downloads\".\"progress_percent\" <= 100"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.book_request_upload_files": {
-      "name": "book_request_upload_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "download_id": {
-          "name": "download_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "varchar(1024)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size_bytes": {
-          "name": "size_bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_bytes": {
-          "name": "received_bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "received_at": {
-          "name": "received_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "book_request_upload_files_download_path_uidx": {
-          "name": "book_request_upload_files_download_path_uidx",
-          "columns": [
-            {
-              "expression": "download_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "path",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "book_request_upload_files_download_id_book_request_downloads_id_fk": {
-          "name": "book_request_upload_files_download_id_book_request_downloads_id_fk",
-          "tableFrom": "book_request_upload_files",
-          "tableTo": "book_request_downloads",
-          "columnsFrom": [
-            "download_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "book_request_upload_files_status_chk": {
-          "name": "book_request_upload_files_status_chk",
-          "value": "\"book_request_upload_files\".\"status\" in ('pending', 'received')"
-        },
-        "book_request_upload_files_size_positive_chk": {
-          "name": "book_request_upload_files_size_positive_chk",
-          "value": "\"book_request_upload_files\".\"size_bytes\" > 0"
-        },
-        "book_request_upload_files_received_range_chk": {
-          "name": "book_request_upload_files_received_range_chk",
-          "value": "\"book_request_upload_files\".\"received_bytes\" >= 0 and \"book_request_upload_files\".\"received_bytes\" <= \"book_request_upload_files\".\"size_bytes\""
         }
       },
       "isRLSEnabled": false
@@ -20003,18 +19307,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'bookorbit'"
-        },
-        "audiobook_category": {
-          "name": "audiobook_category",
-          "type": "varchar(100)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "comic_category": {
-          "name": "comic_category",
-          "type": "varchar(100)",
-          "primaryKey": false,
-          "notNull": false
         },
         "use_hardlinks": {
           "name": "use_hardlinks",
@@ -27511,12 +26803,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "target_request_file_id": {
-          "name": "target_request_file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "filename": {
           "name": "filename",
           "type": "varchar(500)",
@@ -27675,21 +26961,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "upload_sessions_target_request_file_idx": {
-          "name": "upload_sessions_target_request_file_idx",
-          "columns": [
-            {
-              "expression": "target_request_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -27745,19 +27016,6 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "upload_sessions_target_request_file_id_book_request_upload_files_id_fk": {
-          "name": "upload_sessions_target_request_file_id_book_request_upload_files_id_fk",
-          "tableFrom": "upload_sessions",
-          "tableTo": "book_request_upload_files",
-          "columnsFrom": [
-            "target_request_file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "upload_sessions_result_book_id_books_id_fk": {
           "name": "upload_sessions_result_book_id_books_id_fk",
           "tableFrom": "upload_sessions",
@@ -27786,7 +27044,7 @@
       "checkConstraints": {
         "upload_sessions_target_kind_chk": {
           "name": "upload_sessions_target_kind_chk",
-          "value": "\"upload_sessions\".\"target_kind\" in ('library', 'existing_book', 'book_dock', 'book_request')"
+          "value": "\"upload_sessions\".\"target_kind\" in ('library', 'existing_book', 'book_dock')"
         },
         "upload_sessions_status_chk": {
           "name": "upload_sessions_status_chk",
@@ -30854,116 +30112,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.release_unfollows": {
-      "name": "release_unfollows",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "varchar(10)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_key": {
-          "name": "name_key",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "series_id": {
-          "name": "series_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "release_unfollows_user_id_users_id_fk": {
-          "name": "release_unfollows_user_id_users_id_fk",
-          "tableFrom": "release_unfollows",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "release_unfollows_author_id_authors_id_fk": {
-          "name": "release_unfollows_author_id_authors_id_fk",
-          "tableFrom": "release_unfollows",
-          "tableTo": "authors",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "release_unfollows_series_id_book_series_id_fk": {
-          "name": "release_unfollows_series_id_book_series_id_fk",
-          "tableFrom": "release_unfollows",
-          "tableTo": "book_series",
-          "columnsFrom": [
-            "series_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "release_unfollows_user_id_kind_name_key_pk": {
-          "name": "release_unfollows_user_id_kind_name_key_pk",
-          "columns": [
-            "user_id",
-            "kind",
-            "name_key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "release_unfollows_kind_chk": {
-          "name": "release_unfollows_kind_chk",
-          "value": "\"release_unfollows\".\"kind\" IN ('author', 'series')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.release_user_settings": {
       "name": "release_user_settings",
       "schema": "",
@@ -31010,7 +30158,7 @@
       "checkConstraints": {
         "release_user_settings_delivery_chk": {
           "name": "release_user_settings_delivery_chk",
-          "value": "\"release_user_settings\".\"delivery\" IS NULL OR \"release_user_settings\".\"delivery\" IN ('suggest', 'request', 'series')"
+          "value": "\"release_user_settings\".\"delivery\" IS NULL OR \"release_user_settings\".\"delivery\" IN ('suggest', 'request')"
         },
         "release_user_settings_retention_chk": {
           "name": "release_user_settings_retention_chk",

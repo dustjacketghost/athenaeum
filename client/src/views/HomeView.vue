@@ -29,6 +29,7 @@ import { entityCount, type CountableEntity } from '@/lib/entity-count'
 import { cn } from '@/lib/utils'
 import ViewHeaderDisplayControls from '@/components/view-header/ViewHeaderDisplayControls.vue'
 import BookUploadModal from '@/features/library/components/BookUploadModal.vue'
+import { useBookGenerationSelection } from '@/features/book-generation/composables/useBookGeneration'
 import SelectionActionBar from '@/components/SelectionActionBar.vue'
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
 import MoveToLibrarySheet from '@/features/book/components/MoveToLibrarySheet.vue'
@@ -83,6 +84,8 @@ import EntityNotFound from '@/components/EntityNotFound.vue'
 import { type QuerySelectionState } from '@/features/book/composables/useBookBulkActions'
 
 const MergeBooksSheet = defineAsyncComponent(() => import('@/features/book/components/merge/MergeBooksSheet.vue'))
+const BookGenerationDialog = defineAsyncComponent(() => import('@/features/book-generation/components/BookGenerationDialog.vue'))
+const StoryGuideBulkExportDialog = defineAsyncComponent(() => import('@/features/story-guide/components/sharing/StoryGuideBulkExportDialog.vue'))
 const LinkBooksSheet = defineAsyncComponent(() => import('@/features/book/components/link/LinkBooksSheet.vue'))
 
 const { t } = useI18n()
@@ -605,6 +608,7 @@ const {
   querySelection,
   onMoveToLibrary: (bookId) => openMoveForBook(bookId),
 })
+const generation = useBookGenerationSelection(() => selectedIds.value)
 
 const {
   open: moveToLibraryOpen,
@@ -741,6 +745,16 @@ const visibleExportColumns = computed(() => {
 function openMetadataExport(scope: 'selected' | 'all-matching') {
   metadataExportDefaultScope.value = scope
   metadataExportOpen.value = true
+}
+
+const storyGuideExportOpen = ref(false)
+
+function openStoryGuideExport() {
+  storyGuideExportOpen.value = true
+}
+
+function closeStoryGuideExport() {
+  storyGuideExportOpen.value = false
 }
 
 watch(selectionMode, (active) => {
@@ -1128,6 +1142,8 @@ defineOptions({ name: 'HomeView' })
     </Transition>
 
     <SelectionActionBar
+      allow-generation
+      @open-generation="generation.open"
       :read-only-selection="readOnlySelection"
       :metadata-editable="canEditSelectionMetadata"
       :can-delete="canDeleteSelection"
@@ -1138,6 +1154,7 @@ defineOptions({ name: 'HomeView' })
       @send="sendBookOpen = true"
       @download="handleDownloadFiles"
       @export-metadata="openMetadataExport(querySelection ? 'all-matching' : 'selected')"
+      @export-story-guides="openStoryGuideExport"
       @add-to-collection="addToCollectionOpen = true"
       :merge="mergeSelection"
       :link="linkSelection"
@@ -1161,6 +1178,8 @@ defineOptions({ name: 'HomeView' })
       @hide-in-flight="hideInFlight"
     />
 
+    <BookGenerationDialog v-if="generation.selection.value" :selection="generation.selection.value" @close="generation.close" />
+
     <MetadataExportDialog
       :open="metadataExportOpen"
       view-type="library"
@@ -1173,6 +1192,8 @@ defineOptions({ name: 'HomeView' })
       :default-scope="metadataExportDefaultScope"
       @update:open="metadataExportOpen = $event"
     />
+
+    <StoryGuideBulkExportDialog v-if="storyGuideExportOpen" open :selection="getSelectionPayload()" @close="closeStoryGuideExport" />
 
     <AddToCollectionSheet
       :open="addToCollectionOpen"

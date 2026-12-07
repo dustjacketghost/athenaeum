@@ -1,6 +1,7 @@
 import { Permission } from '@bookorbit/types';
 
 import { PermissionService } from '../../common/services/permission.service';
+import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { BrowseCountsService } from './browse-counts.service';
 
 function reqUser(id = 7, permissions: Permission[] = []) {
@@ -13,6 +14,7 @@ function makeService() {
   const annotationHubService = { countActive: vi.fn().mockResolvedValue(18000) };
   const taxonomyService = { countVisible: vi.fn().mockResolvedValue(87) };
   const entityManagerService = { countPublishers: vi.fn().mockResolvedValue(53) };
+  const bookChanges = new BookChangesService();
   const service = new BrowseCountsService(
     authorsService as never,
     seriesService as never,
@@ -20,8 +22,10 @@ function makeService() {
     taxonomyService as never,
     entityManagerService as never,
     new PermissionService(),
+    bookChanges,
   );
-  return { service, authorsService, seriesService, annotationHubService, taxonomyService, entityManagerService };
+  service.onModuleInit();
+  return { service, authorsService, seriesService, annotationHubService, taxonomyService, entityManagerService, bookChanges };
 }
 
 describe('BrowseCountsService', () => {
@@ -75,5 +79,56 @@ describe('BrowseCountsService', () => {
 
     expect(first.authors).toBe(10);
     expect(second.authors).toBe(20);
+  });
+
+  it.each([{ bookIds: [1] }, { libraryIds: [7] }, { everyone: true as const }])('counts again for every user after %o', async (change) => {
+    const { service, authorsService, bookChanges } = makeService();
+    await service.getCounts(reqUser(1));
+    await service.getCounts(reqUser(2));
+    authorsService.countAll.mockResolvedValue(1235);
+
+    bookChanges.notify(change);
+
+    expect((await service.getCounts(reqUser(1))).authors).toBe(1235);
+    expect((await service.getCounts(reqUser(2))).authors).toBe(1235);
+  });
+
+  it('counts again only for the reader a change concerns', async () => {
+    const { service, authorsService, bookChanges } = makeService();
+    await service.getCounts(reqUser(1));
+    await service.getCounts(reqUser(2));
+
+    bookChanges.notify({ userId: 1 });
+    await service.getCounts(reqUser(1));
+    await service.getCounts(reqUser(2));
+
+    expect(authorsService.countAll).toHaveBeenCalledTimes(3);
+  });
+
+  it('neither joins nor keeps a count that began before the change', async () => {
+    const { service, authorsService, bookChanges } = makeService();
+    let finishOld!: (total: number) => void;
+    authorsService.countAll.mockReturnValueOnce(new Promise<number>((resolve) => (finishOld = resolve))).mockResolvedValue(11);
+    const old = service.getCounts(reqUser());
+
+    bookChanges.notify({ bookIds: [1] });
+    const fresh = await service.getCounts(reqUser());
+    finishOld(10);
+    await old;
+
+    expect(fresh.authors).toBe(11);
+    expect((await service.getCounts(reqUser())).authors).toBe(11);
+    expect(authorsService.countAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops listening on shutdown', async () => {
+    const { service, authorsService, bookChanges } = makeService();
+    await service.getCounts(reqUser());
+
+    service.onModuleDestroy();
+    bookChanges.notify({ everyone: true });
+    await service.getCounts(reqUser());
+
+    expect(authorsService.countAll).toHaveBeenCalledTimes(1);
   });
 });
