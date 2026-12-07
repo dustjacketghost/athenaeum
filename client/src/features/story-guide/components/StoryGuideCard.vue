@@ -14,6 +14,7 @@ import {
   RefreshCw,
   RotateCcw,
   Scale,
+  Search,
   Smartphone,
   Sparkles,
   Trash2,
@@ -37,6 +38,7 @@ import {
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { formatPercent } from '@/i18n/formatters'
 import { copyToClipboard } from '@/lib/clipboard'
+import { useStoryGuideHubLookup } from '../composables/useStoryGuideHubLookup'
 import { useStoryGuideImport } from '../composables/useStoryGuideImport'
 import { useStoryGuideStatus } from '../composables/useStoryGuideStatus'
 import { storyGuideConfirmation, type StoryGuideConfirmation, type StoryGuideConfirmationChoice } from '../lib/story-guide-confirmation'
@@ -64,6 +66,7 @@ import {
 import StoryGuideConfirmDialog from './StoryGuideConfirmDialog.vue'
 import StoryGuideCopyName from './StoryGuideCopyName.vue'
 import StoryGuideCounts from './StoryGuideCounts.vue'
+import StoryGuideHubMatches from './StoryGuideHubMatches.vue'
 import StoryGuideHowDialog from './StoryGuideHowDialog.vue'
 import StoryGuideOrigin from './StoryGuideOrigin.vue'
 import StoryGuideExportDialog from './sharing/StoryGuideExportDialog.vue'
@@ -103,6 +106,26 @@ watch(
     publishing.value = false
   },
 )
+
+/** Fork: Check looks on BookOrbit Guides; a guide found there makes building take a second click. */
+const { lookup: hubLookup, checking: hubChecking, found: hubFound, shown: hubShown, check: checkHub } = useStoryGuideHubLookup(() => props.bookId)
+const shownConfirmation = computed<StoryGuideConfirmation | null>(() => {
+  const confirmation = confirming.value
+  if (!confirmation || (!hubFound.value && !hubChecking.value)) return confirmation
+  const label = hubChecking.value ? t('book.storyGuideHub.buildWaiting') : t('book.storyGuideHub.buildAnyway')
+  return {
+    ...confirmation,
+    choices: confirmation.choices.map((choice) => (choice.id === 'build' ? { ...choice, label, variant: 'outline' as const } : choice)),
+  }
+})
+
+function handleHubCheck() {
+  void checkHub()
+}
+
+function handleHubImport() {
+  importFlow.start()
+}
 
 const guide = computed(() => status.value?.guide ?? null)
 const counts = computed(() => guide.value?.counts ?? null)
@@ -265,6 +288,7 @@ function returnFocusToMenu(): HTMLElement | null {
 
 async function handleChoice(choice: StoryGuideConfirmationChoice) {
   if (!choice.action) return
+  if (choice.id === 'build' && hubChecking.value) return
   busyChoice.value = choice.id
   try {
     await perform(choice.action, choice.fixes, choice.copies)
@@ -381,6 +405,10 @@ function handleCloseConfirmation() {
               <Sparkles v-else aria-hidden="true" />
               {{ t('book.detail.storyGuide.build') }}
             </Button>
+            <Button size="sm" variant="outline" :disabled="busy || hubChecking" data-testid="story-guide-hub-check" @click="handleHubCheck">
+              <Search aria-hidden="true" />
+              {{ t('book.storyGuideHub.check') }}
+            </Button>
             <Button v-if="row.canImport" size="sm" variant="outline" :disabled="busy" data-testid="story-guide-import" @click="handleImport">
               {{ t('book.detail.storyGuide.import.action') }}
             </Button>
@@ -392,6 +420,13 @@ function handleCloseConfirmation() {
               {{ storyGuideEstimateLine(row.estimate) }}
             </span>
           </div>
+          <StoryGuideHubMatches
+            v-if="hubShown"
+            :lookup="hubLookup"
+            :checking="hubChecking"
+            :can-import="row.canImport && !busy"
+            @import="handleHubImport"
+          />
         </div>
 
         <div v-else-if="row.kind === 'importCard'" data-testid="story-guide-import-card">
@@ -598,7 +633,7 @@ function handleCloseConfirmation() {
     </div>
 
     <StoryGuideConfirmDialog
-      :confirmation="confirming"
+      :confirmation="shownConfirmation"
       :busy-choice="busyChoice"
       :return-focus="returnFocus"
       @choose="handleChoice"

@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { Loader2 } from '@lucide/vue'
+import { Loader2, Search } from '@lucide/vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 
 import { Button } from '@/components/ui/button'
+import { useStoryGuideHubLookup } from '../composables/useStoryGuideHubLookup'
+import { useStoryGuideImport } from '../composables/useStoryGuideImport'
 import { useStoryGuideStatus } from '../composables/useStoryGuideStatus'
 import type { StoryGuideBuildRequest } from '../composables/useStoryGuideBuildRequest'
 import { storyGuideBuildView } from '../lib/story-guide-build-view'
+import StoryGuideHubMatches from './StoryGuideHubMatches.vue'
+import StoryGuideImportDialog from './sharing/StoryGuideImportDialog.vue'
 
 const props = defineProps<{ request: StoryGuideBuildRequest }>()
 const emit = defineEmits<{ close: [] }>()
@@ -31,6 +35,27 @@ const view = computed(() =>
 const bookTitle = computed(() => props.request.title?.trim() || t('book.untitled'))
 const busy = computed(() => pending.value !== null)
 const asking = computed(() => view.value.kind === 'loading' || view.value.kind === 'confirm' || view.value.kind === 'offer')
+
+const {
+  lookup: hubLookup,
+  checking: hubChecking,
+  found: hubFound,
+  shown: hubShown,
+  check: checkHub,
+} = useStoryGuideHubLookup(() => props.request.bookId)
+const canImport = computed(() => presentation.value.menu.includes('import'))
+const importFlow = useStoryGuideImport({
+  bookId: () => props.request.bookId,
+  fileId: () => status.value?.fileId ?? null,
+  changed: () => void reload(),
+})
+/** The import dialog takes this one's place; closing it closes both. */
+const importing = ref(false)
+/** A file still on its way or being checked would stop if this dialog went, so it stays until then. */
+const importSettled = computed(() => !importFlow.open.value && !importFlow.underWay.value)
+watch(importSettled, (settled) => {
+  if (importing.value && settled) emit('close')
+})
 
 const title = computed(() => {
   switch (view.value.kind) {
@@ -90,6 +115,10 @@ function handleOpenAutoFocus(event: Event) {
   ;(content.querySelector<HTMLElement>('[data-choice="cancel"]') ?? content).focus()
 }
 
+function returnFocus(): HTMLElement | null {
+  return props.request.opener?.isConnected ? props.request.opener : null
+}
+
 function handleCloseAutoFocus(event: Event) {
   const opener = props.request.opener
   if (!opener?.isConnected) return
@@ -106,13 +135,22 @@ function handleCancel() {
 }
 
 async function handleBuild() {
-  if (view.value.kind !== 'confirm' || busy.value) return
+  if (view.value.kind !== 'confirm' || busy.value || hubChecking.value) return
   await perform('build')
   // A refusal found only once the book was read stays open and says why; a queued build is done here.
   if (status.value?.job) {
     toast.success(t('book.storyGuideBuild.queued', { title: bookTitle.value }))
     emit('close')
   }
+}
+
+function handleHubCheck() {
+  void checkHub()
+}
+
+function handleHubImport() {
+  importing.value = true
+  importFlow.start()
 }
 
 function handleBuildInstead() {
@@ -143,13 +181,13 @@ function handleSettingsLink() {
 </script>
 
 <template>
-  <DialogRoot :open="true" @update:open="handleOpenChange">
+  <DialogRoot :open="!importing" @update:open="handleOpenChange">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-[70] bg-scrim" />
       <DialogContent
         aria-modal="true"
         data-testid="story-guide-build-dialog"
-        class="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-6 shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        class="fixed left-1/2 top-1/2 z-[70] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-card p-6 shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         @open-auto-focus="handleOpenAutoFocus"
         @close-auto-focus="handleCloseAutoFocus"
       >
@@ -171,9 +209,20 @@ function handleSettingsLink() {
             </RouterLink>
           </p>
         </div>
+        <StoryGuideHubMatches
+          v-if="view.kind === 'confirm' && hubShown"
+          :lookup="hubLookup"
+          :checking="hubChecking"
+          :can-import="canImport && !busy"
+          @import="handleHubImport"
+        />
         <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" data-choice="cancel" :disabled="busy" @click="handleCancel">
             {{ asking ? t('common.cancel') : t('common.close') }}
+          </Button>
+          <Button v-if="view.kind === 'confirm'" variant="outline" :disabled="busy || hubChecking" data-choice="hub-check" @click="handleHubCheck">
+            <Search aria-hidden="true" />
+            {{ t('book.storyGuideHub.check') }}
           </Button>
           <template v-if="view.kind === 'offer'">
             <Button v-if="view.canBuild" variant="outline" :disabled="busy" data-choice="build-instead" @click="handleBuildInstead">
@@ -184,9 +233,15 @@ function handleSettingsLink() {
               {{ t('book.detail.storyGuide.offer.use') }}
             </Button>
           </template>
-          <Button v-else-if="asking" :disabled="view.kind !== 'confirm' || busy" data-choice="build" @click="handleBuild">
+          <Button
+            v-else-if="asking"
+            :variant="hubFound ? 'outline' : 'default'"
+            :disabled="view.kind !== 'confirm' || busy || hubChecking"
+            data-choice="build"
+            @click="handleBuild"
+          >
             <Loader2 v-if="pending === 'build'" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            {{ t('book.detail.storyGuide.confirm.buildAction') }}
+            {{ hubFound ? t('book.storyGuideHub.buildAnyway') : t('book.detail.storyGuide.confirm.buildAction') }}
           </Button>
           <Button v-else-if="showsOpenBook" data-choice="open-book" @click="handleOpenBook">
             {{ t('book.storyGuideBuild.openBook') }}
@@ -198,4 +253,5 @@ function handleSettingsLink() {
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
+  <StoryGuideImportDialog v-if="importing" :flow="importFlow" :book-title="bookTitle" :return-focus="returnFocus" />
 </template>
