@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServerFeature, StoryGuideInfo, StoryGuideStatus, StoryGuidesAppInfo } from '@bookorbit/types'
 import type * as StoryGuideApi from '../api/story-guide.api'
 import type * as FilesApi from '../api/story-guide-files.api'
+import type * as HubLookupApi from '../api/story-guide-hub-lookup.api'
 
 const mocks = vi.hoisted(() => ({
   permissions: new Set<string>(),
@@ -38,6 +39,10 @@ vi.mock('../api/story-guide.api', () => ({
   matchStoryGuide: vi.fn<typeof StoryGuideApi.matchStoryGuide>(),
 }))
 
+vi.mock('../api/story-guide-hub-lookup.api', () => ({
+  getStoryGuideHubLookup: vi.fn<typeof HubLookupApi.getStoryGuideHubLookup>(),
+}))
+
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn<() => Promise<void>>() }) }))
 
 vi.mock('../api/story-guide-files.api', () => ({
@@ -53,6 +58,7 @@ vi.mock('../api/story-guide-files.api', () => ({
 
 import * as storyGuideApi from '../api/story-guide.api'
 import * as filesApi from '../api/story-guide-files.api'
+import * as hubLookupApi from '../api/story-guide-hub-lookup.api'
 import StoryGuideCard from './StoryGuideCard.vue'
 
 const MANAGER = ['library_generate_story_guide']
@@ -552,6 +558,65 @@ describe('StoryGuideCard', () => {
       expect(storyGuideApi.buildStoryGuide).toHaveBeenCalledWith(7, 812, 'build')
       expect(dialog()).toBeNull()
       expect(wrapper.find('[data-testid="story-guide-waiting"]').exists()).toBe(true)
+    })
+
+    it('Build shows a guide already on BookOrbit Guides and asks for Build anyway', async () => {
+      vi.mocked(hubLookupApi.getStoryGuideHubLookup).mockResolvedValueOnce({
+        state: 'found',
+        matches: [
+          {
+            id: 'abcdefghij',
+            title: 'Emma',
+            authors: ['Jane Austen'],
+            series: null,
+            language: 'en',
+            coverage: 100,
+            guides: 2,
+            confirmations: 0,
+            url: 'https://guides.bookorbit.app/books/abcdefghij',
+          },
+        ],
+        searchUrl: 'https://guides.bookorbit.app/search?q=Emma',
+      })
+      vi.mocked(storyGuideApi.buildStoryGuide).mockResolvedValue(status({ job: { kind: 'build', state: 'queued', position: 1 } }))
+      const wrapper = await mountCard(status())
+      await wrapper.find('[data-testid="story-guide-build"]').trigger('click')
+      await flushPromises()
+      expect(hubLookupApi.getStoryGuideHubLookup).toHaveBeenCalledWith(7, expect.any(AbortSignal))
+      expect(dialog()?.querySelector('[data-testid="story-guide-hub-match"]')?.textContent).toContain('Not confirmed yet')
+      expect(dialog()?.querySelector('[data-testid="story-guide-hub-match"]')?.textContent).toContain('2 guides')
+      expect(() => choose('Build')).toThrow('No dialog button "Build"')
+      choose('Build anyway')
+      await flushPromises()
+      expect(storyGuideApi.buildStoryGuide).toHaveBeenCalledWith(7, 812, 'build')
+    })
+
+    it('Import downloaded guide in the Build confirmation opens the import', async () => {
+      vi.mocked(hubLookupApi.getStoryGuideHubLookup).mockResolvedValueOnce({
+        state: 'found',
+        matches: [
+          {
+            id: 'abcdefghij',
+            title: 'Emma',
+            authors: [],
+            series: null,
+            language: 'en',
+            coverage: 90,
+            guides: 1,
+            confirmations: 1,
+            url: 'https://guides.bookorbit.app/books/abcdefghij',
+          },
+        ],
+        searchUrl: 'https://guides.bookorbit.app/search?q=Emma',
+      })
+      mocks.features = ['story-guides', 'story-guide-files']
+      const wrapper = await mountCard(status())
+      await wrapper.find('[data-testid="story-guide-build"]').trigger('click')
+      await flushPromises()
+      dialog()!.querySelector<HTMLButtonElement>('[data-testid="story-guide-hub-import"]')!.click()
+      await flushPromises()
+      expect(dialog()).toBeNull()
+      expect(document.body.querySelector('[data-testid="story-guide-dialog"]')?.textContent).toContain('Emma')
     })
 
     it('Cancel in a confirmation sends nothing', async () => {

@@ -37,6 +37,7 @@ import {
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { formatPercent } from '@/i18n/formatters'
 import { copyToClipboard } from '@/lib/clipboard'
+import { useStoryGuideHubLookup } from '../composables/useStoryGuideHubLookup'
 import { useStoryGuideImport } from '../composables/useStoryGuideImport'
 import { useStoryGuideStatus } from '../composables/useStoryGuideStatus'
 import { storyGuideConfirmation, type StoryGuideConfirmation, type StoryGuideConfirmationChoice } from '../lib/story-guide-confirmation'
@@ -64,6 +65,7 @@ import {
 import StoryGuideConfirmDialog from './StoryGuideConfirmDialog.vue'
 import StoryGuideCopyName from './StoryGuideCopyName.vue'
 import StoryGuideCounts from './StoryGuideCounts.vue'
+import StoryGuideHubMatches from './StoryGuideHubMatches.vue'
 import StoryGuideHowDialog from './StoryGuideHowDialog.vue'
 import StoryGuideOrigin from './StoryGuideOrigin.vue'
 import StoryGuideExportDialog from './sharing/StoryGuideExportDialog.vue'
@@ -103,6 +105,26 @@ watch(
     publishing.value = false
   },
 )
+
+/** Fork: Build first looks on BookOrbit Guides; a guide found there makes building take a second click. */
+const askingToBuild = computed(() => confirming.value?.choices.some((choice) => choice.id === 'build') === true)
+const { lookup: hubLookup, checking: hubChecking, found: hubFound } = useStoryGuideHubLookup(() => props.bookId, askingToBuild)
+const canImportOnBuild = computed(() => presentation.value.rows.some((row) => row.kind === 'buildCard' && row.canImport))
+const shownConfirmation = computed<StoryGuideConfirmation | null>(() => {
+  const confirmation = confirming.value
+  if (!confirmation || !askingToBuild.value || !hubFound.value) return confirmation
+  return {
+    ...confirmation,
+    choices: confirmation.choices.map((choice) =>
+      choice.id === 'build' ? { ...choice, label: t('book.storyGuideHub.buildAnyway'), variant: 'outline' as const } : choice,
+    ),
+  }
+})
+
+function handleHubImport() {
+  confirming.value = null
+  importFlow.start()
+}
 
 const guide = computed(() => status.value?.guide ?? null)
 const counts = computed(() => guide.value?.counts ?? null)
@@ -598,12 +620,21 @@ function handleCloseConfirmation() {
     </div>
 
     <StoryGuideConfirmDialog
-      :confirmation="confirming"
+      :confirmation="shownConfirmation"
       :busy-choice="busyChoice"
+      :blocked-choice="askingToBuild && hubChecking ? 'build' : null"
       :return-focus="returnFocus"
       @choose="handleChoice"
       @close="handleCloseConfirmation"
-    />
+    >
+      <StoryGuideHubMatches
+        v-if="askingToBuild"
+        :lookup="hubLookup"
+        :checking="hubChecking"
+        :can-import="canImportOnBuild"
+        @import="handleHubImport"
+      />
+    </StoryGuideConfirmDialog>
     <StoryGuideExportDialog
       :open="exporting"
       :book-id="bookId"
