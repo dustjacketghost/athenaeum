@@ -78,10 +78,27 @@ describe('StoryGuideHubLookupService', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('says unavailable when the page is far too large', async () => {
+  it('stops reading and says unavailable when the page is far too large', async () => {
     const { service } = setup();
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('x'.repeat(3 * 1024 * 1024), { status: 200 })));
+    const page = new TextEncoder().encode(searchPage([finalEmpire]) + ' '.repeat(3 * 1024 * 1024));
+    const chunk = 256 * 1024;
+    let sent = 0;
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent >= page.length) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(page.slice(sent, sent + chunk));
+        sent += chunk;
+      },
+      cancel,
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
     await expect(service.lookup(1, user)).resolves.toMatchObject({ state: 'unavailable' });
+    expect(cancel).toHaveBeenCalled();
+    expect(sent).toBeLessThan(page.length);
   });
 
   it('falls back to title and author when the ISBN finds nothing', async () => {

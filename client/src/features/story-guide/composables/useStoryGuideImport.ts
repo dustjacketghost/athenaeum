@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, onBeforeUnmount, readonly, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { STORY_GUIDE_IMPORT_MAX_BYTES, type StoryGuideImport, type StoryGuideImportBook } from '@bookorbit/types'
@@ -58,7 +58,7 @@ export function useStoryGuideImport({ bookId, fileId, changed }: StoryGuideImpor
   let timer: ReturnType<typeof setTimeout> | null = null
   let sending: AbortController | null = null
   /** Something is on its way to the server or being checked there, with the dialog open or not. */
-  let underWay = false
+  const underWay = ref(false)
 
   /** What is shown stays, as a dialog that closes must not change on its way out. */
   function letGo() {
@@ -67,7 +67,7 @@ export function useStoryGuideImport({ bookId, fileId, changed }: StoryGuideImpor
     timer = null
     sending?.abort()
     sending = null
-    underWay = false
+    underWay.value = false
   }
 
   function startOver() {
@@ -82,16 +82,16 @@ export function useStoryGuideImport({ bookId, fileId, changed }: StoryGuideImpor
 
   /** Opens the dialog: on the import still being checked when there is one, else on the choice of a file. */
   function start() {
-    if (!underWay) startOver()
+    if (!underWay.value) startOver()
     open.value = true
   }
 
   /** Opens the dialog on an import the server has, such as one that waits for a decision. */
   function resume(id: number) {
-    if (!underWay || item.value?.id !== id) {
+    if (!underWay.value || item.value?.id !== id) {
       startOver()
       step.value = 'checking'
-      underWay = true
+      underWay.value = true
       void poll(id, 0)
     }
     open.value = true
@@ -107,7 +107,7 @@ export function useStoryGuideImport({ bookId, fileId, changed }: StoryGuideImpor
       return
     }
     step.value = 'sending'
-    underWay = true
+    underWay.value = true
     sending = new AbortController()
     try {
       const sent = await sendStoryGuideFile(toValue(bookId), toValue(fileId), chosen, sending.signal)
@@ -136,8 +136,8 @@ export function useStoryGuideImport({ bookId, fileId, changed }: StoryGuideImpor
     item.value = next
     error.value = null
     busy.value = null
-    underWay = next.status === 'checking'
-    if (underWay) {
+    underWay.value = next.status === 'checking'
+    if (underWay.value) {
       step.value = 'checking'
       void poll(next.id, STORY_GUIDE_IMPORT_FIRST_POLL_MS)
       return
@@ -236,7 +236,7 @@ export function useStoryGuideImport({ bookId, fileId, changed }: StoryGuideImpor
     const current = run
     busy.value = action
     error.value = null
-    underWay = true
+    underWay.value = true
     try {
       const next = await request()
       if (current === run) show(next)
@@ -246,7 +246,7 @@ export function useStoryGuideImport({ bookId, fileId, changed }: StoryGuideImpor
         fail(reason, key)
         return
       }
-      underWay = false
+      underWay.value = false
       busy.value = null
       error.value = errorMessage(reason, key)
     }
@@ -319,7 +319,7 @@ export function useStoryGuideImport({ bookId, fileId, changed }: StoryGuideImpor
   /** What is being sent or checked goes on; a question waits on the book's card. */
   function close() {
     open.value = false
-    if (underWay) return
+    if (underWay.value) return
     if (step.value === 'answer') forget()
     letGo()
   }
@@ -333,7 +333,26 @@ export function useStoryGuideImport({ bookId, fileId, changed }: StoryGuideImpor
   )
   onBeforeUnmount(letGo)
 
-  return { open, step, item, file, answer, error, busy, start, resume, choose, decide, tryAgain, tryThere, keepForLater, cancel, another, close }
+  return {
+    open,
+    underWay: readonly(underWay),
+    step,
+    item,
+    file,
+    answer,
+    error,
+    busy,
+    start,
+    resume,
+    choose,
+    decide,
+    tryAgain,
+    tryThere,
+    keepForLater,
+    cancel,
+    another,
+    close,
+  }
 }
 
 export type StoryGuideImportFlow = ReturnType<typeof useStoryGuideImport>

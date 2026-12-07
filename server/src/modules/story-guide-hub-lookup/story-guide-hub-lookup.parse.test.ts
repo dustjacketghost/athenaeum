@@ -84,6 +84,20 @@ describe('sameBook', () => {
     expect(sameBook({ ...book, title: 'Mistborn: The Final Empire' }, found({ title: 'Mistborn' }))).toBe(true);
   });
 
+  it('accepts a subtitle set off with an em dash', () => {
+    expect(sameBook({ ...book, title: 'Mistborn\u2014The Final Empire' }, found({ title: 'Mistborn' }))).toBe(true);
+    expect(
+      sameBook({ title: 'Dune', authors: ['Frank Herbert'], isbns: [] }, found({ title: 'Dune\u2014Messiah', authors: ['Frank Herbert'] })),
+    ).toBe(true);
+  });
+
+  it('reads name suffixes in plain and reversed credits', () => {
+    const dream = { title: 'Strength to Love', authors: ['Martin Luther King, Jr.'], isbns: [] };
+    expect(sameBook(dream, found({ title: 'Strength to Love', authors: ['King, Martin Luther, Jr.'] }))).toBe(true);
+    expect(sameBook(dream, found({ title: 'Strength to Love', authors: ['Martin Luther King'] }))).toBe(true);
+    expect(sameBook(dream, found({ title: 'Strength to Love', authors: ['Billie Jean King'] }))).toBe(false);
+  });
+
   it('ignores accents, case and punctuation', () => {
     const miserables = { title: 'Les Misérables', authors: ['Victor Hugo'], isbns: [] };
     expect(sameBook(miserables, found({ title: 'les miserables', authors: ['HUGO, Victor'] }))).toBe(true);

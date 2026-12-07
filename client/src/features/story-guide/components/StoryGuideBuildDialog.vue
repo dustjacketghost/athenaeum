@@ -52,7 +52,7 @@ const importFlow = useStoryGuideImport({
 /** The import dialog takes this one's place; closing it closes both. */
 const importing = ref(false)
 /** A file still on its way or being checked would stop if this dialog went, so it stays until then. */
-const importSettled = computed(() => !importFlow.open.value && importFlow.step.value !== 'sending' && importFlow.step.value !== 'checking')
+const importSettled = computed(() => !importFlow.open.value && !importFlow.underWay.value)
 watch(importSettled, (settled) => {
   if (importing.value && settled) emit('close')
 })

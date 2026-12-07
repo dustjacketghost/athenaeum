@@ -95,17 +95,23 @@ export function parseHubSearchPage(html: string): HubSearchBook[] | null {
   return data.data.books.map(parseBook).filter((book): book is HubSearchBook => book !== null);
 }
 
-/** A credit as family name and given names: "Victor Hugo" and "Hugo, Victor" read the same. */
+const NAME_SUFFIXES = new Set(['jr', 'sr', 'ii', 'iii', 'iv']);
+
+function nameWords(text: string): string[] {
+  return normalizeHubText(text)
+    .split(' ')
+    .filter((word) => word && !NAME_SUFFIXES.has(word));
+}
+
+/** A credit as family name and given names: "Victor Hugo", "Hugo, Victor" and "King, Martin Luther, Jr." read as expected. */
 function personName(name: string): { family: string; given: string[] } {
   const comma = name.indexOf(',');
   if (comma > 0) {
-    const family = normalizeHubText(name.slice(0, comma)).split(' ').filter(Boolean);
-    const given = normalizeHubText(name.slice(comma + 1))
-      .split(' ')
-      .filter(Boolean);
-    return { family: family[family.length - 1] ?? '', given };
+    const family = nameWords(name.slice(0, comma));
+    const given = nameWords(name.slice(comma + 1));
+    if (given.length > 0) return { family: family[family.length - 1] ?? '', given };
   }
-  const words = normalizeHubText(name).split(' ').filter(Boolean);
+  const words = nameWords(name);
   return { family: words[words.length - 1] ?? '', given: words.slice(0, -1) };
 }
 
@@ -124,7 +130,7 @@ function samePerson(a: string, b: string): boolean {
 function titleForms(title: string): Set<string> {
   const bare = bareTitle(title);
   const forms = new Set([normalizeHubText(bare)]);
-  const main = bare.split(/\s*(?::|\s[-\u2013]\s)\s*/u)[0];
+  const main = bare.split(/\s*(?::|\s[-\u2013]\s|\u2014)\s*/u)[0];
   if (main && main !== bare) forms.add(normalizeHubText(main));
   forms.delete('');
   return forms;
