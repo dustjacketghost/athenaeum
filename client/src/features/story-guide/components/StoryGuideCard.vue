@@ -14,6 +14,7 @@ import {
   RefreshCw,
   RotateCcw,
   Scale,
+  Search,
   Smartphone,
   Sparkles,
   Trash2,
@@ -106,13 +107,11 @@ watch(
   },
 )
 
-/** Fork: Build first looks on BookOrbit Guides; a guide found there makes building take a second click. */
-const askingToBuild = computed(() => confirming.value?.choices.some((choice) => choice.id === 'build') === true)
-const { lookup: hubLookup, checking: hubChecking, found: hubFound } = useStoryGuideHubLookup(() => props.bookId, askingToBuild)
-const canImportOnBuild = computed(() => presentation.value.rows.some((row) => row.kind === 'buildCard' && row.canImport))
+/** Fork: Check looks on BookOrbit Guides; a guide found there makes building take a second click. */
+const { lookup: hubLookup, checking: hubChecking, found: hubFound, shown: hubShown, check: checkHub } = useStoryGuideHubLookup(() => props.bookId)
 const shownConfirmation = computed<StoryGuideConfirmation | null>(() => {
   const confirmation = confirming.value
-  if (!confirmation || !askingToBuild.value || !hubFound.value) return confirmation
+  if (!confirmation || !hubFound.value) return confirmation
   return {
     ...confirmation,
     choices: confirmation.choices.map((choice) =>
@@ -121,8 +120,11 @@ const shownConfirmation = computed<StoryGuideConfirmation | null>(() => {
   }
 })
 
+function handleHubCheck() {
+  void checkHub()
+}
+
 function handleHubImport() {
-  confirming.value = null
   importFlow.start()
 }
 
@@ -403,6 +405,10 @@ function handleCloseConfirmation() {
               <Sparkles v-else aria-hidden="true" />
               {{ t('book.detail.storyGuide.build') }}
             </Button>
+            <Button size="sm" variant="outline" :disabled="busy || hubChecking" data-testid="story-guide-hub-check" @click="handleHubCheck">
+              <Search aria-hidden="true" />
+              {{ t('book.storyGuideHub.check') }}
+            </Button>
             <Button v-if="row.canImport" size="sm" variant="outline" :disabled="busy" data-testid="story-guide-import" @click="handleImport">
               {{ t('book.detail.storyGuide.import.action') }}
             </Button>
@@ -414,6 +420,7 @@ function handleCloseConfirmation() {
               {{ storyGuideEstimateLine(row.estimate) }}
             </span>
           </div>
+          <StoryGuideHubMatches v-if="hubShown" :lookup="hubLookup" :checking="hubChecking" :can-import="row.canImport" @import="handleHubImport" />
         </div>
 
         <div v-else-if="row.kind === 'importCard'" data-testid="story-guide-import-card">
@@ -622,19 +629,10 @@ function handleCloseConfirmation() {
     <StoryGuideConfirmDialog
       :confirmation="shownConfirmation"
       :busy-choice="busyChoice"
-      :blocked-choice="askingToBuild && hubChecking ? 'build' : null"
       :return-focus="returnFocus"
       @choose="handleChoice"
       @close="handleCloseConfirmation"
-    >
-      <StoryGuideHubMatches
-        v-if="askingToBuild"
-        :lookup="hubLookup"
-        :checking="hubChecking"
-        :can-import="canImportOnBuild"
-        @import="handleHubImport"
-      />
-    </StoryGuideConfirmDialog>
+    />
     <StoryGuideExportDialog
       :open="exporting"
       :book-id="bookId"

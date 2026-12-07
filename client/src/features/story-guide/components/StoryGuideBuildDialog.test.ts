@@ -255,29 +255,43 @@ describe('StoryGuideBuildDialog', () => {
       url: 'https://guides.bookorbit.app/books/f79wmcw6wr',
     }
 
-    it('holds Build while it looks on BookOrbit Guides', async () => {
-      let answer: (value: StoryGuideHubLookup) => void = () => {}
-      state.hubLookup.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    async function openConfirm() {
       mountDialog()
       state.status.value = status()
       state.answered.value = true
       await flushPromises()
+    }
+
+    it('does not look until Check is pressed', async () => {
+      await openConfirm()
+      expect(state.hubLookup).not.toHaveBeenCalled()
+      expect(dialog().querySelector('[data-testid="story-guide-hub"]')).toBeNull()
+      expect(button('build')?.textContent?.trim()).toBe('Build')
+      expect(button('hub-check')?.textContent).toContain('Check')
+    })
+
+    it('holds Build while Check looks on BookOrbit Guides', async () => {
+      let answer: (value: StoryGuideHubLookup) => void = () => {}
+      state.hubLookup.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+      await openConfirm()
+      button('hub-check')!.click()
+      await flushPromises()
       expect(state.hubLookup).toHaveBeenCalledWith(7, expect.any(AbortSignal))
       expect(text('story-guide-hub-checking')).toContain('BookOrbit Guides')
       expect(button('build')?.disabled).toBe(true)
+      expect(button('hub-check')?.disabled).toBe(true)
 
       answer({ state: 'none', matches: [], searchUrl: 'https://guides.bookorbit.app/search?q=Dune' })
       await flushPromises()
       expect(button('build')?.disabled).toBe(false)
-      expect(button('build')?.textContent).toContain('Build')
+      expect(button('build')?.textContent?.trim()).toBe('Build')
       expect(text('story-guide-hub-none')).toBeDefined()
     })
 
     it('shows a guide found there and turns Build into Build anyway', async () => {
       state.hubLookup.mockResolvedValue({ state: 'found', matches: [HUB_MATCH], searchUrl: 'https://guides.bookorbit.app/search?q=Dune' })
-      mountDialog()
-      state.status.value = status()
-      state.answered.value = true
+      await openConfirm()
+      button('hub-check')!.click()
       await flushPromises()
 
       expect(text('story-guide-hub-found')).toContain('Already on BookOrbit Guides')
@@ -293,23 +307,22 @@ describe('StoryGuideBuildDialog', () => {
       expect(state.perform).toHaveBeenCalledWith('build')
     })
 
-    it('still builds with one click when BookOrbit Guides cannot be reached', async () => {
+    it('says so when BookOrbit Guides cannot be reached, and Build still works', async () => {
       state.hubLookup.mockResolvedValue(null)
-      mountDialog()
-      state.status.value = status()
-      state.answered.value = true
+      await openConfirm()
+      button('hub-check')!.click()
       await flushPromises()
       expect(text('story-guide-hub-unavailable')).toContain("Couldn't check BookOrbit Guides")
       expect(button('build')?.textContent?.trim()).toBe('Build')
       expect(button('build')?.disabled).toBe(false)
     })
 
-    it('does not look when there is nothing to build', async () => {
+    it('offers no Check when there is nothing to build', async () => {
       mountDialog()
       state.status.value = status({ guide: GUIDE })
       state.answered.value = true
       await flushPromises()
-      expect(state.hubLookup).not.toHaveBeenCalled()
+      expect(button('hub-check')).toBeNull()
     })
   })
 })

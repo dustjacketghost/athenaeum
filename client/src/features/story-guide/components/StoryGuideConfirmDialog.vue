@@ -12,8 +12,6 @@ const props = defineProps<{
   busyChoice: string | null
   /** Where focus goes when the dialog closes: the control that opened it, when it is still there. */
   returnFocus?: () => HTMLElement | null
-  /** Fork: a choice that waits for something else first, such as Build while BookOrbit Guides is asked. */
-  blockedChoice?: string | null
 }>()
 
 const emit = defineEmits<{ choose: [choice: StoryGuideConfirmationChoice]; close: [] }>()
@@ -59,7 +57,7 @@ function handleOpenChange(open: boolean) {
 }
 
 function handleChoice(choice: StoryGuideConfirmationChoice) {
-  if (props.busyChoice !== null || choice.id === props.blockedChoice) return
+  if (props.busyChoice !== null) return
   if (choice.action) emit('choose', choice)
   else emit('close')
 }
@@ -89,13 +87,12 @@ function handleChoice(choice: StoryGuideConfirmationChoice) {
             </p>
           </div>
         </div>
-        <slot />
         <div class="mt-6 flex gap-2" :class="stacked ? 'flex-col' : 'flex-col-reverse sm:flex-row sm:justify-end'">
           <Button
             v-for="choice in orderedChoices"
             :key="choice.id"
             :variant="choice.variant"
-            :disabled="busyChoice !== null || choice.id === blockedChoice"
+            :disabled="busyChoice !== null"
             :data-choice="choice.id"
             @click="handleChoice(choice)"
           >

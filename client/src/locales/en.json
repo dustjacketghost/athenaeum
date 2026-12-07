@@ -7851,6 +7851,7 @@
       "buildInstead": "Build one instead"
     },
     "storyGuideHub": {
+      "check": "Check",
       "checking": "Looking on BookOrbit Guides for a guide someone already shared...",
       "foundTitle": "Already on BookOrbit Guides",
       "foundBody": "Someone shared a story guide for this book. Using it costs nothing.",
@@ -7860,7 +7861,7 @@
       "guides": "{count} guides",
       "open": "Open",
       "howTo": "Download the guide there, then import the file. BookOrbit checks it against your copy before using it.",
-      "import": "Import downloaded guide",
+      "import": "Import the file",
       "none": "Nobody has shared a guide for this book on BookOrbit Guides yet.",
       "unavailable": "Couldn't check BookOrbit Guides.",
       "searchYourself": "Search there yourself",

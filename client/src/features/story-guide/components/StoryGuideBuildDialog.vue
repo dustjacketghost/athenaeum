@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { Loader2 } from '@lucide/vue'
+import { Loader2, Search } from '@lucide/vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 
 import { Button } from '@/components/ui/button'
@@ -40,10 +40,9 @@ const {
   lookup: hubLookup,
   checking: hubChecking,
   found: hubFound,
-} = useStoryGuideHubLookup(
-  () => props.request.bookId,
-  () => view.value.kind === 'confirm',
-)
+  shown: hubShown,
+  check: checkHub,
+} = useStoryGuideHubLookup(() => props.request.bookId)
 const canImport = computed(() => presentation.value.rows.some((row) => row.kind === 'buildCard' && row.canImport))
 const importFlow = useStoryGuideImport({
   bookId: () => props.request.bookId,
@@ -143,6 +142,10 @@ async function handleBuild() {
   }
 }
 
+function handleHubCheck() {
+  void checkHub()
+}
+
 function handleHubImport() {
   importing.value = true
   importFlow.start()
@@ -205,7 +208,7 @@ function handleSettingsLink() {
           </p>
         </div>
         <StoryGuideHubMatches
-          v-if="view.kind === 'confirm'"
+          v-if="view.kind === 'confirm' && hubShown"
           :lookup="hubLookup"
           :checking="hubChecking"
           :can-import="canImport"
@@ -214,6 +217,10 @@ function handleSettingsLink() {
         <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" data-choice="cancel" :disabled="busy" @click="handleCancel">
             {{ asking ? t('common.cancel') : t('common.close') }}
+          </Button>
+          <Button v-if="view.kind === 'confirm'" variant="outline" :disabled="busy || hubChecking" data-choice="hub-check" @click="handleHubCheck">
+            <Search aria-hidden="true" />
+            {{ t('book.storyGuideHub.check') }}
           </Button>
           <template v-if="view.kind === 'offer'">
             <Button v-if="view.canBuild" variant="outline" :disabled="busy" data-choice="build-instead" @click="handleBuildInstead">

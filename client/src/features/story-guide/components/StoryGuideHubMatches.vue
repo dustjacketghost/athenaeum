@@ -47,10 +47,15 @@ function handleImport() {
       <h3 id="story-guide-hub-found" class="text-sm font-semibold text-foreground">{{ t('book.storyGuideHub.foundTitle') }}</h3>
       <p class="mt-0.5 text-[13px] leading-snug text-muted-foreground">{{ t('book.storyGuideHub.foundBody') }}</p>
       <ul class="mt-2 flex flex-col gap-2">
-        <li v-for="match in lookup.matches" :key="match.id" class="flex items-start justify-between gap-3" data-testid="story-guide-hub-match">
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-foreground">{{ match.title }}</p>
-            <p v-if="byline(match)" class="truncate text-xs text-muted-foreground">{{ byline(match) }}</p>
+        <li
+          v-for="match in lookup.matches"
+          :key="match.id"
+          class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2"
+          data-testid="story-guide-hub-match"
+        >
+          <div class="min-w-0 flex-1 basis-40">
+            <p class="text-sm font-medium break-words text-foreground">{{ match.title }}</p>
+            <p v-if="byline(match)" class="text-xs break-words text-muted-foreground">{{ byline(match) }}</p>
             <p class="text-xs tabular-nums text-muted-foreground">{{ stats(match) }}</p>
           </div>
           <Button as="a" size="sm" :href="match.url" target="_blank" rel="noopener noreferrer" class="shrink-0" data-testid="story-guide-hub-open">
@@ -60,7 +65,14 @@ function handleImport() {
         </li>
       </ul>
       <p class="mt-2 text-[13px] leading-snug text-muted-foreground">{{ t('book.storyGuideHub.howTo') }}</p>
-      <Button v-if="canImport" class="mt-2" size="sm" variant="outline" data-testid="story-guide-hub-import" @click="handleImport">
+      <Button
+        v-if="canImport"
+        class="mt-2 h-auto max-w-full py-1.5 whitespace-normal"
+        size="sm"
+        variant="outline"
+        data-testid="story-guide-hub-import"
+        @click="handleImport"
+      >
         <Download aria-hidden="true" />
         {{ t('book.storyGuideHub.import') }}
       </Button>

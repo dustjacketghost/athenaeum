@@ -560,7 +560,7 @@ describe('StoryGuideCard', () => {
       expect(wrapper.find('[data-testid="story-guide-waiting"]').exists()).toBe(true)
     })
 
-    it('Build shows a guide already on BookOrbit Guides and asks for Build anyway', async () => {
+    it('Check shows a guide already on BookOrbit Guides, and Build then asks for Build anyway', async () => {
       vi.mocked(hubLookupApi.getStoryGuideHubLookup).mockResolvedValueOnce({
         state: 'found',
         matches: [
@@ -580,18 +580,32 @@ describe('StoryGuideCard', () => {
       })
       vi.mocked(storyGuideApi.buildStoryGuide).mockResolvedValue(status({ job: { kind: 'build', state: 'queued', position: 1 } }))
       const wrapper = await mountCard(status())
-      await wrapper.find('[data-testid="story-guide-build"]').trigger('click')
+      expect(hubLookupApi.getStoryGuideHubLookup).not.toHaveBeenCalled()
+      await wrapper.find('[data-testid="story-guide-hub-check"]').trigger('click')
       await flushPromises()
       expect(hubLookupApi.getStoryGuideHubLookup).toHaveBeenCalledWith(7, expect.any(AbortSignal))
-      expect(dialog()?.querySelector('[data-testid="story-guide-hub-match"]')?.textContent).toContain('Not confirmed yet')
-      expect(dialog()?.querySelector('[data-testid="story-guide-hub-match"]')?.textContent).toContain('2 guides')
+      expect(wrapper.find('[data-testid="story-guide-hub-match"]').text()).toContain('Not confirmed yet')
+      expect(wrapper.find('[data-testid="story-guide-hub-match"]').text()).toContain('2 guides')
+
+      await wrapper.find('[data-testid="story-guide-build"]').trigger('click')
+      await flushPromises()
       expect(() => choose('Build')).toThrow('No dialog button "Build"')
       choose('Build anyway')
       await flushPromises()
       expect(storyGuideApi.buildStoryGuide).toHaveBeenCalledWith(7, 812, 'build')
     })
 
-    it('Import downloaded guide in the Build confirmation opens the import', async () => {
+    it('Build asks the usual way when Check was not pressed', async () => {
+      const wrapper = await mountCard(status())
+      await wrapper.find('[data-testid="story-guide-build"]').trigger('click')
+      await flushPromises()
+      expect(hubLookupApi.getStoryGuideHubLookup).not.toHaveBeenCalled()
+      expect(dialog()?.querySelector('[data-testid="story-guide-hub"]')).toBeNull()
+      choose('Cancel')
+      await flushPromises()
+    })
+
+    it('Import downloaded guide after Check opens the import', async () => {
       vi.mocked(hubLookupApi.getStoryGuideHubLookup).mockResolvedValueOnce({
         state: 'found',
         matches: [
@@ -611,11 +625,10 @@ describe('StoryGuideCard', () => {
       })
       mocks.features = ['story-guides', 'story-guide-files']
       const wrapper = await mountCard(status())
-      await wrapper.find('[data-testid="story-guide-build"]').trigger('click')
+      await wrapper.find('[data-testid="story-guide-hub-check"]').trigger('click')
       await flushPromises()
-      dialog()!.querySelector<HTMLButtonElement>('[data-testid="story-guide-hub-import"]')!.click()
+      await wrapper.find('[data-testid="story-guide-hub-import"]').trigger('click')
       await flushPromises()
-      expect(dialog()).toBeNull()
       expect(document.body.querySelector('[data-testid="story-guide-dialog"]')?.textContent).toContain('Emma')
     })
 
