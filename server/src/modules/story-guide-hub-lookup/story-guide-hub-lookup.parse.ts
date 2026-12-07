@@ -126,9 +126,13 @@ function samePerson(a: string, b: string): boolean {
   if (!x.family || x.family !== y.family) return false;
   if (x.suffix && y.suffix && x.suffix !== y.suffix) return false;
   if (x.given.length === 0 || y.given.length === 0) return x.given.length === y.given.length;
-  const shared = Math.min(x.given.length, y.given.length);
-  for (let i = 0; i < shared; i++) {
-    if (!sameGivenName(x.given[i], y.given[i])) return false;
+  if (!sameGivenName(x.given[0], y.given[0])) return false;
+  const [fewer, more] = x.given.length <= y.given.length ? [x.given.slice(1), y.given.slice(1)] : [y.given.slice(1), x.given.slice(1)];
+  let at = 0;
+  for (const name of fewer) {
+    while (at < more.length && !sameGivenName(name, more[at])) at++;
+    if (at === more.length) return false;
+    at++;
   }
   return true;
 }
