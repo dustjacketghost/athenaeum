@@ -280,9 +280,11 @@ describe('useStoryGuideImport', () => {
     files.sendStoryGuideFile.mockResolvedValue(guideImport())
     await flow.choose(FILE)
     flow.close()
+    expect(flow.underWay.value).toBe(true)
     files.getStoryGuideImport.mockResolvedValue(guideImport({ status: 'refused', reason: 'box-set' }))
     await pass()
     expect(flow.open.value).toBe(false)
+    expect(flow.underWay.value).toBe(false)
     expect(mocks.toast.error).toHaveBeenCalledExactlyOnceWith('This copy holds more than one book', {
       description: "The guide covers one of them, so it can't be used for the whole file.",
     })
