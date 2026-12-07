@@ -306,7 +306,7 @@ describe('StoryGuideBuildDialog', () => {
 
     it('does not look when there is nothing to build', async () => {
       mountDialog()
-      state.status.value = status({ guide: { ...GUIDE, origin: 'build' } as StoryGuideStatus['guide'] })
+      state.status.value = status({ guide: GUIDE })
       state.answered.value = true
       await flushPromises()
       expect(state.hubLookup).not.toHaveBeenCalled()
