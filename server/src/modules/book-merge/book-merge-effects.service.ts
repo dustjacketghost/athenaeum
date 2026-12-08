@@ -19,6 +19,7 @@ import {
 import { BookConsolidationService } from '../book-consolidation/book-consolidation.service';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { BookEmbedderService } from '../embedding/book-embedder.service';
+import { FileRenameService } from '../file-write/file-rename.service';
 import { MetadataScoreService } from '../metadata-score/metadata-score.service';
 import { ScannerService } from '../scanner/scanner.service';
 import { StoryEditsService } from '../story-edits/story-edits.service';
@@ -67,6 +68,7 @@ export class BookMergeEffectsService {
     private readonly fileLocks: FileLockService,
     private readonly selfWrites: SelfWriteRegistry,
     private readonly userStatistics: UserStatisticsService,
+    private readonly fileRename: FileRenameService,
   ) {
     this.kepubCachePath = join(storage.appDataPath, '.kepub-cache');
   }
@@ -90,7 +92,20 @@ export class BookMergeEffectsService {
 
     const retired = plan.deleteIdenticalCopies ? await this.retireIdenticalCopies(job.id, plan) : 0;
 
-    await this.attempt(job.id, 'rescan', () => Promise.resolve(this.scanner.scanBookDirectoryAsync(plan.destination.folderPath, plan.libraryId)));
+    // Fork. The files keep the names they had in their own books, so the kept book's rename puts them
+    // all under the naming pattern, when the library asks for that. The rescan then reads the folder
+    // the book ended up in.
+    let scanFolder = plan.destination.folderPath;
+    const renamedBy = job.requestedByUserId;
+    if (renamedBy !== null) {
+      await this.attempt(job.id, 'rename', async () => {
+        const renamed = await this.fileRename.renameAfterFilesJoined(targetBookId, renamedBy);
+        if (renamed.status !== 'success') return;
+        const [book] = await this.repository.loadBooks([targetBookId]);
+        if (book?.folderPath) scanFolder = book.folderPath;
+      });
+    }
+    await this.attempt(job.id, 'rescan', () => Promise.resolve(this.scanner.scanBookDirectoryAsync(scanFolder, plan.libraryId)));
     await this.attempt(job.id, 'metadata_score', () => this.metadataScore.calculateAndSaveMany([targetBookId]));
     await this.attempt(job.id, 'story_edits', () => this.storyEdits.resyncBook(targetBookId));
     void this.embedder.embedBook(targetBookId).catch(() => undefined);

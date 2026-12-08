@@ -189,6 +189,23 @@ describe('FileRenameService', () => {
     expect(notificationService.notify).not.toHaveBeenCalled();
   });
 
+  it('renames files that joined a book when the library renames added files, even with metadata renames off', async () => {
+    const { service, renameRepo } = makeService();
+    renameRepo.findBookRenameData.mockResolvedValue(makeRenameData({ fileRenameEnabled: false, renameOnAddFile: true }));
+
+    const result = await service.renameAfterFilesJoined(5, 12);
+
+    expect(result.reason).not.toBe('disabled');
+  });
+
+  it('leaves files that joined a book alone when neither rename setting is on', async () => {
+    const { service, renameRepo, notificationService } = makeService();
+    renameRepo.findBookRenameData.mockResolvedValue(makeRenameData({ fileRenameEnabled: false, renameOnAddFile: false }));
+
+    await expect(service.renameAfterFilesJoined(5, 12)).resolves.toEqual(expect.objectContaining({ status: 'skipped', reason: 'disabled' }));
+    expect(notificationService.notify).not.toHaveBeenCalled();
+  });
+
   it('uses ISBN-10 in the naming pattern when ISBN-13 is absent', async () => {
     const { service, renameRepo } = makeService();
     renameRepo.findBookRenameData.mockResolvedValue(

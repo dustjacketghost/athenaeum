@@ -112,7 +112,7 @@ import { splitMetadataIsbn } from '../../common/text-match/isbn-normalize';
 import type { MetadataSearchParams } from '../metadata-fetch/providers/metadata-search-params';
 import { isExternalProviderIdKey, ProviderIdStore } from '../metadata-fetch/provider-ids/provider-id.store';
 import { ProviderRegistry } from '../metadata-fetch/provider-registry';
-import { FileRenameService, RENAME_RELEVANT_FIELDS } from '../file-write/file-rename.service';
+import { FileRenameService } from '../file-write/file-rename.service';
 import { FileWriteService } from '../file-write/file-write.service';
 import { NarratorService } from '../narrator/narrator.service';
 import { UserBookNoteService } from '../user-book-note/user-book-note.service';
@@ -2509,9 +2509,6 @@ export class BookService {
     if (hasMetadataUpdate) {
       this.achievementEvents?.emit(BOOK_EVENT_METADATA_CHANGED, { userId: user.id, bookIds: [id] });
       this.embedder?.embedBook(id).catch((err: Error) => this.logger.warn(`Embedding failed for book ${id}: ${err.message}`));
-      const hasRenameRelevantField =
-        dto.seriesMemberships !== undefined ||
-        Array.from(RENAME_RELEVANT_FIELDS).some((field) => (dto as Record<string, unknown>)[field] !== undefined);
       const postSaveMode = options.postSaveMode ?? 'schedule';
       if (postSaveMode === 'sync') {
         const settingsResult = await this.findLibraryWriteSettingsAfterSave(id);
@@ -2527,14 +2524,14 @@ export class BookService {
         }
 
         const syncWriteFailed = write?.status === 'failed';
-        if (hasRenameRelevantField && !settings?.readOnly && settings?.fileRenameEnabled && !syncWriteFailed) {
+        // Fork. Every save checks the names, not only one that changed a named field: a file that joined
+        // the book under another name is otherwise never put right. A book already in line is skipped.
+        if (!settings?.readOnly && settings?.fileRenameEnabled && !syncWriteFailed) {
           await this.renameFileAfterSave(id, user);
         }
       } else {
         this.fileWriteService?.scheduleWrite(id, 'auto', user.id);
-        if (hasRenameRelevantField) {
-          this.fileRenameService?.scheduleRename(id, user.id);
-        }
+        this.fileRenameService?.scheduleRename(id, user.id);
       }
       await this.scoreService.calculateAndSave(id);
     } else if (normalizedLockedFields !== undefined) {

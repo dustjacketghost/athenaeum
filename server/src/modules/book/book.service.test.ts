@@ -2194,6 +2194,30 @@ describe('BookService', () => {
       expect(bookRepo.replaceCommunityRatings).toHaveBeenCalledWith(5, [], expect.anything());
     });
 
+    it('updateMetadata checks file names on a save that changed no named field', async () => {
+      const { service, fileRenameService } = makeService();
+      const user = makeUser();
+      vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+      vi.spyOn(service, 'getDetail').mockResolvedValue({ id: 5 } as never);
+
+      await service.updateMetadata(5, { description: 'A new blurb' }, user);
+
+      expect(fileRenameService.scheduleRename).toHaveBeenCalledWith(5, user.id);
+    });
+
+    it('updateMetadata renames on a synced save that changed no named field when the library renames files', async () => {
+      const { service, fileWriteService, fileRenameService } = makeService();
+      const user = makeUser();
+      vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+      vi.spyOn(service, 'getDetail').mockResolvedValue({ id: 5 } as never);
+      fileWriteService.findLibraryWriteSettingsForBook.mockResolvedValue({ fileWriteEnabled: false, fileRenameEnabled: true });
+      fileRenameService.performRename.mockResolvedValue({ status: 'skipped', reason: 'path unchanged', durationMs: 1 });
+
+      await service.updateMetadata(5, { description: 'A new blurb' }, user, { postSaveMode: 'sync' });
+
+      expect(fileRenameService.performRename).toHaveBeenCalledWith(5, user.id, false, true);
+    });
+
     it('updateMetadata without communityRatings does not touch community rating rows', async () => {
       const { service, bookRepo } = makeService();
       const user = makeUser();
