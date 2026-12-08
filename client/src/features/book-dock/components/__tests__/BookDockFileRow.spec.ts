@@ -247,7 +247,8 @@ describe('BookDockFileRow holds', () => {
     const member = mountHeld(duplicate, { expanded: true })
     expect(member.find('[data-testid="book-dock-row-keep-both"]').exists()).toBe(false)
     await member.get('[data-testid="book-dock-row-add-format"]').trigger('click')
-    expect(member.emitted('file')).toHaveLength(1)
+    expect(member.emitted('addAsFormat')).toHaveLength(1)
+    expect(member.emitted('file')).toBeUndefined()
 
     const manager = mountHeld(duplicate, { expanded: true, canManage: true })
     expect(manager.get('[data-testid="book-dock-row-resolve"]').text()).toBe('Resolve')

@@ -34,6 +34,7 @@ const emit = defineEmits<{
   select: [number, boolean]
   setDestination: [BookDockFile]
   file: [BookDockFile]
+  addAsFormat: [BookDockFile]
   applyFetched: [number]
   open: [BookDockFile]
   discard: [BookDockFile]
@@ -153,6 +154,9 @@ function onSetDestination(file: BookDockFile) {
 function onFile(file: BookDockFile) {
   emit('file', file)
 }
+function onAddAsFormat(file: BookDockFile) {
+  emit('addAsFormat', file)
+}
 function onApplyFetched(id: number) {
   emit('applyFetched', id)
 }
@@ -225,6 +229,7 @@ function onChanged() {
         @toggle-expand="toggleExpand"
         @set-destination="onSetDestination"
         @file="onFile"
+        @add-as-format="onAddAsFormat"
         @apply-fetched="onApplyFetched"
         @open="onOpen"
         @discard="onDiscard"
