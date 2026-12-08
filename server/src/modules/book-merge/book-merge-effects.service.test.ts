@@ -85,7 +85,9 @@ function createEffects() {
     findRatings: vi.fn().mockResolvedValue(new Map<number, number | null>()),
     findFilePath: vi.fn((fileId: number) => Promise.resolve(filePaths.get(fileId) ?? null)),
     transaction: vi.fn((work: (tx: unknown) => Promise<unknown>) => work({ name: 'tx' })),
+    loadBooks: vi.fn().mockResolvedValue([]),
   };
+  const fileRename = { renameAfterFilesJoined: vi.fn().mockResolvedValue({ status: 'skipped', reason: 'path unchanged', durationMs: 0 }) };
   const consolidation = { retireFile: vi.fn().mockResolvedValue(undefined) };
   const coverStore = { adoptSlots: vi.fn().mockResolvedValue(undefined), removeCoverDirectory: vi.fn().mockResolvedValue(undefined) };
   const scanner = { scanBookDirectoryAsync: vi.fn() };
@@ -115,9 +117,11 @@ function createEffects() {
     new FileLockService(),
     new SelfWriteRegistry(),
     userStatistics as unknown as UserStatisticsService,
+    fileRename as never,
   );
   return {
     effects,
+    fileRename,
     repository,
     consolidation,
     coverStore,
@@ -163,6 +167,45 @@ describe('BookMergeEffectsService.apply', () => {
     expect(coverStore.adoptSlots).toHaveBeenCalledWith(2, [], 1);
     expect(coverStore.removeCoverDirectory).toHaveBeenCalledWith(2);
     expect(scanner.scanBookDirectoryAsync).toHaveBeenCalledWith(bookFolder, 1);
+  });
+
+  it('renames the kept book so the files that joined it follow the naming pattern', async () => {
+    const { effects, fileRename, scanner } = createEffects();
+    const plan = planOf();
+
+    await effects.apply(inputOf(plan));
+
+    expect(fileRename.renameAfterFilesJoined).toHaveBeenCalledWith(1, jobOf(plan).requestedByUserId);
+    expect(scanner.scanBookDirectoryAsync).toHaveBeenCalledWith(bookFolder, 1);
+  });
+
+  it('rescans the folder the rename moved the kept book to', async () => {
+    const { effects, fileRename, repository, scanner } = createEffects();
+    const renamedFolder = join(libraryRoot, 'Frank Herbert', 'Dune');
+    fileRename.renameAfterFilesJoined.mockResolvedValue({ status: 'success', durationMs: 1 });
+    repository.loadBooks.mockResolvedValue([{ id: 1, folderPath: renamedFolder }]);
+
+    await effects.apply(inputOf(planOf()));
+
+    expect(scanner.scanBookDirectoryAsync).toHaveBeenCalledWith(renamedFolder, 1);
+  });
+
+  it('still rescans when the rename throws', async () => {
+    const { effects, fileRename, scanner } = createEffects();
+    fileRename.renameAfterFilesJoined.mockRejectedValue(new Error('book busy'));
+
+    await effects.apply(inputOf(planOf()));
+
+    expect(scanner.scanBookDirectoryAsync).toHaveBeenCalledWith(bookFolder, 1);
+  });
+
+  it('does not rename when the person who asked for the merge is gone', async () => {
+    const { effects, fileRename } = createEffects();
+    const plan = planOf();
+
+    await effects.apply(inputOf(plan, { job: { ...jobOf(plan), requestedByUserId: null } }));
+
+    expect(fileRename.renameAfterFilesJoined).not.toHaveBeenCalled();
   });
 
   it('emits status events and projects the merged status to Kobo for every reader', async () => {

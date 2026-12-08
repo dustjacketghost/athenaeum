@@ -70,6 +70,7 @@ import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookMetadata, bookNarrators, libraries, libraryFolders } from '../../db/schema';
 import { AppSettingsService } from '../app-settings/app-settings.service';
+import { FileRenameService } from '../file-write/file-rename.service';
 import { FileWriteService } from '../file-write/file-write.service';
 import { LibraryService } from '../library/library.service';
 import { UserService } from '../user/user.service';
@@ -348,8 +349,10 @@ function unitDestinationFolder(destPath: string, folderPath: string): string {
 
 /** Multipart audio is the one unit whose file names mean something: the scanner orders tracks by them. */
 function keepsOriginalNames(unitFiles: BookDockUnitFileRow[]): boolean {
-  const content = unitFiles.filter((file) => file.role === 'content');
-  return content.length > 1 && content.some((file) => file.format !== null && isAudioFormat(file.format));
+  // Fork. Only a multipart audiobook: an ebook combined with one audiobook file used to keep the
+  // names both arrived with, so the ebook never took the library's naming pattern.
+  const audio = unitFiles.filter((file) => file.role === 'content' && file.format !== null && isAudioFormat(file.format));
+  return audio.length > 1;
 }
 
 /** The first of the names nothing in this folder has taken yet, numbering the last one when all are gone. */
@@ -401,6 +404,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     @Optional() private readonly dockPaths?: BookDockPathsService,
     @Optional() private readonly scanner?: ScannerService,
     @Optional() private readonly selfWrites?: SelfWriteRegistry,
+    @Optional() private readonly fileRename?: FileRenameService,
   ) {
     this.autoFinalizeQueue = new BookDockWorkQueue(
       AUTO_FINALIZE_QUEUE_CONCURRENCY,
@@ -754,6 +758,10 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       // Fork. New books appear in an open library view without a refresh, as a scan's do.
       if (written.createdBookIds.length > 0) this.scanner?.announceBooksAdded(library.id, written.createdBookIds);
       await this.cleanupBookDockRecord(row, [...placement.map((file) => file.sourcePath), ...leftovers.map((file) => file.absolutePath)]);
+      await this.renameJoinedBooks(
+        written.bookIds.filter((id) => !written.createdBookIds.includes(id)),
+        row.uploadedBy,
+      );
       if (library.fileWriteEnabled) {
         for (const created of written.bookIds) {
           this.fileWriteService.scheduleWrite(created, 'auto', row.uploadedBy ?? undefined);
@@ -773,6 +781,25 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       const message = resolveFinalizeErrorMessage(err);
       this.logFinalizeFailure(row.id, 'filing', err);
       return { fileId: row.id, fileName: row.fileName, success: false, message };
+    }
+  }
+
+  /**
+   * Fork. A file filed into a book already on the shelf is named from its own metadata, and the
+   * book's other files keep the names they had, so the formats stop agreeing. The book's own rename
+   * puts every file of it under the pattern, when the library asks for that. Never throws: the file
+   * is filed whatever the rename does.
+   */
+  private async renameJoinedBooks(bookIds: number[], userId: number | null): Promise<void> {
+    if (!this.fileRename || userId === null || bookIds.length === 0) return;
+    for (const bookId of bookIds) {
+      try {
+        await this.fileRename.renameAfterFilesJoined(bookId, userId);
+      } catch (err) {
+        this.logger.warn(
+          `[book_dock.join_rename] [fail] bookId=${bookId} userId=${userId} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - rename after joining a book failed`,
+        );
+      }
     }
   }
 

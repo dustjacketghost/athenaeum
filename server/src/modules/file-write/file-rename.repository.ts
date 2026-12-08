@@ -26,6 +26,8 @@ export interface BookRenameData {
   organizationMode: string;
   readOnly?: boolean;
   fileRenameEnabled: boolean;
+  /** Fork. The library renames every file that joins a book, whatever "rename after metadata changes" says. */
+  renameOnAddFile?: boolean;
   fileNamingPattern: string | null;
   bookFolderPath: string;
   metadata: PatternTokenMetadata & { title: string | null };
@@ -67,6 +69,7 @@ export class FileRenameRepository {
         organizationMode: libraries.organizationMode,
         readOnly: libraries.readOnly,
         fileRenameEnabled: libraries.fileRenameEnabled,
+        renameOnAddFile: libraries.renameOnAddFile,
         fileNamingPattern: libraries.fileNamingPattern,
         bookFolderPath: books.folderPath,
         title: bookMetadata.title,
@@ -121,6 +124,7 @@ export class FileRenameRepository {
       organizationMode: row.organizationMode,
       readOnly: row.readOnly,
       fileRenameEnabled: row.fileRenameEnabled,
+      renameOnAddFile: row.renameOnAddFile,
       fileNamingPattern: row.fileNamingPattern,
       bookFolderPath: row.bookFolderPath,
       metadata: {

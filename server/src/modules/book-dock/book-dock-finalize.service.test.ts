@@ -155,6 +155,7 @@ function makeService() {
 
   const scanner = { announceBooksAdded: vi.fn() };
   const selfWrites = new SelfWriteRegistry();
+  const fileRename = { renameAfterFilesJoined: vi.fn().mockResolvedValue({ status: 'skipped', durationMs: 0 }) };
 
   const service = new BookDockFinalizeService(
     { beginFileWrites: vi.fn().mockResolvedValue(null) } as never,
@@ -186,9 +187,11 @@ function makeService() {
     undefined as never,
     scanner as never,
     selfWrites,
+    fileRename as never,
   );
 
   return {
+    fileRename,
     scanner,
     selfWrites,
     service,
@@ -3565,6 +3568,42 @@ describe('BookDockFinalizeService', () => {
       expect(applyMetadata).not.toHaveBeenCalled();
     });
 
+    it('renames every file of a book a new format joined, as the uploader', async () => {
+      const { service, processor, fileRename } = makeService();
+      stubLibrary(service);
+      vi.spyOn(service as never, 'applyJoinedMetadata').mockResolvedValue(undefined as never);
+      processor.createUnitBookRecords.mockResolvedValueOnce({ bookIds: [42], createdBookIds: [], attachedFileIds: [900] });
+
+      const result = await (service as any).finalizeFile(pdfRow({ targetLibraryId: 5, targetFolderId: 9 }), undefined, undefined, new Map(), 0, true);
+
+      expect(result).toMatchObject({ success: true, bookId: 42 });
+      expect(fileRename.renameAfterFilesJoined).toHaveBeenCalledWith(42, 7);
+    });
+
+    it('still reports the file as filed when renaming the joined book throws', async () => {
+      const { service, processor, fileRename } = makeService();
+      stubLibrary(service);
+      vi.spyOn(service as never, 'applyJoinedMetadata').mockResolvedValue(undefined as never);
+      processor.createUnitBookRecords.mockResolvedValueOnce({ bookIds: [42], createdBookIds: [], attachedFileIds: [900] });
+      fileRename.renameAfterFilesJoined.mockRejectedValueOnce(new Error('book busy'));
+      const warn = vi.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
+
+      const result = await (service as any).finalizeFile(pdfRow({ targetLibraryId: 5, targetFolderId: 9 }), undefined, undefined, new Map(), 0, true);
+
+      expect(result).toMatchObject({ success: true, bookId: 42 });
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^\[book_dock\.join_rename\] \[fail\] bookId=42 userId=7 .*error="book busy"/));
+    });
+
+    it('does not rename a book the import created', async () => {
+      const { service, fileRename } = makeService();
+      stubLibrary(service);
+      vi.spyOn(service as never, 'applyMetadata').mockResolvedValue(undefined as never);
+
+      await (service as any).finalizeFile(pdfRow({ targetLibraryId: 5, targetFolderId: 9 }), undefined, undefined, new Map(), 0, true);
+
+      expect(fileRename.renameAfterFilesJoined).not.toHaveBeenCalled();
+    });
+
     it('still gives a book the import created the full metadata', async () => {
       const { service, processor } = makeService();
       stubLibrary(service);
@@ -4422,6 +4461,14 @@ describe('BookDockFinalizeService', () => {
         await expect(file(['01 Intro.mp3', '02 Arrakis.mp3', 'cover.jpg'])).resolves.toEqual([
           `${FOLDER}/01 Intro.mp3`,
           `${FOLDER}/02 Arrakis.mp3`,
+          `${FOLDER}/cover.jpg`,
+        ]);
+      });
+
+      it('names both files of an ebook combined with a one-file audiobook by the pattern', async () => {
+        await expect(file(['Herbert - Dune.epub', 'Dune Unabridged.m4b', 'cover.jpg'])).resolves.toEqual([
+          `${FOLDER}/Dune (1965).epub`,
+          `${FOLDER}/Dune (1965).m4b`,
           `${FOLDER}/cover.jpg`,
         ]);
       });

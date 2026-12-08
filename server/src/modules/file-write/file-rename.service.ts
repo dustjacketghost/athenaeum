@@ -107,7 +107,22 @@ export class FileRenameService implements OnModuleDestroy {
     return this.lockService.withLock(bookOperationLockKey(bookId), () => this.performRenameLocked(bookId, userId, force, suppressNotification));
   }
 
-  private async performRenameLocked(bookId: number, userId: number, force = false, suppressNotification = false): Promise<FileRenameResult> {
+  /**
+   * Fork. Files that joined a book by a merge or by filing as another format keep the name they
+   * arrived with, so the book's files no longer agree with each other. Either library rename setting
+   * asks for that to be put right; with neither on, nothing is renamed.
+   */
+  async renameAfterFilesJoined(bookId: number, userId: number): Promise<FileRenameResult> {
+    return this.lockService.withLock(bookOperationLockKey(bookId), () => this.performRenameLocked(bookId, userId, false, true, true));
+  }
+
+  private async performRenameLocked(
+    bookId: number,
+    userId: number,
+    force = false,
+    suppressNotification = false,
+    filesJoined = false,
+  ): Promise<FileRenameResult> {
     const startedAt = Date.now();
     this.logger.log(`[${FILE_RENAME_EVENT}] [start] bookId=${bookId} userId=${userId} force=${force} - file rename started`);
 
@@ -120,7 +135,7 @@ export class FileRenameService implements OnModuleDestroy {
       return this.logAndReturn(bookId, startedAt, { status: 'skipped', reason: READ_ONLY_LIBRARY_MESSAGE });
     }
     using _write = libraryFilePolicy.beginWrite(data.libraryId, data.readOnly);
-    if (!data.fileRenameEnabled && !force) {
+    if (!data.fileRenameEnabled && !force && !(filesJoined && data.renameOnAddFile)) {
       return this.logAndReturn(bookId, startedAt, { status: 'skipped', reason: 'disabled' });
     }
 
