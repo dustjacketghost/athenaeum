@@ -100,6 +100,17 @@ export const SOURCE_EDITS = [
     find: SPLIT_WORDMARK,
     replace: `<span class="athenaeum-script">${NEW_NAME}</span>`,
   },
+  {
+    file: 'src/features/auth/components/AuthPlate.vue',
+    find: /<AuthEndpaper :pattern="endpaper" class="/,
+    replace: '<AuthEndpaper :pattern="endpaper" class="athenaeum-backdrop ',
+  },
+  {
+    // The picture replaces the patterns, so their picker would change nothing.
+    file: 'src/features/auth/components/AuthAppearanceToolbar.vue',
+    find: /<button type="button" class="auth-appearance-button" :aria-label="t\('auth\.endpaper\.change'\)"/,
+    replace: `<button type="button" class="auth-appearance-button" style="display: none" :aria-label="t('auth.endpaper.change')"`,
+  },
 ]
 
 /** The icon files in fork-brand/public, copied over client/public. */
@@ -113,6 +124,7 @@ export const BRAND_ASSETS = [
   'pwa-512x512.png',
   'maskable-icon-512x512.png',
   'fork-brand.css',
+  'athenaeum-sign-in.webp',
   'fonts/monsieur-la-doulaise-latin.woff2',
   'fonts/OFL.txt',
 ]

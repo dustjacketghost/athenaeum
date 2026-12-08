@@ -14,6 +14,8 @@ Dockerfile runs `rebrand.mjs` on the build's copy of `client/` just before `vite
   the sidebar name uses the interface font chosen in Appearance;
 - puts the transparent seal (`public/athenaeum-seal.svg`) in the sidebar in place of the
   colored tile;
+- puts Hads' picture (`public/athenaeum-sign-in.webp`) behind the sign-in pages in place of the
+  endpaper patterns (dimmed in dark mode) and hides the pattern picker;
 - copies the icons in `public/` over `client/public/`.
 
 Icons: the sidebar seal and browser-tab icon are a simplified seal (rings, laurel, book, star)

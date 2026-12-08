@@ -16,3 +16,18 @@
   line-height: 1;
   letter-spacing: 0;
 }
+
+/* The sign-in background picture replaces upstream's endpaper patterns. */
+.athenaeum-backdrop {
+  background: url('/athenaeum-sign-in.webp') center / cover no-repeat !important;
+}
+
+:root.dark .athenaeum-backdrop {
+  background:
+    linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)),
+    url('/athenaeum-sign-in.webp') center / cover no-repeat !important;
+}
+
+.athenaeum-backdrop > .auth-tile {
+  display: none;
+}

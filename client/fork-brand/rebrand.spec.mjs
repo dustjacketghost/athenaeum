@@ -52,5 +52,6 @@ describe('fork rebrand', () => {
     const plate = rebrand(clientDir, { write: false }).files.get('src/features/auth/components/AuthPlate.vue')
     expect(plate).toContain('<span class="athenaeum-script">Athenaeum</span>')
     expect(rebrand(clientDir, { write: false }).files.get('index.html')).toContain('href="/fork-brand.css"')
+    expect(plate).toContain('class="athenaeum-backdrop ')
   })
 })
