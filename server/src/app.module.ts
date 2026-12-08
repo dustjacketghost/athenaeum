@@ -130,6 +130,7 @@ import { StoryEditsModule } from './modules/story-edits/story-edits.module';
 import { StoryGuidesModule } from './modules/story-guides/story-guides.module';
 import { StoryRecapModule } from './modules/story-recap/story-recap.module';
 import { StoryGuideHubLookupModule } from './modules/story-guide-hub-lookup/story-guide-hub-lookup.module';
+import { ReadingHelpAppModule } from './modules/reading-help-app/reading-help-app.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { SetupOverviewModule } from './modules/setup-overview/setup-overview.module';
 import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
@@ -271,6 +272,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     StoryGuidesModule,
     StoryRecapModule,
     StoryGuideHubLookupModule,
+    ReadingHelpAppModule,
     JobsModule,
     SetupOverviewModule,
     BulkRunsModule,
