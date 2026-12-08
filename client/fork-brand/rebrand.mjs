@@ -125,7 +125,7 @@ export const BRAND_ASSETS = [
   'maskable-icon-512x512.png',
   'fork-brand.css',
   'athenaeum-sign-in.webp',
-  'fonts/monsieur-la-doulaise-latin.woff2',
+  'fonts/fleur-de-leah-latin.woff2',
   'fonts/OFL.txt',
 ]
 
