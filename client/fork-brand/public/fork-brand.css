@@ -1,0 +1,33 @@
+@font-face {
+  font-family: 'Fleur De Leah';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/fleur-de-leah-latin.woff2') format('woff2');
+}
+
+.athenaeum-script {
+  display: inline-block;
+  padding: 0.12em 0.3em 0;
+  font-family: 'Fleur De Leah', cursive;
+  font-size: 1.6em;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* The sign-in background picture replaces upstream's endpaper patterns. */
+.athenaeum-backdrop {
+  background: url('/athenaeum-sign-in.webp') center / cover no-repeat !important;
+}
+
+:root.dark .athenaeum-backdrop {
+  background:
+    linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)),
+    url('/athenaeum-sign-in.webp') center / cover no-repeat !important;
+}
+
+.athenaeum-backdrop > .auth-tile {
+  display: none;
+}
