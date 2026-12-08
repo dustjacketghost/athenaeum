@@ -7,6 +7,11 @@ export interface BookDockJoinChoice {
   title: string | null
 }
 
+/** Fork: a join chosen before the review opens, as "Add as format" does for the book a duplicate matched. */
+export interface BookDockFinalizeInitialJoin extends BookDockJoinChoice {
+  fileId: number
+}
+
 /** Copy for a refused join. A code this build does not know reads as a plain refusal. */
 export function joinErrorMessageKey(code: string | undefined): string {
   return isBookDockJoinErrorCode(code) ? `bookDock.finalizeDialog.join.error.${code}` : 'bookDock.finalizeDialog.join.error.generic'

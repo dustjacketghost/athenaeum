@@ -35,6 +35,7 @@ import BookDockFileListView from '@/features/book-dock/components/BookDockFileLi
 import BookDockListBar from '@/features/book-dock/components/BookDockListBar.vue'
 import BookDockFileSheet from '@/features/book-dock/components/BookDockFileSheet.vue'
 import BookDockFinalizeDialog from '@/features/book-dock/components/BookDockFinalizeDialog.vue'
+import type { BookDockFinalizeInitialJoin } from '@/features/book-dock/composables/useBookDockJoinChoices'
 import BookDockBulkEditDialog from '@/features/book-dock/components/BookDockBulkEditDialog.vue'
 import BookDockAddToBookDialog from '@/features/book-dock/components/BookDockAddToBookDialog.vue'
 import BookDockCombineDialog from '@/features/book-dock/components/BookDockCombineDialog.vue'
@@ -233,6 +234,8 @@ const showAttention = computed(
 
 const selectedFile = ref<BookDockFile | null>(null)
 const showFinalizeDialog = ref(false)
+/** Fork: the existing book "Add as format" files into, so the review starts with that join chosen. */
+const finalizeJoin = ref<BookDockFinalizeInitialJoin | null>(null)
 const showBulkEditDialog = ref(false)
 const showCombineDialog = ref(false)
 
@@ -421,7 +424,14 @@ function openDestinationForFile(file: BookDockFile) {
 function openFinalizeForFile(file: BookDockFile) {
   clearSelection()
   toggleSelect(file.id)
+  finalizeJoin.value = null
   showFinalizeDialog.value = true
+}
+
+function openAddAsFormat(file: BookDockFile) {
+  openFinalizeForFile(file)
+  const bookId = file.holdReason === 'duplicate' ? file.holdDetail?.bookId : undefined
+  if (bookId !== undefined) finalizeJoin.value = { fileId: file.id, bookId, title: file.holdDetail?.matchTitle ?? null }
 }
 
 function openBulkDiscardDialog() {
@@ -557,6 +567,7 @@ function handleProcessingStateError() {
 }
 
 function openFinalize() {
+  finalizeJoin.value = null
   showFinalizeDialog.value = true
 }
 
@@ -949,6 +960,7 @@ onUnmounted(() => {
             @select="handleSelect"
             @set-destination="openDestinationForFile"
             @file="openFinalizeForFile"
+            @add-as-format="openAddAsFormat"
             @apply-fetched="handleInlineApplyFetched"
             @open="openSheet"
             @discard="handleRowDiscard"
@@ -972,6 +984,7 @@ onUnmounted(() => {
       v-if="showFinalizeDialog"
       :selection-payload="getSelectionPayload()"
       :selection-count="selectionCount"
+      :initial-join="finalizeJoin"
       @close="showFinalizeDialog = false"
       @finalized="onFinalized"
     />

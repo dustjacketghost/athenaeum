@@ -62,11 +62,12 @@ function jsonResponse(body: unknown, status = 200): Response {
 const wrappers: ReturnType<typeof mount>[] = []
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()))
 
-function mountDialog() {
+function mountDialog(extraProps: Record<string, unknown> = {}) {
   const wrapper = mount(BookDockFinalizeDialog, {
     props: {
       selectionPayload: { fileIds: [10, 11] },
       selectionCount: 2,
+      ...extraProps,
     },
     global: {
       stubs: {
@@ -295,6 +296,19 @@ describe('BookDockFinalizeDialog', () => {
         })
       })
     }
+
+    it('starts with the join "Add as format" chose, so the file goes into the matched book', async () => {
+      mockJoinPreview()
+      const wrapper = mountDialog({ initialJoin: { fileId: 11, bookId: 42, title: 'Dune' } })
+      await flushPromises()
+
+      const override = [{ fileId: 11, joinBook: { bookId: 42 } }]
+      expect(previewBodies().every((body) => JSON.stringify(body.overrides) === JSON.stringify(override))).toBe(true)
+      expect(wrapper.text()).toContain('Joins Dune')
+
+      await startButton(wrapper).trigger('click')
+      expect(finalizeMock).toHaveBeenCalledExactlyOnceWith({ fileIds: [10, 11], defaultLibraryId: 2, defaultFolderId: 3, overrides: override })
+    })
 
     it('takes a suggestion into the preview and the finalize request, and drops it again', async () => {
       mockJoinPreview()

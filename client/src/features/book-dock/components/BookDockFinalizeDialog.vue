@@ -15,7 +15,12 @@ import { api } from '@/lib/api'
 import { useBookDestination } from '@/features/library/composables/useBookDestination'
 import BookDestinationFields from '@/features/library/components/BookDestinationFields.vue'
 import { useBookDockFinalize } from '../composables/useBookDockFinalize'
-import { joinErrorMessageKey, useBookDockJoinChoices, type BookDockJoinChoice } from '../composables/useBookDockJoinChoices'
+import {
+  joinErrorMessageKey,
+  useBookDockJoinChoices,
+  type BookDockFinalizeInitialJoin,
+  type BookDockJoinChoice,
+} from '../composables/useBookDockJoinChoices'
 import BookDockFinalizePreviewRow from './BookDockFinalizePreviewRow.vue'
 import type { BookDockSelectionPayload } from '../composables/useBookDockFiles'
 
@@ -24,6 +29,7 @@ const { t } = useI18n()
 const props = defineProps<{
   selectionPayload: BookDockSelectionPayload
   selectionCount: number
+  initialJoin?: BookDockFinalizeInitialJoin | null
 }>()
 
 type FinalizePayload = BookDockSelectionPayload & {
@@ -42,6 +48,7 @@ const destination = useBookDestination({ defaultToFirstLibrary: true })
 const { libraryId: defaultLibraryId, folderId: defaultFolderId, hasDestination, fetchLibraries, refreshLibraries } = destination
 const { result, loading, error, finalize, reset } = useBookDockFinalize()
 const joinChoices = useBookDockJoinChoices()
+if (props.initialJoin) joinChoices.choose(props.initialJoin.fileId, props.initialJoin)
 
 const reimportingIds = reactive(new Set<number>())
 const renameInputs = ref<Map<number, string>>(new Map())

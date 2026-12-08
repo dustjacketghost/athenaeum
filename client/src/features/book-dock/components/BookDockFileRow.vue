@@ -64,6 +64,8 @@ const emit = defineEmits<{
   toggleExpand: [number]
   setDestination: [BookDockFile]
   file: [BookDockFile]
+  /** Fork: file this held duplicate into the book it matched. */
+  addAsFormat: [BookDockFile]
   applyFetched: [number]
   open: [BookDockFile]
   discard: [BookDockFile]
@@ -204,6 +206,9 @@ function onSetDestination() {
 }
 function onFile() {
   emit('file', props.file)
+}
+function onAddAsFormat() {
+  emit('addAsFormat', props.file)
 }
 function onApplyFetched() {
   emit('applyFetched', props.file.id)
@@ -556,7 +561,7 @@ async function onKeepBoth() {
             type="button"
             data-testid="book-dock-row-add-format"
             class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            @click="onFile"
+            @click="onAddAsFormat"
           >
             <FilePlus class="size-3.5" aria-hidden="true" />
             {{ t('bookDock.hold.duplicate.addAsFormat') }}
