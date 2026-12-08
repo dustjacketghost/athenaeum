@@ -677,8 +677,7 @@ function handleCloseConfirmation() {
     <StoryGuideImportDialog :flow="importFlow" :book-title="title" :return-focus="returnFocusToMenu" />
     <StoryGuideHowDialog :open="howOpen" :description="howDescription" :counts="counts" :return-focus="returnFocus" @close="handleCloseHow" />
     <StoryGuideReportDialog
-      v-if="canSeeReport"
-      :open="reportOpen"
+      :open="reportOpen && canSeeReport"
       :book-id="bookId"
       :file-id="fileId"
       :book-title="title"
