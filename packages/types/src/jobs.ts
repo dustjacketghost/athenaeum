@@ -99,7 +99,7 @@ export interface JobExtra {
   cause?: AiJobSkipReason;
   /** An AI job paused or failed on a used-up quota; `until` is when a paused one tries again. */
   quota?: Partial<AiJobQuotaWait>;
-  /** Fork: each model an AI job sent to, when a backup model took over, for viewers who manage AI. */
+  /** Fork: each model an AI job sent to, once it ended or waits, for viewers who manage AI. */
   models?: JobModelUse[];
 }
 
@@ -110,6 +110,8 @@ export interface JobModelUse {
   failed: number;
   /** Dollars; null when nothing it was sent had a price. */
   cost: number | null;
+  /** Not the slot's own model: a backup took over. */
+  backup?: boolean;
 }
 
 export interface JobListItem {

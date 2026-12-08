@@ -28,7 +28,7 @@ const costText = computed(() => {
   return formatNumber(cost, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 })
 
-/** Fork: each model an AI job sent to once a backup took over; the server sends it only to those who manage AI. */
+/** Fork: each model a finished AI job sent to, backups marked; the server sends it only to those who manage AI. */
 const modelUses = computed(() => (props.compact ? [] : (props.item.extra?.models ?? [])))
 
 function modelCost(cost: number | null): string {
@@ -133,7 +133,15 @@ const mark = computed<Mark | null>(() => {
         <ul class="mt-1.5 flex flex-col gap-1.5">
           <li v-for="use in modelUses" :key="use.model" class="flex items-baseline gap-2 text-xs">
             <span class="min-w-0 flex-1">
-              <span class="block truncate font-mono text-foreground" :title="use.model">{{ use.model }}</span>
+              <span class="flex min-w-0 items-center gap-1.5">
+                <span class="truncate font-mono text-foreground" :title="use.model">{{ use.model }}</span>
+                <span
+                  v-if="use.backup"
+                  class="shrink-0 rounded-full bg-primary/14 px-1.5 text-[11px] text-primary"
+                  data-testid="job-model-use-backup"
+                  >{{ t('jobsArea.modelUse.backup') }}</span
+                >
+              </span>
               <span class="text-muted-foreground">{{ t('jobsArea.modelUse.line', { tries: use.tries, failed: formatNumber(use.failed) }) }}</span>
             </span>
             <span class="shrink-0 text-muted-foreground tabular-nums">{{ modelCost(use.cost) }}</span>

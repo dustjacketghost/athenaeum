@@ -7868,6 +7868,47 @@
       "buildAnyway": "Build anyway",
       "buildWaiting": "Checking first..."
     },
+    "storyGuideReport": {
+      "action": "Build report",
+      "title": "Build report",
+      "description": "Which AI models built the story guide for {title}, and what each one cost.",
+      "loading": "Reading the build report...",
+      "failed": "Couldn't load the build report.",
+      "retry": "Try again",
+      "none": "This guide wasn't built here, so there is no build report.",
+      "total": "Total",
+      "totalLine": "{tries, plural, one {# request} other {# requests}}, {failed} failed",
+      "modelLine": "{tries, plural, one {# try} other {# tries}}, {failed} failed, {tokensIn} in, {tokensOut} out",
+      "noCost": "cost unknown",
+      "slots": {
+        "fast": "Fast",
+        "careful": "Careful",
+        "other": "Other"
+      },
+      "roles": {
+        "main": "main model",
+        "backup-1": "backup 1",
+        "backup-2": "backup 2",
+        "earlier": "no longer in settings"
+      },
+      "runsTitle": "Runs",
+      "runsHint": "A guide can take more than one run. Try again reuses the work earlier runs already paid for.",
+      "runLine": "{kind}, {status}",
+      "kinds": {
+        "build": "Build",
+        "update": "Update",
+        "rebuild": "Rebuild"
+      },
+      "statuses": {
+        "queued": "queued",
+        "running": "running",
+        "paused": "paused",
+        "completed": "finished",
+        "failed": "failed",
+        "cancelled": "cancelled"
+      },
+      "failedHint": "Failed tries are normal when a model's reply is cut short or unusable: the next model in the slot takes over."
+    },
     "refreshMetadata": {
       "success": "Metadata refreshed",
       "failed": "Metadata refresh failed"
@@ -19213,8 +19254,9 @@
     },
     "modelUse": {
       "show": "Models used for {name}",
-      "title": "A backup model took over",
+      "title": "Models used",
       "line": "{tries, plural, one {# try} other {# tries}}, {failed} failed",
+      "backup": "backup",
       "noCost": "cost unknown"
     },
     "noBulkActions": "Nothing applies to these jobs.",
