@@ -8,7 +8,7 @@
 // fork-brand/rebrand.spec.ts fails on the PR that brings the change in, before it can break a
 // build.
 
-import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -73,10 +73,13 @@ export function renameCatalog(catalog, modifiedOn) {
 
 const SIDEBAR_LOGO = /<div\s+class="[^"]*\bbg-primary\b[^"]*"\s+aria-hidden="true"\s*>\s*<Orbit\b[^>]*\/>\s*<\/div>/
 const SPLIT_WORDMARK = /Book<span class="text-primary"> Orbit<\/span>/
+// The sidebar name follows the interface font picked in Appearance (font-sans), not the heading serif.
+const SIDEBAR_WORDMARK = /<span class="([^"]*)\bfont-serif\b([^"]*)">\s*Book<span class="text-primary"> Orbit<\/span>/
 
 /** Source edits outside the locale catalogs. Each `find` must match. */
 export const SOURCE_EDITS = [
   { file: 'index.html', find: /<title>BookOrbit<\/title>/, replace: `<title>${NEW_NAME}</title>` },
+  { file: 'index.html', find: /<\/head>/, replace: '  <link rel="stylesheet" href="/fork-brand.css" />\n  </head>' },
   {
     file: 'index.html',
     find: /<meta name="apple-mobile-web-app-title" content="BookOrbit" \/>/,
@@ -91,8 +94,12 @@ export const SOURCE_EDITS = [
     find: SIDEBAR_LOGO,
     replace: `<img src="${SEAL}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0" />`,
   },
-  { file: 'src/components/AppSidebar.vue', find: SPLIT_WORDMARK, replace: NEW_NAME },
-  { file: 'src/features/auth/components/AuthPlate.vue', find: SPLIT_WORDMARK, replace: NEW_NAME },
+  { file: 'src/components/AppSidebar.vue', find: SIDEBAR_WORDMARK, replace: `<span class="$1font-sans$2">${NEW_NAME}` },
+  {
+    file: 'src/features/auth/components/AuthPlate.vue',
+    find: SPLIT_WORDMARK,
+    replace: `<span class="athenaeum-script">${NEW_NAME}</span>`,
+  },
 ]
 
 /** The icon files in fork-brand/public, copied over client/public. */
@@ -105,6 +112,9 @@ export const BRAND_ASSETS = [
   'pwa-192x192.png',
   'pwa-512x512.png',
   'maskable-icon-512x512.png',
+  'fork-brand.css',
+  'fonts/monsieur-la-doulaise-latin.woff2',
+  'fonts/OFL.txt',
 ]
 
 /**
@@ -147,7 +157,11 @@ export function rebrand(clientDir, { write = true, modifiedOn } = {}) {
 
   if (write && problems.length === 0) {
     for (const [file, text] of files) writeFileSync(join(clientDir, file), text)
-    for (const asset of BRAND_ASSETS) copyFileSync(join(brandDir, asset), join(clientDir, 'public', asset))
+    for (const asset of BRAND_ASSETS) {
+      const target = join(clientDir, 'public', asset)
+      mkdirSync(dirname(target), { recursive: true })
+      copyFileSync(join(brandDir, asset), target)
+    }
   }
   return { problems, files }
 }

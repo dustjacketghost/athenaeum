@@ -9,7 +9,9 @@ Dockerfile runs `rebrand.mjs` on the build's copy of `client/` just before `vite
   real outside things (BookOrbit Guides, the BookOrbit KOReader plugin, the official BookOrbit
   apps) and the attribution that ADDITIONAL_TERMS.md requires;
 - adds the "modified version of BookOrbit" notice, with the build date, to About;
-- renames the tab title, the installed-app name and the sign-in and sidebar wordmarks;
+- renames the tab title, the installed-app name and the sign-in and sidebar wordmarks. The
+  sign-in name uses Monsieur La Doulaise (`public/fonts`, SIL OFL, loaded by `fork-brand.css`);
+  the sidebar name uses the interface font chosen in Appearance;
 - puts the transparent seal (`public/athenaeum-seal.svg`) in the sidebar in place of the
   colored tile;
 - copies the icons in `public/` over `client/public/`.
