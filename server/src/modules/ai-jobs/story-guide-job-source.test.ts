@@ -172,7 +172,7 @@ describe('StoryGuideJobSource', () => {
     expect(rows[0].item.extra).toEqual({ providerMessage: "I can't help with that.", cause: 'invalid-json' });
   });
 
-  it('shows managers each model a build sent to once a backup model took over, and asks only about builds with backups', async () => {
+  it('shows managers each model a finished build sent to, marking backups, and skips running and queued builds', async () => {
     const { source, jobs, byModel } = makeSource();
     const withBackups = page({
       status: 'completed',
@@ -181,12 +181,13 @@ describe('StoryGuideJobSource', () => {
     });
     const plain = page({
       id: 'a1b2c3d4-0000-4000-8000-000000000000',
-      status: 'completed',
+      status: 'failed',
       rank: 0,
       models: { fast: { connectionId: 1, model: 'cheap' } },
     });
-    const untouched = page({ id: 'b1b2c3d4-0000-4000-8000-000000000000', status: 'completed', rank: 0, models: withBackups.models });
-    jobs.pageForJobs.mockResolvedValue([withBackups, plain, untouched]);
+    const running = page({ id: 'b1b2c3d4-0000-4000-8000-000000000000', status: 'running', rank: 0, models: withBackups.models });
+    const queued = page({ id: 'c1b2c3d4-0000-4000-8000-000000000000', status: 'queued', rank: 1, models: withBackups.models });
+    jobs.pageForJobs.mockResolvedValue([withBackups, plain, running, queued]);
     byModel.mockResolvedValue(
       new Map([
         [
@@ -196,20 +197,21 @@ describe('StoryGuideJobSource', () => {
             { model: 'pricey', tries: 3, failed: 0, costMicros: null },
           ],
         ],
-        [untouched.id, [{ model: 'cheap', tries: 4, failed: 0, costMicros: 1000 }]],
+        [plain.id, [{ model: 'cheap', tries: 4, failed: 0, costMicros: 1000 }]],
       ]),
     );
     const query = { view: 'history' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 51 };
 
     const rows = await source.list(query, viewerOf(manager, true));
-    expect(byModel).toHaveBeenCalledWith([JOB_ID, untouched.id]);
+    expect(byModel).toHaveBeenCalledWith([JOB_ID, plain.id]);
     expect(rows.map((row) => row.item.extra)).toEqual([
       {
         models: [
           { model: 'cheap', tries: 10, failed: 3, cost: 0.02 },
-          { model: 'pricey', tries: 3, failed: 0, cost: null },
+          { model: 'pricey', tries: 3, failed: 0, cost: null, backup: true },
         ],
       },
+      { models: [{ model: 'cheap', tries: 4, failed: 0, cost: 0.001 }] },
       null,
       null,
     ]);
@@ -217,7 +219,7 @@ describe('StoryGuideJobSource', () => {
     byModel.mockClear();
     const own = await source.list({ ...query, owner: { id: 4, ownerless: false } }, viewerOf(builder));
     expect(byModel).not.toHaveBeenCalled();
-    expect(own.map((row) => row.item.extra)).toEqual([null, null, null]);
+    expect(own.map((row) => row.item.extra)).toEqual([null, null, null, null]);
   });
 
   it('says when a build waiting on a quota tries again, looking each set of models up once', async () => {

@@ -11,6 +11,7 @@ import {
   Info,
   Loader2,
   Play,
+  ReceiptText,
   RefreshCw,
   RotateCcw,
   Scale,
@@ -25,6 +26,7 @@ import {
 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import { Permission } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -36,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/features/auth/composables/useAuth'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { formatPercent } from '@/i18n/formatters'
 import { copyToClipboard } from '@/lib/clipboard'
 import { useStoryGuideHubLookup } from '../composables/useStoryGuideHubLookup'
@@ -69,6 +72,7 @@ import StoryGuideCounts from './StoryGuideCounts.vue'
 import StoryGuideHubMatches from './StoryGuideHubMatches.vue'
 import StoryGuideHowDialog from './StoryGuideHowDialog.vue'
 import StoryGuideOrigin from './StoryGuideOrigin.vue'
+import StoryGuideReportDialog from './StoryGuideReportDialog.vue'
 import StoryGuideExportDialog from './sharing/StoryGuideExportDialog.vue'
 import StoryGuideImportDialog from './sharing/StoryGuideImportDialog.vue'
 import StoryGuidePublishDialog from './sharing/StoryGuidePublishDialog.vue'
@@ -86,6 +90,9 @@ const title = computed(() => props.bookTitle?.trim() || t('book.untitled'))
 const importFlow = useStoryGuideImport({ bookId: () => props.bookId, fileId, changed: () => void refresh() })
 const exporting = ref(false)
 const howOpen = ref(false)
+/** Fork: the build report, for those who see AI costs. */
+const reportOpen = ref(false)
+const { hasPermission } = usePermissions()
 const publishing = ref(false)
 /** Bumped when the publish dialog closes, so what the browser remembers of a publication is read again. */
 const publicationRead = ref(0)
@@ -103,6 +110,7 @@ watch(
     confirming.value = null
     exporting.value = false
     howOpen.value = false
+    reportOpen.value = false
     publishing.value = false
   },
 )
@@ -151,7 +159,10 @@ const publishedLink = computed(() => {
   return storedGuideLink(id, props.bookId, fileId.value, built)
 })
 const menuItems = computed(() => storyGuideMenu(presentation.value, publishedLink.value !== null))
-const shown = computed(() => reader.value !== null || presentation.value.rows.length > 0 || menuItems.value.length > 0 || hasTile.value)
+const canSeeReport = computed(() => hasPermission(Permission.ManageAppSettings) && guide.value !== null && guide.value.origin !== 'import')
+const shown = computed(
+  () => reader.value !== null || presentation.value.rows.length > 0 || menuItems.value.length > 0 || hasTile.value || canSeeReport.value,
+)
 const busy = computed(() => pending.value !== null)
 
 const ICONS = {
@@ -262,6 +273,15 @@ function handleCloseHow() {
   howOpen.value = false
 }
 
+function handleOpenReport() {
+  opener.value = menuTrigger.value
+  reportOpen.value = true
+}
+
+function handleCloseReport() {
+  reportOpen.value = false
+}
+
 function handleClosePublish() {
   publishing.value = false
   publicationRead.value += 1
@@ -339,7 +359,7 @@ function handleCloseConfirmation() {
       >
         <Info class="size-4" aria-hidden="true" />
       </button>
-      <DropdownMenu v-if="menuItems.length > 0 || builtModels.length > 0">
+      <DropdownMenu v-if="menuItems.length > 0 || builtModels.length > 0 || canSeeReport">
         <DropdownMenuTrigger as-child>
           <button
             ref="menuTrigger"
@@ -360,8 +380,15 @@ function handleCloseConfirmation() {
               {{ storyGuideActionLabel(action) }}
             </DropdownMenuItem>
           </template>
-          <template v-if="builtModels.length > 0">
+          <template v-if="canSeeReport">
             <DropdownMenuSeparator v-if="menuItems.length > 0" />
+            <DropdownMenuItem data-action="buildReport" @select="handleOpenReport">
+              <ReceiptText aria-hidden="true" />
+              {{ t('book.storyGuideReport.action') }}
+            </DropdownMenuItem>
+          </template>
+          <template v-if="builtModels.length > 0">
+            <DropdownMenuSeparator v-if="menuItems.length > 0 || canSeeReport" />
             <DropdownMenuLabel class="pb-1 text-xs text-muted-foreground">{{ t('book.detail.storyGuide.models') }}</DropdownMenuLabel>
             <ul
               class="space-y-1 px-2 pb-1.5 font-mono text-[11px] leading-snug break-all text-muted-foreground"
@@ -649,6 +676,14 @@ function handleCloseConfirmation() {
     />
     <StoryGuideImportDialog :flow="importFlow" :book-title="title" :return-focus="returnFocusToMenu" />
     <StoryGuideHowDialog :open="howOpen" :description="howDescription" :counts="counts" :return-focus="returnFocus" @close="handleCloseHow" />
+    <StoryGuideReportDialog
+      :open="reportOpen && canSeeReport"
+      :book-id="bookId"
+      :file-id="fileId"
+      :book-title="title"
+      :return-focus="returnFocus"
+      @close="handleCloseReport"
+    />
     <StoryGuidePublishDialog
       v-if="publishing && guide"
       :open="publishing"

@@ -45,17 +45,17 @@ function extraOf(failure: AiJobFailureDetails | undefined, quota: JobExtra['quot
   };
 }
 
-/** Fork: the job's tries by model, once a backup model was sent anything; undefined before that. */
+/** Fork: the job's tries by model, marking the ones that were not a slot's own model. */
 function modelUseOf(job: AiJobPageRow, uses: ReadonlyMap<string, AiJobModelUse[]>): JobModelUse[] | undefined {
   const list = uses.get(job.id);
-  if (!list) return undefined;
+  if (!list?.length) return undefined;
   const own = new Set(Object.values(job.models ?? {}).map((slot) => slot?.model));
-  if (list.every((use) => own.has(use.model))) return undefined;
   return list.map((use) => ({
     model: use.model,
     tries: use.tries,
     failed: use.failed,
     cost: use.costMicros === null ? null : use.costMicros / 1_000_000,
+    ...(own.has(use.model) ? {} : { backup: true }),
   }));
 }
 
@@ -187,9 +187,9 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
     return found;
   }
 
-  /** Fork: tries by model for the jobs that recorded backup models; only those can have used one. */
+  /** Fork: tries by model for the jobs that ended or wait, so a finished build shows what each model cost. */
   private async modelUses(rows: AiJobPageRow[]): Promise<Map<string, AiJobModelUse[]>> {
-    const ids = rows.filter((job) => Object.values(job.models ?? {}).some((slot) => slot?.backups?.length)).map((job) => job.id);
+    const ids = rows.filter((job) => job.status !== 'queued' && job.status !== 'running').map((job) => job.id);
     if (ids.length === 0 || !this.ports.usage) return new Map();
     return await this.ports.usage.byModel(ids);
   }

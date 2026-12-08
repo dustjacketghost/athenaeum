@@ -59,7 +59,7 @@ describe('JobDetailLine', () => {
       extra: {
         models: [
           { model: 'cheap/flash', tries: 12, failed: 4, cost: 0.0123 },
-          { model: 'pricey/pro', tries: 1, failed: 0, cost: null },
+          { model: 'pricey/pro', tries: 1, failed: 0, cost: null, backup: true },
         ],
       },
     })
@@ -70,7 +70,8 @@ describe('JobDetailLine', () => {
 
     const content = document.body.querySelector('[data-testid="job-model-use-content"]')
     expect(content?.textContent).toContain('cheap/flash12 tries, 4 failed$0.0123')
-    expect(content?.textContent).toContain('pricey/pro1 try, 0 failedcost unknown')
+    expect(content?.textContent).toContain('pricey/probackup1 try, 0 failedcost unknown')
+    expect(document.body.querySelectorAll('[data-testid="job-model-use-backup"]')).toHaveLength(1)
     expect(mountLine({ status: 'completed', reason: null }).find('[data-testid="job-model-use"]').exists()).toBe(false)
   })
 

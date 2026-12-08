@@ -4,6 +4,7 @@ import type { ServerFeature, StoryGuideInfo, StoryGuideStatus, StoryGuidesAppInf
 import type * as StoryGuideApi from '../api/story-guide.api'
 import type * as FilesApi from '../api/story-guide-files.api'
 import type * as HubLookupApi from '../api/story-guide-hub-lookup.api'
+import type * as ReportApi from '../api/story-guide-report.api'
 
 const mocks = vi.hoisted(() => ({
   permissions: new Set<string>(),
@@ -43,6 +44,10 @@ vi.mock('../api/story-guide-hub-lookup.api', () => ({
   getStoryGuideHubLookup: vi.fn<typeof HubLookupApi.getStoryGuideHubLookup>(),
 }))
 
+vi.mock('../api/story-guide-report.api', () => ({
+  getStoryGuideBuildReport: vi.fn<typeof ReportApi.getStoryGuideBuildReport>(),
+}))
+
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn<() => Promise<void>>() }) }))
 
 vi.mock('../api/story-guide-files.api', () => ({
@@ -59,6 +64,7 @@ vi.mock('../api/story-guide-files.api', () => ({
 import * as storyGuideApi from '../api/story-guide.api'
 import * as filesApi from '../api/story-guide-files.api'
 import * as hubLookupApi from '../api/story-guide-hub-lookup.api'
+import * as reportApi from '../api/story-guide-report.api'
 import StoryGuideCard from './StoryGuideCard.vue'
 
 const MANAGER = ['library_generate_story_guide']
@@ -284,7 +290,7 @@ describe('StoryGuideCard', () => {
         status({ guide: GUIDE, job: { kind: 'rebuild', state: 'running', phase: 'ties', done: 4, total: 8, minutesLeft: 2 } }),
       )
       expect(wrapper.find('[data-testid="story-guide-progress"]').text()).toContain('Rebuilding the story guide')
-      expect(menuItems(wrapper)).toEqual(['How it works in the apps', 'Cancel build', 'Delete story guide'])
+      expect(menuItems(wrapper)).toEqual(['How it works in the apps', 'Cancel build', 'Delete story guide', 'Build report'])
       expect(wrapper.find('[data-testid="story-guide-built"]').text()).toBe('Built Nov 9')
     })
 
@@ -296,7 +302,7 @@ describe('StoryGuideCard', () => {
       const models = wrapper.get('[data-testid="menu-items"]').get('[data-testid="story-guide-models"]')
       expect(models.attributes('aria-label')).toBe('Models')
       expect(models.findAll('li').map((item) => item.text())).toEqual(['gpt-6-luna', 'gpt-6.1-terra'])
-      expect(menuItems(wrapper)).toEqual(['How it works in the apps', 'Rebuild from scratch', 'Delete story guide'])
+      expect(menuItems(wrapper)).toEqual(['How it works in the apps', 'Rebuild from scratch', 'Delete story guide', 'Build report'])
       expect(wrapper.find('[data-testid="story-guide-info"]').exists()).toBe(false)
     })
 
@@ -341,6 +347,60 @@ describe('StoryGuideCard', () => {
       await wrapper.get('[data-testid="story-guide-how-link"]').trigger('click')
       await flushPromises()
       expect(document.body.querySelector('[data-testid="story-guide-dialog"]')?.textContent).toContain('Story guide in the apps')
+    })
+
+    it('opens the build report from the menu: each model with its slot, role, tries and cost, and the runs it took', async () => {
+      vi.mocked(reportApi.getStoryGuideBuildReport).mockResolvedValue({
+        report: {
+          builtAt: GUIDE.builtAt,
+          runs: [
+            { kind: 'build', status: 'failed', startedAt: '2026-12-07T10:00:00.000Z', finishedAt: '2026-12-07T10:30:00.000Z', cost: 0.9 },
+            { kind: 'build', status: 'completed', startedAt: '2026-12-07T11:00:00.000Z', finishedAt: '2026-12-07T12:00:00.000Z', cost: 1.5 },
+          ],
+          models: [
+            { slot: 'fast', model: 'cheap/flash', role: 'main', tries: 11, failed: 3, inputTokens: 1_200_000, outputTokens: 90_000, cost: 0.5 },
+            { slot: 'fast', model: 'steady/mini', role: 'backup-1', tries: 2, failed: 1, inputTokens: 4000, outputTokens: 300, cost: null },
+            { slot: 'careful', model: 'smart/pro', role: 'main', tries: 4, failed: 0, inputTokens: 50_000, outputTokens: 5000, cost: 1.9 },
+          ],
+          tries: 17,
+          failed: 4,
+          cost: 2.4,
+        },
+      })
+      const wrapper = await mountCard(status({ guide: GUIDE }))
+      await openFromMenu(wrapper, 'Build report')
+      expect(reportApi.getStoryGuideBuildReport).toHaveBeenCalledWith(7, 812, expect.any(AbortSignal))
+      const rows = [...document.body.querySelectorAll('[data-testid="story-guide-report-models"] li')].map((row) =>
+        row.textContent?.replace(/\s+/g, ' ').trim(),
+      )
+      expect(rows).toEqual([
+        'Fastmain modelcheap/flash11 tries, 3 failed, 1.2M in, 90K out$0.50',
+        'Fastbackup 1steady/mini2 tries, 1 failed, 4K in, 300 outcost unknown',
+        'Carefulmain modelsmart/pro4 tries, 0 failed, 50K in, 5K out$1.90',
+        'Total17 requests, 4 failed$2.40',
+      ])
+      expect(document.body.querySelector('[data-testid="story-guide-report-runs"]')?.textContent).toContain('Build, failed')
+    })
+
+    it('says when a guide has no build report, and offers the report only to those who see costs and not for an imported guide', async () => {
+      vi.mocked(reportApi.getStoryGuideBuildReport).mockResolvedValue({ report: null })
+      const wrapper = await mountCard(status({ guide: GUIDE }))
+      await openFromMenu(wrapper, 'Build report')
+      expect(document.body.querySelector('[data-testid="story-guide-report-none"]')).not.toBeNull()
+      expect(menuItems(await mountCard(status({ guide: GUIDE }), MANAGER))).not.toContain('Build report')
+      expect(menuItems(await mountCard(status({ guide: { ...GUIDE, origin: 'import' } })))).not.toContain('Build report')
+    })
+
+    it('offers to load the build report again when it failed', async () => {
+      vi.mocked(reportApi.getStoryGuideBuildReport).mockRejectedValueOnce(new Error('build report 500')).mockResolvedValueOnce({ report: null })
+      const wrapper = await mountCard(status({ guide: GUIDE }))
+      await openFromMenu(wrapper, 'Build report')
+      const retry = document.body.querySelector<HTMLButtonElement>('[data-testid="story-guide-report-retry"]')
+      expect(retry).not.toBeNull()
+      retry?.click()
+      await flushPromises()
+      expect(reportApi.getStoryGuideBuildReport).toHaveBeenCalledTimes(2)
+      expect(document.body.querySelector('[data-testid="story-guide-report-none"]')).not.toBeNull()
     })
 
     it('built for another copy: which file, with a link when it is another book', async () => {
@@ -459,6 +519,7 @@ describe('StoryGuideCard', () => {
         'Publish to Guide Hub…',
         'Import',
         'Delete story guide',
+        'Build report',
       ])
       await openFromMenu(wrapper, 'Export')
       expect(filesApi.getStoryGuideExport).toHaveBeenCalledExactlyOnceWith(7, 812)
@@ -495,7 +556,13 @@ describe('StoryGuideCard', () => {
     it('outdated: the update row, and Update first in the menu', async () => {
       const wrapper = await mountCard(status({ guide: { ...GUIDE, outdated: true }, updateEstimate: { minutes: 2, cost: 0.03 } }))
       expect(wrapper.find('[data-testid="story-guide-update"]').text()).toContain('An improved story guide is available')
-      expect(menuItems(wrapper)).toEqual(['How it works in the apps', 'Update story guide', 'Rebuild from scratch', 'Delete story guide'])
+      expect(menuItems(wrapper)).toEqual([
+        'How it works in the apps',
+        'Update story guide',
+        'Rebuild from scratch',
+        'Delete story guide',
+        'Build report',
+      ])
     })
 
     it('paused over the estimate: Continue and Cancel build on the row and in the menu', async () => {
