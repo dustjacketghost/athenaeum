@@ -214,7 +214,9 @@ export class ReadingHelpService {
     let shown = '';
     const room = careful ? CAREFUL_MAX_OUTPUT_TOKENS : FAST_MAX_OUTPUT_TOKENS;
     try {
-      for (const maxOutputTokens of [room, room * THINKING_ROOM_FACTOR]) {
+      const moreRoom = Math.min(room * THINKING_ROOM_FACTOR, choice.maxOutputTokens ?? Number.POSITIVE_INFINITY);
+      const rooms = moreRoom > room ? [room, moreRoom] : [room];
+      for (const maxOutputTokens of rooms) {
         for await (const event of this.ai.stream(
           {
             feature: READING_HELP_FEATURE,
@@ -248,7 +250,7 @@ export class ReadingHelpService {
             return;
           }
           const answer = cleanAnswer(cap(text) ?? (text || result.text));
-          if (!answer && result.finish === 'length' && maxOutputTokens === room) break;
+          if (!answer && result.finish === 'length' && maxOutputTokens < rooms[rooms.length - 1]) break;
           if (!answer) {
             const thinking = result.finish === 'length';
             this.logger.warn(

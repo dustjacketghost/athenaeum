@@ -270,6 +270,22 @@ describe('ReadingHelpService', () => {
       expect(out.at(-1)).toEqual({ type: 'done', text: 'Darcy is proud.', cached: false, careful: false });
     });
 
+    it("keeps the larger room within the model's own output limit, and skips it when there is none", async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield { done: result('', 'length') };
+      });
+      t.ai.resolveSlot.mockResolvedValueOnce({ ...choiceFor('fast'), maxOutputTokens: 5_000 });
+      await events(t.service.answer(user, term(), signal()));
+      expect(t.stream.mock.calls.map(([request]) => request.maxOutputTokens)).toEqual([2_000, 5_000]);
+
+      t.stream.mockClear();
+      t.ai.resolveSlot.mockResolvedValueOnce({ ...choiceFor('fast'), maxOutputTokens: 2_000 });
+      await events(t.service.answer(user, term(), signal()));
+      expect(t.stream.mock.calls.map(([request]) => request.maxOutputTokens)).toEqual([2_000]);
+    });
+
     it('says the model only thought when the larger room is used up too', async () => {
       const t = setup();
       t.script(async function* () {
