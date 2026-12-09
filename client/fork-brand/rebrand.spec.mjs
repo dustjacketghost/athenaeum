@@ -40,9 +40,9 @@ describe('fork rebrand', () => {
     expect(out.directionToBookOrbit).toBe('Kobo -> Athenaeum')
   })
 
-  it('shows the seal without a colored tile in the sidebar', () => {
+  it('shows the temple logo without a colored tile in the sidebar', () => {
     const sidebar = rebrand(clientDir, { write: false }).files.get('src/components/AppSidebar.vue')
-    expect(sidebar).toContain('<img src="/athenaeum-seal.svg"')
+    expect(sidebar).toContain('<img src="/athenaeum-sidebar-logo.webp"')
     expect(sidebar).not.toContain('<Orbit')
     expect(sidebar).not.toContain('Book<span')
     expect(sidebar).toMatch(/<span class="[^"]*\bfont-sans\b[^"]*">Athenaeum/)
