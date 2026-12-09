@@ -14402,6 +14402,23 @@
           "rhythm": "Rhythm",
           "time": "Time",
           "speed": "Speed"
+        },
+        "aboutType": "What does this reading type mean?",
+        "howItWorks": "Your type comes from the bars below, based on what you have finished and how you read over the last 6 months. Length is how long your books are, Variety is how many different genres you read, Rhythm is how many days you read, Time is when you usually read, and Speed is pages per hour.",
+        "archetypes": {
+          "nightOwlEpicSpecialist": "You read long books from a small set of genres, mostly late at night.",
+          "steadyEclecticExplorer": "You read long books across many genres and read on most days.",
+          "disciplinedGenreHopper": "You read across many genres and keep a steady, almost daily habit.",
+          "earlyBirdMarathonReader": "You read long books, mostly in the morning.",
+          "slowSavorer": "You take your time and read long books slowly.",
+          "rapidExplorer": "You read quickly and across many genres.",
+          "speedDemon": "You read quickly, in bursts rather than every day.",
+          "patientSpecialist": "You read slowly and stay with a small set of genres.",
+          "deepSpecialist": "You stick to a small set of genres compared with how many books you finish.",
+          "weekendBingeReader": "You read in bursts, with gaps between reading days.",
+          "curiousExplorer": "You read across many different genres.",
+          "steadyHabitReader": "You read on most days.",
+          "avidReader": "Your reading is well balanced, with no single trait standing out."
         }
       },
       "readingGoal": {
