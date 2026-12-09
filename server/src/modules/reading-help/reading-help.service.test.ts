@@ -254,6 +254,86 @@ describe('ReadingHelpService', () => {
       expect(t.cache.put).not.toHaveBeenCalled();
     });
 
+    it('tries once more with more room when the model spent it all thinking', async () => {
+      const t = setup();
+      t.script(async function* (request) {
+        await Promise.resolve();
+        if (request.maxOutputTokens === 2_000) {
+          yield { delta: '  ' };
+          yield { done: result('', 'length') };
+          return;
+        }
+        yield { delta: 'Darcy is proud.' };
+        yield { done: result('Darcy is proud.') };
+      });
+      const out = await events(t.service.answer(user, term(), signal()));
+      expect(t.stream.mock.calls.map(([request]) => request.maxOutputTokens)).toEqual([2_000, 8_000]);
+      expect(out.at(-1)).toEqual({ type: 'done', text: 'Darcy is proud.', cached: false, careful: false });
+    });
+
+    it("keeps the larger room within the model's own output limit, and skips it when there is none", async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield { done: result('', 'length') };
+      });
+      t.ai.resolveSlot.mockResolvedValueOnce({ ...choiceFor('fast'), maxOutputTokens: 5_000 });
+      await events(t.service.answer(user, term(), signal()));
+      expect(t.stream.mock.calls.map(([request]) => request.maxOutputTokens)).toEqual([2_000, 5_000]);
+
+      t.stream.mockClear();
+      t.ai.resolveSlot.mockResolvedValueOnce({ ...choiceFor('fast'), maxOutputTokens: 2_000 });
+      await events(t.service.answer(user, term(), signal()));
+      expect(t.stream.mock.calls.map(([request]) => request.maxOutputTokens)).toEqual([2_000]);
+    });
+
+    it("does not try the larger room once the first try used up the reader's share", async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield { done: result('', 'length') };
+      });
+      t.ledger.readerSpend.mockResolvedValueOnce({ requests: 3, costMicros: 0 }).mockResolvedValueOnce({ requests: 4, costMicros: 1_000_000 });
+      const out = await events(t.service.answer(user, term(), signal()));
+      expect(t.stream).toHaveBeenCalledTimes(1);
+      expect(out).toEqual([{ type: 'error', errorCode: 'READING_HELP_READER_CAP', message: expect.any(String) }]);
+    });
+
+    it("gives a fixed summary instead of the provider's own refusal text", async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield* [];
+        throw new AiError('bad-request', 'Upstream rejected route http://10.0.0.5/internal');
+      });
+      const [event] = await events(t.service.answer(user, term(), signal()));
+      expect(event).toMatchObject({ type: 'error', errorCode: 'READING_HELP_PROVIDER' });
+      expect(JSON.stringify(event)).not.toContain('10.0.0.5');
+      expect(JSON.stringify(event)).toContain('refused the request');
+    });
+
+    it('keeps connection failure details from the reader', async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield* [];
+        throw new AiError('provider-down', 'Redirected to http://10.0.0.5/internal');
+      });
+      const out = await events(t.service.answer(user, term(), signal()));
+      expect(out).toEqual([{ type: 'error', errorCode: 'READING_HELP_PROVIDER', message: 'The AI provider could not answer' }]);
+    });
+
+    it('says the model only thought when the larger room is used up too', async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield { done: result('', 'length') };
+      });
+      const out = await events(t.service.answer(user, term(), signal()));
+      expect(t.stream).toHaveBeenCalledTimes(2);
+      expect(out).toEqual([{ type: 'error', errorCode: 'READING_HELP_PROVIDER', message: expect.stringContaining('whole reply thinking') }]);
+    });
+
     it('reports a refusal as an error event and caches nothing', async () => {
       const t = setup();
       t.script(async function* () {
@@ -279,6 +359,22 @@ describe('ReadingHelpService', () => {
         throw new AiError(code, 'failed');
       });
       await expect(events(t.service.answer(user, term(), signal()))).resolves.toEqual([{ type: 'error', errorCode, message: expect.any(String) }]);
+    });
+
+    it("passes the provider's reason on, so the app can say what to fix", async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield* [];
+        throw new AiError('provider-auth', 'The provider account is out of credit');
+      });
+      await expect(events(t.service.answer(user, term(), signal()))).resolves.toEqual([
+        {
+          type: 'error',
+          errorCode: 'READING_HELP_PROVIDER',
+          message: 'The AI provider could not answer: The provider account is out of credit',
+        },
+      ]);
     });
 
     it('ends quietly when the app hangs up, and passes the hang-up to the model call', async () => {
