@@ -347,13 +347,22 @@ function errorCode(error: unknown, timeout: AbortSignal): ReadingHelpErrorCode {
 }
 
 const MAX_REASON_LENGTH = 300;
-/** A connection failure's words can name internal hosts or redirect targets, so only these reach the reader. */
-const READER_SAFE_REASONS: ReadonlySet<string> = new Set(['provider-auth', 'model-missing', 'quota', 'bad-request', 'invalid-json']);
+/**
+ * Reasons whose words the AI client writes itself (a rejected key, a missing model, a used-up
+ * quota), so they are safe to show a reader. A provider's own refusal text can name internal hosts
+ * or routes, so it gets a fixed summary instead.
+ */
+const READER_SAFE_REASONS: ReadonlySet<string> = new Set(['provider-auth', 'model-missing', 'quota']);
+const READER_SUMMARIES: Readonly<Record<string, string>> = {
+  'bad-request': 'the provider refused the request; the server log has its reason',
+  'invalid-json': 'the provider sent a reply that could not be read',
+};
 
 /** The provider's own words are already scrubbed of keys, and say what to fix: a used-up account, a missing model, a guardrail. */
 function messageFor(code: ReadingHelpErrorCode, error?: unknown): string {
-  if (code === 'READING_HELP_PROVIDER' && isAiError(error) && READER_SAFE_REASONS.has(error.code) && error.message) {
-    return `The AI provider could not answer: ${error.message.slice(0, MAX_REASON_LENGTH)}`;
+  if (code === 'READING_HELP_PROVIDER' && isAiError(error)) {
+    const reason = READER_SAFE_REASONS.has(error.code) ? error.message.slice(0, MAX_REASON_LENGTH) : READER_SUMMARIES[error.code];
+    if (reason) return `The AI provider could not answer: ${reason}`;
   }
   switch (code) {
     case 'READING_HELP_OFF':

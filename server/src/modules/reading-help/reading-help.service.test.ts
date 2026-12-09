@@ -298,6 +298,19 @@ describe('ReadingHelpService', () => {
       expect(out).toEqual([{ type: 'error', errorCode: 'READING_HELP_READER_CAP', message: expect.any(String) }]);
     });
 
+    it("gives a fixed summary instead of the provider's own refusal text", async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield* [];
+        throw new AiError('bad-request', 'Upstream rejected route http://10.0.0.5/internal');
+      });
+      const [event] = await events(t.service.answer(user, term(), signal()));
+      expect(event).toMatchObject({ type: 'error', errorCode: 'READING_HELP_PROVIDER' });
+      expect(JSON.stringify(event)).not.toContain('10.0.0.5');
+      expect(JSON.stringify(event)).toContain('refused the request');
+    });
+
     it('keeps connection failure details from the reader', async () => {
       const t = setup();
       t.script(async function* () {
@@ -352,13 +365,13 @@ describe('ReadingHelpService', () => {
       t.script(async function* () {
         await Promise.resolve();
         yield* [];
-        throw new AiError('bad-request', 'The provider refused the request: No endpoints found');
+        throw new AiError('provider-auth', 'The provider account is out of credit');
       });
       await expect(events(t.service.answer(user, term(), signal()))).resolves.toEqual([
         {
           type: 'error',
           errorCode: 'READING_HELP_PROVIDER',
-          message: 'The AI provider could not answer: The provider refused the request: No endpoints found',
+          message: 'The AI provider could not answer: The provider account is out of credit',
         },
       ]);
     });
