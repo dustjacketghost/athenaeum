@@ -1,11 +1,73 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Dna } from '@lucide/vue'
+import { CircleHelp, Dna } from '@lucide/vue'
 
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useReadingDnaWidget } from '../../composables/useReadingDnaWidget'
 
 const { data, loading, error } = useReadingDnaWidget()
 const { t } = useI18n()
+
+// The server sends the archetype as its English label, so it is mapped to a message key here.
+const archetypeKeys: Record<string, string> = {
+  'Night Owl Epic Specialist': 'nightOwlEpicSpecialist',
+  'Steady Eclectic Explorer': 'steadyEclecticExplorer',
+  'Disciplined Genre Hopper': 'disciplinedGenreHopper',
+  'Early Bird Marathon Reader': 'earlyBirdMarathonReader',
+  'Slow Savorer': 'slowSavorer',
+  'Rapid Explorer': 'rapidExplorer',
+  'Speed Demon': 'speedDemon',
+  'Patient Specialist': 'patientSpecialist',
+  'Deep Specialist': 'deepSpecialist',
+  'Weekend Binge Reader': 'weekendBingeReader',
+  'Curious Explorer': 'curiousExplorer',
+  'Steady Habit Reader': 'steadyHabitReader',
+  'Avid Reader': 'avidReader',
+}
+
+const archetypeDescription = computed(() => {
+  const key = data.value ? archetypeKeys[data.value.archetype] : undefined
+  return key ? t(`dashboard.widgets.readingDna.archetypes.${key}`) : null
+})
+
+const infoOpen = ref(false)
+const infoPinned = ref(false)
+const infoButton = ref<HTMLButtonElement | null>(null)
+
+function handleInfoPointerEnter(event: PointerEvent) {
+  if (event.pointerType === 'mouse') infoOpen.value = true
+}
+
+function handleInfoPointerLeave(event: PointerEvent) {
+  if (event.pointerType === 'mouse' && !infoPinned.value) infoOpen.value = false
+}
+
+function handleInfoClick(event: MouseEvent) {
+  // Hover already shows the card for a mouse, so a mouse click pins it open (or unpins it) instead of toggling it.
+  if (event instanceof PointerEvent && event.pointerType === 'mouse') {
+    infoPinned.value = !infoPinned.value
+    infoOpen.value = true
+    return
+  }
+  infoOpen.value = !infoOpen.value
+  infoPinned.value = infoOpen.value
+}
+
+function handleInfoOpenChange(open: boolean) {
+  infoOpen.value = open
+  if (!open) infoPinned.value = false
+}
+
+// The button is only an anchor, not the popover's trigger, so presses on it would otherwise count as outside
+// and close the card before its own click handler decides whether to unpin it.
+function handleInfoInteractOutside(event: Event) {
+  if (event.target instanceof Node && infoButton.value?.contains(event.target)) event.preventDefault()
+}
+
+function handleInfoAutoFocus(event: Event) {
+  event.preventDefault()
+}
 
 const traitColors: Record<string, string> = {
   length: 'bg-blue-500',
@@ -44,7 +106,35 @@ const traitColors: Record<string, string> = {
 
     <!-- DNA Card -->
     <div v-else class="flex flex-1 flex-col justify-center gap-2.5">
-      <p class="text-center text-sm font-bold text-foreground">"{{ data.archetype }}"</p>
+      <div class="flex items-center justify-center gap-1">
+        <p class="text-center text-sm font-bold text-foreground">"{{ data.archetype }}"</p>
+        <Popover :open="infoOpen" @update:open="handleInfoOpenChange">
+          <PopoverAnchor as-child>
+            <button
+              ref="infoButton"
+              type="button"
+              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              :aria-label="t('dashboard.widgets.readingDna.aboutType')"
+              :aria-expanded="infoOpen"
+              @pointerenter="handleInfoPointerEnter"
+              @pointerleave="handleInfoPointerLeave"
+              @click="handleInfoClick"
+            >
+              <CircleHelp :size="14" aria-hidden="true" />
+            </button>
+          </PopoverAnchor>
+          <PopoverContent
+            side="bottom"
+            class="w-72 max-w-[calc(100vw-2rem)] space-y-2 p-3 text-xs"
+            @open-auto-focus="handleInfoAutoFocus"
+            @interact-outside="handleInfoInteractOutside"
+          >
+            <p class="font-semibold text-foreground">{{ data.archetype }}</p>
+            <p v-if="archetypeDescription" class="text-foreground">{{ archetypeDescription }}</p>
+            <p class="text-muted-foreground">{{ t('dashboard.widgets.readingDna.howItWorks') }}</p>
+          </PopoverContent>
+        </Popover>
+      </div>
 
       <div class="space-y-1.5">
         <div
