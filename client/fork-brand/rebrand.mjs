@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 
 export const NEW_NAME = 'Athenaeum'
 const OLD_NAME = 'BookOrbit'
-const SIDEBAR_LOGO_SRC = '/athenaeum-sidebar-logo.webp'
+const SIDEBAR_LOGO_SRC = '/athenaeum-sidebar-logo.png'
 
 // Phrases that name something real outside this server, so they keep upstream's name.
 const KEEP_PHRASES = [
@@ -115,7 +115,7 @@ export const SOURCE_EDITS = [
 
 /** The icon files in fork-brand/public, copied over client/public. */
 export const BRAND_ASSETS = [
-  'athenaeum-sidebar-logo.webp',
+  'athenaeum-sidebar-logo.png',
   'favicon.ico',
   'pwa-icon-source.svg',
   'apple-touch-icon-180x180.png',

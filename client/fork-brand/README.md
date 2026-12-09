@@ -12,14 +12,14 @@ Dockerfile runs `rebrand.mjs` on the build's copy of `client/` just before `vite
 - renames the tab title, the installed-app name and the sign-in and sidebar wordmarks. The
   sign-in name uses Fleur De Leah (`public/fonts`, SIL OFL, loaded by `fork-brand.css`);
   the sidebar name uses the interface font chosen in Appearance;
-- puts the transparent temple logo (`public/athenaeum-sidebar-logo.webp`: temple, crescent moon,
+- puts the transparent temple logo (`public/athenaeum-sidebar-logo.png`: temple, crescent moon,
   laurels and open book) in the sidebar in place of the colored tile;
 - puts Hads' picture (`public/athenaeum-sign-in.webp`) behind the sign-in pages in place of the
   endpaper patterns (dimmed in dark mode) and hides the pattern picker;
 - copies the icons in `public/` over `client/public/`.
 
 Icons: Hads' temple logo (temple, crescent moon, laurels, open book) is the sidebar logo
-(`athenaeum-sidebar-logo.webp`, 256 px) and the browser-tab icon (`favicon.ico` and
+(`athenaeum-sidebar-logo.png`, 256 px; PNG so the offline cache, which skips WebP, keeps it) and the browser-tab icon (`favicon.ico` and
 `pwa-icon-source.svg`, a 64 px PNG inside an SVG), all on a transparent background. Home-screen
 icons use the Athenaeum Android app's default Twilight purple painting of the same temple
 (`scripts/stacks/icon_art/twilight_purple.png` in the app repo), cropped inside its rounded
