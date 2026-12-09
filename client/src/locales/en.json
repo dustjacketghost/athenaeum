@@ -10716,7 +10716,7 @@
           "export": "Export",
           "import": "Import",
           "decideImport": "Decide about the import",
-          "howItWorks": "How it works in the apps",
+          "howItWorks": "Your type comes from the bars below. Length (how long your books are) and Variety (how many different genres) use every book you have finished. Time is when you usually read, from all your reading sessions. Rhythm (how many days you read) and Speed (pages per hour) look at the last 6 months.",
           "publish": "Publish to Guide Hub…",
           "copyLink": "Copy Guide Hub link"
         },
@@ -14404,7 +14404,7 @@
           "speed": "Speed"
         },
         "aboutType": "What does this reading type mean?",
-        "howItWorks": "Your type comes from the bars below, based on what you have finished and how you read over the last 6 months. Length is how long your books are, Variety is how many different genres you read, Rhythm is how many days you read, Time is when you usually read, and Speed is pages per hour.",
+        "howItWorks": "Your type comes from the bars below. Length (how long your books are) and Variety (how many different genres) use every book you have finished. Time is when you usually read, from all your reading sessions. Rhythm (how many days you read) and Speed (pages per hour) look at the last 6 months.",
         "archetypes": {
           "nightOwlEpicSpecialist": "You read long books from a small set of genres, mostly late at night.",
           "steadyEclecticExplorer": "You read long books across many genres and read on most days.",
@@ -14418,7 +14418,7 @@
           "weekendBingeReader": "You read in bursts, with gaps between reading days.",
           "curiousExplorer": "You read across many different genres.",
           "steadyHabitReader": "You read on most days.",
-          "avidReader": "Your reading is well balanced, with no single trait standing out."
+          "avidReader": "Your reading does not fit any of the more specific types, so you get this general one."
         }
       },
       "readingGoal": {

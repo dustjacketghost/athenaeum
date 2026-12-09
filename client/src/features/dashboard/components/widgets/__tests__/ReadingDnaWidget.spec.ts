@@ -49,7 +49,7 @@ describe('ReadingDnaWidget type explanation', () => {
     await flushPromises()
 
     expect(document.body.textContent).toContain('You stick to a small set of genres compared with how many books you finish.')
-    expect(document.body.textContent).toContain('Your type comes from the bars below')
+    expect(document.body.textContent).toContain('Your type comes from the bars below.')
     wrapper.unmount()
   })
 
@@ -68,13 +68,26 @@ describe('ReadingDnaWidget type explanation', () => {
     wrapper.unmount()
   })
 
+  it('stays open after a mouse click when the pointer leaves', async () => {
+    const wrapper = await mountWidget('Deep Specialist')
+    const button = infoButton(wrapper)
+
+    button.element.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    button.element.dispatchEvent(new PointerEvent('click', { pointerType: 'mouse', bubbles: true }))
+    button.element.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+    await flushPromises()
+
+    expect(button.attributes('aria-expanded')).toBe('true')
+    wrapper.unmount()
+  })
+
   it('still shows the general explanation for an unknown type', async () => {
     const wrapper = await mountWidget('Brand New Type')
 
     await infoButton(wrapper).trigger('click')
     await flushPromises()
 
-    expect(document.body.textContent).toContain('Your type comes from the bars below')
+    expect(document.body.textContent).toContain('Your type comes from the bars below.')
     wrapper.unmount()
   })
 })

@@ -32,22 +32,30 @@ const archetypeDescription = computed(() => {
 })
 
 const infoOpen = ref(false)
+const infoPinned = ref(false)
 
 function handleInfoPointerEnter(event: PointerEvent) {
   if (event.pointerType === 'mouse') infoOpen.value = true
 }
 
 function handleInfoPointerLeave(event: PointerEvent) {
-  if (event.pointerType === 'mouse') infoOpen.value = false
+  if (event.pointerType === 'mouse' && !infoPinned.value) infoOpen.value = false
 }
 
 function handleInfoClick(event: MouseEvent) {
-  // A mouse click lands while hover already holds the card open; only touch and keyboard toggle it.
+  // Hover already shows the card for a mouse, so a mouse click pins it open (or unpins it) instead of toggling it.
   if (event instanceof PointerEvent && event.pointerType === 'mouse') {
+    infoPinned.value = !infoPinned.value
     infoOpen.value = true
     return
   }
   infoOpen.value = !infoOpen.value
+  infoPinned.value = infoOpen.value
+}
+
+function handleInfoOpenChange(open: boolean) {
+  infoOpen.value = open
+  if (!open) infoPinned.value = false
 }
 
 function handleInfoAutoFocus(event: Event) {
@@ -93,7 +101,7 @@ const traitColors: Record<string, string> = {
     <div v-else class="flex flex-1 flex-col justify-center gap-2.5">
       <div class="flex items-center justify-center gap-1">
         <p class="text-center text-sm font-bold text-foreground">"{{ data.archetype }}"</p>
-        <Popover v-model:open="infoOpen">
+        <Popover :open="infoOpen" @update:open="handleInfoOpenChange">
           <PopoverAnchor as-child>
             <button
               type="button"
