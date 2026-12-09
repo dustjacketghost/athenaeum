@@ -259,6 +259,7 @@ describe('ReadingHelpService', () => {
       t.script(async function* (request) {
         await Promise.resolve();
         if (request.maxOutputTokens === 2_000) {
+          yield { delta: '  ' };
           yield { done: result('', 'length') };
           return;
         }

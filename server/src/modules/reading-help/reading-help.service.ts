@@ -258,7 +258,11 @@ export class ReadingHelpService {
           const answer = cleanAnswer(cap(text) ?? (text || result.text));
           if (!answer && result.finish === 'length' && maxOutputTokens < rooms[rooms.length - 1]) {
             // The first try is already on the reader's bill, so the larger one is a new charge that must still fit.
-            if (!(await this.overReaderCap(user, snapshot, choice))) break;
+            if (!(await this.overReaderCap(user, snapshot, choice))) {
+              text = '';
+              shown = '';
+              break;
+            }
             yield errorEvent('READING_HELP_READER_CAP', "This month's share of reading help is used up");
             return;
           }
