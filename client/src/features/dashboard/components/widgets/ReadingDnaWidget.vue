@@ -33,6 +33,7 @@ const archetypeDescription = computed(() => {
 
 const infoOpen = ref(false)
 const infoPinned = ref(false)
+const infoButton = ref<HTMLButtonElement | null>(null)
 
 function handleInfoPointerEnter(event: PointerEvent) {
   if (event.pointerType === 'mouse') infoOpen.value = true
@@ -56,6 +57,12 @@ function handleInfoClick(event: MouseEvent) {
 function handleInfoOpenChange(open: boolean) {
   infoOpen.value = open
   if (!open) infoPinned.value = false
+}
+
+// The button is only an anchor, not the popover's trigger, so presses on it would otherwise count as outside
+// and close the card before its own click handler decides whether to unpin it.
+function handleInfoInteractOutside(event: Event) {
+  if (event.target instanceof Node && infoButton.value?.contains(event.target)) event.preventDefault()
 }
 
 function handleInfoAutoFocus(event: Event) {
@@ -104,6 +111,7 @@ const traitColors: Record<string, string> = {
         <Popover :open="infoOpen" @update:open="handleInfoOpenChange">
           <PopoverAnchor as-child>
             <button
+              ref="infoButton"
               type="button"
               class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               :aria-label="t('dashboard.widgets.readingDna.aboutType')"
@@ -115,7 +123,12 @@ const traitColors: Record<string, string> = {
               <CircleHelp :size="14" aria-hidden="true" />
             </button>
           </PopoverAnchor>
-          <PopoverContent side="bottom" class="w-72 max-w-[calc(100vw-2rem)] space-y-2 p-3 text-xs" @open-auto-focus="handleInfoAutoFocus">
+          <PopoverContent
+            side="bottom"
+            class="w-72 max-w-[calc(100vw-2rem)] space-y-2 p-3 text-xs"
+            @open-auto-focus="handleInfoAutoFocus"
+            @interact-outside="handleInfoInteractOutside"
+          >
             <p class="font-semibold text-foreground">{{ data.archetype }}</p>
             <p v-if="archetypeDescription" class="text-foreground">{{ archetypeDescription }}</p>
             <p class="text-muted-foreground">{{ t('dashboard.widgets.readingDna.howItWorks') }}</p>

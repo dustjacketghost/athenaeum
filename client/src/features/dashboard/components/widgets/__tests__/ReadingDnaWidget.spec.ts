@@ -81,6 +81,29 @@ describe('ReadingDnaWidget type explanation', () => {
     wrapper.unmount()
   })
 
+  it('unpins on a second mouse click so leaving closes it again', async () => {
+    const wrapper = await mountWidget('Deep Specialist')
+    const button = infoButton(wrapper)
+
+    function mouseClick() {
+      button.element.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }))
+      button.element.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', bubbles: true }))
+      button.element.dispatchEvent(new PointerEvent('click', { pointerType: 'mouse', bubbles: true }))
+    }
+
+    button.element.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    mouseClick()
+    await flushPromises()
+    mouseClick()
+    await flushPromises()
+    expect(button.attributes('aria-expanded')).toBe('true')
+
+    button.element.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+    await flushPromises()
+    expect(button.attributes('aria-expanded')).toBe('false')
+    wrapper.unmount()
+  })
+
   it('still shows the general explanation for an unknown type', async () => {
     const wrapper = await mountWidget('Brand New Type')
 
