@@ -100,9 +100,9 @@ jobs:
           fi
           echo "is_translation=$is_translation" >> "$GITHUB_OUTPUT"
 
-      # Fork: hadsdawson/bookorbit (now dawsons-stacks) files no issues, so this upstream rule is off here. Keep this line when syncing.
+      # Fork: hadsdawson/bookorbit (now athenaeum) files no issues, so this upstream rule is off here. Keep this line when syncing.
       - name: Validate referenced issues exist
-        if: github.repository != 'hadsdawson/bookorbit' && github.repository != 'hadsdawson/dawsons-stacks' && github.event.pull_request.user.login != 'dependabot[bot]' && steps.crowdin.outputs.is_crowdin != 'true' && steps.plugin_l10n.outputs.is_translation != 'true'
+        if: github.repository != 'hadsdawson/bookorbit' && github.repository != 'hadsdawson/dawsons-stacks' && github.repository != 'hadsdawson/athenaeum' && github.event.pull_request.user.login != 'dependabot[bot]' && steps.crowdin.outputs.is_crowdin != 'true' && steps.plugin_l10n.outputs.is_translation != 'true'
         shell: bash
         env:
           GH_REPO: ${{ github.repository }}
