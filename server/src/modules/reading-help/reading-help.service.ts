@@ -46,6 +46,8 @@ export const READING_HELP_CAREFUL_TIMEOUT_MS = 120_000;
 /** Room for a reasoning model's thinking; the sentence cap ends the answer long before. */
 const FAST_MAX_OUTPUT_TOKENS = 2_000;
 const CAREFUL_MAX_OUTPUT_TOKENS = 6_000;
+/** A model that thinks at length can spend the whole room before writing a word: one more try with this much more. */
+const THINKING_ROOM_FACTOR = 4;
 /** Cached answers unused this long are removed, and the rest are kept within this size. */
 const CACHE_UNUSED_DAYS = 180;
 const CACHE_MAX_BYTES = 64 * 1024 * 1024;
@@ -210,49 +212,63 @@ export class ReadingHelpService {
 
     let text = '';
     let shown = '';
+    const room = careful ? CAREFUL_MAX_OUTPUT_TOKENS : FAST_MAX_OUTPUT_TOKENS;
     try {
-      for await (const event of this.ai.stream(
-        {
-          feature: READING_HELP_FEATURE,
-          slot: choice.slot,
-          use: choice,
-          system: prompt.system,
-          user: prompt.user,
-          maxOutputTokens: careful ? CAREFUL_MAX_OUTPUT_TOKENS : FAST_MAX_OUTPUT_TOKENS,
-          effort: careful ? 'medium' : 'low',
-          signal,
-          userId: user.id,
-        },
-        { stopWhen: (sofar) => cap(sofar) !== null },
-      )) {
-        if ('delta' in event) {
-          text += event.delta;
-          const visible = cap(text) ?? text;
-          if (visible.length > shown.length && visible.startsWith(shown)) {
-            yield { type: 'delta', text: visible.slice(shown.length) };
-            shown = visible;
+      for (const maxOutputTokens of [room, room * THINKING_ROOM_FACTOR]) {
+        for await (const event of this.ai.stream(
+          {
+            feature: READING_HELP_FEATURE,
+            slot: choice.slot,
+            use: choice,
+            system: prompt.system,
+            user: prompt.user,
+            maxOutputTokens,
+            effort: careful ? 'medium' : 'low',
+            signal,
+            userId: user.id,
+          },
+          { stopWhen: (sofar) => cap(sofar) !== null },
+        )) {
+          if ('delta' in event) {
+            text += event.delta;
+            const visible = cap(text) ?? text;
+            if (visible.length > shown.length && visible.startsWith(shown)) {
+              yield { type: 'delta', text: visible.slice(shown.length) };
+              shown = visible;
+            }
+            continue;
           }
-          continue;
-        }
 
-        const result = event.done;
-        if (result.finish === 'refused' || result.finish === 'filtered') {
-          this.logger.warn(
-            `[reading_help.answer] [fail] ${head} durationMs=${Date.now() - startedAt} code=READING_HELP_REFUSED - the model declined`,
+          const result = event.done;
+          if (result.finish === 'refused' || result.finish === 'filtered') {
+            this.logger.warn(
+              `[reading_help.answer] [fail] ${head} durationMs=${Date.now() - startedAt} code=READING_HELP_REFUSED - the model declined`,
+            );
+            yield errorEvent('READING_HELP_REFUSED', 'The model declined these passages');
+            return;
+          }
+          const answer = cleanAnswer(cap(text) ?? (text || result.text));
+          if (!answer && result.finish === 'length' && maxOutputTokens === room) break;
+          if (!answer) {
+            const thinking = result.finish === 'length';
+            this.logger.warn(
+              `[reading_help.answer] [fail] ${head} durationMs=${Date.now() - startedAt} finish=${result.finish} code=READING_HELP_PROVIDER - the model wrote no answer`,
+            );
+            yield errorEvent(
+              'READING_HELP_PROVIDER',
+              thinking
+                ? 'The AI provider could not answer: the model spent its whole reply thinking and wrote no answer. A model that thinks less suits this slot better.'
+                : 'The AI provider could not answer: the model sent an empty answer',
+            );
+            return;
+          }
+          if (result.finish === 'stop') await this.remember(keyHash, request, answer);
+          this.logger.log(
+            `[reading_help.answer] [end] ${head} cached=false finish=${result.finish} maxOutputTokens=${maxOutputTokens} durationMs=${Date.now() - startedAt} - answer written`,
           );
-          yield errorEvent('READING_HELP_REFUSED', 'The model declined these passages');
+          yield { type: 'done', text: answer, cached: false, careful };
           return;
         }
-        const answer = cleanAnswer(cap(text) ?? (text || result.text));
-        if (!answer) {
-          yield errorEvent('READING_HELP_PROVIDER', 'The model sent an empty answer');
-          return;
-        }
-        if (result.finish === 'stop') await this.remember(keyHash, request, answer);
-        this.logger.log(
-          `[reading_help.answer] [end] ${head} cached=false finish=${result.finish} durationMs=${Date.now() - startedAt} - answer written`,
-        );
-        yield { type: 'done', text: answer, cached: false, careful };
       }
     } catch (error) {
       if (hangUp.aborted && !timeout.aborted) {
@@ -264,7 +280,7 @@ export class ReadingHelpService {
       this.logger.warn(
         `[reading_help.answer] [fail] ${head} durationMs=${Date.now() - startedAt} errorClass=${err.constructor.name} code=${code} error="${sanitizeLogValue(err.message)}" - answer failed`,
       );
-      yield errorEvent(code, messageFor(code));
+      yield errorEvent(code, messageFor(code, error));
     }
   }
 
@@ -317,7 +333,13 @@ function errorCode(error: unknown, timeout: AbortSignal): ReadingHelpErrorCode {
   }
 }
 
-function messageFor(code: ReadingHelpErrorCode): string {
+const MAX_REASON_LENGTH = 300;
+
+/** The provider's own words are already scrubbed of keys, and say what to fix: a used-up account, a missing model, a guardrail. */
+function messageFor(code: ReadingHelpErrorCode, error?: unknown): string {
+  if (code === 'READING_HELP_PROVIDER' && isAiError(error) && error.message) {
+    return `The AI provider could not answer: ${error.message.slice(0, MAX_REASON_LENGTH)}`;
+  }
   switch (code) {
     case 'READING_HELP_OFF':
       return 'Reading help is turned off on this server';

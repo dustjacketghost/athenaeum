@@ -254,6 +254,33 @@ describe('ReadingHelpService', () => {
       expect(t.cache.put).not.toHaveBeenCalled();
     });
 
+    it('tries once more with more room when the model spent it all thinking', async () => {
+      const t = setup();
+      t.script(async function* (request) {
+        await Promise.resolve();
+        if (request.maxOutputTokens === 2_000) {
+          yield { done: result('', 'length') };
+          return;
+        }
+        yield { delta: 'Darcy is proud.' };
+        yield { done: result('Darcy is proud.') };
+      });
+      const out = await events(t.service.answer(user, term(), signal()));
+      expect(t.stream.mock.calls.map(([request]) => request.maxOutputTokens)).toEqual([2_000, 8_000]);
+      expect(out.at(-1)).toEqual({ type: 'done', text: 'Darcy is proud.', cached: false, careful: false });
+    });
+
+    it('says the model only thought when the larger room is used up too', async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield { done: result('', 'length') };
+      });
+      const out = await events(t.service.answer(user, term(), signal()));
+      expect(t.stream).toHaveBeenCalledTimes(2);
+      expect(out).toEqual([{ type: 'error', errorCode: 'READING_HELP_PROVIDER', message: expect.stringContaining('whole reply thinking') }]);
+    });
+
     it('reports a refusal as an error event and caches nothing', async () => {
       const t = setup();
       t.script(async function* () {
@@ -279,6 +306,22 @@ describe('ReadingHelpService', () => {
         throw new AiError(code, 'failed');
       });
       await expect(events(t.service.answer(user, term(), signal()))).resolves.toEqual([{ type: 'error', errorCode, message: expect.any(String) }]);
+    });
+
+    it("passes the provider's reason on, so the app can say what to fix", async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield* [];
+        throw new AiError('bad-request', 'The provider refused the request: No endpoints found');
+      });
+      await expect(events(t.service.answer(user, term(), signal()))).resolves.toEqual([
+        {
+          type: 'error',
+          errorCode: 'READING_HELP_PROVIDER',
+          message: 'The AI provider could not answer: The provider refused the request: No endpoints found',
+        },
+      ]);
     });
 
     it('ends quietly when the app hangs up, and passes the hang-up to the model call', async () => {
