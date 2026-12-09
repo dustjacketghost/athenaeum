@@ -1,6 +1,6 @@
 # Fork branding: Athenaeum
 
-The fork shows the app as **Athenaeum** with a gold library seal, to match the Athenaeum Android app.
+The fork shows the app as **Athenaeum** with Hads' temple logo, to match the Athenaeum Android app.
 
 The source keeps upstream's BookOrbit name so the twice-weekly upstream merges stay clean. The
 Dockerfile runs `rebrand.mjs` on the build's copy of `client/` just before `vite build`. It:
@@ -18,11 +18,13 @@ Dockerfile runs `rebrand.mjs` on the build's copy of `client/` just before `vite
   endpaper patterns (dimmed in dark mode) and hides the pattern picker;
 - copies the icons in `public/` over `client/public/`.
 
-Icons: the sidebar shows Hads' temple logo on a transparent background (256 px WebP, shown at
-36 px). The browser-tab icon is a simplified seal (rings, laurel, book, star) on a transparent
-background. Home-screen icons use the app's full seal on oxblood, since phones
-need a solid background there. The full seal comes from the Athenaeum app repo
-(`scripts/stacks/athenaeum_seal.svg`).
+Icons: Hads' temple logo (temple, crescent moon, laurels, open book) is the sidebar logo
+(`athenaeum-sidebar-logo.webp`, 256 px) and the browser-tab icon (`favicon.ico` and
+`pwa-icon-source.svg`, a 64 px PNG inside an SVG), all on a transparent background. Home-screen
+icons use the Athenaeum Android app's default Twilight purple painting of the same temple
+(`scripts/stacks/icon_art/twilight_purple.png` in the app repo), cropped inside its rounded
+corners; the maskable icon shrinks it to 80% over a blurred copy so Android's circle crop keeps
+the laurels.
 
 `rebrand.spec.mjs` runs with the client tests and fails when an upstream change moves something
 the script edits. To see the renamed app locally, run `node client/fork-brand/rebrand.mjs client`,

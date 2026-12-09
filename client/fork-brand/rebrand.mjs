@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fork-only: shows the app as "Athenaeum" with the library seal instead of BookOrbit's name and
+// Fork-only: shows the app as "Athenaeum" with Hads' temple logo instead of BookOrbit's name and
 // logo. It runs on the build's copy of client/ just before `vite build` (see the Dockerfile), so
 // the source files keep matching upstream and the twice-weekly upstream merges never conflict
 // with the rename.
