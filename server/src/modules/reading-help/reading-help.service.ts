@@ -152,7 +152,7 @@ export class ReadingHelpService {
       if (isAiError(error) && error.code === 'budget') throw readingHelpError('READING_HELP_BUDGET', "This month's AI budget is used up");
       throw error;
     }
-    return this.write(user, request, choice, keyHash, signal);
+    return this.write(user, request, snapshot, choice, keyHash, signal);
   }
 
   /** Clears answers nobody used for half a year, then the oldest used until the cache fits its size. */
@@ -177,20 +177,26 @@ export class ReadingHelpService {
 
   /** Dollars when the slot has prices, else requests: what one reader may use this month. */
   private async checkReaderCap(user: RequestUser, snapshot: AiSettingsSnapshot, choice: AiSlotChoice): Promise<void> {
+    if (await this.overReaderCap(user, snapshot, choice)) {
+      throw readingHelpError('READING_HELP_READER_CAP', "This month's share of reading help is used up");
+    }
+  }
+
+  private async overReaderCap(user: RequestUser, snapshot: AiSettingsSnapshot, choice: AiSlotChoice): Promise<boolean> {
     const settings = snapshot.features[READING_HELP_FEATURE];
     const dollars = settings.readerMonthlyBudget ?? null;
     const requests = settings.readerRequestsPerMonth ?? null;
     const priced = choice.prices !== null;
-    if ((priced && dollars === null) || (!priced && requests === null)) return;
+    if ((priced && dollars === null) || (!priced && requests === null)) return false;
 
     const spend = await this.ledger.readerSpend(aiMonthKey(new Date()), READING_HELP_FEATURE, user.id);
-    const over = priced ? spend.costMicros >= toMicros(dollars as number) : spend.requests >= (requests as number);
-    if (over) throw readingHelpError('READING_HELP_READER_CAP', "This month's share of reading help is used up");
+    return priced ? spend.costMicros >= toMicros(dollars as number) : spend.requests >= (requests as number);
   }
 
   private async *write(
     user: RequestUser,
     request: ReadingHelpRequest,
+    snapshot: AiSettingsSnapshot,
     choice: AiSlotChoice,
     keyHash: string,
     hangUp: AbortSignal,
@@ -250,7 +256,12 @@ export class ReadingHelpService {
             return;
           }
           const answer = cleanAnswer(cap(text) ?? (text || result.text));
-          if (!answer && result.finish === 'length' && maxOutputTokens < rooms[rooms.length - 1]) break;
+          if (!answer && result.finish === 'length' && maxOutputTokens < rooms[rooms.length - 1]) {
+            // The first try is already on the reader's bill, so the larger one is a new charge that must still fit.
+            if (!(await this.overReaderCap(user, snapshot, choice))) break;
+            yield errorEvent('READING_HELP_READER_CAP', "This month's share of reading help is used up");
+            return;
+          }
           if (!answer) {
             const thinking = result.finish === 'length';
             this.logger.warn(
@@ -336,10 +347,12 @@ function errorCode(error: unknown, timeout: AbortSignal): ReadingHelpErrorCode {
 }
 
 const MAX_REASON_LENGTH = 300;
+/** A connection failure's words can name internal hosts or redirect targets, so only these reach the reader. */
+const READER_SAFE_REASONS: ReadonlySet<string> = new Set(['provider-auth', 'model-missing', 'quota', 'bad-request', 'invalid-json']);
 
 /** The provider's own words are already scrubbed of keys, and say what to fix: a used-up account, a missing model, a guardrail. */
 function messageFor(code: ReadingHelpErrorCode, error?: unknown): string {
-  if (code === 'READING_HELP_PROVIDER' && isAiError(error) && error.message) {
+  if (code === 'READING_HELP_PROVIDER' && isAiError(error) && READER_SAFE_REASONS.has(error.code) && error.message) {
     return `The AI provider could not answer: ${error.message.slice(0, MAX_REASON_LENGTH)}`;
   }
   switch (code) {

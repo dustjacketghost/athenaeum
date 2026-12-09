@@ -286,6 +286,29 @@ describe('ReadingHelpService', () => {
       expect(t.stream.mock.calls.map(([request]) => request.maxOutputTokens)).toEqual([2_000]);
     });
 
+    it("does not try the larger room once the first try used up the reader's share", async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield { done: result('', 'length') };
+      });
+      t.ledger.readerSpend.mockResolvedValueOnce({ requests: 3, costMicros: 0 }).mockResolvedValueOnce({ requests: 4, costMicros: 1_000_000 });
+      const out = await events(t.service.answer(user, term(), signal()));
+      expect(t.stream).toHaveBeenCalledTimes(1);
+      expect(out).toEqual([{ type: 'error', errorCode: 'READING_HELP_READER_CAP', message: expect.any(String) }]);
+    });
+
+    it('keeps connection failure details from the reader', async () => {
+      const t = setup();
+      t.script(async function* () {
+        await Promise.resolve();
+        yield* [];
+        throw new AiError('provider-down', 'Redirected to http://10.0.0.5/internal');
+      });
+      const out = await events(t.service.answer(user, term(), signal()));
+      expect(out).toEqual([{ type: 'error', errorCode: 'READING_HELP_PROVIDER', message: 'The AI provider could not answer' }]);
+    });
+
     it('says the model only thought when the larger room is used up too', async () => {
       const t = setup();
       t.script(async function* () {
