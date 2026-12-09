@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fork-only: shows the app as "Athenaeum" with the library seal instead of BookOrbit's name and
+// Fork-only: shows the app as "Athenaeum" with Hads' temple logo instead of BookOrbit's name and
 // logo. It runs on the build's copy of client/ just before `vite build` (see the Dockerfile), so
 // the source files keep matching upstream and the twice-weekly upstream merges never conflict
 // with the rename.
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 
 export const NEW_NAME = 'Athenaeum'
 const OLD_NAME = 'BookOrbit'
-const SEAL = '/athenaeum-seal.svg'
+const SIDEBAR_LOGO_SRC = '/athenaeum-sidebar-logo.png'
 
 // Phrases that name something real outside this server, so they keep upstream's name.
 const KEEP_PHRASES = [
@@ -92,7 +92,7 @@ export const SOURCE_EDITS = [
   {
     file: 'src/components/AppSidebar.vue',
     find: SIDEBAR_LOGO,
-    replace: `<img src="${SEAL}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0" />`,
+    replace: `<img src="${SIDEBAR_LOGO_SRC}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 object-contain" />`,
   },
   { file: 'src/components/AppSidebar.vue', find: SIDEBAR_WORDMARK, replace: `<span class="$1font-sans$2">${NEW_NAME}` },
   {
@@ -115,7 +115,7 @@ export const SOURCE_EDITS = [
 
 /** The icon files in fork-brand/public, copied over client/public. */
 export const BRAND_ASSETS = [
-  'athenaeum-seal.svg',
+  'athenaeum-sidebar-logo.png',
   'favicon.ico',
   'pwa-icon-source.svg',
   'apple-touch-icon-180x180.png',
