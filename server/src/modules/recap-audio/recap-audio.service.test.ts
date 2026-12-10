@@ -41,6 +41,7 @@ describe('RecapAudioService', () => {
   let synthesize: ReturnType<typeof vi.fn>;
   let providers: { id: string; name: string; type: string }[];
   let prefs: { providerId: string | null; voiceId: string | null; speed: number } | null;
+  let voices: Record<string, { id: string }[]>;
   let service: RecapAudioService;
 
   beforeEach(async () => {
@@ -49,12 +50,14 @@ describe('RecapAudioService', () => {
     synthesize = vi.fn().mockImplementation(({ text }: { text: string }) => Promise.resolve(Buffer.from(`[${text}]`)));
     providers = [{ id: '1', name: 'Kokoro', type: 'openai-compatible' }];
     prefs = { providerId: '1', voiceId: 'af_heart', speed: 1.1 };
+    voices = { '1': [{ id: 'af_bella' }, { id: 'af_heart' }] };
     service = new RecapAudioService(
       { seriesRecap } as unknown as StoryRecapService,
       {
         synthesize,
         getUserPreferences: vi.fn(() => Promise.resolve(prefs)),
         getAvailableProviderInfos: vi.fn(() => Promise.resolve(providers)),
+        getVoices: vi.fn((id: string) => Promise.resolve(voices[id] ?? [])),
       } as unknown as TtsService,
       { appDataPath: dir, bookDockPath: dir, libraryBrowseRoot: '/' },
     );
@@ -95,7 +98,27 @@ describe('RecapAudioService', () => {
   it('falls back to the first provider and its default voice', async () => {
     prefs = { providerId: '9', voiceId: 'gone', speed: 1 };
     await service.audio(2, user);
-    expect(synthesize).toHaveBeenCalledWith(expect.objectContaining({ providerId: '1', voiceId: undefined, speed: 1 }));
+    expect(synthesize).toHaveBeenCalledWith(expect.objectContaining({ providerId: '1', voiceId: 'af_bella', speed: 1 }));
+  });
+
+  it('makes new audio when the admin takes the saved voice off the list', async () => {
+    await service.audio(2, user);
+    voices = { '1': [{ id: 'af_bella' }] };
+    await service.audio(2, user);
+    expect(synthesize).toHaveBeenCalledTimes(2);
+    expect(synthesize).toHaveBeenLastCalledWith(expect.objectContaining({ voiceId: 'af_bella' }));
+  });
+
+  it('is not ready without a voice to speak with', async () => {
+    voices = {};
+    await expect(service.previously(2, user)).resolves.toMatchObject({ voiceReady: false });
+    await expect(service.audio(2, user)).rejects.toMatchObject({ response: { errorCode: 'PREVIOUSLY_NO_VOICE' } });
+  });
+
+  it('keeps nothing when the provider sends back no audio', async () => {
+    synthesize.mockResolvedValueOnce(Buffer.alloc(0));
+    await expect(service.audio(2, user)).rejects.toThrow('returned no audio');
+    await expect(service.previously(2, user)).resolves.toMatchObject({ audioReady: false });
   });
 
   it('shares one making between callers that ask at once', async () => {

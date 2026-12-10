@@ -24,10 +24,6 @@ export class RecapAudioController {
   @Throttle(AUDIO_THROTTLE)
   async audio(@Param('bookId', ParseIntPipe) bookId: number, @CurrentUser() user: RequestUser, @Res() reply: FastifyReply): Promise<void> {
     const audio = await this.service.audio(bookId, user);
-    void reply
-      .header('Content-Type', 'audio/mpeg')
-      .header('Content-Length', audio.length)
-      .header('Cache-Control', 'private, max-age=3600')
-      .send(audio);
+    void reply.header('Content-Type', 'audio/mpeg').header('Content-Length', audio.length).header('Cache-Control', 'private, no-store').send(audio);
   }
 }

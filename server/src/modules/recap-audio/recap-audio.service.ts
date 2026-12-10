@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { PreviouslyAnswer } from '@bookorbit/types';
 
@@ -15,7 +15,7 @@ import { previouslyText, recapChunks, writableEarlierBook, type PreviouslyText }
 
 interface Voice {
   providerId: string;
-  voiceId: string | undefined;
+  voiceId: string;
   speed: number;
 }
 
@@ -83,6 +83,7 @@ export class RecapAudioService {
         parts.push(await this.tts.synthesize({ text, providerId: voice.providerId, voiceId: voice.voiceId, speed: voice.speed, format: 'mp3' }));
       }
       const audio = Buffer.concat(parts);
+      if (audio.length === 0) throw new BadGatewayException('The text-to-speech provider returned no audio');
       await mkdir(this.dir, { recursive: true });
       const partial = `${file}.${process.pid}.part`;
       await writeFile(partial, audio);
@@ -100,21 +101,25 @@ export class RecapAudioService {
     }
   }
 
-  /** The reader's own voice when its provider is still on, else the first provider and its default voice. */
+  /**
+   * The reader's own voice when its provider still offers it, else that provider's first voice, else
+   * the first provider's. Resolved to a real voice id so the saved audio follows the admin's voice list.
+   */
   private async voiceFor(user: RequestUser): Promise<Voice | null> {
     const [prefs, providers] = await Promise.all([this.tts.getUserPreferences(user.id), this.tts.getAvailableProviderInfos()]);
     if (providers.length === 0) return null;
     const own = prefs?.providerId && providers.some((p) => p.id === prefs.providerId) ? prefs.providerId : null;
-    return {
-      providerId: own ?? providers[0]!.id,
-      voiceId: own ? (prefs?.voiceId ?? undefined) : undefined,
-      speed: prefs?.speed ?? 1,
-    };
+    const providerId = own ?? providers[0]!.id;
+    const voices = await this.tts.getVoices(providerId).catch(() => []);
+    const wanted = own ? prefs?.voiceId?.trim() : undefined;
+    const voiceId = (wanted && voices.some((v) => v.id === wanted) ? wanted : voices[0]?.id)?.trim();
+    if (!voiceId) return null;
+    return { providerId, voiceId, speed: prefs?.speed ?? 1 };
   }
 
   private fileFor(recap: PreviouslyText, voice: Voice): string {
     const key = createHash('sha256')
-      .update(JSON.stringify([voice.providerId, voice.voiceId ?? null, voice.speed, recap.spoken]))
+      .update(JSON.stringify([voice.providerId, voice.voiceId, voice.speed, recap.spoken]))
       .digest('hex');
     return join(this.dir, `${key}.mp3`);
   }
