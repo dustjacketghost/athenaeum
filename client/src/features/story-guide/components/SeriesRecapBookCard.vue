@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button'
 import BookCoverImage from '@/features/book/components/BookCoverImage.vue'
 import { formatDate } from '@/i18n/formatters'
 import { useStoryGuideContent } from '../composables/useStoryGuideContent'
+import { mergeCasts } from '../lib/recap-names'
 import { chapterSummaries, recapParts } from '../lib/story-recap-text'
+import RecapText from './RecapText.vue'
 
 const props = defineProps<{
   book: SeriesRecapBook
@@ -38,6 +40,7 @@ watch(
 const title = computed(() => props.book.title?.trim() || t('book.detail.story.recap.untitled'))
 const number = computed(() => (props.book.seriesIndex === null ? null : String(Number(props.book.seriesIndex))))
 const parts = computed(() => (props.book.recap ? recapParts(props.book.recap.text) : null))
+const people = computed(() => mergeCasts([props.book]))
 const writtenOn = computed(() =>
   props.book.recap ? t('book.detail.story.recap.written', { date: formatDate(new Date(props.book.recap.writtenAt), { dateStyle: 'medium' }) }) : null,
 )
@@ -82,12 +85,12 @@ function handleChapters() {
     <div v-if="expanded" :id="bodyId" class="border-t border-border px-3.5 pb-4 pt-3">
       <template v-if="book.recap && parts">
         <div class="space-y-3 text-[15px] leading-relaxed text-foreground" data-testid="series-recap-text">
-          <p v-for="(paragraph, i) in parts.paragraphs" :key="i">{{ paragraph }}</p>
+          <p v-for="(paragraph, i) in parts.paragraphs" :key="i"><RecapText :text="paragraph" :people="people" /></p>
         </div>
         <div v-if="parts.standing.length > 0" class="mt-4 rounded-lg bg-muted/60 px-3.5 py-3">
           <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ t('book.detail.story.recap.whereThingsStand') }}</p>
           <ul class="mt-2 list-disc space-y-1.5 ps-5 text-[14px] leading-snug text-foreground">
-            <li v-for="(line, i) in parts.standing" :key="i">{{ line }}</li>
+            <li v-for="(line, i) in parts.standing" :key="i"><RecapText :text="line" :people="people" /></li>
           </ul>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-muted-foreground">

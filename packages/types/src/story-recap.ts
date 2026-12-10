@@ -1,5 +1,6 @@
 import type { SeriesIndex } from "./series-index";
 import type { StoryGuidePayloadV1 } from "./story-guide-payload";
+import type { StoryGuideEntityKind, StoryGuideTieGroup } from "./story-guide-ties";
 
 /**
  * Fork: a short recap of a book, written once from its story guide by the AI connection and shared
@@ -12,6 +13,32 @@ export interface StoryRecap {
   outdated: boolean;
 }
 
+/** Fork: a tie of a cast member, read from that member's side. */
+export interface StoryCastTie {
+  type: string;
+  /** The member is the tie's `a`, so it reads "<label> <other>". */
+  outgoing: boolean;
+  symmetric: boolean;
+  group: StoryGuideTieGroup | null;
+  /** The guide's English label, for a type a client does not know. */
+  label: string;
+  otherName: string;
+}
+
+/**
+ * Fork: someone a recap may name, as the book's story guide leaves them at its end, so a reader can
+ * tap a name and see who they are. Only finished books have a cast, so nothing here is a spoiler.
+ */
+export interface StoryCastMember {
+  name: string;
+  kind: StoryGuideEntityKind;
+  /** Other names the guide knows them by. */
+  aliases: string[];
+  note: string | null;
+  /** The most telling ties first: those with the book's main characters. */
+  ties: StoryCastTie[];
+}
+
 /** Fork: an earlier book of a series, as "Previously in this series" lists it. */
 export interface SeriesRecapBook {
   bookId: number;
@@ -20,6 +47,18 @@ export interface SeriesRecapBook {
   /** The book has a finished story guide. */
   hasGuide: boolean;
   recap: StoryRecap | null;
+  /** The people and groups of the book's guide, for tappable names; empty without a recap. */
+  cast: StoryCastMember[];
+}
+
+/** Fork: one recap of all the earlier books of a series together, written from their own recaps. */
+export interface SeriesStorySoFar {
+  text: string;
+  writtenAt: string;
+  /** A book recap was written or rewritten since; Write again is offered. */
+  outdated: boolean;
+  /** How many book recaps it was written from. */
+  bookCount: number;
 }
 
 export interface SeriesRecapSeries {
@@ -29,6 +68,7 @@ export interface SeriesRecapSeries {
   seriesIndex: SeriesIndex | null;
   /** Earlier books, oldest first, the nearest ones only when the series is long. */
   earlier: SeriesRecapBook[];
+  storySoFar: SeriesStorySoFar | null;
 }
 
 /** Fork: `GET books/:bookId/series-recap`. */
@@ -44,6 +84,9 @@ export interface StoryGuideWebContent {
   fileId: number;
   guide: StoryGuidePayloadV1;
 }
+
+/** Fork: "The story so far" needs this many earlier books with recaps. */
+export const STORY_SO_FAR_MIN_BOOKS = 2;
 
 /** Fork: how many earlier books "Previously in this series" lists at most. */
 export const SERIES_RECAP_MAX_EARLIER = 10;

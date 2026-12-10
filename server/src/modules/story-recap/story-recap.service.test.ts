@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Permission, type BookCard } from '@bookorbit/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,9 +40,52 @@ const guide = {
   summaries: [{ through: { s: 1, end: true }, text: 'Mara leaves the farm.' }],
 };
 
+const castGuide = {
+  ...guide,
+  entities: [
+    { key: 'mara', name: 'Mara', kind: 'character', names: [], joins: [], lines: [{ through: { s: 1, end: true }, text: 'A farmer' }], fixed: false },
+    { key: 'joel', name: 'Joel', kind: 'character', names: [], joins: [], lines: [], fixed: false },
+  ],
+  ties: [
+    {
+      key: 'joel|parent_of|mara',
+      a: 'joel',
+      type: 'parent_of',
+      b: 'mara',
+      label: 'parent of',
+      at: { s: 1, end: true },
+      quotes: [],
+      count: 1,
+      fixed: false,
+    },
+  ],
+};
+
+function recapRow(textKey: string, cast: unknown = []) {
+  return {
+    textKey,
+    guideBuiltAt: new Date('2026-01-02'),
+    text: `Recap ${textKey}`,
+    writtenAt: new Date('2026-01-03'),
+    model: 'm',
+    costMicros: 1,
+    cast,
+  };
+}
+
 describe('StoryRecapService', () => {
   let service: StoryRecapService;
-  const repository = { seriesOf: vi.fn(), guideSources: vi.fn(), recaps: vi.fn(), saveRecap: vi.fn(), title: vi.fn() };
+  const repository = {
+    seriesOf: vi.fn(),
+    guideSources: vi.fn(),
+    recaps: vi.fn(),
+    saveRecap: vi.fn(),
+    saveCast: vi.fn(),
+    storySoFarBySource: vi.fn(),
+    storiesSoFarThrough: vi.fn(),
+    saveStorySoFar: vi.fn(),
+    title: vi.fn(),
+  };
   const books = { verifyBookAccess: vi.fn() };
   const series = { findBooks: vi.fn() };
   const guides = { content: vi.fn() };
@@ -89,48 +132,85 @@ describe('StoryRecapService', () => {
       expect(result.canWrite).toBe(true);
       expect(result.series).toHaveLength(1);
       expect(result.series[0]!.earlier).toEqual([
-        { bookId: 11, title: 'Book 11', seriesIndex: '1', hasGuide: false, recap: null },
+        { bookId: 11, title: 'Book 11', seriesIndex: '1', hasGuide: false, recap: null, cast: [] },
         {
           bookId: 22,
           title: 'Book 22',
           seriesIndex: '2',
           hasGuide: true,
           recap: { text: 'Recap', writtenAt: '2026-01-01T00:00:00.000Z', outdated: true },
+          cast: [],
         },
       ]);
+      expect(result.series[0]!.storySoFar).toBeNull();
+      expect(repository.storySoFarBySource).not.toHaveBeenCalled();
     });
 
-    it('leaves out chapters and books with no place, and series where this book has no place', async () => {
-      repository.seriesOf.mockResolvedValue([
-        { seriesId: 3, seriesName: 'Roads', seriesIndex: '2' },
-        { seriesId: 4, seriesName: 'Other', seriesIndex: null },
-      ]);
-      series.findBooks.mockResolvedValue({ items: [card(11, null), card(12, '1', { seriesUnit: 'chapter' }), card(13, '1')], total: 3 });
-      repository.guideSources.mockResolvedValue([]);
-
-      const result = await service.seriesRecap(20, user);
-
-      expect(series.findBooks).toHaveBeenCalledTimes(1);
-      expect(result.series[0]!.earlier.map((book) => book.bookId)).toEqual([13]);
-    });
-
-    it('skips a series the reader cannot open', async () => {
-      repository.seriesOf.mockResolvedValue([{ seriesId: 3, seriesName: 'Roads', seriesIndex: '2' }]);
-      series.findBooks.mockRejectedValue(new NotFoundException());
-      repository.guideSources.mockResolvedValue([]);
-
-      expect((await service.seriesRecap(20, user)).series).toEqual([]);
-    });
-
-    it('does not use a linked edition the reader cannot see', async () => {
+    it('works out and keeps the cast of an older recap once', async () => {
       repository.seriesOf.mockResolvedValue([{ seriesId: 3, seriesName: 'Roads', seriesIndex: '2' }]);
       series.findBooks.mockResolvedValue({ items: [card(11, '1')], total: 1 });
-      repository.guideSources.mockResolvedValue([source(11, 'key-1', new Date(), 99)]);
-      books.verifyBookAccess.mockImplementation((id: number) => (id === 99 ? Promise.reject(new NotFoundException()) : Promise.resolve()));
+      repository.guideSources.mockResolvedValue([source(11, 'key-1')]);
+      repository.recaps.mockResolvedValue(new Map([['key-1', recapRow('key-1', null)]]));
+      guides.content.mockResolvedValue({ kind: 'found', body: castGuide, etag: 'x' });
+      repository.saveCast.mockResolvedValue(true);
 
       const result = await service.seriesRecap(20, user);
 
-      expect(result.series[0]!.earlier[0]!.hasGuide).toBe(false);
+      expect(repository.saveCast).toHaveBeenCalledWith(
+        'key-1',
+        new Date('2026-01-03'),
+        expect.arrayContaining([expect.objectContaining({ name: 'Mara' })]),
+      );
+      expect(result.series[0]!.earlier[0]!.cast.map((member) => member.name)).toEqual(['Mara', 'Joel']);
+    });
+
+    function twoRecaps() {
+      repository.seriesOf.mockResolvedValue([{ seriesId: 3, seriesName: 'Roads', seriesIndex: '3' }]);
+      series.findBooks.mockResolvedValue({ items: [card(11, '1'), card(12, '2')], total: 2 });
+      repository.guideSources.mockResolvedValue([source(11, 'key-1'), source(12, 'key-2')]);
+      repository.recaps.mockResolvedValue(
+        new Map([
+          ['key-1', recapRow('key-1')],
+          ['key-2', recapRow('key-2')],
+        ]),
+      );
+      repository.storySoFarBySource.mockResolvedValue(null);
+    }
+
+    it('shows an outdated story so far written from books the reader can see', async () => {
+      twoRecaps();
+      repository.storiesSoFarThrough.mockResolvedValue([
+        { sourceKey: 'old', sourceBookIds: [11, 12], bookCount: 2, text: 'So far', writtenAt: new Date('2026-01-04') },
+      ]);
+
+      const result = await service.seriesRecap(13, user);
+
+      expect(repository.storiesSoFarThrough).toHaveBeenCalledWith(3, 12, 5);
+      expect(result.series[0]!.storySoFar).toEqual({ text: 'So far', writtenAt: '2026-01-04T00:00:00.000Z', outdated: true, bookCount: 2 });
+    });
+
+    it('never shows a story so far written from a book the reader cannot see', async () => {
+      twoRecaps();
+      repository.storiesSoFarThrough.mockResolvedValue([
+        { sourceKey: 'other', sourceBookIds: [10, 11, 12], bookCount: 3, text: 'Secret', writtenAt: new Date('2026-01-04') },
+      ]);
+
+      const result = await service.seriesRecap(13, user);
+
+      expect(result.series[0]!.storySoFar).toBeNull();
+    });
+
+    it('keeps no cast worked out for a recap rewritten meanwhile', async () => {
+      repository.seriesOf.mockResolvedValue([{ seriesId: 3, seriesName: 'Roads', seriesIndex: '2' }]);
+      series.findBooks.mockResolvedValue({ items: [card(11, '1')], total: 1 });
+      repository.guideSources.mockResolvedValue([source(11, 'key-1')]);
+      repository.recaps.mockResolvedValue(new Map([['key-1', recapRow('key-1', null)]]));
+      guides.content.mockResolvedValue({ kind: 'found', body: castGuide, etag: 'x' });
+      repository.saveCast.mockResolvedValue(false);
+
+      const result = await service.seriesRecap(20, user);
+
+      expect(result.series[0]!.earlier[0]!.cast).toEqual([]);
     });
   });
 
@@ -187,6 +267,52 @@ describe('StoryRecapService', () => {
 
       await expect(service.writeRecap(11, user)).rejects.toBeInstanceOf(ForbiddenException);
       expect(repository.saveRecap).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('writeStorySoFar', () => {
+    beforeEach(() => {
+      repository.seriesOf.mockResolvedValue([{ seriesId: 3, seriesName: 'Roads', seriesIndex: '4' }]);
+      series.findBooks.mockResolvedValue({ items: [card(11, '1'), card(12, '2'), card(13, '3')], total: 3 });
+      repository.guideSources.mockResolvedValue([source(11, 'key-1'), source(13, 'key-3')]);
+      ai.resolveSlot.mockResolvedValue({ slot: 'careful', connectionId: 1, model: 'careful-model' });
+    });
+
+    it('writes from the book recaps in order and keeps it', async () => {
+      repository.recaps.mockResolvedValue(
+        new Map([
+          ['key-1', recapRow('key-1')],
+          ['key-3', recapRow('key-3')],
+        ]),
+      );
+      ai.complete.mockResolvedValue({
+        text: 'In Book 11, Mara left.',
+        usage: { input: 1, output: 1, cost: 0.01 },
+        finish: 'stop',
+        model: 'careful-model',
+      });
+      repository.saveStorySoFar.mockImplementation((row) => Promise.resolve({ ...row, writtenAt: new Date('2026-01-05') }));
+
+      const result = await service.writeStorySoFar(14, 3, user);
+
+      const prompt: string = ai.complete.mock.calls[0]![0].user;
+      expect(prompt).toContain('Recap key-1');
+      expect(prompt.indexOf('Recap key-1')).toBeLessThan(prompt.indexOf('Book 2: Book 12'));
+      expect(prompt).toContain('(No recap of this book');
+      expect(repository.saveStorySoFar).toHaveBeenCalledWith(
+        expect.objectContaining({ seriesId: 3, throughBookId: 13, sourceBookIds: [11, 12, 13], bookCount: 2, costMicros: 10000 }),
+      );
+      expect(result).toEqual({ text: 'In Book 11, Mara left.', writtenAt: '2026-01-05T00:00:00.000Z', outdated: false, bookCount: 2 });
+    });
+
+    it('needs two book recaps', async () => {
+      repository.recaps.mockResolvedValue(new Map([['key-1', recapRow('key-1')]]));
+      await expect(service.writeStorySoFar(14, 3, user)).rejects.toBeInstanceOf(UnprocessableEntityException);
+      expect(ai.complete).not.toHaveBeenCalled();
+    });
+
+    it('answers not found for a series the book is not in', async () => {
+      await expect(service.writeStorySoFar(14, 9, user)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

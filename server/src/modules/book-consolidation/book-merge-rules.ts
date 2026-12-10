@@ -92,6 +92,8 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'upcoming_releases.owned_book_id': 'repoint',
   // Fork: scan change details. A merged book's scan history follows the kept book.
   'scan_job_changes.book_id': 'repoint',
+  // Fork: a saved "story so far" is a cache of recaps; the next one is written for the kept book.
+  'story_so_far.through_book_id': 'drop',
 };
 
 /** Columns whose foreign key is ON DELETE SET NULL. Deleting the source would orphan them, so none may be left to the delete. */
