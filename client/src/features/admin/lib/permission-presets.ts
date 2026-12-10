@@ -15,14 +15,14 @@ export interface PermissionGroup {
 export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     id: 'libraryBooks',
-    use: [
-      Permission.LibraryDownload,
-      Permission.LibraryUpload,
-      Permission.LibraryEditMetadata,
-      Permission.LibraryGenerateReadAloud,
-      Permission.LibraryGenerateStoryGuide,
-    ],
+    use: [Permission.LibraryDownload, Permission.LibraryUpload, Permission.LibraryEditMetadata, Permission.LibraryGenerateReadAloud],
     manage: [Permission.LibraryDeleteBooks, Permission.LibraryMergeBooks],
+  },
+  {
+    // Fork: every feature that spends AI money, together, so each can be switched per person.
+    id: 'aiFeatures',
+    use: [Permission.LibraryGenerateStoryGuide, Permission.ReadingHelpAccess, Permission.VisionScanAccess],
+    manage: [],
   },
   {
     id: 'bookRequests',

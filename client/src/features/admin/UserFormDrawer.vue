@@ -22,6 +22,7 @@ import Badge from '@/components/ui/badge/Badge.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { formatDate, formatDateTime, formatList, formatNumber } from '@/i18n/formatters'
 import StatusPill from './components/StatusPill.vue'
+import UserAiAllowanceCard from './components/UserAiAllowanceCard.vue'
 import UserKindleRecipients from './components/UserKindleRecipients.vue'
 import UserPermissionsSection from './components/UserPermissionsSection.vue'
 import UserRestrictionsSection from './components/UserRestrictionsSection.vue'
@@ -606,6 +607,7 @@ async function handleSubmit() {
               @toggle="togglePermission"
               @preset="applyPreset"
             />
+            <UserAiAllowanceCard v-if="isEdit && user?.id !== undefined" :user-id="user.id" :is-superuser-target="isSuperuserTarget" />
           </section>
 
           <UserRestrictionsSection

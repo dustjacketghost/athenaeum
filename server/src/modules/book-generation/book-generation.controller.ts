@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Ip, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Ip, NotFoundException, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { AuditAction, AuditResource, BOOK_GENERATION_KINDS, Permission, type BookGenerationKind, type BookGenerationRun } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -6,6 +6,7 @@ import { ForbidPermission } from '../../common/decorators/forbid-permission.deco
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import type { BulkRunRow } from '../../db/schema';
+import { AiAllowanceGuard } from '../ai/ai-allowance.guard';
 import { BookService } from '../book/book.service';
 import { BulkRunsService } from '../bulk-runs/bulk-runs.service';
 import { StoryGuidesService } from '../story-guides/story-guides.service';
@@ -73,6 +74,7 @@ export class BookGenerationController {
 
   @Post('story-guides')
   @RequirePermission(Permission.LibraryGenerateStoryGuide)
+  @UseGuards(AiAllowanceGuard)
   @HttpCode(HttpStatus.ACCEPTED)
   async queueStoryGuides(@Body() dto: BookGenerationDto, @CurrentUser() actor: RequestUser, @Ip() ip: string) {
     const subjectIds = [...new Set(dto.bookIds)];

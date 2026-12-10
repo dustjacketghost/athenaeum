@@ -5940,6 +5940,9 @@
         "library_merge_books": "Merge books",
         "library_generate_read_aloud": "Generate read-aloud books",
         "library_generate_story_guide": "Build story guides",
+        "reading_help_access": "Use reading help",
+        "vision_scan_access": "Use photo scan",
+        "new_releases_access": "New Releases",
         "book_dock_access": "Library Dock",
         "book_request_access": "Request books",
         "demo_restricted": "Demo restricted",
@@ -5998,6 +6001,22 @@
       "presetStandard": "Standard",
       "presetAdmin": "Admin",
       "presetClearAll": "Clear All",
+      "aiAllowance": {
+        "title": "Monthly AI limit",
+        "hint": "The most this person's AI use can cost each month: reading help, series recaps, and story guide builds they start. Leave it empty for no limit.",
+        "superuserHint": "Superusers are never limited.",
+        "label": "Monthly AI limit in dollars",
+        "placeholder": "No limit",
+        "perMonth": "per month",
+        "save": "Save limit",
+        "saving": "Saving...",
+        "invalid": "Enter an amount in dollars, such as 2 or 5.50.",
+        "loadFailed": "The AI limit could not be loaded.",
+        "saveFailed": "The AI limit could not be saved.",
+        "spentOfLimit": "Spent this month: {spent} of {limit}",
+        "spentNoLimit": "Spent this month: {spent}",
+        "usedUp": "Used up"
+      },
       "permissionGroups": {
         "content": "Content",
         "devicesAccess": "Devices & Access",
@@ -6008,6 +6027,7 @@
         "libraryBooks": "Library & Books",
         "bookRequests": "Book Requests",
         "bookDock": "Library Dock",
+        "aiFeatures": "AI features",
         "devices": "Devices",
         "readingIntegrations": "Reading Integrations",
         "emailNotifications": "Email & Notifications",
@@ -16621,6 +16641,7 @@
         "files": "Files",
         "integrations": "Integrations",
         "personal": "Personal",
+        "admin": "Admin",
         "app": "App updates"
       },
       "enabledCount": "{enabled} of {total} enabled",
@@ -16670,6 +16691,10 @@
         "readAloud": {
           "label": "Read-aloud generation",
           "description": "When a read-aloud you started is ready, needs your review, or fails."
+        },
+        "aiAllowance": {
+          "label": "AI limits",
+          "description": "When someone uses up their monthly AI limit."
         },
         "storyGuides": {
           "label": "Story guides",

@@ -4,6 +4,7 @@ import { AiSetupFlow } from './ai.setup-flow';
 
 import { AppSettingsModule } from '../app-settings/app-settings.module';
 import { AuditModule } from '../audit/audit.module';
+import { NotificationModule } from '../notification/notification.module';
 import { AiAdminController } from './ai-admin.controller';
 import { AiAdminService } from './ai-admin.service';
 import { AiBudgetRepository } from './ai-budget.repository';
@@ -23,10 +24,14 @@ import { AiSecretsService } from './ai-secrets.service';
 import { AiSettingsService } from './ai-settings.service';
 import { AiTryService } from './ai-try.service';
 import { AiUsageFoldJob } from './ai-usage-fold.job';
+import { AiAllowanceGuard } from './ai-allowance.guard';
+import { AiUserAllowanceController } from './ai-user-allowance.controller';
+import { AiUserAllowanceRepository } from './ai-user-allowance.repository';
+import { AiUserAllowanceService } from './ai-user-allowance.service';
 
 @Module({
-  imports: [SetupOverviewModule, AppSettingsModule, AuditModule],
-  controllers: [AiAdminController],
+  imports: [SetupOverviewModule, AppSettingsModule, AuditModule, NotificationModule],
+  controllers: [AiAdminController, AiUserAllowanceController],
   providers: [
     AiSetupFlow,
     AiConnectionRepository,
@@ -47,6 +52,9 @@ import { AiUsageFoldJob } from './ai-usage-fold.job';
     AiTryService,
     AiAdminService,
     AiUsageFoldJob,
+    AiUserAllowanceRepository,
+    AiUserAllowanceService,
+    AiAllowanceGuard,
   ],
   exports: [
     AiClient,
@@ -58,6 +66,8 @@ import { AiUsageFoldJob } from './ai-usage-fold.job';
     AiConnectionService,
     AiConnectionTestService,
     AiLedgerRepository,
+    AiUserAllowanceService,
+    AiAllowanceGuard,
   ],
 })
 export class AiModule {}

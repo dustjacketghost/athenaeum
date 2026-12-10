@@ -7,6 +7,10 @@ export enum Permission {
   LibraryMergeBooks = "library_merge_books",
   LibraryGenerateReadAloud = "library_generate_read_aloud",
   LibraryGenerateStoryGuide = "library_generate_story_guide",
+  /** Fork: ask reading and listening help questions. */
+  ReadingHelpAccess = "reading_help_access",
+  /** Fork: scan covers and pages with the photo AI. */
+  VisionScanAccess = "vision_scan_access",
   BookDockAccess = "book_dock_access",
   BookRequestAccess = "book_request_access",
   NewReleasesAccess = "new_releases_access",
@@ -50,6 +54,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   [Permission.LibraryMergeBooks]: "Merge books",
   [Permission.LibraryGenerateReadAloud]: "Generate read-aloud books",
   [Permission.LibraryGenerateStoryGuide]: "Build story guides",
+  [Permission.ReadingHelpAccess]: "Use reading help",
+  [Permission.VisionScanAccess]: "Use photo scan",
   [Permission.BookDockAccess]: "Library Dock",
   [Permission.BookRequestAccess]: "Request books",
   [Permission.NewReleasesAccess]: "New Releases",

@@ -6,6 +6,7 @@ import { EventEmitter } from 'node:events';
 import type { RequestUser } from '../../common/types/request-user';
 import type { ReadingHelpDto } from '../reading-help/dto/reading-help.dto';
 import type { ReadingHelpService } from '../reading-help/reading-help.service';
+import { AiAllowanceGuard } from '../ai/ai-allowance.guard';
 import { ReadingHelpAppController } from './reading-help-app.controller';
 
 const user = { id: 5 } as RequestUser;
@@ -25,9 +26,9 @@ function fakeReply() {
 }
 
 describe('ReadingHelpAppController', () => {
-  it('has no App Attest guard', () => {
+  it('has no App Attest guard, only the AI allowance guard', () => {
     expect(Reflect.getMetadata(GUARDS_METADATA, ReadingHelpAppController)).toBeUndefined();
-    expect(Reflect.getMetadata(GUARDS_METADATA, ReadingHelpAppController.prototype.answer)).toBeUndefined();
+    expect(Reflect.getMetadata(GUARDS_METADATA, ReadingHelpAppController.prototype.answer)).toEqual([AiAllowanceGuard]);
   });
 
   it('streams the answer as server-sent events for the current user', async () => {

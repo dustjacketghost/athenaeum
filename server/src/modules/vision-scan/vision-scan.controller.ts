@@ -1,12 +1,14 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, Res, UseGuards } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Throttle } from '@nestjs/throttler';
 import type { FastifyReply } from 'fastify';
 
-import type { VisionScanResponse } from '@bookorbit/types';
+import { Permission, type VisionScanResponse } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { AiAllowanceGuard } from '../ai/ai-allowance.guard';
 import { RequireAppAttest } from '../app-attest/app-attest.guard';
 import { VISION_SCAN_BODY_LIMIT_BYTES, VisionScanDto } from './dto/vision-scan.dto';
 import { VisionScanService } from './vision-scan.service';
@@ -25,6 +27,8 @@ export class VisionScanController {
    * Fastify aborts that once the body has been read.
    */
   @Post()
+  @RequirePermission(Permission.VisionScanAccess)
+  @UseGuards(AiAllowanceGuard)
   @HttpCode(HttpStatus.OK)
   @RouteConfig({ bodyLimit: VISION_SCAN_BODY_LIMIT_BYTES })
   @Throttle(SCAN_THROTTLE)

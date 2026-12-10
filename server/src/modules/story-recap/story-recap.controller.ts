@@ -1,10 +1,11 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Permission, type SeriesRecapResponse, type StoryGuideWebContent, type StoryRecap } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { AiAllowanceGuard } from '../ai/ai-allowance.guard';
 import { StoryRecapService } from './story-recap.service';
 
 /** Writing a recap calls the AI model; a few in a row is plenty. */
@@ -26,6 +27,7 @@ export class StoryRecapController {
   @HttpCode(HttpStatus.OK)
   @Throttle(WRITE_THROTTLE)
   @RequirePermission(Permission.LibraryGenerateStoryGuide)
+  @UseGuards(AiAllowanceGuard)
   writeRecap(@Param('bookId', ParseIntPipe) bookId: number, @CurrentUser() user: RequestUser): Promise<StoryRecap> {
     return this.service.writeRecap(bookId, user);
   }
