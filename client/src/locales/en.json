@@ -13963,7 +13963,8 @@
         "alwaysShown": "{name} is always shown",
         "returnsWithWork": "Shows when work is waiting"
       },
-      "newReleases": "New Releases"
+      "newReleases": "New Releases",
+      "yearReview": "Year in Review"
     },
     "selectionActionBar": {
       "setReadingStatus": "Set reading status",
@@ -19689,7 +19690,8 @@
     "aiActivity": "AI activity",
     "aiStoryGuides": "Story guides",
     "jobs": "Jobs",
-    "importedGuides": "Imported story guides"
+    "importedGuides": "Imported story guides",
+    "yearReview": "Year in Review"
   },
   "tts": {
     "readerControls": {
@@ -21125,5 +21127,108 @@
       "failed": "Couldn't export the story guides."
     },
     "dismiss": "Dismiss"
+  },
+  "yearReview": {
+    "title": "Year in Review",
+    "description": "Your reading and listening year at a glance.",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "heroKicker": "Your {year} in books",
+    "through": "Counted through {day}",
+    "reading": "{time} reading",
+    "listening": "{time} listening ({share})",
+    "stats": {
+      "booksFinished": "{count, plural, one {book finished} other {books finished}}",
+      "hours": "hours with books",
+      "activeDays": "{count, plural, one {day with a book} other {days with a book}}",
+      "pages": "{count, plural, one {page read} other {pages read}}",
+      "rereads": "{count, plural, one {# reread} other {# rereads}}",
+      "highlights": "{count, plural, one {# highlight} other {# highlights}}"
+    },
+    "compare": "{books} finished in {year} ({change} books).",
+    "compareTime": "Time with books {change}.",
+    "goal": {
+      "title": "Reading goal",
+      "progress": "{reached} of {target}",
+      "metOn": "Goal reached on {day}"
+    },
+    "personality": {
+      "kicker": "Your reading personality",
+      "night-owl": {
+        "name": "Night Owl",
+        "body": "Most of your reading happened late, after 9 PM."
+      },
+      "early-bird": {
+        "name": "Early Bird",
+        "body": "You did your best reading in the early morning."
+      },
+      "marathoner": {
+        "name": "Marathoner",
+        "body": "Long, unhurried sessions were your thing."
+      },
+      "listener": {
+        "name": "Listener",
+        "body": "Audiobooks carried most of your year."
+      },
+      "explorer": {
+        "name": "Explorer",
+        "body": "You wandered across many different genres."
+      },
+      "devotee": {
+        "name": "Devotee",
+        "body": "One author held a big share of your time."
+      },
+      "daily-ritual": {
+        "name": "Daily Ritual",
+        "body": "You picked up a book on most days of the year."
+      },
+      "page-turner": {
+        "name": "Page Turner",
+        "body": "You finished books at a quick clip."
+      },
+      "weekender": {
+        "name": "Weekender",
+        "body": "Weekends were your time for books."
+      },
+      "free-spirit": {
+        "name": "Free Spirit",
+        "body": "You read whenever the mood struck."
+      },
+      "reader": {
+        "name": "Reader",
+        "body": "A year well spent with books."
+      }
+    },
+    "months": {
+      "title": "Month by month",
+      "reading": "Reading",
+      "listening": "Listening",
+      "booksLegend": "Numbers under each month are books finished"
+    },
+    "habits": {
+      "busiestMonth": "Busiest month",
+      "busiestWeekday": "Favorite day",
+      "busiestHour": "Favorite time to start",
+      "busiestDay": "Biggest day",
+      "dayValue": "{day}, {time}",
+      "longestStreak": "Longest streak",
+      "streakValue": "{count, plural, one {# day in a row} other {# days in a row}}",
+      "longestSession": "Longest session",
+      "sessionWithBook": "{time} with {title}"
+    },
+    "topBooks": "Most time with",
+    "topAuthors": "Top authors",
+    "authorLine": "{count, plural, one {# book} other {# books}}, {time}",
+    "topGenres": "Top genres",
+    "highlight": "A highlight from your year",
+    "finished": "{count, plural, one {The book you finished} other {The # books you finished}}",
+    "finishedSome": "{shown} of the {count} books you finished",
+    "empty": {
+      "title": "Nothing read in {year} yet",
+      "body": "Read or listen to a book and your year will start to fill in here."
+    },
+    "errors": {
+      "load": "Could not load your Year in Review."
+    }
   }
 }

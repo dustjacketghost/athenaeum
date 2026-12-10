@@ -633,6 +633,13 @@ export const routes: RouteRecordRaw[] = [
           }
         },
       },
+      // Fork: Year in Review, from the server's app route without App Attest.
+      {
+        path: '/year-review/:year?',
+        name: 'year-review',
+        component: () => import('@/features/year-review/views/YearReviewView.vue'),
+        meta: { titleRow: true, title: () => t('titles.yearReview') },
+      },
       {
         path: '/history',
         name: 'reading-history',

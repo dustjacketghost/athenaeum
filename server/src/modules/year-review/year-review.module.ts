@@ -11,5 +11,7 @@ import { YearReviewService } from './year-review.service';
   imports: [AppAttestModule, ReadingHistoryModule, ReadingAttemptEventsModule],
   controllers: [YearReviewController],
   providers: [YearReviewService, YearReviewRepository],
+  // Fork: the year-review-app module serves it without App Attest.
+  exports: [YearReviewService],
 })
 export class YearReviewModule {}
