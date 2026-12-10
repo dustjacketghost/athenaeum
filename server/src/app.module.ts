@@ -132,6 +132,7 @@ import { StoryRecapModule } from './modules/story-recap/story-recap.module';
 import { StoryGuideReportModule } from './modules/story-guide-report/story-guide-report.module';
 import { ReadingHelpAppModule } from './modules/reading-help-app/reading-help-app.module';
 import { YearReviewAppModule } from './modules/year-review-app/year-review-app.module';
+import { RecapAudioModule } from './modules/recap-audio/recap-audio.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { SetupOverviewModule } from './modules/setup-overview/setup-overview.module';
 import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
@@ -275,6 +276,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     StoryGuideReportModule,
     ReadingHelpAppModule,
     YearReviewAppModule,
+    RecapAudioModule,
     JobsModule,
     SetupOverviewModule,
     BulkRunsModule,
