@@ -6003,7 +6003,7 @@
       "presetClearAll": "Clear All",
       "aiAllowance": {
         "title": "Monthly AI limit",
-        "hint": "The most this person's AI use can cost each month: reading help, series recaps, and story guide builds they start. Leave it empty for no limit.",
+        "hint": "A monthly limit on this person's AI use: reading help, series recaps, photo scans, and story guide builds they start. New AI requests stop once it is reached, though the last ones may finish a few cents over. Leave it empty for no limit.",
         "superuserHint": "Superusers are never limited.",
         "label": "Monthly AI limit in dollars",
         "placeholder": "No limit",

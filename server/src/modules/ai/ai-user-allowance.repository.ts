@@ -43,16 +43,12 @@ export class AiUserAllowanceRepository {
     return row?.requestedBy ?? null;
   }
 
-  /** Everything one person spent this month: their own requests and the builds they started. */
+  /** Everything one person spent this month: their own requests and the build work billed to them. */
   async spentMicros(month: string, userId: number): Promise<number> {
-    const startedBuilds = this.db
-      .select({ id: sql`${aiJobs.id}::text` })
-      .from(aiJobs)
-      .where(eq(aiJobs.requestedBy, userId));
     const [row] = await this.db
       .select({ costMicros: sql<number>`coalesce(sum(${aiUsage.costMicros}), 0)::bigint` })
       .from(aiUsage)
-      .where(and(eq(aiUsage.month, month), or(eq(aiUsage.userId, userId), sql`${aiUsage.jobId} in (${startedBuilds})`)));
+      .where(and(eq(aiUsage.month, month), eq(aiUsage.userId, userId)));
     return Number(row?.costMicros ?? 0);
   }
 

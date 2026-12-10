@@ -63,29 +63,45 @@ describe('AiUserAllowanceService', () => {
 
   it('never limits superusers or people without a limit', async () => {
     const superuser = setup(reader({ isSuperuser: true }), 9_000_000);
-    await expect(superuser.service.checkRequest({ userId: 7, worstCaseMicros: 1 })).resolves.toBeUndefined();
+    await expect(superuser.service.checkRequest({ userId: 7 })).resolves.toBe(7);
     const unlimited = setup(reader({ monthlyLimitMicros: null }), 9_000_000);
-    await expect(unlimited.service.checkRequest({ userId: 7, worstCaseMicros: 1 })).resolves.toBeUndefined();
+    await expect(unlimited.service.checkRequest({ userId: 7 })).resolves.toBe(7);
     expect(unlimited.repo.spentMicros).not.toHaveBeenCalled();
   });
 
-  it('counts a build against the person who started it, at its worst case', async () => {
+  it('bills a build to the person who started it while anything is left', async () => {
     const { service, repo } = setup(reader(), 1_900_000);
-    await expect(service.checkRequest({ jobId: 'job-1', worstCaseMicros: 200_000 })).rejects.toMatchObject({ code: 'budget' });
+    await expect(service.checkRequest({ jobId: 'job-1' })).resolves.toBe(7);
     expect(repo.jobOwner).toHaveBeenCalledWith('job-1');
-    await expect(service.checkRequest({ jobId: 'job-1', worstCaseMicros: 50_000 })).resolves.toBeUndefined();
+    repo.spentMicros.mockResolvedValue(2_000_000);
+    await expect(service.checkRequest({ jobId: 'job-1' })).rejects.toMatchObject({ code: 'budget' });
+  });
+
+  it('keeps a job paused until its owner has money again', async () => {
+    const { service, repo } = setup(reader(), 2_000_000);
+    await expect(service.jobAllowed('job-1')).resolves.toBe(false);
+    repo.spentMicros.mockResolvedValue(1_000_000);
+    await expect(service.jobAllowed('job-1')).resolves.toBe(true);
+    repo.jobOwner.mockResolvedValue(null);
+    await expect(service.jobAllowed('job-2')).resolves.toBe(true);
+  });
+
+  it('does not tell the admins while money is left', async () => {
+    const { service, notifications } = setup(reader(), 1_999_999);
+    await service.checkRequest({ userId: 7 });
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('skips requests nobody owns', async () => {
     const { service, repo } = setup(reader(), 0);
     repo.jobOwner.mockResolvedValue(null);
-    await expect(service.checkRequest({ jobId: 'job-1', worstCaseMicros: 1 })).resolves.toBeUndefined();
-    await expect(service.checkRequest({ worstCaseMicros: 1 })).resolves.toBeUndefined();
+    await expect(service.checkRequest({ jobId: 'job-1' })).resolves.toBeNull();
+    await expect(service.checkRequest({})).resolves.toBeNull();
   });
 
   it('throws an AiError the jobs pause on', async () => {
     const { service } = setup(reader(), 2_000_000);
-    const error = await service.checkRequest({ userId: 7, worstCaseMicros: null }).catch((caught: unknown) => caught);
+    const error = await service.checkRequest({ userId: 7 }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(AiError);
     expect((error as AiError).message).toContain('allowance');
   });

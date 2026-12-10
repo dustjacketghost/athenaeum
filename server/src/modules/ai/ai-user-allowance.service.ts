@@ -8,14 +8,13 @@ import { AiError } from './ai-client.types';
 import { aiMonthKey, shiftAiMonth } from './ai-month';
 import { AiUserAllowanceRepository, type AiAllowanceHolder } from './ai-user-allowance.repository';
 
+/**
+ * A request goes ahead while anything is left, so the last ones of a month may run a few cents over
+ * rather than be refused with money still left. Jobs use the same rule to pause and to resume.
+ */
 export interface AiAllowanceRequest {
   userId?: number;
   jobId?: string;
-  /**
-   * What the request costs at most, or null to only check that something is left. A reader's single
-   * answer may run a few cents over rather than be refused with money still left.
-   */
-  worstCaseMicros: number | null;
 }
 
 function toMicros(dollars: number): number {
@@ -76,26 +75,36 @@ export class AiUserAllowanceService {
     if (user.isSuperuser) return;
     const month = aiMonthKey(new Date());
     const holder = await this.repo.holder(user.id);
-    if (!holder || !(await this.over(holder, month, null))) return;
+    if (!holder || !(await this.over(holder, month))) return;
     throw new HttpException({ message: allowanceUsedUpMessage(month), errorCode: AI_ALLOWANCE_USED_UP }, HttpStatus.TOO_MANY_REQUESTS);
   }
 
-  /** Called before every AI request: throws `AiError('budget')` when it would go past the person's allowance. */
-  async checkRequest(request: AiAllowanceRequest): Promise<void> {
+  /**
+   * Called before every AI request: throws `AiError('budget')` once the person's allowance is used
+   * up, and otherwise answers who pays for the request (null when nobody does).
+   */
+  async checkRequest(request: AiAllowanceRequest): Promise<number | null> {
     const userId = request.userId ?? (request.jobId ? await this.repo.jobOwner(request.jobId) : null);
-    if (userId === null) return;
+    if (userId === null) return null;
     const holder = await this.repo.holder(userId);
-    if (!holder) return;
+    if (!holder) return null;
     const month = aiMonthKey(new Date());
-    if (await this.over(holder, month, request.worstCaseMicros)) {
-      throw new AiError('budget', allowanceUsedUpMessage(month));
-    }
+    if (await this.over(holder, month)) throw new AiError('budget', allowanceUsedUpMessage(month));
+    return userId;
   }
 
-  private async over(holder: AiAllowanceHolder, month: string, worstCaseMicros: number | null): Promise<boolean> {
+  /** For the jobs engine: false while the job's owner has used up their allowance, so it stays paused. */
+  async jobAllowed(jobId: string): Promise<boolean> {
+    const userId = await this.repo.jobOwner(jobId);
+    if (userId === null) return true;
+    const holder = await this.repo.holder(userId);
+    return !holder || !(await this.over(holder, aiMonthKey(new Date())));
+  }
+
+  private async over(holder: AiAllowanceHolder, month: string): Promise<boolean> {
     if (holder.isSuperuser || holder.monthlyLimitMicros === null) return false;
     const spent = await this.repo.spentMicros(month, holder.userId);
-    const over = worstCaseMicros === null ? spent >= holder.monthlyLimitMicros : spent + worstCaseMicros > holder.monthlyLimitMicros;
+    const over = spent >= holder.monthlyLimitMicros;
     if (over) await this.tellAdmins(holder, month, spent);
     return over;
   }

@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit, type Provider } from '@nestjs/common'
 import type { AiFailureCode, AiFeatureId, AiJobSlotModel, AiSlot } from '@bookorbit/types';
 
 import { AiBudgetService } from '../ai/ai-budget.service';
+import { AiUserAllowanceService } from '../ai/ai-user-allowance.service';
 import { AiClient } from '../ai/ai-client.service';
 import type { AiRequest as AiClientRequest, AiSlotChoice } from '../ai/ai-client.types';
 import { AiConnectionTestService } from '../ai/ai-connection-test.service';
@@ -52,8 +53,9 @@ export function createAiJobsPorts(deps: {
   tests: Pick<AiConnectionTestService, 'testSaved'>;
   quotas: Pick<AiQuotaService, 'holding'>;
   usage: Pick<AiLedgerRepository, 'jobModels'>;
+  allowances?: Pick<AiUserAllowanceService, 'jobAllowed'>;
 }): AiJobsPorts {
-  const { client, budget, settings, connections, tests, quotas, usage } = deps;
+  const { client, budget, settings, connections, tests, quotas, usage, allowances } = deps;
 
   /** The job's recorded choice, with the slot's current terms while it still names the same model. */
   async function choiceFor(slot: AiSlot, use: AiJobSlotModel | undefined): Promise<AiSlotChoice | undefined> {
@@ -138,7 +140,10 @@ export function createAiJobsPorts(deps: {
       quota: (_feature, models) => quota(models),
     },
     budget: {
-      reserve: (input) => budget.reserve(input),
+      reserve: async (input) => {
+        if (allowances && !(await allowances.jobAllowed(input.jobId))) return { ok: false, reason: 'budget' };
+        return budget.reserve(input);
+      },
       release: (jobId) => budget.release(jobId),
     },
     usage: {
@@ -168,8 +173,18 @@ export const AI_JOBS_PORTS_PROVIDER: Provider = {
     tests: AiConnectionTestService,
     quotas: AiQuotaService,
     usage: AiLedgerRepository,
-  ): AiJobsPorts => createAiJobsPorts({ client, budget, settings, connections, tests, quotas, usage }),
-  inject: [AiClient, AiBudgetService, AiSettingsService, AiConnectionService, AiConnectionTestService, AiQuotaService, AiLedgerRepository],
+    allowances: AiUserAllowanceService,
+  ): AiJobsPorts => createAiJobsPorts({ client, budget, settings, connections, tests, quotas, usage, allowances }),
+  inject: [
+    AiClient,
+    AiBudgetService,
+    AiSettingsService,
+    AiConnectionService,
+    AiConnectionTestService,
+    AiQuotaService,
+    AiLedgerRepository,
+    AiUserAllowanceService,
+  ],
 };
 
 /**

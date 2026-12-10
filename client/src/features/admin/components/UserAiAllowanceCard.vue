@@ -53,7 +53,7 @@ async function handleSave() {
             type="text"
             inputmode="decimal"
             :placeholder="t('adminFeature.userForm.aiAllowance.placeholder')"
-            :disabled="loading"
+            :disabled="loading || saving"
             :aria-invalid="invalid"
             class="h-9 w-full rounded-lg border border-input bg-background ps-7 pe-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
           />

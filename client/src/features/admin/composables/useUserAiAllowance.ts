@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import type { UpdateUserAiAllowanceRequest, UserAiAllowance } from '@bookorbit/types'
+import { AI_ALLOWANCE_MAX_DOLLARS, type UpdateUserAiAllowanceRequest, type UserAiAllowance } from '@bookorbit/types'
 import { api } from '@/lib/api'
 
 /** Fork: one person's monthly AI limit, loaded and saved on its own, apart from the user form. */
@@ -18,8 +18,8 @@ export function useUserAiAllowance(userId: Ref<number | undefined>) {
   const parsed = computed<number | null | undefined>(() => {
     const text = draft.value.trim()
     if (text === '') return null
-    const value = Number(text)
-    return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) / 100 : undefined
+    const value = Math.round(Number(text) * 100) / 100
+    return Number.isFinite(value) && value >= 0 && value <= AI_ALLOWANCE_MAX_DOLLARS ? value : undefined
   })
   const invalid = computed(() => parsed.value === undefined)
   const dirty = computed(() => !invalid.value && parsed.value !== (allowance.value?.monthlyLimit ?? null))

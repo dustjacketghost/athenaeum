@@ -92,6 +92,8 @@ interface Run {
   lastTransient: { failure: AiFailureCode; message: string; quota?: boolean } | null;
   /** A quota wait stood on this connection and model when the request began; any answer ends it. */
   quotaWait: boolean;
+  /** Fork: who pays for this request, fixed when it is sent so a later change of job owner moves no charges. */
+  billedUserId?: number | null;
   secrets: string[];
   host: string;
   /** Tries for errors that may pass, and the waits between them. */
@@ -289,11 +291,7 @@ export class AiClient {
   private async *streamAttempt(run: Run, number: number, options: AiStreamOptions): AsyncGenerator<AiStreamEvent, Step, undefined> {
     const { request, choice, connection, adapter } = run;
     await this.budget.checkRequest({ feature: request.feature, jobId: request.jobId, worstCaseMicros: this.worstCase(run) });
-    await this.allowances?.checkRequest({
-      userId: request.userId,
-      jobId: request.jobId,
-      worstCaseMicros: request.userId === undefined ? this.worstCase(run) : null,
-    });
+    run.billedUserId = (await this.allowances?.checkRequest({ userId: request.userId, jobId: request.jobId })) ?? null;
 
     const httpRequest = adapter.buildRequest(run.target, {
       model: choice.model,
@@ -460,11 +458,7 @@ export class AiClient {
   private async attempt(run: Run, number: number): Promise<Step> {
     const { request, choice, connection, adapter } = run;
     await this.budget.checkRequest({ feature: request.feature, jobId: request.jobId, worstCaseMicros: this.worstCase(run) });
-    await this.allowances?.checkRequest({
-      userId: request.userId,
-      jobId: request.jobId,
-      worstCaseMicros: request.userId === undefined ? this.worstCase(run) : null,
-    });
+    run.billedUserId = (await this.allowances?.checkRequest({ userId: request.userId, jobId: request.jobId })) ?? null;
 
     const httpRequest = adapter.buildRequest(run.target, {
       model: choice.model,
@@ -772,7 +766,7 @@ export class AiClient {
         outcome,
         jobId: request.jobId ?? null,
         attempt: attempt.number,
-        userId: request.userId ?? null,
+        userId: request.userId ?? run.billedUserId ?? null,
       });
     } catch (err) {
       this.logger.error(
