@@ -85,7 +85,7 @@ export function personalityKey(code: string): YearReviewPersonalityCode | 'reade
 }
 
 export function isEmptyYear(review: YearReviewResponse): boolean {
-  return review.totals.totalSeconds === 0 && review.totals.booksFinished === 0
+  return review.totals.totalSeconds === 0 && review.totals.booksFinished === 0 && review.totals.highlights === 0
 }
 
 /** Percent change against last year, or null without a year to compare. */

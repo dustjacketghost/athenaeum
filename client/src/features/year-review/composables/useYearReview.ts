@@ -26,7 +26,12 @@ export function useYearReview(year: Ref<number>) {
     }
   }
 
-  watch(year, load, { immediate: true })
+  function loadYear() {
+    review.value = null
+    return load()
+  }
+
+  watch(year, loadYear, { immediate: true })
 
   return { review, loading, error, reload: load }
 }

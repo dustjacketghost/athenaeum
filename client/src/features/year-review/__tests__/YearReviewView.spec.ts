@@ -113,6 +113,18 @@ describe('YearReviewView', () => {
     expect(wrapper.get('[data-testid="year-review-top-books"]').text()).toContain('The Long Way')
     expect(wrapper.text()).toContain('21 days in a row')
     expect(wrapper.text()).toContain('Fantasy')
+    expect(wrapper.get('[data-testid="year-review-finished"]').text()).toContain('1 of the 12 books you finished')
+  })
+
+  it('compares time with last year even when last year finished no books', async () => {
+    const base = review()
+    mocks.getYearReview.mockResolvedValue({ ...base, previousYear: { year: 2024, booksFinished: 0, totalSeconds: 300000 } })
+    const wrapper = mount(YearReviewView, { global: { stubs } })
+    await flushPromises()
+
+    const compare = wrapper.get('[data-testid="year-review-compare"]').text()
+    expect(compare).toContain('Time with books +20%.')
+    expect(compare).not.toContain('finished in 2024')
   })
 
   it('moves between years with the arrows, up to this year', async () => {
@@ -139,7 +151,7 @@ describe('YearReviewView', () => {
 
   it('says so when nothing was read that year', async () => {
     const quiet = review()
-    mocks.getYearReview.mockResolvedValue({ ...quiet, totals: { ...quiet.totals, booksFinished: 0, totalSeconds: 0 } })
+    mocks.getYearReview.mockResolvedValue({ ...quiet, totals: { ...quiet.totals, booksFinished: 0, totalSeconds: 0, highlights: 0 } })
     const wrapper = mount(YearReviewView, { global: { stubs } })
     await flushPromises()
 

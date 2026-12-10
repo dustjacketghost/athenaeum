@@ -45,6 +45,11 @@ const listeningShare = computed(() => {
   const all = totals.value?.totalSeconds ?? 0
   return all > 0 ? (totals.value?.listeningSeconds ?? 0) / all : 0
 })
+const finishedHeading = computed(() => {
+  const shown = review.value?.finishedBooks.length ?? 0
+  const count = totals.value?.booksFinished ?? 0
+  return count > shown ? t('yearReview.finishedSome', { shown, count }) : t('yearReview.finished', { count: shown })
+})
 const booksChange = computed(() => changeFromLastYear(totals.value?.booksFinished ?? 0, review.value?.previousYear?.booksFinished))
 const timeChange = computed(() => changeFromLastYear(totals.value?.totalSeconds ?? 0, review.value?.previousYear?.totalSeconds))
 const throughLabel = computed(() => (review.value?.partial ? t('yearReview.through', { day: dayLabel(review.value.throughDay) }) : ''))
@@ -191,14 +196,18 @@ function handleNext() {
             <span v-if="totals.highlights > 0">{{ t('yearReview.stats.highlights', { count: totals.highlights }) }}</span>
             <span v-if="throughLabel">{{ throughLabel }}</span>
           </div>
-          <p v-if="review.previousYear && booksChange !== null" class="mt-3 text-sm text-foreground" data-testid="year-review-compare">
-            {{
+          <p
+            v-if="review.previousYear && (booksChange !== null || timeChange !== null)"
+            class="mt-3 text-sm text-foreground"
+            data-testid="year-review-compare"
+          >
+            <span v-if="booksChange !== null">{{
               t('yearReview.compare', {
                 year: review.previousYear.year,
                 books: review.previousYear.booksFinished,
                 change: booksChange >= 0 ? `+${booksChange}%` : `${booksChange}%`,
               })
-            }}
+            }}</span>
             <span v-if="timeChange !== null" class="text-muted-foreground">
               {{ t('yearReview.compareTime', { change: timeChange >= 0 ? `+${timeChange}%` : `${timeChange}%` }) }}
             </span>
@@ -341,7 +350,7 @@ function handleNext() {
         </section>
 
         <section v-if="review.finishedBooks.length" class="rounded-xl border border-border bg-card p-4" data-testid="year-review-finished">
-          <h2 class="text-sm font-semibold text-foreground">{{ t('yearReview.finished', { count: review.finishedBooks.length }) }}</h2>
+          <h2 class="text-sm font-semibold text-foreground">{{ finishedHeading }}</h2>
           <div class="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-8">
             <component
               :is="book.bookId === null ? 'div' : RouterLink"

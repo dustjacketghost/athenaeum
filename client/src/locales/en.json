@@ -21222,6 +21222,7 @@
     "topGenres": "Top genres",
     "highlight": "A highlight from your year",
     "finished": "{count, plural, one {The book you finished} other {The # books you finished}}",
+    "finishedSome": "{shown} of the {count} books you finished",
     "empty": {
       "title": "Nothing read in {year} yet",
       "body": "Read or listen to a book and your year will start to fill in here."
