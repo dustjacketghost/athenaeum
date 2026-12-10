@@ -110,3 +110,30 @@ export function cleanRecap(text: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+
+export const STORY_SO_FAR_MAX_WORDS = 650;
+
+export const STORY_SO_FAR_SYSTEM =
+  'You write "The story so far" for a book series: one recap of all the earlier books, for a reader about to start the next ' +
+  'book who remembers little of any of them. You are given a recap of each earlier book, in series order.\n' +
+  'Use only those recaps. Never add anything you know about the books, their author, the series or any adaptation, and never ' +
+  'guess at what happens next. Spell every name exactly as the recaps do.\n' +
+  `Write at most ${STORY_SO_FAR_MAX_WORDS} words, as plain text with no headings and no Markdown:\n` +
+  '1. The story in order, one short paragraph per book, each starting "In <book title>," and naming the main people and what ' +
+  'they did. With more than five books, the oldest ones may share a paragraph. Give the latest book the most room.\n' +
+  '2. Then a line reading exactly "Where things stand:" followed by three to six lines, each starting with "- ", on where the ' +
+  'main characters and open threads stand at the end of the latest book, carrying over anything still open from earlier books.';
+
+export interface StorySoFarBook {
+  title: string | null;
+  seriesIndex: string | null;
+  recap: string | null;
+}
+
+export function storySoFarUser(seriesName: string, books: readonly StorySoFarBook[]): string {
+  const parts = books.map((book) => {
+    const label = `Book ${book.seriesIndex ?? '?'}: ${book.title ?? 'Untitled'}`;
+    return book.recap ? `${label}\n${book.recap}` : `${label}\n(No recap of this book; mention only that it comes here.)`;
+  });
+  return [`Series: ${seriesName}`, '', ...parts.flatMap((part) => [part, ''])].join('\n').trim();
+}

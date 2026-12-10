@@ -10957,6 +10957,26 @@
           "failed": {
             "load": "Could not load the series recap.",
             "write": "Could not write the recap."
+          },
+          "soFar": {
+            "title": "The story so far",
+            "range": "Books {first} to {last}",
+            "intro": "One recap of all the earlier books together, ending with where things stand now.",
+            "write": "Write the story so far",
+            "hint": "Uses your AI connection once, usually a few cents.",
+            "hintMissing": "{count, plural, one {Writes the # missing book recap first. Uses your AI connection, usually a few cents.} other {Writes the # missing book recaps first. Uses your AI connection, usually a few cents.}}",
+            "missingFirst": "{count, plural, one {The # missing book recap is written first.} other {The # missing book recaps are written first.}}",
+            "writingBook": "Writing the recap of book {number}...",
+            "writingSummary": "Writing the story so far...",
+            "written": "{count, plural, one {Written {date} · from # book recap} other {Written {date} · from # book recaps}}",
+            "outdated": "A book recap was written or rewritten since.",
+            "needGuides": "Build story guides for at least two earlier books to write this.",
+            "ask": "Someone who can build story guides can write this.",
+            "failed": "Could not write the story so far."
+          },
+          "people": {
+            "asOf": "As of the end of book {number}",
+            "noTies": "The story guide lists no ties for them."
           }
         },
         "guide": {

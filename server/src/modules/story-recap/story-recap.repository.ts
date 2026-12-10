@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { STORY_GUIDE_FEATURE } from '@bookorbit/types';
+import { STORY_GUIDE_FEATURE, type StoryCastMember } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { storyRecaps, type NewStoryRecapRow, type StoryRecapRow } from '../../db/schema';
+import { storyRecaps, storySoFar, type NewStoryRecapRow, type NewStorySoFarRow, type StoryRecapRow, type StorySoFarRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -107,7 +107,63 @@ export class StoryRecapRepository {
       .values(row)
       .onConflictDoUpdate({
         target: storyRecaps.textKey,
-        set: { guideBuiltAt: row.guideBuiltAt, text: row.text, model: row.model, costMicros: row.costMicros, writtenAt: sql`now()` },
+        set: {
+          guideBuiltAt: row.guideBuiltAt,
+          text: row.text,
+          model: row.model,
+          costMicros: row.costMicros,
+          cast: row.cast ?? null,
+          writtenAt: sql`now()`,
+        },
+      })
+      .returning();
+    return saved!;
+  }
+
+  /** Keeps a worked-out cast only if the recap is still the one it was worked out for. */
+  async saveCast(textKey: string, writtenAt: Date, cast: StoryCastMember[]): Promise<boolean> {
+    const saved = await this.db
+      .update(storyRecaps)
+      .set({ cast })
+      .where(and(eq(storyRecaps.textKey, textKey), eq(storyRecaps.writtenAt, writtenAt), isNull(storyRecaps.cast)))
+      .returning({ textKey: storyRecaps.textKey });
+    return saved.length > 0;
+  }
+
+  /** The story so far written from exactly these book recaps. */
+  async storySoFarBySource(seriesId: number, sourceKey: string): Promise<StorySoFarRow | null> {
+    const [row] = await this.db
+      .select()
+      .from(storySoFar)
+      .where(and(eq(storySoFar.seriesId, seriesId), eq(storySoFar.sourceKey, sourceKey)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** The newest stories so far through the same last book, newest first, a few at most. */
+  async storiesSoFarThrough(seriesId: number, throughBookId: number, limit: number): Promise<StorySoFarRow[]> {
+    return this.db
+      .select()
+      .from(storySoFar)
+      .where(and(eq(storySoFar.seriesId, seriesId), eq(storySoFar.throughBookId, throughBookId)))
+      .orderBy(desc(storySoFar.writtenAt))
+      .limit(limit);
+  }
+
+  async saveStorySoFar(row: NewStorySoFarRow): Promise<StorySoFarRow> {
+    const [saved] = await this.db
+      .insert(storySoFar)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [storySoFar.seriesId, storySoFar.sourceKey],
+        set: {
+          throughBookId: row.throughBookId,
+          bookCount: row.bookCount,
+          text: row.text,
+          model: row.model,
+          costMicros: row.costMicros,
+          writtenAt: sql`now()`,
+        },
       })
       .returning();
     return saved!;

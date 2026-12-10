@@ -1,11 +1,12 @@
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SeriesRecapResponse, StoryGuideWebContent, StoryRecap } from '@bookorbit/types'
+import type { SeriesRecapResponse, SeriesStorySoFar, StoryGuideWebContent, StoryRecap } from '@bookorbit/types'
 
 const api = vi.hoisted(() => ({
   getSeriesRecap: vi.fn<(bookId: number) => Promise<SeriesRecapResponse>>(),
   writeStoryRecap: vi.fn<(bookId: number) => Promise<StoryRecap>>(),
   getStoryGuideContent: vi.fn<(bookId: number) => Promise<StoryGuideWebContent | null>>(),
+  writeStorySoFar: vi.fn<(bookId: number, seriesId: number) => Promise<SeriesStorySoFar>>(),
 }))
 
 vi.mock('../api/story-recap.api', () => api)
@@ -29,9 +30,10 @@ function response(overrides: Partial<SeriesRecapResponse> = {}): SeriesRecapResp
         seriesName: 'Roads',
         seriesIndex: '3',
         earlier: [
-          { bookId: 11, title: 'The First Road', seriesIndex: '1', hasGuide: false, recap: null },
-          { bookId: 12, title: 'The Second Road', seriesIndex: '2', hasGuide: true, recap: null },
+          { bookId: 11, title: 'The First Road', seriesIndex: '1', hasGuide: false, recap: null, cast: [] },
+          { bookId: 12, title: 'The Second Road', seriesIndex: '2', hasGuide: true, recap: null, cast: [] },
         ],
+        storySoFar: null,
       },
     ],
     ...overrides,
@@ -126,5 +128,74 @@ describe('SeriesRecapPanel', () => {
     expect(api.getStoryGuideContent).toHaveBeenCalledWith(12)
     expect(wrapper.text()).toContain('Chapter One')
     expect(wrapper.text()).toContain('Mara leaves.')
+  })
+
+  describe('the story so far', () => {
+    function twoGuides(overrides: Partial<SeriesRecapResponse['series'][number]> = {}): SeriesRecapResponse {
+      return {
+        canWrite: true,
+        series: [
+          {
+            seriesId: 1,
+            seriesName: 'Roads',
+            seriesIndex: '3',
+            earlier: [
+              {
+                bookId: 11,
+                title: 'The First Road',
+                seriesIndex: '1',
+                hasGuide: true,
+                recap,
+                cast: [
+                  {
+                    name: 'Mara',
+                    kind: 'character',
+                    aliases: [],
+                    note: 'A guard at the gate',
+                    ties: [{ type: 'sibling_of', outgoing: true, symmetric: true, group: 'family', label: 'sibling of', otherName: 'Tomas' }],
+                  },
+                ],
+              },
+              { bookId: 12, title: 'The Second Road', seriesIndex: '2', hasGuide: true, recap: null, cast: [] },
+            ],
+            storySoFar: null,
+            ...overrides,
+          },
+        ],
+      }
+    }
+
+    it('writes the missing book recap first, then the story so far', async () => {
+      api.getSeriesRecap
+        .mockResolvedValueOnce(twoGuides())
+        .mockResolvedValue(
+          twoGuides({ storySoFar: { text: 'In The First Road, Mara left.', writtenAt: '2026-12-10T10:00:00.000Z', outdated: false, bookCount: 2 } }),
+        )
+      api.writeStoryRecap.mockResolvedValue(recap)
+      api.writeStorySoFar.mockResolvedValue({
+        text: 'In The First Road, Mara left.',
+        writtenAt: '2026-12-10T10:00:00.000Z',
+        outdated: false,
+        bookCount: 2,
+      })
+      const wrapper = mountPanel()
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="story-so-far"]').text()).toContain('Books 1 to 2')
+      await wrapper.find('[data-testid="story-so-far-write"]').trigger('click')
+      await flushPromises()
+
+      expect(api.writeStoryRecap).toHaveBeenCalledWith(12)
+      expect(api.writeStorySoFar).toHaveBeenCalledWith(13, 1)
+      expect(wrapper.find('[data-testid="story-so-far-text"]').text()).toBe('In The First Road, Mara left.')
+      expect(wrapper.find('[data-testid="story-so-far-text"] [data-testid="recap-name"]').text()).toBe('Mara')
+    })
+
+    it('is not offered with fewer than two earlier guides', async () => {
+      api.getSeriesRecap.mockResolvedValue(response())
+      const wrapper = mountPanel()
+      await flushPromises()
+      expect(wrapper.find('[data-testid="story-so-far"]').exists()).toBe(false)
+    })
   })
 })
