@@ -215,7 +215,7 @@ describe('AiJobsService.retry', () => {
     const paused = s.h.job(1, { status: 'paused', reason: 'provider-auth' });
     s.jobs.findUnfinished.mockResolvedValueOnce(paused);
     expect(await retry(s)).toMatchObject({ kind: 'resumed', job: { status: 'queued' } });
-    expect(s.pauses.blocker).toHaveBeenCalledWith(paused, s.h.feature, true);
+    expect(s.pauses.blocker).toHaveBeenCalledWith({ ...paused, requestedBy: s.actor.id }, s.h.feature, true);
     expect(s.jobs.resumePaused).toHaveBeenCalledWith(paused.id, { requestedBy: s.actor.id });
   });
 
@@ -320,7 +320,7 @@ describe('AiJobsService.retryJob', () => {
     const paused = s.h.job(1, { status: 'paused', reason: 'user' });
     s.jobs.findById.mockResolvedValueOnce(paused);
     expect(await s.service.retryJob(paused.id, s.actor)).toMatchObject({ kind: 'resumed', job: { status: 'queued' } });
-    expect(s.pauses.blocker).toHaveBeenCalledWith(paused, s.h.feature, true);
+    expect(s.pauses.blocker).toHaveBeenCalledWith({ ...paused, requestedBy: s.actor.id }, s.h.feature, true);
     expect(s.jobs.resumePaused).toHaveBeenCalledWith(paused.id, { requestedBy: s.actor.id });
   });
 

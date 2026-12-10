@@ -154,7 +154,7 @@ export interface AiBudgetPort {
    * when it does not fit what is left this month. Called whenever the job is claimed and when a
    * paused job checks whether its budget cleared, so it must be idempotent per job.
    */
-  reserve(input: { jobId: string; feature: string; amount: number | null }): Promise<AiReservation>;
+  reserve(input: { jobId: string; feature: string; amount: number | null; payer?: number | null }): Promise<AiReservation>;
   /** Returns what the job did not spend. Called once the job has ended. */
   release(jobId: string): Promise<void>;
 }

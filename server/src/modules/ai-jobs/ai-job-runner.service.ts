@@ -147,7 +147,12 @@ export class AiJobRunner {
     }
     const health = await this.ports.health.check(feature.id, models);
     if (health) throw new AiJobPause(health);
-    const reservation = await this.ports.budget.reserve({ jobId: row.id, feature: feature.id, amount: row.estimate?.cost ?? null });
+    const reservation = await this.ports.budget.reserve({
+      jobId: row.id,
+      feature: feature.id,
+      amount: row.estimate?.cost ?? null,
+      payer: row.requestedBy,
+    });
     if (!reservation.ok) throw new AiJobPause('budget');
     return { models, overEstimateFactor: overEstimateFactorOf(settings) };
   }

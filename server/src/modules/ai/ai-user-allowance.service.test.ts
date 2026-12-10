@@ -77,13 +77,13 @@ describe('AiUserAllowanceService', () => {
     await expect(service.checkRequest({ jobId: 'job-1' })).rejects.toMatchObject({ code: 'budget' });
   });
 
-  it('keeps a job paused until its owner has money again', async () => {
+  it('keeps a job paused until its payer has money again', async () => {
     const { service, repo } = setup(reader(), 2_000_000);
-    await expect(service.jobAllowed('job-1')).resolves.toBe(false);
+    await expect(service.payerAllowed(7)).resolves.toBe(false);
     repo.spentMicros.mockResolvedValue(1_000_000);
-    await expect(service.jobAllowed('job-1')).resolves.toBe(true);
-    repo.jobOwner.mockResolvedValue(null);
-    await expect(service.jobAllowed('job-2')).resolves.toBe(true);
+    await expect(service.payerAllowed(7)).resolves.toBe(true);
+    repo.holder.mockResolvedValue(null);
+    await expect(service.payerAllowed(8)).resolves.toBe(true);
   });
 
   it('does not tell the admins while money is left', async () => {

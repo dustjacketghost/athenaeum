@@ -53,7 +53,7 @@ export function createAiJobsPorts(deps: {
   tests: Pick<AiConnectionTestService, 'testSaved'>;
   quotas: Pick<AiQuotaService, 'holding'>;
   usage: Pick<AiLedgerRepository, 'jobModels'>;
-  allowances?: Pick<AiUserAllowanceService, 'jobAllowed'>;
+  allowances?: Pick<AiUserAllowanceService, 'payerAllowed'>;
 }): AiJobsPorts {
   const { client, budget, settings, connections, tests, quotas, usage, allowances } = deps;
 
@@ -141,8 +141,9 @@ export function createAiJobsPorts(deps: {
     },
     budget: {
       reserve: async (input) => {
-        if (allowances && !(await allowances.jobAllowed(input.jobId))) return { ok: false, reason: 'budget' };
-        return budget.reserve(input);
+        const { payer, ...reservation } = input;
+        if (allowances && payer != null && !(await allowances.payerAllowed(payer))) return { ok: false, reason: 'budget' };
+        return budget.reserve(reservation);
       },
       release: (jobId) => budget.release(jobId),
     },

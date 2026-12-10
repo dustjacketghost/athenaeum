@@ -42,7 +42,7 @@ describe('AiJobRunner', () => {
     ]);
     expect(h.client.calls.every((call) => call.signal instanceof AbortSignal)).toBe(true);
     expect(h.client.calls.map((call) => call.use?.model)).toEqual(['fast-model', 'fast-model', 'careful-model']);
-    expect(h.portsState.reservations).toEqual([{ jobId: row.id, feature: h.feature.id, amount: 0.01 }]);
+    expect(h.portsState.reservations).toEqual([{ jobId: row.id, feature: h.feature.id, amount: 0.01, payer: row.requestedBy }]);
     expect(h.jobState.usage).toEqual({ tokens: 360, costMicros: 300 });
     expect(h.saves.find((save) => save.step === 'names')).toBeDefined();
   });

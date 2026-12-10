@@ -57,8 +57,8 @@ describe('AiJobPauses.blocker', () => {
     p.h.portsState.budget = 'ok';
     expect(await p.pauses.blocker(row, p.h.feature, false)).toBeNull();
     expect(p.h.portsState.reservations).toEqual([
-      { jobId: row.id, feature: p.h.feature.id, amount: 0.01 },
-      { jobId: row.id, feature: p.h.feature.id, amount: 0.01 },
+      { jobId: row.id, feature: p.h.feature.id, amount: 0.01, payer: row.requestedBy },
+      { jobId: row.id, feature: p.h.feature.id, amount: 0.01, payer: row.requestedBy },
     ]);
   });
 

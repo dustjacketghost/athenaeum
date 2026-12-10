@@ -93,10 +93,8 @@ export class AiUserAllowanceService {
     return userId;
   }
 
-  /** For the jobs engine: false while the job's owner has used up their allowance, so it stays paused. */
-  async jobAllowed(jobId: string): Promise<boolean> {
-    const userId = await this.repo.jobOwner(jobId);
-    if (userId === null) return true;
+  /** For the jobs engine: false while the person a job bills has used up their allowance, so it stays paused. */
+  async payerAllowed(userId: number): Promise<boolean> {
     const holder = await this.repo.holder(userId);
     return !holder || !(await this.over(holder, aiMonthKey(new Date())));
   }

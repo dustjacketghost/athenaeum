@@ -18,8 +18,9 @@ export function useUserAiAllowance(userId: Ref<number | undefined>) {
   const parsed = computed<number | null | undefined>(() => {
     const text = draft.value.trim()
     if (text === '') return null
-    const value = Math.round(Number(text) * 100) / 100
-    return Number.isFinite(value) && value >= 0 && value <= AI_ALLOWANCE_MAX_DOLLARS ? value : undefined
+    if (!/^\d+(\.\d{1,2})?$/.test(text)) return undefined
+    const value = Number(text)
+    return value <= AI_ALLOWANCE_MAX_DOLLARS ? value : undefined
   })
   const invalid = computed(() => parsed.value === undefined)
   const dirty = computed(() => !invalid.value && parsed.value !== (allowance.value?.monthlyLimit ?? null))
