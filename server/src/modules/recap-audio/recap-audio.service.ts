@@ -102,17 +102,16 @@ export class RecapAudioService {
   }
 
   /**
-   * The reader's own voice when its provider still offers it, else that provider's first voice, else
-   * the first provider's. Resolved to a real voice id so the saved audio follows the admin's voice list.
+   * The reader's saved voice (already checked against the provider's list when preferences load), else
+   * the first listed voice of the provider. Always a real voice id, so the saved audio follows it.
    */
   private async voiceFor(user: RequestUser): Promise<Voice | null> {
     const [prefs, providers] = await Promise.all([this.tts.getUserPreferences(user.id), this.tts.getAvailableProviderInfos()]);
     if (providers.length === 0) return null;
     const own = prefs?.providerId && providers.some((p) => p.id === prefs.providerId) ? prefs.providerId : null;
     const providerId = own ?? providers[0]!.id;
-    const voices = await this.tts.getVoices(providerId).catch(() => []);
-    const wanted = own ? prefs?.voiceId?.trim() : undefined;
-    const voiceId = (wanted && voices.some((v) => v.id === wanted) ? wanted : voices[0]?.id)?.trim();
+    const saved = own ? prefs?.voiceId?.trim() : undefined;
+    const voiceId = saved || (await this.tts.getVoices(providerId).catch(() => []))[0]?.id?.trim();
     if (!voiceId) return null;
     return { providerId, voiceId, speed: prefs?.speed ?? 1 };
   }

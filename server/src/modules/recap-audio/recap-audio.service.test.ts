@@ -101,15 +101,22 @@ describe('RecapAudioService', () => {
     expect(synthesize).toHaveBeenCalledWith(expect.objectContaining({ providerId: '1', voiceId: 'af_bella', speed: 1 }));
   });
 
-  it('makes new audio when the admin takes the saved voice off the list', async () => {
+  it("makes new audio when the provider's first voice changes", async () => {
+    prefs = null;
     await service.audio(2, user);
-    voices = { '1': [{ id: 'af_bella' }] };
+    voices = { '1': [{ id: 'af_heart' }] };
     await service.audio(2, user);
     expect(synthesize).toHaveBeenCalledTimes(2);
-    expect(synthesize).toHaveBeenLastCalledWith(expect.objectContaining({ voiceId: 'af_bella' }));
+    expect(synthesize).toHaveBeenLastCalledWith(expect.objectContaining({ voiceId: 'af_heart' }));
+  });
+
+  it('keeps a saved voice even when the provider lists none', async () => {
+    voices = {};
+    await expect(service.previously(2, user)).resolves.toMatchObject({ voiceReady: true });
   });
 
   it('is not ready without a voice to speak with', async () => {
+    prefs = null;
     voices = {};
     await expect(service.previously(2, user)).resolves.toMatchObject({ voiceReady: false });
     await expect(service.audio(2, user)).rejects.toMatchObject({ response: { errorCode: 'PREVIOUSLY_NO_VOICE' } });
