@@ -15,5 +15,7 @@ import { TtsProviderFactory } from './providers/tts-provider.factory';
   imports: [AppAttestModule, BookModule],
   controllers: [TtsController, TtsAdminController],
   providers: [TtsRepository, TtsService, TtsAdminService, TtsSynthesisService, TtsTextExtractorService, TtsProviderFactory],
+  // Fork: recap-audio reads series recaps aloud.
+  exports: [TtsService],
 })
 export class TtsModule {}

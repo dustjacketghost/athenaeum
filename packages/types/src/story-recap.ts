@@ -90,3 +90,15 @@ export const STORY_SO_FAR_MIN_BOOKS = 2;
 
 /** Fork: how many earlier books "Previously in this series" lists at most. */
 export const SERIES_RECAP_MAX_EARLIER = 10;
+
+/** Fork: `GET books/:bookId/previously`, the recap the app reads aloud before a later book of a series. */
+export interface PreviouslyAnswer {
+  /** Null while no earlier book of the series has a recap. */
+  recap: { seriesName: string; bookTitle: string | null; text: string } | null;
+  /** The nearest earlier book with a story guide but no recap, when the caller may write one. */
+  writable: { bookId: number; title: string | null } | null;
+  /** A text-to-speech voice is set up on the server for this reader. */
+  voiceReady: boolean;
+  /** The audio is already made, so playing it costs nothing. */
+  audioReady: boolean;
+}

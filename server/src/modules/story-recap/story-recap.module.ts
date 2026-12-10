@@ -13,5 +13,6 @@ import { StoryRecapService } from './story-recap.service';
   imports: [AiModule, BookModule, SeriesModule, StoryGuidesModule],
   controllers: [StoryRecapController],
   providers: [StoryRecapRepository, StoryRecapService],
+  exports: [StoryRecapService],
 })
 export class StoryRecapModule {}
