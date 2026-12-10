@@ -9,9 +9,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { buildStoryGuide, deleteStoryGuide } from '@/features/story-guide/api/story-guide.api'
 import StoryGuideBulkExportDialog from '@/features/story-guide/components/sharing/StoryGuideBulkExportDialog.vue'
+import StoryGuidePublishDialog from '@/features/story-guide/components/sharing/StoryGuidePublishDialog.vue'
+import { storedGuideLink } from '@/features/story-guide/lib/story-guide-hub'
 import { formatNumber } from '@/i18n/formatters'
 import { errorMessage } from '@/lib/api-json'
 import { formatBytes } from '@/lib/formatting'
@@ -45,6 +48,24 @@ const { query, sort, direction, offset, items, total, loading, failed, searching
 const canAct = computed(() => hasPermission(Permission.LibraryGenerateStoryGuide))
 const canShare = computed(() => canAct.value && !isDemoRestrictedAccount.value)
 const exporting = ref(false)
+const { user } = useAuth()
+/** Fork: the guide whose Publish to Guide Hub dialog is open, kept while it closes. */
+const publishItem = ref<StoryGuideListItem | null>(null)
+const publishOpen = ref(false)
+/** Bumped when the publish dialog closes, so what the browser remembers of a publication is read again. */
+const publicationRead = ref(0)
+const publishedLinks = computed(() => {
+  void publicationRead.value
+  const id = user.value?.id
+  const links = new Map<string, string>()
+  if (id === undefined || !canShare.value) return links
+  for (const item of items.value) {
+    if (item.bookId === null || item.origin === 'import') continue
+    const link = storedGuideLink(id, item.bookId, item.fileId, item.builtAt)
+    if (link) links.set(item.key, link)
+  }
+  return links
+})
 const pageEnd = computed(() => Math.min(total.value, offset.value + items.value.length))
 const hasPrevious = computed(() => offset.value > 0)
 const hasNext = computed(() => offset.value + STORY_GUIDE_PAGE_SIZE < total.value)
@@ -188,6 +209,20 @@ async function confirmDelete() {
   } finally {
     busy.value = false
   }
+}
+
+function publishedLink(item: StoryGuideListItem): string | null {
+  return publishedLinks.value.get(item.key) ?? null
+}
+
+function startPublish(item: StoryGuideListItem) {
+  publishItem.value = item
+  publishOpen.value = true
+}
+
+function closePublish() {
+  publishOpen.value = false
+  publicationRead.value += 1
 }
 
 function startExport() {
@@ -338,9 +373,12 @@ function handleAllDeleted() {
             :key="item.key"
             :item="item"
             :can-act="canAct"
+            :can-publish="canShare"
+            :published-link="publishedLink(item)"
             :busy="busy"
             @rebuild="startRebuild"
             @delete="startDelete"
+            @publish="startPublish"
           />
         </tbody>
       </table>
@@ -405,6 +443,17 @@ function handleAllDeleted() {
     </div>
 
     <StoryGuideBulkExportDialog :open="exporting" selection="all" @close="closeExport" />
+    <StoryGuidePublishDialog
+      v-if="publishItem && publishItem.bookId !== null"
+      :key="publishItem.key"
+      :open="publishOpen"
+      :book-id="publishItem.bookId"
+      :file-id="publishItem.fileId"
+      :built-at="publishItem.builtAt"
+      :book-title="guideName(publishItem)"
+      :counts="null"
+      @close="closePublish"
+    />
     <ConfirmDialog
       :open="rebuildOpen"
       :title="t('aiArea.storyGuides.rebuild.title')"
