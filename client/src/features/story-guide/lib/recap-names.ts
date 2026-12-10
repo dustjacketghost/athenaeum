@@ -71,19 +71,33 @@ export function mergeCasts(books: readonly { seriesIndex: SeriesIndex | null; ca
       for (const name of names) if (!byName.has(fold(name))) byName.set(fold(name), person)
     }
   }
-  for (const person of people) person.ties = distinctTies(person.ties, byName)
+  const owners = soleOwners(people)
+  for (const person of people) person.ties = distinctTies(person.ties, owners)
   return people
+}
+
+/** Each folded name with the one person it belongs to; a name two people share maps to null. */
+function soleOwners(people: readonly RecapPerson[]): Map<string, RecapPerson | null> {
+  const owners = new Map<string, RecapPerson | null>()
+  for (const person of people) {
+    for (const name of [person.name, ...person.aliases]) {
+      const key = fold(name)
+      const owner = owners.get(key)
+      owners.set(key, owner === undefined || owner === person ? person : null)
+    }
+  }
+  return owners
 }
 
 /**
  * One tie per relationship once the other side's names are merged too ("Wren" in book 1 and
  * "Wren Hale" in book 2), keeping the first, which carries the earliest book.
  */
-function distinctTies(ties: readonly RecapPersonTie[], byName: ReadonlyMap<string, RecapPerson>): RecapPersonTie[] {
+function distinctTies(ties: readonly RecapPersonTie[], owners: ReadonlyMap<string, RecapPerson | null>): RecapPersonTie[] {
   const seen = new Set<string>()
   const out: RecapPersonTie[] = []
   for (const tie of ties) {
-    const otherName = byName.get(fold(tie.otherName))?.name ?? tie.otherName
+    const otherName = owners.get(fold(tie.otherName))?.name ?? tie.otherName
     const key = tieKey({ ...tie, otherName })
     if (seen.has(key)) continue
     seen.add(key)

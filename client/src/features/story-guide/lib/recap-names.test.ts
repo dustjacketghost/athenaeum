@@ -37,6 +37,22 @@ describe('mergeCasts', () => {
     expect(oren.ties.map((t) => [t.otherName, t.bookNumber])).toEqual([['Wren', '1']])
   })
 
+  it('keeps ties to two people who share a name apart', () => {
+    const people = mergeCasts([
+      {
+        seriesIndex: '1',
+        cast: [
+          member('Oren', { ties: [tie('parent_of', 'Wren Hale'), tie('parent_of', 'Wren')] }),
+          member('Wren Hale', { aliases: ['Wren'] }),
+          member('Wren', { kind: 'character' }),
+        ],
+      },
+    ])
+
+    const oren = people.find((person) => person.name === 'Oren')!
+    expect(oren.ties.map((t) => t.otherName)).toEqual(['Wren Hale', 'Wren'])
+  })
+
   it('leaves out book numbers for a single book', () => {
     const people = mergeCasts([{ seriesIndex: '3', cast: [member('Mara', { ties: [tie('friend_of', 'Tomas')] })] }])
     expect(people[0]!.ties[0]!.bookNumber).toBeNull()
