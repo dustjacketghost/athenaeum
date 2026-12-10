@@ -48,7 +48,6 @@ function flowAt(step: StoryGuideImportStep, item: StoryGuideImport | null = null
   }
   const flow: StoryGuideImportFlow = {
     open: ref(true),
-    underWay: ref(false),
     step: ref(step),
     item: shallowRef(item),
     file: shallowRef({ name: 'Emma.storyguide', size: 104 * 1024 }),
