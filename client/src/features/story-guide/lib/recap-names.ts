@@ -39,7 +39,7 @@ function tieKey(tie: StoryCastTie): string {
 }
 
 /**
- * One person per name across the earlier books, oldest first, so the newest book's note wins and
+ * One person per name across the earlier books, oldest first, so the newest note wins (with its book) and
  * each tie keeps the book it was first found in. People of different books are matched by any shared
  * name; two people of one book never are, since its guide already told them apart.
  */
@@ -58,23 +58,38 @@ export function mergeCasts(books: readonly { seriesIndex: SeriesIndex | null; ca
       const person = found ?? { name: member.name, kind: member.kind, aliases: [], note: null, ties: [], bookNumber: null }
       if (!found) people.push(person)
       fromThisBook.add(person)
-      person.note = member.note ?? person.note
-      person.bookNumber = number
+      if (member.note !== null) {
+        person.note = member.note
+        person.bookNumber = number
+      }
       const known = new Set([person.name, ...person.aliases].map(fold))
       for (const name of names) {
         if (!known.has(fold(name))) person.aliases.push(name)
         known.add(fold(name))
       }
-      const seen = new Set(person.ties.map(tieKey))
-      for (const tie of member.ties) {
-        if (seen.has(tieKey(tie))) continue
-        seen.add(tieKey(tie))
-        person.ties.push({ ...tie, bookNumber: spansBooks ? number : null })
-      }
+      for (const tie of member.ties) person.ties.push({ ...tie, bookNumber: spansBooks ? number : null })
       for (const name of names) if (!byName.has(fold(name))) byName.set(fold(name), person)
     }
   }
+  for (const person of people) person.ties = distinctTies(person.ties, byName)
   return people
+}
+
+/**
+ * One tie per relationship once the other side's names are merged too ("Wren" in book 1 and
+ * "Wren Hale" in book 2), keeping the first, which carries the earliest book.
+ */
+function distinctTies(ties: readonly RecapPersonTie[], byName: ReadonlyMap<string, RecapPerson>): RecapPersonTie[] {
+  const seen = new Set<string>()
+  const out: RecapPersonTie[] = []
+  for (const tie of ties) {
+    const otherName = byName.get(fold(tie.otherName))?.name ?? tie.otherName
+    const key = tieKey({ ...tie, otherName })
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ ...tie, otherName })
+  }
+  return out
 }
 
 function escape(text: string): string {

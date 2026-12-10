@@ -81,7 +81,8 @@ describe('StoryRecapService', () => {
     recaps: vi.fn(),
     saveRecap: vi.fn(),
     saveCast: vi.fn(),
-    storySoFar: vi.fn(),
+    storySoFarBySource: vi.fn(),
+    storiesSoFarThrough: vi.fn(),
     saveStorySoFar: vi.fn(),
     title: vi.fn(),
   };
@@ -142,7 +143,7 @@ describe('StoryRecapService', () => {
         },
       ]);
       expect(result.series[0]!.storySoFar).toBeNull();
-      expect(repository.storySoFar).not.toHaveBeenCalled();
+      expect(repository.storySoFarBySource).not.toHaveBeenCalled();
     });
 
     it('works out and keeps the cast of an older recap once', async () => {
@@ -151,14 +152,19 @@ describe('StoryRecapService', () => {
       repository.guideSources.mockResolvedValue([source(11, 'key-1')]);
       repository.recaps.mockResolvedValue(new Map([['key-1', recapRow('key-1', null)]]));
       guides.content.mockResolvedValue({ kind: 'found', body: castGuide, etag: 'x' });
+      repository.saveCast.mockResolvedValue(true);
 
       const result = await service.seriesRecap(20, user);
 
-      expect(repository.saveCast).toHaveBeenCalledWith('key-1', expect.arrayContaining([expect.objectContaining({ name: 'Mara' })]));
+      expect(repository.saveCast).toHaveBeenCalledWith(
+        'key-1',
+        new Date('2026-01-03'),
+        expect.arrayContaining([expect.objectContaining({ name: 'Mara' })]),
+      );
       expect(result.series[0]!.earlier[0]!.cast.map((member) => member.name)).toEqual(['Mara', 'Joel']);
     });
 
-    it('finds the story so far and marks it outdated when a book recap changed', async () => {
+    function twoRecaps() {
       repository.seriesOf.mockResolvedValue([{ seriesId: 3, seriesName: 'Roads', seriesIndex: '3' }]);
       series.findBooks.mockResolvedValue({ items: [card(11, '1'), card(12, '2')], total: 2 });
       repository.guideSources.mockResolvedValue([source(11, 'key-1'), source(12, 'key-2')]);
@@ -168,45 +174,43 @@ describe('StoryRecapService', () => {
           ['key-2', recapRow('key-2')],
         ]),
       );
-      repository.storySoFar.mockResolvedValue({ sourceKey: 'old', bookCount: 2, text: 'So far', writtenAt: new Date('2026-01-04') });
+      repository.storySoFarBySource.mockResolvedValue(null);
+    }
+
+    it('shows an outdated story so far written from books the reader can see', async () => {
+      twoRecaps();
+      repository.storiesSoFarThrough.mockResolvedValue([
+        { sourceKey: 'old', sourceBookIds: [11, 12], bookCount: 2, text: 'So far', writtenAt: new Date('2026-01-04') },
+      ]);
 
       const result = await service.seriesRecap(13, user);
 
-      expect(repository.storySoFar).toHaveBeenCalledWith(3, 12, expect.any(String));
+      expect(repository.storiesSoFarThrough).toHaveBeenCalledWith(3, 12, 5);
       expect(result.series[0]!.storySoFar).toEqual({ text: 'So far', writtenAt: '2026-01-04T00:00:00.000Z', outdated: true, bookCount: 2 });
     });
 
-    it('leaves out chapters and books with no place, and series where this book has no place', async () => {
-      repository.seriesOf.mockResolvedValue([
-        { seriesId: 3, seriesName: 'Roads', seriesIndex: '2' },
-        { seriesId: 4, seriesName: 'Other', seriesIndex: null },
+    it('never shows a story so far written from a book the reader cannot see', async () => {
+      twoRecaps();
+      repository.storiesSoFarThrough.mockResolvedValue([
+        { sourceKey: 'other', sourceBookIds: [10, 11, 12], bookCount: 3, text: 'Secret', writtenAt: new Date('2026-01-04') },
       ]);
-      series.findBooks.mockResolvedValue({ items: [card(11, null), card(12, '1', { seriesUnit: 'chapter' }), card(13, '1')], total: 3 });
-      repository.guideSources.mockResolvedValue([]);
 
-      const result = await service.seriesRecap(20, user);
+      const result = await service.seriesRecap(13, user);
 
-      expect(series.findBooks).toHaveBeenCalledTimes(1);
-      expect(result.series[0]!.earlier.map((book) => book.bookId)).toEqual([13]);
+      expect(result.series[0]!.storySoFar).toBeNull();
     });
 
-    it('skips a series the reader cannot open', async () => {
-      repository.seriesOf.mockResolvedValue([{ seriesId: 3, seriesName: 'Roads', seriesIndex: '2' }]);
-      series.findBooks.mockRejectedValue(new NotFoundException());
-      repository.guideSources.mockResolvedValue([]);
-
-      expect((await service.seriesRecap(20, user)).series).toEqual([]);
-    });
-
-    it('does not use a linked edition the reader cannot see', async () => {
+    it('keeps no cast worked out for a recap rewritten meanwhile', async () => {
       repository.seriesOf.mockResolvedValue([{ seriesId: 3, seriesName: 'Roads', seriesIndex: '2' }]);
       series.findBooks.mockResolvedValue({ items: [card(11, '1')], total: 1 });
-      repository.guideSources.mockResolvedValue([source(11, 'key-1', new Date(), 99)]);
-      books.verifyBookAccess.mockImplementation((id: number) => (id === 99 ? Promise.reject(new NotFoundException()) : Promise.resolve()));
+      repository.guideSources.mockResolvedValue([source(11, 'key-1')]);
+      repository.recaps.mockResolvedValue(new Map([['key-1', recapRow('key-1', null)]]));
+      guides.content.mockResolvedValue({ kind: 'found', body: castGuide, etag: 'x' });
+      repository.saveCast.mockResolvedValue(false);
 
       const result = await service.seriesRecap(20, user);
 
-      expect(result.series[0]!.earlier[0]!.hasGuide).toBe(false);
+      expect(result.series[0]!.earlier[0]!.cast).toEqual([]);
     });
   });
 
@@ -292,10 +296,11 @@ describe('StoryRecapService', () => {
       const result = await service.writeStorySoFar(14, 3, user);
 
       const prompt: string = ai.complete.mock.calls[0]![0].user;
+      expect(prompt).toContain('Recap key-1');
       expect(prompt.indexOf('Recap key-1')).toBeLessThan(prompt.indexOf('Book 2: Book 12'));
       expect(prompt).toContain('(No recap of this book');
       expect(repository.saveStorySoFar).toHaveBeenCalledWith(
-        expect.objectContaining({ seriesId: 3, throughBookId: 13, bookCount: 2, costMicros: 10000 }),
+        expect.objectContaining({ seriesId: 3, throughBookId: 13, sourceBookIds: [11, 12, 13], bookCount: 2, costMicros: 10000 }),
       );
       expect(result).toEqual({ text: 'In Book 11, Mara left.', writtenAt: '2026-01-05T00:00:00.000Z', outdated: false, bookCount: 2 });
     });

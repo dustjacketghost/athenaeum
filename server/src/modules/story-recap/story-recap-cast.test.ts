@@ -53,4 +53,30 @@ describe('storyCast', () => {
     expect(mara.aliases).toEqual(['The Stranger', 'Mara Vell']);
     expect(mara.ties.map((t) => t.otherName)).toEqual(['Tomas', 'Ilse']);
   });
+
+  it('counts a tie to an entity and to its join once, and keeps the latest note in a split chapter', () => {
+    const cast = storyCast({
+      entities: [
+        entity('mara', {
+          profiles: [{ through: { s: 4, end: true }, text: 'Latest' }],
+          joins: [
+            {
+              key: 'stranger',
+              name: 'The Stranger',
+              names: [],
+              lines: [],
+              profiles: [{ through: { s: 4, o: 10, q: 'x' }, text: 'Earlier' }],
+              at: end(3),
+            },
+          ],
+        }),
+        entity('tomas'),
+      ],
+      ties: [tie('tomas', 'friend_of', 'mara'), tie('tomas', 'friend_of', 'stranger')],
+    });
+
+    const mara = cast.find((member) => member.name === 'Mara')!;
+    expect(mara.note).toBe('Latest');
+    expect(mara.ties).toHaveLength(1);
+  });
 });

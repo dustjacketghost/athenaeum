@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { STORY_GUIDE_FEATURE, type StoryCastMember } from '@bookorbit/types';
 
@@ -120,25 +120,34 @@ export class StoryRecapRepository {
     return saved!;
   }
 
-  async saveCast(textKey: string, cast: StoryCastMember[]): Promise<void> {
-    await this.db.update(storyRecaps).set({ cast }).where(eq(storyRecaps.textKey, textKey));
+  /** Keeps a worked-out cast only if the recap is still the one it was worked out for. */
+  async saveCast(textKey: string, writtenAt: Date, cast: StoryCastMember[]): Promise<boolean> {
+    const saved = await this.db
+      .update(storyRecaps)
+      .set({ cast })
+      .where(and(eq(storyRecaps.textKey, textKey), eq(storyRecaps.writtenAt, writtenAt), isNull(storyRecaps.cast)))
+      .returning({ textKey: storyRecaps.textKey });
+    return saved.length > 0;
   }
 
-  /** The story so far written from exactly these book recaps, else the newest one through the same book. */
-  async storySoFar(seriesId: number, throughBookId: number, sourceKey: string): Promise<StorySoFarRow | null> {
-    const [exact] = await this.db
+  /** The story so far written from exactly these book recaps. */
+  async storySoFarBySource(seriesId: number, sourceKey: string): Promise<StorySoFarRow | null> {
+    const [row] = await this.db
       .select()
       .from(storySoFar)
       .where(and(eq(storySoFar.seriesId, seriesId), eq(storySoFar.sourceKey, sourceKey)))
       .limit(1);
-    if (exact) return exact;
-    const [latest] = await this.db
+    return row ?? null;
+  }
+
+  /** The newest stories so far through the same last book, newest first, a few at most. */
+  async storiesSoFarThrough(seriesId: number, throughBookId: number, limit: number): Promise<StorySoFarRow[]> {
+    return this.db
       .select()
       .from(storySoFar)
       .where(and(eq(storySoFar.seriesId, seriesId), eq(storySoFar.throughBookId, throughBookId)))
       .orderBy(desc(storySoFar.writtenAt))
-      .limit(1);
-    return latest ?? null;
+      .limit(limit);
   }
 
   async saveStorySoFar(row: NewStorySoFarRow): Promise<StorySoFarRow> {

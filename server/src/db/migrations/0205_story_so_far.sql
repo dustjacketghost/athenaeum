@@ -3,6 +3,7 @@ CREATE TABLE "story_so_far" (
 	"series_id" integer NOT NULL,
 	"through_book_id" integer NOT NULL,
 	"source_key" varchar(64) NOT NULL,
+	"source_book_ids" integer[] NOT NULL,
 	"book_count" smallint NOT NULL,
 	"text" text NOT NULL,
 	"model" varchar(200),

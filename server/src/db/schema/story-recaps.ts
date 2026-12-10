@@ -41,6 +41,8 @@ export const storySoFar = pgTable(
       .notNull()
       .references(() => books.id, { onDelete: 'cascade' }),
     sourceKey: varchar('source_key', { length: 64 }).notNull(),
+    /** Every earlier book it was written from, recap or not, so a reader is only shown one they can see all of. */
+    sourceBookIds: integer('source_book_ids').array().notNull(),
     bookCount: smallint('book_count').notNull(),
     text: text('text').notNull(),
     model: varchar('model', { length: 200 }),

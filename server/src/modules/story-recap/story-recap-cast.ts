@@ -4,6 +4,7 @@ import {
   type StoryCastTie,
   type StoryGuideEntity,
   type StoryGuidePayloadV1,
+  type StoryGuideAnchor,
   type StoryGuideLine,
   type StoryGuideTie,
 } from '@bookorbit/types';
@@ -15,13 +16,24 @@ export const STORY_CAST_MAX_CHARACTERS = 30;
 export const STORY_CAST_MAX_GROUPS = 8;
 export const STORY_CAST_MAX_TIES = 6;
 
-function anchorSection(line: StoryGuideLine): number {
-  return line.through.s;
+/** Reading order of anchors: by section, then offset, with a section's end after all of it. */
+function compareAnchors(a: StoryGuideAnchor, b: StoryGuideAnchor): number {
+  if (a.s !== b.s) return a.s - b.s;
+  const aEnd = 'end' in a;
+  const bEnd = 'end' in b;
+  if (aEnd || bEnd) return Number(aEnd) - Number(bEnd);
+  return a.o - b.o;
 }
 
 /** The entity's lines with its joins' ones, in reading order. */
 function allLines(entity: StoryGuideEntity, field: 'lines' | 'profiles'): StoryGuideLine[] {
-  return [...(entity[field] ?? []), ...entity.joins.flatMap((join) => join[field] ?? [])].sort((a, b) => anchorSection(a) - anchorSection(b));
+  return [...(entity[field] ?? []), ...entity.joins.flatMap((join) => join[field] ?? [])].sort((a, b) => compareAnchors(a.through, b.through));
+}
+
+interface RankedTie {
+  tie: StoryCastTie;
+  otherRank: number;
+  count: number;
 }
 
 interface Merged {
@@ -80,7 +92,7 @@ export function storyCast(guide: Pick<StoryGuidePayloadV1, 'entities' | 'ties'>)
   const rank = new Map(ranked(merged.values(), 'character', Number.MAX_SAFE_INTEGER).map((item, i) => [item.entity.key, i]));
   const included = new Set(members.map((item) => item.entity.key));
 
-  const ties = new Map<string, { tie: StoryCastTie; otherRank: number; count: number }[]>();
+  const ties = new Map<string, Map<string, RankedTie>>();
   for (const tie of guide.ties) {
     const aKey = owner.get(tie.a) ?? tie.a;
     const bKey = owner.get(tie.b) ?? tie.b;
@@ -95,18 +107,23 @@ export function storyCast(guide: Pick<StoryGuidePayloadV1, 'entities' | 'ties'>)
     ];
     for (const [key, other, outgoing] of sides) {
       if (!included.has(key)) continue;
-      const list = ties.get(key) ?? [];
-      list.push({
-        tie: { ...common, outgoing, otherName: other.entity.name },
-        otherRank: rank.get(other.entity.key) ?? Number.MAX_SAFE_INTEGER,
-        count: tie.count,
-      });
+      const list = ties.get(key) ?? new Map<string, RankedTie>();
+      // A tie to an entity and another to one of its joins are the same tie once the join is folded in.
+      const id = `${tie.type}|${outgoing || common.symmetric ? 'out' : 'in'}|${other.entity.key}`;
+      const known = list.get(id);
+      if (known) known.count += tie.count;
+      else
+        list.set(id, {
+          tie: { ...common, outgoing, otherName: other.entity.name },
+          otherRank: rank.get(other.entity.key) ?? Number.MAX_SAFE_INTEGER,
+          count: tie.count,
+        });
       ties.set(key, list);
     }
   }
 
   return members.map((item) => {
-    const memberTies = (ties.get(item.entity.key) ?? [])
+    const memberTies = [...(ties.get(item.entity.key)?.values() ?? [])]
       .sort((x, y) => x.otherRank - y.otherRank || y.count - x.count)
       .slice(0, STORY_CAST_MAX_TIES)
       .map(({ tie }) => tie);

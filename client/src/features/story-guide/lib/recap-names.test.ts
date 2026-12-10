@@ -26,6 +26,17 @@ describe('mergeCasts', () => {
     ])
   })
 
+  it('keeps a note with its own book and counts a tie once across merged names', () => {
+    const people = mergeCasts([
+      { seriesIndex: '1', cast: [member('Oren', { note: 'A captain', ties: [tie('parent_of', 'Wren')] }), member('Wren')] },
+      { seriesIndex: '2', cast: [member('Oren', { ties: [tie('parent_of', 'Wren Hale')] }), member('Wren Hale', { aliases: ['Wren'] })] },
+    ])
+
+    const oren = people.find((person) => person.name === 'Oren')!
+    expect(oren).toMatchObject({ note: 'A captain', bookNumber: '1' })
+    expect(oren.ties.map((t) => [t.otherName, t.bookNumber])).toEqual([['Wren', '1']])
+  })
+
   it('leaves out book numbers for a single book', () => {
     const people = mergeCasts([{ seriesIndex: '3', cast: [member('Mara', { ties: [tie('friend_of', 'Tomas')] })] }])
     expect(people[0]!.ties[0]!.bookNumber).toBeNull()

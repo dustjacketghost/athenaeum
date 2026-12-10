@@ -61,9 +61,17 @@ function toRecap(row: StoryRecapRow, source: GuideSource): StoryRecap {
   return { text: row.text, writtenAt: row.writtenAt.toISOString(), outdated: row.guideBuiltAt.getTime() < source.builtAt.getTime() };
 }
 
-/** Fingerprints the book recaps a story so far is written from, in series order. */
+/** An outdated story so far is looked for among this many through the same last book. */
+const STORY_SO_FAR_FALLBACKS = 5;
+
+/**
+ * Fingerprints what a story so far is written from: every earlier book in series order, with its
+ * recap's text key and version when it has one, since a book without a recap still lends its title.
+ */
 export function storySoFarSourceKey(books: readonly SeriesRecapBook[], chosen: ReadonlyMap<number, GuideSource>): string {
-  const parts = books.flatMap((book) => (book.recap ? [`${chosen.get(book.bookId)?.textKey ?? book.bookId}@${book.recap.writtenAt}`] : []));
+  const parts = books.map((book) =>
+    book.recap ? `${book.bookId}:${chosen.get(book.bookId)?.textKey ?? ''}@${book.recap.writtenAt}` : `${book.bookId}:none`,
+  );
   return createHash('sha256').update(parts.join('|')).digest('hex');
 }
 
@@ -203,6 +211,7 @@ export class StoryRecapService {
         seriesId,
         throughBookId: earlier.at(-1)!.bookId,
         sourceKey,
+        sourceBookIds: earlier.map((book) => book.bookId),
         bookCount: written,
         text,
         model: result.model,
@@ -251,8 +260,7 @@ export class StoryRecapService {
       if (!source) continue;
       try {
         const cast = storyCast(await this.guideOf(source, user));
-        await this.repository.saveCast(textKey, cast);
-        recaps.set(textKey, { ...row, cast });
+        if (await this.repository.saveCast(textKey, row.writtenAt, cast)) recaps.set(textKey, { ...row, cast });
       } catch (error) {
         this.logger.warn(
           `[story_recap.cast] [fail] textKey=${textKey} errorClass=${error instanceof Error ? error.name : 'Unknown'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - cast not worked out`,
@@ -261,6 +269,11 @@ export class StoryRecapService {
     }
   }
 
+  /**
+   * The story so far written from exactly what this reader sees, else an outdated one, but only one
+   * whose every source book is among the earlier books this reader can see: someone with more
+   * libraries may have written it from a book this reader cannot open.
+   */
   private async savedStorySoFar(
     seriesId: number,
     earlier: readonly SeriesRecapBook[],
@@ -268,8 +281,12 @@ export class StoryRecapService {
   ): Promise<SeriesStorySoFar | null> {
     if (earlier.filter((book) => book.recap !== null).length < STORY_SO_FAR_MIN_BOOKS) return null;
     const sourceKey = storySoFarSourceKey(earlier, chosen);
-    const row = await this.repository.storySoFar(seriesId, earlier.at(-1)!.bookId, sourceKey);
-    return row ? toStorySoFar(row, sourceKey) : null;
+    const exact = await this.repository.storySoFarBySource(seriesId, sourceKey);
+    if (exact) return toStorySoFar(exact, sourceKey);
+    const visible = new Set(earlier.map((book) => book.bookId));
+    const rows = await this.repository.storiesSoFarThrough(seriesId, earlier.at(-1)!.bookId, STORY_SO_FAR_FALLBACKS);
+    const usable = rows.find((row) => row.sourceBookIds.every((id) => visible.has(id)));
+    return usable ? toStorySoFar(usable, sourceKey) : null;
   }
 
   /** Earlier books grouped by their place in the series, oldest first, the nearest groups only. */

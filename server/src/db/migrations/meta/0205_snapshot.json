@@ -1,5 +1,5 @@
 {
-  "id": "8f36c725-aa53-451a-899a-8a293b46e64f",
+  "id": "037c671a-4d59-49a9-9f5c-9f0f22eee8e0",
   "prevId": "85a4d89d-9a2f-44b5-b07f-9ccbf98e50e4",
   "version": "7",
   "dialect": "postgresql",
@@ -30154,6 +30154,12 @@
         "source_key": {
           "name": "source_key",
           "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_book_ids": {
+          "name": "source_book_ids",
+          "type": "integer[]",
           "primaryKey": false,
           "notNull": true
         },
