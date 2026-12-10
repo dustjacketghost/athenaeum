@@ -18,7 +18,7 @@ export function useUserAiAllowance(userId: Ref<number | undefined>) {
   const parsed = computed<number | null | undefined>(() => {
     const text = draft.value.trim()
     if (text === '') return null
-    if (!/^\d+(\.\d{1,2})?$/.test(text)) return undefined
+    if (!/^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(text)) return undefined
     const value = Number(text)
     return value <= AI_ALLOWANCE_MAX_DOLLARS ? value : undefined
   })
