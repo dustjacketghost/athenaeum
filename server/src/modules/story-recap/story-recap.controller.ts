@@ -1,6 +1,6 @@
 import { Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Permission, type SeriesRecapResponse, type StoryGuideWebContent, type StoryRecap } from '@bookorbit/types';
+import { Permission, type SeriesRecapResponse, type SeriesStorySoFar, type StoryGuideWebContent, type StoryRecap } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -28,6 +28,19 @@ export class StoryRecapController {
   @RequirePermission(Permission.LibraryGenerateStoryGuide)
   writeRecap(@Param('bookId', ParseIntPipe) bookId: number, @CurrentUser() user: RequestUser): Promise<StoryRecap> {
     return this.service.writeRecap(bookId, user);
+  }
+
+  /** Writes, or writes again, one recap of all the earlier books of a series from their book recaps. */
+  @Post('series/:seriesId/story-so-far')
+  @HttpCode(HttpStatus.OK)
+  @Throttle(WRITE_THROTTLE)
+  @RequirePermission(Permission.LibraryGenerateStoryGuide)
+  writeStorySoFar(
+    @Param('bookId', ParseIntPipe) bookId: number,
+    @Param('seriesId', ParseIntPipe) seriesId: number,
+    @CurrentUser() user: RequestUser,
+  ): Promise<SeriesStorySoFar> {
+    return this.service.writeStorySoFar(bookId, seriesId, user);
   }
 
   /** The book's story guide, from its own ebook or a linked edition's. */

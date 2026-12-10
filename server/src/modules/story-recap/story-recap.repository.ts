@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { STORY_GUIDE_FEATURE } from '@bookorbit/types';
+import { STORY_GUIDE_FEATURE, type StoryCastMember } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { storyRecaps, type NewStoryRecapRow, type StoryRecapRow } from '../../db/schema';
+import { storyRecaps, storySoFar, type NewStoryRecapRow, type NewStorySoFarRow, type StoryRecapRow, type StorySoFarRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -107,7 +107,54 @@ export class StoryRecapRepository {
       .values(row)
       .onConflictDoUpdate({
         target: storyRecaps.textKey,
-        set: { guideBuiltAt: row.guideBuiltAt, text: row.text, model: row.model, costMicros: row.costMicros, writtenAt: sql`now()` },
+        set: {
+          guideBuiltAt: row.guideBuiltAt,
+          text: row.text,
+          model: row.model,
+          costMicros: row.costMicros,
+          cast: row.cast ?? null,
+          writtenAt: sql`now()`,
+        },
+      })
+      .returning();
+    return saved!;
+  }
+
+  async saveCast(textKey: string, cast: StoryCastMember[]): Promise<void> {
+    await this.db.update(storyRecaps).set({ cast }).where(eq(storyRecaps.textKey, textKey));
+  }
+
+  /** The story so far written from exactly these book recaps, else the newest one through the same book. */
+  async storySoFar(seriesId: number, throughBookId: number, sourceKey: string): Promise<StorySoFarRow | null> {
+    const [exact] = await this.db
+      .select()
+      .from(storySoFar)
+      .where(and(eq(storySoFar.seriesId, seriesId), eq(storySoFar.sourceKey, sourceKey)))
+      .limit(1);
+    if (exact) return exact;
+    const [latest] = await this.db
+      .select()
+      .from(storySoFar)
+      .where(and(eq(storySoFar.seriesId, seriesId), eq(storySoFar.throughBookId, throughBookId)))
+      .orderBy(desc(storySoFar.writtenAt))
+      .limit(1);
+    return latest ?? null;
+  }
+
+  async saveStorySoFar(row: NewStorySoFarRow): Promise<StorySoFarRow> {
+    const [saved] = await this.db
+      .insert(storySoFar)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [storySoFar.seriesId, storySoFar.sourceKey],
+        set: {
+          throughBookId: row.throughBookId,
+          bookCount: row.bookCount,
+          text: row.text,
+          model: row.model,
+          costMicros: row.costMicros,
+          writtenAt: sql`now()`,
+        },
       })
       .returning();
     return saved!;
