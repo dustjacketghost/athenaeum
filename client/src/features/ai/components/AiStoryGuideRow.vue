@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RotateCcw, Trash2 } from '@lucide/vue'
+import { CloudUpload, ExternalLink, RotateCcw, Trash2 } from '@lucide/vue'
 import type { StoryGuideListItem } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
@@ -14,10 +14,14 @@ const props = defineProps<{
   item: StoryGuideListItem
   /** Rebuild and Delete act through the book, so they need its permission and a book that still has the text. */
   canAct: boolean
+  /** Fork: Publish to Guide Hub from the list, for guides built here. */
+  canPublish?: boolean
+  /** Fork: the guide's Guide Hub page, when this browser remembers publishing it. */
+  publishedLink?: string | null
   busy: boolean
 }>()
 
-const emit = defineEmits<{ rebuild: [item: StoryGuideListItem]; delete: [item: StoryGuideListItem] }>()
+const emit = defineEmits<{ rebuild: [item: StoryGuideListItem]; delete: [item: StoryGuideListItem]; publish: [item: StoryGuideListItem] }>()
 
 const { t } = useI18n()
 
@@ -39,9 +43,14 @@ const notes = computed(() => [
 ])
 const sizeText = computed(() => formatBytes(props.item.bytes))
 const actionable = computed(() => props.canAct && props.item.bookId !== null)
+const publishable = computed(() => actionable.value && props.canPublish === true && props.item.origin !== 'import')
 
 function handleRebuild() {
   emit('rebuild', props.item)
+}
+
+function handlePublish() {
+  emit('publish', props.item)
 }
 
 function handleDelete() {
@@ -69,7 +78,18 @@ function handleDelete() {
               <span v-if="item.byline || index > 0" aria-hidden="true"> · </span>
               <span :data-testid="`ai-story-guide-${note.id}`">{{ note.text }}</span>
             </template>
-            <span v-if="item.byline || notes.length > 0" class="sm:hidden" aria-hidden="true"> · </span>
+            <template v-if="publishedLink">
+              <span v-if="item.byline || notes.length > 0" aria-hidden="true"> · </span>
+              <a
+                :href="publishedLink"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-0.5 text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                data-testid="ai-story-guide-published"
+                >{{ t('book.detail.storyGuide.onGuideHub') }}<ExternalLink class="size-3" aria-hidden="true"
+              /></a>
+            </template>
+            <span v-if="item.byline || notes.length > 0 || publishedLink" class="sm:hidden" aria-hidden="true"> · </span>
             <span class="sm:hidden">{{ builtText }}</span>
           </p>
         </div>
@@ -84,6 +104,19 @@ function handleDelete() {
     <td class="py-1.5 pe-3 text-end align-middle text-xs whitespace-nowrap text-muted-foreground tabular-nums max-xl:hidden">{{ sizeText }}</td>
     <td class="w-px py-1.5 pe-2 align-middle">
       <div v-if="actionable" class="flex items-center justify-end gap-0.5">
+        <Button
+          v-if="publishable"
+          variant="ghost"
+          size="icon"
+          class="size-7"
+          :disabled="busy"
+          :aria-label="t(publishedLink ? 'aiArea.storyGuides.list.publishedOn' : 'aiArea.storyGuides.list.publishOn', { name })"
+          :title="t(publishedLink ? 'aiArea.storyGuides.list.published' : 'aiArea.storyGuides.list.publish')"
+          data-testid="ai-story-guide-publish"
+          @click="handlePublish"
+        >
+          <CloudUpload class="size-3.5" :class="publishedLink ? 'text-primary' : ''" aria-hidden="true" />
+        </Button>
         <Button
           variant="ghost"
           size="icon"

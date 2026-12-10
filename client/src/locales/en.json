@@ -19111,6 +19111,11 @@
         "rebuildOn": "Rebuild the story guide for {name}",
         "delete": "Delete",
         "deleteOn": "Delete the story guide for {name}",
+        "publish": "Publish to Guide Hub",
+        "publishOn": "Publish the story guide for {name} to Guide Hub",
+        "published": "On Guide Hub: copy the link",
+        "publishedOn": "Copy the Guide Hub link for the story guide for {name}",
+        "publishGone": "The story guide for {name} is gone. The list has been refreshed.",
         "imported": "Imported"
       },
       "models": {
