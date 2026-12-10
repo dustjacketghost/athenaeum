@@ -4,6 +4,7 @@ import type { StoryGuideHistory, StoryGuideListItem, StoryGuideStatus } from '@b
 import { toast } from 'vue-sonner'
 
 import * as storyGuideApi from '@/features/story-guide/api/story-guide.api'
+import { copyToClipboard } from '@/lib/clipboard'
 import * as aiApi from '../api/ai.api'
 import { STORY_GUIDE_SEARCH_DELAY_MS } from '../composables/useStoryGuideShelf'
 import AiStoryGuidesView from './AiStoryGuidesView.vue'
@@ -15,6 +16,8 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
 }))
 
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: { value: { id: 3 } } }) }))
+
+vi.mock('@/lib/clipboard', () => ({ copyToClipboard: vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(true) }))
 
 vi.mock('vue-sonner', () => ({
   toast: {
@@ -32,7 +35,7 @@ const stubs = {
     props: ['open', 'bookId', 'fileId', 'builtAt', 'bookTitle'],
     emits: ['close'],
     template:
-      '<div v-if="open" data-testid="publish-dialog">{{ bookId }}/{{ fileId }} {{ bookTitle }}<button data-testid="publish-close" @click="$emit(\'close\')" /></div>',
+      '<div v-if="open" data-testid="publish-dialog">{{ bookId }}/{{ fileId }} {{ builtAt }} {{ bookTitle }}<button data-testid="publish-close" @click="$emit(\'close\')" /></div>',
   },
 }
 
@@ -221,10 +224,18 @@ describe('AiStoryGuidesView', () => {
     const [built, imported] = rows(wrapper)
 
     expect(imported!.find('[data-testid="ai-story-guide-publish"]').exists()).toBe(false)
+    const rebuiltAt = new Date(Date.now() + 1000).toISOString()
+    const read = vi.spyOn(storyGuideApi, 'getStoryGuideStatus').mockResolvedValue({
+      kind: 'fresh',
+      etag: null,
+      status: { ...status(null), fileId: 71, guide: { builtAt: rebuiltAt } as StoryGuideStatus['guide'] },
+    })
     const publish = built!.find('[data-testid="ai-story-guide-publish"]')
     expect(publish.attributes('aria-label')).toBe('Publish the story guide for The Hound of the Baskervilles to Guide Hub')
     await publish.trigger('click')
-    expect(wrapper.find('[data-testid="publish-dialog"]').text()).toBe('7/70 The Hound of the Baskervilles')
+    await flushPromises()
+    expect(read).toHaveBeenCalledWith(7, 70, null)
+    expect(wrapper.find('[data-testid="publish-dialog"]').text()).toBe(`7/71 ${rebuiltAt} The Hound of the Baskervilles`)
 
     await wrapper.find('[data-testid="publish-close"]').trigger('click')
     expect(wrapper.find('[data-testid="publish-dialog"]').exists()).toBe(false)
@@ -244,9 +255,29 @@ describe('AiStoryGuidesView', () => {
 
     const [row] = rows(wrapper)
     expect(row!.find('[data-testid="ai-story-guide-published"]').attributes('href')).toMatch(/\/abcdefghij/)
-    expect(row!.find('[data-testid="ai-story-guide-publish"]').attributes('aria-label')).toBe(
-      'Copy the Guide Hub link for the story guide for The Hound of the Baskervilles',
-    )
+    const copy = row!.find('[data-testid="ai-story-guide-publish"]')
+    expect(copy.attributes('aria-label')).toBe('Copy the Guide Hub link for the story guide for The Hound of the Baskervilles')
+    await copy.trigger('click')
+    await flushPromises()
+    expect(copyToClipboard).toHaveBeenCalledWith(expect.stringMatching(/\/abcdefghij$/))
+    expect(toast.success).toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="publish-dialog"]').exists()).toBe(false)
+  })
+
+  it('says so and reads the list again when the guide is gone by the time Publish is pressed', async () => {
+    mocks.permissions.add('library_generate_story_guide')
+    mockOverview()
+    const list = vi.spyOn(aiApi, 'listStoryGuides').mockResolvedValue({ items: [guide()], total: 1 })
+    vi.spyOn(storyGuideApi, 'getStoryGuideStatus').mockResolvedValue({ kind: 'fresh', etag: null, status: status(null) })
+    const wrapper = await mountView()
+    list.mockClear()
+
+    await rows(wrapper)[0]!.find('[data-testid="ai-story-guide-publish"]').trigger('click')
+    await flushPromises()
+
+    expect(toast.error).toHaveBeenCalledWith('The story guide for The Hound of the Baskervilles is gone. The list has been refreshed.')
+    expect(wrapper.find('[data-testid="publish-dialog"]').exists()).toBe(false)
+    expect(list).toHaveBeenCalled()
   })
 
   it('offers no Publish to a demo account', async () => {
