@@ -132,3 +132,4 @@ export * from "./read-history-import";
 export * from "./story-recap";
 export * from "./story-guide-hub-lookup";
 export * from "./story-guide-report";
+export * from "./ai-allowance";

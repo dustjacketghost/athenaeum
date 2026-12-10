@@ -36,7 +36,12 @@ export class AiJobPauses {
     }
     const health = retest ? await this.ports.health.retest(feature.id, models) : await this.ports.health.check(feature.id, models);
     if (health) return health;
-    const reservation = await this.ports.budget.reserve({ jobId: row.id, feature: feature.id, amount: row.estimate?.cost ?? null });
+    const reservation = await this.ports.budget.reserve({
+      jobId: row.id,
+      feature: feature.id,
+      amount: row.estimate?.cost ?? null,
+      payer: row.requestedBy,
+    });
     return reservation.ok ? null : 'budget';
   }
 }

@@ -1,10 +1,13 @@
-import { Body, Controller, Post, Res } from '@nestjs/common';
+import { Body, Controller, Post, Res, UseGuards } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Throttle } from '@nestjs/throttler';
 import type { FastifyReply } from 'fastify';
+import { Permission } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { AiAllowanceGuard } from '../ai/ai-allowance.guard';
 import { RequireAppAttest } from '../app-attest/app-attest.guard';
 import { READING_HELP_BODY_LIMIT_BYTES, ReadingHelpDto } from './dto/reading-help.dto';
 import { ReadingHelpService } from './reading-help.service';
@@ -25,6 +28,8 @@ export class ReadingHelpController {
    * up cancels the model call. Not `request.signal`: Fastify aborts that once the body is read.
    */
   @Post()
+  @RequirePermission(Permission.ReadingHelpAccess)
+  @UseGuards(AiAllowanceGuard)
   @RouteConfig({ bodyLimit: READING_HELP_BODY_LIMIT_BYTES })
   @Throttle(ANSWER_THROTTLE)
   async answer(@Body() dto: ReadingHelpDto, @CurrentUser() user: RequestUser, @Res() reply: FastifyReply): Promise<void> {

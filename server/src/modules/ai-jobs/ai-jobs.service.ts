@@ -494,7 +494,8 @@ export class AiJobsService {
       });
       return { kind: 'resumed', job: continued };
     }
-    const blocker = await this.pauses.blocker(job, feature, true);
+    // Fork: whoever resumes pays from here on, so their allowance is the one that counts.
+    const blocker = await this.pauses.blocker({ ...job, requestedBy: actor.id }, feature, true);
     if (blocker) {
       const current = blocker === job.reason ? job : ((await this.movePause(job, blocker)) ?? job);
       await this.activity.record(job.id, 'info', null, 'still_paused', { userId: actor.id, reason: blocker });

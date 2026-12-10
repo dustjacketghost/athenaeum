@@ -28,6 +28,8 @@ const showReadAloud = computed(() => hasPermission(Permission.LibraryGenerateRea
 const showStoryGuides = computed(() => hasPermission(Permission.LibraryGenerateStoryGuide) && !isDemoRestrictedAccount.value)
 /** Every bulk action needs metadata editing, and demo accounts may start none. */
 const showBulkActions = computed(() => hasPermission(Permission.LibraryEditMetadata) && !isDemoRestrictedAccount.value)
+/** Fork: only people who manage users are told when someone runs out of AI allowance. */
+const showAiAllowance = computed(() => hasPermission(Permission.ManageUsers))
 const { popupEnabled, setPopupEnabled, loadPrefs } = useWhatsNew()
 
 const saving = ref(false)
@@ -69,6 +71,7 @@ function isCategoryVisible(category: NotificationCategory): boolean {
   if (category === 'readAloud') return showReadAloud.value
   if (category === 'storyGuides') return showStoryGuides.value
   if (category === 'bulkActions') return showBulkActions.value
+  if (category === 'aiAllowance') return showAiAllowance.value
   return true
 }
 

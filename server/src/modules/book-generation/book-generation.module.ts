@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { ForbiddenException, Module, NotFoundException, type OnModuleInit } from '@nestjs/common';
 
 import type { RequestUser } from '../../common/types/request-user';
+import { AiModule } from '../ai/ai.module';
 import { BookModule } from '../book/book.module';
 import type { BulkRunHandler } from '../bulk-runs/bulk-run-handler';
 import { BulkRunHandlerRegistry } from '../bulk-runs/bulk-run-handler.registry';
@@ -56,7 +57,7 @@ function generationHandler(
 }
 
 @Module({
-  imports: [BookModule, BulkRunsModule, ReadAloudModule, StoryGuidesModule, UserPreferencesModule],
+  imports: [AiModule, BookModule, BulkRunsModule, ReadAloudModule, StoryGuidesModule, UserPreferencesModule],
   controllers: [BookGenerationController],
 })
 export class BookGenerationModule implements OnModuleInit {

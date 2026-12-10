@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { AiFailureCode, AiJsonSupport, AiModelPrices, AiSlot, AiUsageOutcome } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -19,6 +19,7 @@ import { aiProviderTarget } from './ai-provider-target';
 import { AiQuotaService, isQuotaWait } from './ai-quota.service';
 import { scrubSecrets } from './ai-scrub';
 import { AiSettingsService, type AiSettingsSnapshot } from './ai-settings.service';
+import { AiUserAllowanceService } from './ai-user-allowance.service';
 import { readSseEvents } from './ai-sse';
 
 /** Waits before the second to fifth try after a network error, a timeout, a 5xx or a 429 without `retry-after`. */
@@ -91,6 +92,8 @@ interface Run {
   lastTransient: { failure: AiFailureCode; message: string; quota?: boolean } | null;
   /** A quota wait stood on this connection and model when the request began; any answer ends it. */
   quotaWait: boolean;
+  /** Fork: who pays for this request, fixed when it is sent so a later change of job owner moves no charges. */
+  billedUserId?: number | null;
   secrets: string[];
   host: string;
   /** Tries for errors that may pass, and the waits between them. */
@@ -129,6 +132,8 @@ export class AiClient {
     private readonly bridge: AiJobsBridge,
     private readonly events: AiEventsService,
     private readonly quota: AiQuotaService,
+    /** Fork: per-person monthly limits. Optional so tests that build the client by hand need not pass it. */
+    @Optional() private readonly allowances?: AiUserAllowanceService,
   ) {}
 
   /** The connection, model and terms a slot uses now; a job records this at start. */
@@ -286,6 +291,7 @@ export class AiClient {
   private async *streamAttempt(run: Run, number: number, options: AiStreamOptions): AsyncGenerator<AiStreamEvent, Step, undefined> {
     const { request, choice, connection, adapter } = run;
     await this.budget.checkRequest({ feature: request.feature, jobId: request.jobId, worstCaseMicros: this.worstCase(run) });
+    run.billedUserId = (await this.allowances?.checkRequest({ userId: request.userId, jobId: request.jobId })) ?? null;
 
     const httpRequest = adapter.buildRequest(run.target, {
       model: choice.model,
@@ -452,6 +458,7 @@ export class AiClient {
   private async attempt(run: Run, number: number): Promise<Step> {
     const { request, choice, connection, adapter } = run;
     await this.budget.checkRequest({ feature: request.feature, jobId: request.jobId, worstCaseMicros: this.worstCase(run) });
+    run.billedUserId = (await this.allowances?.checkRequest({ userId: request.userId, jobId: request.jobId })) ?? null;
 
     const httpRequest = adapter.buildRequest(run.target, {
       model: choice.model,
@@ -759,7 +766,7 @@ export class AiClient {
         outcome,
         jobId: request.jobId ?? null,
         attempt: attempt.number,
-        userId: request.userId ?? null,
+        userId: request.userId ?? run.billedUserId ?? null,
       });
     } catch (err) {
       this.logger.error(

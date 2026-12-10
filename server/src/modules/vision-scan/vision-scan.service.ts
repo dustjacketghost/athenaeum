@@ -78,7 +78,7 @@ export class VisionScanService {
       });
 
       const timeout = AbortSignal.timeout(VISION_SCAN_TIMEOUT_MS);
-      const result = await this.read(request, image, signal ? AbortSignal.any([timeout, signal]) : timeout, timeout);
+      const result = await this.read(user.id, request, image, signal ? AbortSignal.any([timeout, signal]) : timeout, timeout);
       if (result.finish === 'refused' || result.finish === 'filtered') throw scanError('VISION_SCAN_REFUSED', 'The model declined the photo');
 
       const read = parseVisionBooks(result.json);
@@ -117,6 +117,7 @@ export class VisionScanService {
   }
 
   private async read(
+    userId: number,
     request: VisionScanRequest,
     image: Awaited<ReturnType<typeof prepareVisionImage>>,
     signal: AbortSignal,
@@ -125,6 +126,7 @@ export class VisionScanService {
     try {
       return await this.ai.complete({
         feature: VISION_SCAN_FEATURE,
+        userId,
         slot: 'vision',
         system: AI_VISION_SYSTEM,
         user: aiVisionUser(request.kind),

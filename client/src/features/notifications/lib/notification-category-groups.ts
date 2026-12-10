@@ -12,6 +12,7 @@ import {
   Tags,
   Trophy,
   Users,
+  Wallet,
   type LucideIcon,
 } from '@lucide/vue'
 import type { NotificationCategory } from '@bookorbit/types'
@@ -21,6 +22,7 @@ export const NOTIFICATION_CATEGORY_GROUPS = [
   { id: 'files', categories: ['fileWriteBack', 'fileRename', 'bulkRename', 'readAloud', 'storyGuides', 'migration'] },
   { id: 'integrations', categories: ['bookDock', 'bookRequests', 'email'] },
   { id: 'personal', categories: ['achievements'] },
+  { id: 'admin', categories: ['aiAllowance'] },
 ] as const satisfies ReadonlyArray<{ id: string; categories: readonly NotificationCategory[] }>
 
 export const NOTIFICATION_CATEGORY_ICONS: Record<NotificationCategory, LucideIcon> = {
@@ -38,4 +40,5 @@ export const NOTIFICATION_CATEGORY_ICONS: Record<NotificationCategory, LucideIco
   readAloud: AudioLines,
   storyGuides: Sparkles,
   achievements: Trophy,
+  aiAllowance: Wallet,
 }

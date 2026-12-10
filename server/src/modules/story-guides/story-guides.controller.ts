@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { Permission, type StoryGuideStatus } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { AiAllowanceGuard } from '../ai/ai-allowance.guard';
 import { StoryGuideBuildDto, StoryGuideDeleteQueryDto, StoryGuideFileDto, StoryGuideFileQueryDto, StoryGuideMatchDto } from './dto/story-guide.dto';
 import { StoryGuidesService } from './story-guides.service';
 
@@ -38,6 +39,7 @@ export class StoryGuidesController {
   /** `202` with the status once queued; `409` with the status when a job is unfinished or the build is refused. */
   @Post()
   @RequirePermission(Permission.LibraryGenerateStoryGuide)
+  @UseGuards(AiAllowanceGuard)
   async build(
     @Param('bookId', ParseIntPipe) bookId: number,
     @Body() dto: StoryGuideBuildDto,
@@ -52,6 +54,7 @@ export class StoryGuidesController {
   @Post('retry')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(Permission.LibraryGenerateStoryGuide)
+  @UseGuards(AiAllowanceGuard)
   retry(@Param('bookId', ParseIntPipe) bookId: number, @Body() dto: StoryGuideFileDto, @CurrentUser() user: RequestUser): Promise<StoryGuideStatus> {
     return this.service.retry(bookId, dto.fileId, user);
   }

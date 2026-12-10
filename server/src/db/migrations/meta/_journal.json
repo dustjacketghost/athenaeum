@@ -1443,6 +1443,13 @@
       "when": 1796914626711,
       "tag": "0205_story_so_far",
       "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1796916748338,
+      "tag": "0206_user_ai_allowances",
+      "breakpoints": true
     }
   ]
 }
