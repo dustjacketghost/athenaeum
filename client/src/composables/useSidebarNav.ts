@@ -13,6 +13,7 @@ import {
   Library,
   PackageOpen,
   Shapes,
+  Sparkles,
   Trophy,
   Users,
   Wrench,
@@ -179,6 +180,15 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     zone: 'reading',
     to: { name: 'reading-history' },
     isActive: (route) => route.name === 'reading-history',
+  },
+  // Fork: Year in Review.
+  {
+    id: 'year-review',
+    labelKey: 'components.sidebar.yearReview',
+    icon: Sparkles,
+    zone: 'reading',
+    to: { name: 'year-review' },
+    isActive: (route) => route.name === 'year-review',
   },
   {
     id: 'achievements',
