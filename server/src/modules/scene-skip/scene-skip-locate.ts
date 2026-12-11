@@ -12,6 +12,8 @@ export interface LocatablePassage {
   text: string;
   /** The section's raw text from `start` to `end`, where quotes are placed. */
   raw: string;
+  /** Where blocks such as paragraphs start in `raw`. The raw text has no break there, but the model's lines do. */
+  breaks?: readonly number[];
 }
 
 /** A section's story range, in reading order, for turning offsets into a share of the book. */
@@ -37,11 +39,17 @@ interface Folded {
 }
 
 /** Lower case, straight quotes, single spaces and no other punctuation, with a map back to the source. */
-function fold(source: string): Folded {
+function fold(source: string, breaks: readonly number[] = []): Folded {
   const chars: string[] = [];
   const index: number[] = [];
+  const blockStarts = new Set(breaks);
   let space = true;
   for (let i = 0; i < source.length; i++) {
+    if (blockStarts.has(i) && !space) {
+      chars.push(' ');
+      index.push(i);
+      space = true;
+    }
     if (INVISIBLE.test(source[i])) continue;
     const c = source[i]
       .toLowerCase()
@@ -63,8 +71,8 @@ function fold(source: string): Folded {
 }
 
 /** Where [quote] is in [text]: its start and end offsets, or null. Tries the quote's start or end alone when the whole is not there. */
-export function findQuote(text: string, quote: string, keep: 'start' | 'end'): { from: number; to: number } | null {
-  const hay = fold(text);
+export function findQuote(text: string, quote: string, keep: 'start' | 'end', breaks: readonly number[] = []): { from: number; to: number } | null {
+  const hay = fold(text, breaks);
   const needle = fold(quote).text.trim();
   if (needle.length === 0) return null;
   const tries = [needle];
@@ -95,16 +103,19 @@ export interface FoundScene {
  */
 export function locateScenes(passage: LocatablePassage, quoted: readonly QuotedScene[]): FoundScene[] {
   const raw = passage.raw;
+  const breaks = passage.breaks ?? [];
   const flat = (from: number, to: number) =>
-    raw
-      .slice(from, to)
+    breaks
+      .filter((at) => at > from && at < to)
+      .reduceRight((text, at) => `${text.slice(0, at - from)} ${text.slice(at - from)}`, raw.slice(from, to))
       .replace(/\s+/g, ' ')
       .replace(/[\u200B\u00AD\u2060\uFEFF]/g, '')
       .trim();
   return quoted.flatMap((scene): FoundScene[] => {
-    const first = findQuote(raw, scene.first, 'start');
+    const first = findQuote(raw, scene.first, 'start', breaks);
     if (!first) return [];
-    const found = scene.last ? findQuote(raw.slice(first.from), scene.last, 'end') : null;
+    const after = breaks.map((at) => at - first.from).filter((at) => at > 0);
+    const found = scene.last ? findQuote(raw.slice(first.from), scene.last, 'end', after) : null;
     const last = found ? { from: first.from + found.from, to: first.from + found.to } : null;
     const lastLine = passage.text.slice(passage.text.lastIndexOf('\n') + 1).trim();
     return [

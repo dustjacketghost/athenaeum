@@ -26,6 +26,24 @@ describe('findQuote', () => {
   });
 });
 
+describe('block breaks', () => {
+  it('matches a quote across paragraphs the raw text runs together', () => {
+    const raw = 'Before.She drew himcloser and kissed him.After.';
+    const breaks = [7, 19, 41];
+    expect(findQuote(raw, 'She drew him closer', 'start')).toBeNull();
+    const found = findQuote(raw, 'She drew him closer', 'start', breaks);
+    expect(raw.slice(found!.from, found!.to)).toBe('She drew himcloser');
+  });
+
+  it('places a scene and keeps its sentences apart at block starts', () => {
+    const raw = 'Before.She drew himcloser and kissed him.After.';
+    const found = locateScenes({ ...passage(2, 100, raw), breaks: [7, 19, 41] }, [
+      { first: 'She drew him closer', last: 'him closer and kissed him.' },
+    ]);
+    expect(found).toEqual([{ section: 2, start: 107, endSection: 2, end: 141, first: 'She drew him closer', last: 'him closer and kissed him.' }]);
+  });
+});
+
 describe('locateScenes', () => {
   const raw = 'They talked at dinner.Then he took her hand.   It went on.Afterwards they slept.Morning came.';
   const p = passage(2, 100, raw);

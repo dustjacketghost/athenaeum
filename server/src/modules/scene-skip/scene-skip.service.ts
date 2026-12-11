@@ -150,16 +150,20 @@ export class SceneSkipService implements OnModuleInit {
     await this.texts.current(file);
     const read = await this.texts.read(file);
     const { passages } = textStep(read.book, read.sections, read.key);
-    const rawBySection = new Map(read.book.sections.map((section) => [section.index, section.text]));
+    const bySection = new Map(read.book.sections.map((section) => [section.index, section]));
     return {
       key: read.key,
-      passages: passages.map((passage) => ({
-        s: passage.s,
-        start: passage.start,
-        end: passage.end,
-        text: passage.text,
-        raw: (rawBySection.get(passage.s) ?? '').slice(passage.start, passage.end),
-      })),
+      passages: passages.map((passage) => {
+        const section = bySection.get(passage.s);
+        return {
+          s: passage.s,
+          start: passage.start,
+          end: passage.end,
+          text: passage.text,
+          raw: (section?.text ?? '').slice(passage.start, passage.end),
+          breaks: (section?.blocks ?? []).filter((at) => at > passage.start && at < passage.end).map((at) => at - passage.start),
+        };
+      }),
       ranges: read.sections.map((section) => ({ s: section.s, start: section.start, end: section.end })),
       sections: read.sections.map((section) => ({ section: section.s, chars: section.chars, title: section.title })),
     };
