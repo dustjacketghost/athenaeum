@@ -96,7 +96,7 @@ describe('assertRestorable', () => {
   });
 
   it('refuses a backup from a newer version', () => {
-    expect(() => assertRestorable(manifest, new Set(['a']))).toThrow(/newer version of BookOrbit \(v9\)/);
+    expect(() => assertRestorable(manifest, new Set(['a']))).toThrow(/newer version of Athenaeum \(v9\)/);
   });
 });
 

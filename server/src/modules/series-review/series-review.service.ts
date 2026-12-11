@@ -71,13 +71,18 @@ export class SeriesReviewService {
   }
 
   async markFine(user: RequestUser, seriesId: number): Promise<void> {
-    if (!(await this.repo.seriesExists(seriesId))) throw new NotFoundException('Series not found');
+    await this.assertSeriesInScope(user, seriesId);
     await this.repo.markFine(seriesId, user.id);
   }
 
   async unmarkFine(user: RequestUser, seriesId: number): Promise<void> {
-    if (!(await this.repo.seriesExists(seriesId))) throw new NotFoundException('Series not found');
+    await this.assertSeriesInScope(user, seriesId);
     await this.repo.unmarkFine(seriesId);
+  }
+
+  /** A series with no book the caller may edit is reported as missing, so its id tells nothing. */
+  private async assertSeriesInScope(user: RequestUser, seriesId: number): Promise<void> {
+    if (!(await this.repo.seriesInScope(seriesId, await this.scope(user)))) throw new NotFoundException('Series not found');
   }
 
   async findWaiting(user: RequestUser, params: { page?: number; size?: number }): Promise<SeriesWaitingPage> {

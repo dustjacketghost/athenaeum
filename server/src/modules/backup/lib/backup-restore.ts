@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'fs/promises';
 import { join } from 'path';
 import type { Pool } from 'pg';
 
+import { APP_NAME } from '../../../common/fork-brand';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 
 import {
@@ -37,7 +38,7 @@ export interface RestoreResult {
 export class DatabaseLostError extends Error {
   constructor(safetyBackup: string | undefined, backupDir: string) {
     super(
-      `A restore left the database empty. BookOrbit will not start, so it cannot create a new empty library in its place. ` +
+      `A restore left the database empty. ${APP_NAME} will not start, so it cannot create a new empty library in its place. ` +
         (safetyBackup ? `Your data from before the restore is in ${safetyBackup} in ${backupDir}. ` : '') +
         `To restore a backup, write {"name":"<backup file name>"} to ${RESTORE_MARKER} in ${backupDir} and restart. ` +
         `To start fresh on purpose, delete ${RESTORE_RESULT} in ${backupDir} and restart.`,
@@ -63,7 +64,7 @@ export interface RestoreContext {
 export function assertRestorable(manifest: BackupManifest, knownMigrationHashes: ReadonlySet<string>): void {
   const unknown = manifest.migrationHashes.filter((hash) => !knownMigrationHashes.has(hash));
   if (unknown.length > 0) {
-    throw new Error(`This backup came from a newer version of BookOrbit (${manifest.appVersion}). Update BookOrbit first, then restore it.`);
+    throw new Error(`This backup came from a newer version of ${APP_NAME} (${manifest.appVersion}). Update ${APP_NAME} first, then restore it.`);
   }
 }
 

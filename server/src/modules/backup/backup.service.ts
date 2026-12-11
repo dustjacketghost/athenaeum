@@ -9,6 +9,7 @@ import { pipeline } from 'stream/promises';
 import type { BackupInfo, BackupKind, BackupOverview, BackupSettings } from '@bookorbit/types';
 
 import { appConfig, dbConfig, storageConfig } from '../../config/config';
+import { APP_NAME } from '../../common/fork-brand';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { BackupRepository } from './backup.repository';
@@ -152,7 +153,7 @@ export class BackupService {
       await pipeline(file, createWriteStream(partial, { mode: PRIVATE_FILE_MODE }));
       if (truncated()) throw new BadRequestException('The backup file is larger than the upload limit');
       const manifest = await readManifest(partial).catch((error: unknown) => {
-        throw new BadRequestException(error instanceof Error ? error.message : 'Not a BookOrbit backup');
+        throw new BadRequestException(error instanceof Error ? error.message : `Not an ${APP_NAME} backup`);
       });
       let name = backupFileName(new Date(manifest.createdAt), 'uploaded');
       for (let n = 2; await exists(join(this.backupDir, name)); n++) name = name.replace(/(-\d+)?\.zip$/, `-${n}.zip`);

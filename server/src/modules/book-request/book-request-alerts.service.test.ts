@@ -172,6 +172,6 @@ describe('BookRequestAlertService.sendTest', () => {
     const result = await service.sendTest('email');
 
     expect(result.ok).toBe(true);
-    expect(systemMail.sendAdminAlert).toHaveBeenCalledWith(['me@example.com'], 'Test alert from BookOrbit', expect.any(String), expect.any(String));
+    expect(systemMail.sendAdminAlert).toHaveBeenCalledWith(['me@example.com'], 'Test alert from Athenaeum', expect.any(String), expect.any(String));
   });
 });
