@@ -6111,6 +6111,7 @@
       "drawerDescription": "Edit this account's profile, library access, permissions and restrictions.",
       "startingPermissionsHint": "Starting permissions are preselected. Adjust them in Permissions before saving.",
       "createHint": "New accounts hold no permissions until you grant them.",
+      "grantOwnOnlyHint": "You can only give permissions you hold yourself. Ask an administrator for anything else.",
       "sectionsLabel": "Account settings",
       "sections": {
         "profile": "Profile",

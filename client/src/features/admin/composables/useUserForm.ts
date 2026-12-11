@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { type AccessLevel, type AuthUser, type PasswordResetLink, Permission, type UserLibraryGrant } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { grantingPermissions, isRestrictionPermission, presetPermissions, toggledPermissions, type PermissionPreset } from '../lib/permission-presets'
 
 export type UserFormSection = 'profile' | 'libraries' | 'permissions' | 'restrictions' | 'apiKeys'
@@ -68,6 +69,16 @@ export function useUserForm(
   const errorKey = ref<string | null>(null)
 
   const snapshot = ref<FormSnapshot | null>(null)
+
+  const { isSuperuser: viewerIsSuperuser, userPermissions: viewerPermissions } = usePermissions()
+  const grantsOwnPermissionsOnly = computed(() => !viewerIsSuperuser.value)
+
+  /** Mirrors the server: without being an administrator, hand out only what you hold, and never lift a restriction you are under. */
+  function viewerMayToggle(permissionName: string, turningOn: boolean): boolean {
+    if (viewerIsSuperuser.value) return true
+    const own = viewerPermissions.value.includes(permissionName)
+    return isRestrictionPermission(permissionName) ? turningOn || !own : !turningOn || own
+  }
 
   const isEdit = computed(() => !!user.value?.id)
   const isSuperuserTarget = computed(() => !!user.value?.isSuperuser)
@@ -161,12 +172,14 @@ export function useUserForm(
    * Without this the checkboxes and the saved account disagree until the next reload.
    */
   function togglePermission(permissionName: string) {
+    if (!viewerMayToggle(permissionName, !selectedPermissionNames.value.has(permissionName))) return
     selectedPermissionNames.value = toggledPermissions(selectedPermissionNames.value, permissionName)
   }
 
   /** Presets speak for granting permissions only, so a demo restriction survives applying one. */
   function applyPreset(preset: PermissionPreset) {
-    selectedPermissionNames.value = new Set([...presetPermissions(preset), ...restrictionPermissionNames.value])
+    const granted = presetPermissions(preset).filter((name) => selectedPermissionNames.value.has(name) || viewerMayToggle(name, true))
+    selectedPermissionNames.value = new Set([...granted, ...restrictionPermissionNames.value])
   }
 
   function setContentFiltersEnabled(enabled: boolean) {
@@ -187,7 +200,9 @@ export function useUserForm(
     kindleEmail.value = ''
     active.value = target?.active ?? true
     isSharedAccount.value = target?.provisioningMethod === 'shared'
-    selectedPermissionNames.value = new Set(target?.id ? target.permissions?.filter((name) => name !== '*') : startingPermissions.value)
+    selectedPermissionNames.value = new Set(
+      target?.id ? target.permissions?.filter((name) => name !== '*') : startingPermissions.value?.filter((name) => viewerMayToggle(name, true)),
+    )
     selectedLibraryIds.value = target?.id ? new Set() : new Set(defaultLibraryIds.value ?? [])
     savedAccessLevels.value = new Map()
     includeTagItems.value = []
@@ -406,6 +421,7 @@ export function useUserForm(
     toggleLibrary,
     setLibraries,
     togglePermission,
+    grantsOwnPermissionsOnly,
     applyPreset,
     setContentFiltersEnabled,
     save,

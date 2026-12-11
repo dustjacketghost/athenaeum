@@ -105,9 +105,9 @@ describe('UserService', () => {
   it('createUser rejects duplicate usernames', async () => {
     userRepo.findByUsernameIgnoreCase.mockResolvedValue({ id: 2 });
 
-    await expect(service.createUser({ username: 'taken', name: 'Name', email: 'taken@example.com' } as any)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.createUser({ username: 'taken', name: 'Name', email: 'taken@example.com' } as any, reqUser({ isSuperuser: true })),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('delegates basic repository passthrough methods', async () => {
@@ -144,21 +144,24 @@ describe('UserService', () => {
     userRepo.findByUsernameIgnoreCase.mockResolvedValue(null);
     userRepo.findByEmail.mockResolvedValue({ id: 3 });
 
-    await expect(service.createUser({ username: 'newuser', name: 'Name', email: 'taken@example.com' } as any)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.createUser({ username: 'newuser', name: 'Name', email: 'taken@example.com' } as any, reqUser({ isSuperuser: true })),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('createUser creates user, deduplicates permission/library lists, and returns reset URL', async () => {
     userRepo.findByUsernameIgnoreCase.mockResolvedValue(null);
 
-    const result = await service.createUser({
-      username: 'newuser',
-      name: 'New User',
-      email: 'x@y.com',
-      permissionNames: [Permission.LibraryDownload, Permission.KoboSync, Permission.LibraryDownload],
-      libraryIds: [3, 5, 3],
-    } as any);
+    const result = await service.createUser(
+      {
+        username: 'newuser',
+        name: 'New User',
+        email: 'x@y.com',
+        permissionNames: [Permission.LibraryDownload, Permission.KoboSync, Permission.LibraryDownload],
+        libraryIds: [3, 5, 3],
+      } as any,
+      reqUser({ isSuperuser: true }),
+    );
 
     expect(userRepo.createManagedAccount).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -186,12 +189,15 @@ describe('UserService', () => {
     userRepo.findByUsernameIgnoreCase.mockResolvedValue(null);
     appSettingsService.getDefaultLibraryAccessLibraryIds.mockResolvedValue([2, 4]);
 
-    await service.createUser({
-      username: 'newuser',
-      name: 'New User',
-      email: 'x@y.com',
-      permissionNames: [],
-    } as any);
+    await service.createUser(
+      {
+        username: 'newuser',
+        name: 'New User',
+        email: 'x@y.com',
+        permissionNames: [],
+      } as any,
+      reqUser({ isSuperuser: true }),
+    );
 
     expect(userRepo.createManagedAccount).toHaveBeenCalledWith(expect.anything(), [], [2, 4], undefined, 1440);
   });
@@ -210,25 +216,31 @@ describe('UserService', () => {
     userRepo.findExistingLibraryIds.mockResolvedValue([7]);
 
     await expect(
-      service.createUser({
-        username: 'newuser',
-        name: 'New User',
-        email: 'x@y.com',
-        libraryIds: [7, 9],
-      } as any),
+      service.createUser(
+        {
+          username: 'newuser',
+          name: 'New User',
+          email: 'x@y.com',
+          libraryIds: [7, 9],
+        } as any,
+        reqUser({ isSuperuser: true }),
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('createUser skips permission/library writes when lists are empty', async () => {
     userRepo.findByUsernameIgnoreCase.mockResolvedValue(null);
 
-    const result = await service.createUser({
-      username: 'newuser',
-      name: 'New User',
-      email: 'new@example.com',
-      permissionNames: [],
-      libraryIds: [],
-    } as any);
+    const result = await service.createUser(
+      {
+        username: 'newuser',
+        name: 'New User',
+        email: 'new@example.com',
+        permissionNames: [],
+        libraryIds: [],
+      } as any,
+      reqUser({ isSuperuser: true }),
+    );
 
     expect(userRepo.createManagedAccount).toHaveBeenCalledWith(expect.anything(), [], [], undefined, 1440);
     expect(result.resetUrl).toBe('https://app.example.com/reset-password?token=reset-token');
@@ -587,6 +599,44 @@ describe('UserService', () => {
     );
 
     expect(userRepo.setPermissions).toHaveBeenCalledWith(2, [Permission.LibraryDownload, Permission.KoboSync]);
+  });
+
+  it('setPermissions lets a non-administrator grant only what they hold themselves', async () => {
+    userRepo.findByIdWithPermissions.mockResolvedValue({ id: 2, isSuperuser: false, permissions: [Permission.KoboSync] });
+    const manager = reqUser({ permissions: [Permission.ManageUsers, Permission.LibraryDownload] });
+
+    await expect(service.setPermissions(2, { permissionNames: [Permission.KoboSync, Permission.ManageLibraries] }, manager)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(userRepo.setPermissions).not.toHaveBeenCalled();
+
+    await service.setPermissions(2, { permissionNames: [Permission.KoboSync, Permission.LibraryDownload, Permission.DemoRestricted] }, manager);
+    expect(userRepo.setPermissions).toHaveBeenCalledWith(2, [Permission.KoboSync, Permission.LibraryDownload, Permission.DemoRestricted]);
+  });
+
+  it('setPermissions lets a non-administrator revoke anything but not lift a restriction they are under', async () => {
+    userRepo.findByIdWithPermissions.mockResolvedValue({
+      id: 2,
+      isSuperuser: false,
+      permissions: [Permission.ManageLibraries, Permission.ExplicitContentBlocked],
+    });
+
+    await expect(
+      service.setPermissions(2, { permissionNames: [] }, reqUser({ permissions: [Permission.ManageUsers, Permission.ExplicitContentBlocked] })),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    await service.setPermissions(2, { permissionNames: [] }, reqUser({ permissions: [Permission.ManageUsers] }));
+    expect(userRepo.setPermissions).toHaveBeenCalledWith(2, []);
+  });
+
+  it('createUser refuses starting permissions a non-administrator does not hold', async () => {
+    await expect(
+      service.createUser(
+        { username: 'newuser', name: 'Name', permissionNames: [Permission.ManageAppSettings] } as any,
+        reqUser({ permissions: [Permission.ManageUsers] }),
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(userRepo.createManagedAccount).not.toHaveBeenCalled();
   });
 
   it('setSuperuser blocks non-superuser from changing superuser status', async () => {

@@ -88,6 +88,7 @@ const {
   toggleLibrary,
   setLibraries,
   togglePermission,
+  grantsOwnPermissionsOnly,
   applyPreset,
   setContentFiltersEnabled,
   save,
@@ -600,6 +601,7 @@ async function handleSubmit() {
               </div>
             </section>
 
+            <p v-if="grantsOwnPermissionsOnly" class="settings-hint">{{ t('adminFeature.userForm.grantOwnOnlyHint') }}</p>
             <UserPermissionsSection
               :selected="selectedPermissionNames"
               :granted="grantedCount"
