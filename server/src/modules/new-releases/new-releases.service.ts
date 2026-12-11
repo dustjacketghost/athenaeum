@@ -537,13 +537,17 @@ export class NewReleasesService implements OnApplicationBootstrap {
     language: { language: string | null; strict: boolean },
     now: number,
   ): Promise<{ userId: number; releaseId: number }[]> {
-    const toTry: { userId: number; releaseId: number }[] = [];
-    for (let page = 0; page < AUTO_REQUEST_MAX_PAGES && toTry.length < AUTO_REQUESTS_PER_RUN; page++) {
+    // Keyed, because a row can shift onto the next page when the list changes between two reads.
+    const toTry = new Map<string, { userId: number; releaseId: number }>();
+    for (let page = 0; page < AUTO_REQUEST_MAX_PAGES && toTry.size < AUTO_REQUESTS_PER_RUN; page++) {
       const rows = await this.repository.findPendingAutoRequests(defaultDelivery, AUTO_REQUESTS_PER_RUN, language, page * AUTO_REQUESTS_PER_RUN);
-      toTry.push(...rows.filter((row) => (this.autoRequestRetryAt.get(`${row.userId}:${row.releaseId}`) ?? 0) <= now));
+      for (const row of rows) {
+        const key = `${row.userId}:${row.releaseId}`;
+        if ((this.autoRequestRetryAt.get(key) ?? 0) <= now) toTry.set(key, row);
+      }
       if (rows.length < AUTO_REQUESTS_PER_RUN) break;
     }
-    return toTry.slice(0, AUTO_REQUESTS_PER_RUN);
+    return [...toTry.values()].slice(0, AUTO_REQUESTS_PER_RUN);
   }
 
   async serverSettings(): Promise<NewReleasesServerSettings> {

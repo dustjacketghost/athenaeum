@@ -297,6 +297,28 @@ describe('NewReleasesService', () => {
     expect(repository.findReleaseById).toHaveBeenLastCalledWith(500);
   });
 
+  it('tries a request once when it shows up on two pages', async () => {
+    appValues.set('new_releases_default_format', 'ebook');
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({ userId: 3, releaseId: index + 1 }));
+    repository.findPendingAutoRequests.mockImplementation((_delivery, _limit, _language, offset) =>
+      Promise.resolve(offset === 0 ? firstPage : offset === 100 ? [{ userId: 3, releaseId: 100 }] : []),
+    );
+    repository.findReleaseById.mockResolvedValue(listed);
+    findActingUser.mockResolvedValue({ id: 3, isSuperuser: false, permissions: ['new_releases_access', 'book_request_access'] } as never);
+    submit.mockRejectedValue(new Error('format locked'));
+    await service.autoRequest(1_000);
+    submit.mockReset();
+    submit.mockResolvedValue({} as never);
+    repository.findPendingAutoRequests.mockImplementation((_delivery, _limit, _language, offset) =>
+      Promise.resolve(
+        offset === 0 ? [...firstPage.slice(0, 99), { userId: 3, releaseId: 700 }] : offset === 100 ? [{ userId: 3, releaseId: 700 }] : [],
+      ),
+    );
+
+    await expect(service.autoRequest(2_000)).resolves.toEqual({ filed: 1, failed: 0 });
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
   it('never requests for someone without the permission', async () => {
     repository.findPendingAutoRequests.mockResolvedValue([{ userId: 5, releaseId: 8 }]);
     findActingUser.mockResolvedValue({ id: 5, isSuperuser: false, permissions: ['new_releases_access'] } as never);
