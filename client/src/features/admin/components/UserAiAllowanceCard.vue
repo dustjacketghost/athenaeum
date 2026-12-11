@@ -22,9 +22,8 @@ const spentLine = computed(() => {
     : t('adminFeature.userForm.aiAllowance.spentOfLimit', { spent, limit: formatDollars(value.monthlyLimit) })
 })
 
-const unlimited = computed(
-  () => allowance.value?.monthlyLimit === null && AI_FEATURE_PERMISSIONS.some((permission) => props.selected.has(permission)),
-)
+const zeroLimit = computed(() => allowance.value?.monthlyLimit === 0)
+const pausedAtZero = computed(() => zeroLimit.value && AI_FEATURE_PERMISSIONS.some((permission) => props.selected.has(permission)))
 
 async function handleSave() {
   await save()
@@ -37,7 +36,7 @@ async function handleSave() {
       <Sparkles :size="14" class="text-primary" aria-hidden="true" />
       <h3 :id="`${inputId}-heading`" class="text-xs font-semibold text-foreground">{{ t('adminFeature.userForm.aiAllowance.title') }}</h3>
       <span
-        v-if="allowance?.usedUp"
+        v-if="allowance?.usedUp && !zeroLimit"
         class="ms-auto rounded-xs bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--pill-warning)]"
       >
         {{ t('adminFeature.userForm.aiAllowance.usedUp') }}
@@ -70,7 +69,7 @@ async function handleSave() {
       </div>
       <p v-if="invalid" class="text-xs text-destructive">{{ t('adminFeature.userForm.aiAllowance.invalid') }}</p>
       <p v-if="saveFailed" class="text-xs text-destructive">{{ t('adminFeature.userForm.aiAllowance.saveFailed') }}</p>
-      <p v-if="unlimited" class="text-xs font-medium text-[var(--pill-warning)]">{{ t('adminFeature.userForm.aiAllowance.noLimitWarning') }}</p>
+      <p v-if="pausedAtZero" class="text-xs font-medium text-[var(--pill-warning)]">{{ t('adminFeature.userForm.aiAllowance.zeroLimitWarning') }}</p>
       <p v-if="spentLine" class="text-xs text-muted-foreground">{{ spentLine }}</p>
     </template>
   </section>
