@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { ConfigType } from '@nestjs/config';
 import { hash } from 'bcryptjs';
 import { randomBytes } from 'crypto';
-import { Permission, RESTRICTIVE_PERMISSIONS } from '@bookorbit/types';
+import { Permission, RESTRICTIVE_PERMISSIONS, withRequiredPermissions } from '@bookorbit/types';
 import type { PasswordResetLink, ProvisioningMethod, UserAttentionResponse, UserLibraryGrant, UserListSummary, UserSettings } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -139,7 +139,7 @@ export class UserService {
 
   async createUser(dto: CreateUserDto, requestingUser: RequestUser) {
     this.authenticationPolicy.assertPasswordLoginEnabled();
-    this.assertCanChangePermissions(requestingUser, [], this.uniquePermissions(dto.permissionNames ?? []));
+    this.assertCanChangePermissions(requestingUser, [], withRequiredPermissions(this.uniquePermissions(dto.permissionNames ?? [])));
     const { resetToken, ...user } = await this.createManagedAccount(dto, false);
     return { ...user, ...this.formatResetLink(resetToken!) };
   }
@@ -374,9 +374,10 @@ export class UserService {
       throw new ForbiddenException('Only administrators can modify administrator permissions');
     }
 
-    const permissionNames = this.uniquePermissions(dto.permissionNames);
-    this.assertCanChangePermissions(requestingUser, (target.permissions ?? []) as Permission[], permissionNames);
-    await this.userRepo.setPermissions(targetUserId, permissionNames);
+    const permissionNames = withRequiredPermissions(this.uniquePermissions(dto.permissionNames));
+    await this.userRepo.setPermissions(targetUserId, permissionNames, (current) =>
+      this.assertCanChangePermissions(requestingUser, current, permissionNames),
+    );
   }
 
   /**

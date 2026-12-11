@@ -1,10 +1,10 @@
-vi.mock('../../common/utils/ssrf.utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../common/utils/ssrf.utils')>();
+vi.mock('../../common/utils/safe-fetch', async () => {
+  const ssrf = await vi.importActual<typeof import('../../common/utils/ssrf.utils')>('../../common/utils/ssrf.utils');
   return {
-    ...actual,
-    ensureSafeUrl: vi.fn<typeof actual.ensureSafeUrl>((rawUrl, options) => {
+    safeFetch: vi.fn<typeof import('../../common/utils/safe-fetch').safeFetch>(async (rawUrl, init) => {
       const parsed = new URL(rawUrl);
-      return /^[\d.]+$|^\[/.test(parsed.hostname) || parsed.protocol === 'file:' ? actual.ensureSafeUrl(rawUrl, options) : Promise.resolve(parsed);
+      if (/^[\d.]+$|^\[/.test(parsed.hostname) || parsed.protocol === 'file:') await ssrf.ensureSafeUrl(rawUrl);
+      return fetch(parsed, init);
     }),
   };
 });
@@ -970,6 +970,10 @@ describe('MetadataService', () => {
 
       await expect(service.downloadAndSaveCover([{ url: 'https://img.example/moved.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(true);
       expect(String(fetchMock.mock.calls[2][0])).toBe('https://img.example/final.jpg');
+      const { safeFetch } = await import('../../common/utils/safe-fetch');
+      const [, init, options] = vi.mocked(safeFetch).mock.calls.at(-1)!;
+      expect(init).toMatchObject({ redirect: 'manual', signal: expect.any(AbortSignal) });
+      expect(options).toMatchObject({ pinResolvedAddress: true });
       expect(coverStore.saveExtracted).toHaveBeenCalledWith(9, 'ebook', square, { origin: 'provider', overwrite: true });
     });
 

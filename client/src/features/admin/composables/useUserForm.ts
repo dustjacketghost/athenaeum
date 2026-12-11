@@ -422,6 +422,7 @@ export function useUserForm(
     setLibraries,
     togglePermission,
     grantsOwnPermissionsOnly,
+    viewerMayToggle,
     applyPreset,
     setContentFiltersEnabled,
     save,

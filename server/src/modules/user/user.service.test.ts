@@ -598,20 +598,56 @@ describe('UserService', () => {
       reqUser({ isSuperuser: true }),
     );
 
-    expect(userRepo.setPermissions).toHaveBeenCalledWith(2, [Permission.LibraryDownload, Permission.KoboSync]);
+    expect(userRepo.setPermissions).toHaveBeenCalledWith(2, [Permission.LibraryDownload, Permission.KoboSync], expect.any(Function));
   });
+
+  /** Stands in for the repository, which runs the check against the permissions held at write time. */
+  function heldAtWrite(current: Permission[]) {
+    userRepo.setPermissions.mockImplementation((_id: number, _names: Permission[], assertAllowed?: (held: Permission[]) => void) => {
+      assertAllowed?.(current);
+      return Promise.resolve();
+    });
+  }
 
   it('setPermissions lets a non-administrator grant only what they hold themselves', async () => {
     userRepo.findByIdWithPermissions.mockResolvedValue({ id: 2, isSuperuser: false, permissions: [Permission.KoboSync] });
+    heldAtWrite([Permission.KoboSync]);
     const manager = reqUser({ permissions: [Permission.ManageUsers, Permission.LibraryDownload] });
 
     await expect(service.setPermissions(2, { permissionNames: [Permission.KoboSync, Permission.ManageLibraries] }, manager)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
-    expect(userRepo.setPermissions).not.toHaveBeenCalled();
 
-    await service.setPermissions(2, { permissionNames: [Permission.KoboSync, Permission.LibraryDownload, Permission.DemoRestricted] }, manager);
-    expect(userRepo.setPermissions).toHaveBeenCalledWith(2, [Permission.KoboSync, Permission.LibraryDownload, Permission.DemoRestricted]);
+    await expect(
+      service.setPermissions(2, { permissionNames: [Permission.KoboSync, Permission.LibraryDownload, Permission.DemoRestricted] }, manager),
+    ).resolves.toBeUndefined();
+    expect(userRepo.setPermissions).toHaveBeenLastCalledWith(
+      2,
+      [Permission.KoboSync, Permission.LibraryDownload, Permission.DemoRestricted],
+      expect.any(Function),
+    );
+  });
+
+  it('setPermissions checks what was held at the moment of the write, not at the earlier read', async () => {
+    userRepo.findByIdWithPermissions.mockResolvedValue({ id: 2, isSuperuser: false, permissions: [Permission.ManageLibraries] });
+    heldAtWrite([]);
+
+    await expect(
+      service.setPermissions(2, { permissionNames: [Permission.ManageLibraries] }, reqUser({ permissions: [Permission.ManageUsers] })),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('setPermissions counts a permission that a selection pulls in as granted too', async () => {
+    userRepo.findByIdWithPermissions.mockResolvedValue({ id: 2, isSuperuser: false, permissions: [] });
+    heldAtWrite([]);
+    const scoped = reqUser({ permissions: [Permission.ManageUsers, Permission.LibraryGenerateReadAloud] });
+
+    await expect(service.setPermissions(2, { permissionNames: [Permission.LibraryGenerateReadAloud] }, scoped)).rejects.toThrow(
+      Permission.LibraryUpload,
+    );
+    await expect(
+      service.createUser({ username: 'newuser', name: 'Name', permissionNames: [Permission.LibraryGenerateReadAloud] } as any, scoped),
+    ).rejects.toThrow(Permission.LibraryUpload);
   });
 
   it('setPermissions lets a non-administrator revoke anything but not lift a restriction they are under', async () => {
@@ -620,13 +656,14 @@ describe('UserService', () => {
       isSuperuser: false,
       permissions: [Permission.ManageLibraries, Permission.ExplicitContentBlocked],
     });
+    heldAtWrite([Permission.ManageLibraries, Permission.ExplicitContentBlocked]);
 
     await expect(
       service.setPermissions(2, { permissionNames: [] }, reqUser({ permissions: [Permission.ManageUsers, Permission.ExplicitContentBlocked] })),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    await service.setPermissions(2, { permissionNames: [] }, reqUser({ permissions: [Permission.ManageUsers] }));
-    expect(userRepo.setPermissions).toHaveBeenCalledWith(2, []);
+    await expect(service.setPermissions(2, { permissionNames: [] }, reqUser({ permissions: [Permission.ManageUsers] }))).resolves.toBeUndefined();
+    expect(userRepo.setPermissions).toHaveBeenLastCalledWith(2, [], expect.any(Function));
   });
 
   it('createUser refuses starting permissions a non-administrator does not hold', async () => {

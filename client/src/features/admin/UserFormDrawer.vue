@@ -89,6 +89,7 @@ const {
   setLibraries,
   togglePermission,
   grantsOwnPermissionsOnly,
+  viewerMayToggle,
   applyPreset,
   setContentFiltersEnabled,
   save,
@@ -607,10 +608,16 @@ async function handleSubmit() {
               :granted="grantedCount"
               :total="totalPermissions"
               :notes="permissionNotes"
+              :may-toggle="viewerMayToggle"
               @toggle="togglePermission"
               @preset="applyPreset"
             />
-            <UserExplicitContentCard :selected="selectedPermissionNames" :is-superuser-target="isSuperuserTarget" @toggle="togglePermission" />
+            <UserExplicitContentCard
+              :selected="selectedPermissionNames"
+              :is-superuser-target="isSuperuserTarget"
+              :may-toggle="viewerMayToggle"
+              @toggle="togglePermission"
+            />
             <UserAiAllowanceCard
               v-if="isEdit && user?.id !== undefined"
               :user-id="user.id"
@@ -630,6 +637,7 @@ async function handleSubmit() {
             :is-superuser-target="isSuperuserTarget"
             :selected="selectedPermissionNames"
             :content-filters-enabled="contentFiltersEnabled"
+            :may-toggle="viewerMayToggle"
             @toggle="togglePermission"
             @update:content-filters-enabled="setContentFiltersEnabled"
           />

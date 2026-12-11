@@ -683,6 +683,14 @@ describe('UserRepository', () => {
     expect(updateWhere).toHaveBeenCalledWith(expect.objectContaining({ op: 'eq', left: schema.users.id, right: 12 }));
   });
 
+  /** A transaction `select` that answers both the account lock and the read of held permissions. */
+  function heldPermissionsSelect(held: string[] = []) {
+    const rows = held.map((permissionName) => ({ permissionName }));
+    return vi.fn().mockReturnValue({
+      from: () => ({ where: () => Object.assign(Promise.resolve(rows), { for: () => Promise.resolve([{ id: 7 }]) }) }),
+    });
+  }
+
   it('setPermissions replaces permission rows in one transaction', async () => {
     const txDeleteWhere = vi.fn().mockResolvedValue(undefined);
     const txDelete = vi.fn().mockReturnValue({ where: txDeleteWhere });
@@ -691,6 +699,7 @@ describe('UserRepository', () => {
 
     db.transaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) =>
       cb({
+        select: heldPermissionsSelect(),
         delete: txDelete,
         insert: txInsert,
       }),
@@ -716,6 +725,7 @@ describe('UserRepository', () => {
     const txInsertValues = vi.fn().mockResolvedValue(undefined);
     db.transaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) =>
       cb({
+        select: heldPermissionsSelect(),
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
         insert: vi.fn().mockReturnValue({ values: txInsertValues }),
       }),
@@ -737,6 +747,7 @@ describe('UserRepository', () => {
     const txInsertValues = vi.fn().mockResolvedValue(undefined);
     db.transaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) =>
       cb({
+        select: heldPermissionsSelect(),
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
         insert: vi.fn().mockReturnValue({ values: txInsertValues }),
       }),
@@ -759,6 +770,7 @@ describe('UserRepository', () => {
     const txInsertValues = vi.fn().mockResolvedValue(undefined);
     db.transaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) =>
       cb({
+        select: heldPermissionsSelect(),
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }),
         insert: vi.fn().mockReturnValue({ values: txInsertValues }),
       }),
@@ -770,6 +782,23 @@ describe('UserRepository', () => {
       { userId: 7, permissionName: Permission.BookRequestAccess },
       { userId: 7, permissionName: Permission.BookRequestSelfFulfill },
     ]);
+  });
+
+  it("setPermissions runs the caller's check on what is held under the account lock and writes nothing when it refuses", async () => {
+    const txDelete = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
+    const txInsert = vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) });
+    db.transaction.mockImplementation(async (cb: (tx: unknown) => Promise<void>) =>
+      cb({ select: heldPermissionsSelect([Permission.KoboSync]), delete: txDelete, insert: txInsert }),
+    );
+    const assertAllowed = vi.fn<(held: Permission[]) => void>(() => {
+      throw new Error('refused');
+    });
+
+    await expect(repo.setPermissions(7, [Permission.LibraryDownload], assertAllowed)).rejects.toThrow('refused');
+
+    expect(assertAllowed).toHaveBeenCalledWith([Permission.KoboSync]);
+    expect(txDelete).not.toHaveBeenCalled();
+    expect(txInsert).not.toHaveBeenCalled();
   });
 
   it('incrementTokenVersion updates with SQL expression', async () => {

@@ -2,7 +2,7 @@ import { type RegexMetadataFields, seriesUnitClass } from '@bookorbit/types';
 import { decideRegexFields, mergeRegexMetadata, type RegexDecisionOptions, silentPathKeepsVolume } from './regex/merge-regex-metadata';
 import type { FiledSeriesVolume } from './regex/regex-metadata.service';
 import { stat } from 'fs/promises';
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -15,7 +15,7 @@ import * as schema from '../../db/schema';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { isFileDerivedChapterSource } from '../../common/utils/audiobook-chapters.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { ensureSafeUrl } from '../../common/utils/ssrf.utils';
+import { safeFetch } from '../../common/utils/safe-fetch';
 import { inNameOrder } from '../../common/utils/insert-lock-order.utils';
 import { isKnownPlaceholderCover } from '../../common/utils/placeholder-cover.utils';
 import { chooseCanonicalMetadataTextRow, normalizeMetadataText } from '../../common/utils/metadata-text-normalize.utils';
@@ -469,7 +469,8 @@ export class MetadataService {
   }
 
   private async fetchCoverBytes(url: string): Promise<Buffer | null> {
-    const res = await this.fetchCoverResponse(url);
+    const deadline = AbortSignal.timeout(COVER_DOWNLOAD_TIMEOUT_MS);
+    const res = await this.fetchCoverResponse(url, deadline);
     if (!res?.ok || !res.body) return null;
     const declared = Number(res.headers.get('content-length'));
     if (Number.isFinite(declared) && declared > MAX_COVER_DOWNLOAD_BYTES) return null;
@@ -493,24 +494,27 @@ export class MetadataService {
   /**
    * Redirects are followed by hand so every hop is checked: a cover link can come from a user
    * (Library Dock, a book request), and must not reach an address inside the server's own network.
+   * The address is pinned so the one that was checked is the one connected to, and one deadline
+   * covers every hop and the body.
    */
-  private async fetchCoverResponse(url: string): Promise<Response | null> {
+  private async fetchCoverResponse(url: string, deadline: AbortSignal): Promise<Response | null> {
     let next = url;
     for (let hop = 0; hop <= MAX_COVER_REDIRECTS; hop++) {
-      let safe: URL;
+      deadline.throwIfAborted();
+      let res: Response;
       try {
-        safe = await ensureSafeUrl(next);
+        res = await safeFetch(next, { redirect: 'manual', signal: deadline }, { pinResolvedAddress: true });
       } catch (error) {
-        const reason = sanitizeLogValue(error instanceof Error ? error.message : String(error));
+        if (!(error instanceof BadRequestException)) throw error;
+        const reason = sanitizeLogValue(error.message);
         this.logger.warn(`[metadata.cover_download] [fail] hop=${hop} error="${reason}" - cover link refused`);
         return null;
       }
-      const res = await fetch(safe, { redirect: 'manual', signal: AbortSignal.timeout(COVER_DOWNLOAD_TIMEOUT_MS) });
       if (!(res.status >= 300 && res.status < 400)) return res;
       const location = res.headers.get('location');
       await res.body?.cancel();
-      if (!location || !URL.canParse(location, safe)) return null;
-      next = new URL(location, safe).href;
+      if (!location || !URL.canParse(location, next)) return null;
+      next = new URL(location, next).href;
     }
     return null;
   }

@@ -126,22 +126,27 @@ export class OpdsAuthGuard implements CanActivate {
     const password = decoded.slice(colonIndex + 1);
 
     const clientIp = request.ip ?? null;
-    const retryAfterSeconds = this.failureLimiter.blockedRetryAfterSeconds(clientIp, username);
+    const retryAfterSeconds = await this.failureLimiter.acquire(clientIp, username);
     if (retryAfterSeconds !== null) {
       reply.header('Retry-After', String(retryAfterSeconds));
       throw new HttpException({ message: 'Too many failed OPDS sign-in attempts', retryAfterSeconds }, HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    const result = await this.opdsUserService.validateCredentials(username, password);
+    let result: Awaited<ReturnType<OpdsUserService['validateCredentials']>>;
+    try {
+      result = await this.opdsUserService.validateCredentials(username, password);
+    } catch (error) {
+      this.failureLimiter.settle(clientIp, username, 'unknown');
+      throw error;
+    }
+    this.failureLimiter.settle(clientIp, username, result ? 'succeeded' : 'failed');
     if (!result) {
-      this.failureLimiter.recordFailure(clientIp, username);
       this.logger.warn(
         `[opds.auth] [fail] username="${sanitizeLogValue(username.slice(0, 128))}" ip="${sanitizeLogValue(clientIp ?? 'unknown')}" - OPDS sign-in failed`,
       );
       reply.header('WWW-Authenticate', 'Basic realm="bookorbit OPDS"');
       throw new UnauthorizedException('Invalid credentials');
     }
-    this.failureLimiter.clearSuccess(clientIp, username);
 
     if (!result.parentUser.active) {
       throw new UnauthorizedException('Account is disabled');

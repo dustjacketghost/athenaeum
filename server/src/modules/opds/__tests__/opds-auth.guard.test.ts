@@ -129,6 +129,36 @@ describe('OpdsAuthGuard', () => {
     await expect(guard.canActivate(elsewhere.context)).rejects.toThrow(UnauthorizedException);
   });
 
+  it('checks no more overlapping wrong passwords than the limit allows', async () => {
+    const pending: Array<(value: null) => void> = [];
+    const validateCredentials = vi.fn<OpdsUserService['validateCredentials']>(() => new Promise((resolve) => pending.push(resolve)));
+    const guard = new OpdsAuthGuard(
+      { validateCredentials } as unknown as OpdsUserService,
+      {} as unknown as UserService,
+      {} as unknown as PermissionService,
+      {} as unknown as ConfigService,
+    );
+
+    const burst = Array.from({ length: OPDS_AUTH_FAILURE_LIMITS.maxPairFailures * 4 }, (_, attempt) =>
+      guard.canActivate(mockContext(basicHeader('reader', `guess${attempt}`)).context).catch((error: HttpException) => error.getStatus()),
+    );
+    await vi.waitFor(() => expect(validateCredentials).toHaveBeenCalledTimes(OPDS_AUTH_FAILURE_LIMITS.maxPairFailures));
+    for (const answer of pending) answer(null);
+
+    const statuses = await Promise.all(burst);
+    expect(validateCredentials).toHaveBeenCalledTimes(OPDS_AUTH_FAILURE_LIMITS.maxPairFailures);
+    expect(statuses.filter((status) => status === 401)).toHaveLength(OPDS_AUTH_FAILURE_LIMITS.maxPairFailures);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(OPDS_AUTH_FAILURE_LIMITS.maxPairFailures * 3);
+  });
+
+  it('lets a burst of overlapping valid sign-ins through without refusing any', async () => {
+    const guard = makeGuard();
+    const burst = Array.from({ length: OPDS_AUTH_FAILURE_LIMITS.maxIpFailures * 2 }, () =>
+      guard.canActivate(mockContext(basicHeader('reader', 'secret')).context),
+    );
+    await expect(Promise.all(burst)).resolves.toSatisfy((results: boolean[]) => results.every(Boolean));
+  });
+
   it('does not count successful sign-ins toward the limit', async () => {
     const guard = makeGuard();
     for (let attempt = 0; attempt < OPDS_AUTH_FAILURE_LIMITS.maxIpFailures + 5; attempt++) {
