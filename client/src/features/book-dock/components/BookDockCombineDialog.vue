@@ -32,18 +32,28 @@ function extensionOf(file: BookDockFile): string {
 /** Where the book is headed: a file's own target library, else the default picked here. */
 const destinationLibraryId = computed(() => props.files.find((file) => file.targetLibraryId != null)?.targetLibraryId ?? libraryId.value)
 
+const destinationLibrary = computed(() => libraries.value.find((library) => library.id === destinationLibraryId.value))
+
 /**
- * The file whose format ranks highest in that library's format priority, the same rule the server
- * applies, so the default shown is the one that happens if left alone.
+ * The file whose format ranks highest in that library's format priority. The library makes it the
+ * book's main file once the files are filed, whichever file the details come from, and it is also
+ * where the details come from until the person picks another file.
  */
-const defaultPrimaryId = computed(() => {
-  const priority = libraries.value.find((library) => library.id === destinationLibraryId.value)?.formatPriority ?? DEFAULT_FORMAT_PRIORITY
+const libraryMainId = computed(() => {
+  const priority = destinationLibrary.value?.formatPriority ?? DEFAULT_FORMAT_PRIORITY
   return pickByFormatPriority(props.files, extensionOf, priority)?.id ?? 0
+})
+
+const mainFileNote = computed(() => {
+  const main = props.files.find((file) => file.id === libraryMainId.value)
+  return destinationLibrary.value && main
+    ? t('bookDock.combine.mainFileNote', { library: destinationLibrary.value.name, file: main.fileName })
+    : t('bookDock.combine.mainFileNoteNoLibrary')
 })
 
 /** Null until the person picks one, so a change of library can still move the default. */
 const pickedPrimaryId = ref<number | null>(null)
-const primaryFileId = computed(() => pickedPrimaryId.value ?? defaultPrimaryId.value)
+const primaryFileId = computed(() => pickedPrimaryId.value ?? libraryMainId.value)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const result = ref<BookDockCombineResult | null>(null)
@@ -175,10 +185,13 @@ function goToBook(bookId: number) {
                 @change="choosePrimary(file.id)"
               />
               <span class="min-w-0 flex-1 break-words">{{ file.fileName }}</span>
+              <span v-if="file.id === libraryMainId" class="shrink-0 text-[11px] text-muted-foreground" data-testid="combine-main-file">
+                {{ t('bookDock.combine.mainFile') }}
+              </span>
               <BookFormatChip
                 v-if="extensionOf(file)"
                 :format-key="extensionOf(file)"
-                :primary="file.id === primaryFileId"
+                :primary="file.id === libraryMainId"
                 class="shrink-0 rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
                 data-testid="combine-format-chip"
               />
@@ -188,6 +201,7 @@ function goToBook(bookId: number) {
               {{ t('bookDock.combine.primaryHint', { title: primaryTitle }) }}
               <span v-if="primaryReason"> {{ primaryReason }}</span>
             </p>
+            <p class="text-xs break-words text-muted-foreground" data-testid="combine-main-file-note">{{ mainFileNote }}</p>
           </fieldset>
 
           <BookDestinationFields

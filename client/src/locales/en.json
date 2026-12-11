@@ -12202,8 +12202,8 @@
         "badge": "Merged: {formats}",
         "badgeTitle": "These files are filed together as one book",
         "heading": "{count} merged files",
-        "main": "Primary",
-        "hint": "The book takes its details from the primary file. Filing it files the others into the same book.",
+        "main": "Details",
+        "hint": "The book takes its details from the file marked Details. The main file follows the format priority in the library settings. Filing it files the others into the same book.",
         "unmerge": "Unmerge",
         "unmerged": "Unmerged. The files are separate again.",
         "unmergeFailed": "Could not unmerge those files"
@@ -12223,9 +12223,12 @@
       "action": "Merge",
       "actionHint": "Merge the selected files into one book, such as an ebook and its audiobook",
       "title": "Merge {count} files into one book",
-      "instructions": "Merge keeps the files together as one item in Library Dock, so you can finish its details and file it later. Merge and file now files them straight away. Either way, the primary file becomes the book and the others are added to the same book folder as more formats, for example the audiobook of the same book.",
-      "primaryLabel": "Primary file",
-      "primaryHint": "The book takes its title, authors and other details from the primary file: {title}",
+      "instructions": "Merge keeps the files together as one item in Library Dock, so you can finish its details and file it later. Merge and file now files them straight away. Either way, the files become one book, each as another format of it, for example the ebook and the audiobook of the same book.",
+      "primaryLabel": "Take details from",
+      "primaryHint": "The book takes its title, authors, cover and other details from this file: {title}.",
+      "mainFile": "Main file",
+      "mainFileNote": "This only picks the details. The main file, the one the book opens with, follows the format priority in the settings of {library}, so it will be {file}.",
+      "mainFileNoteNoLibrary": "This only picks the details. The main file, the one the book opens with, follows the format priority in the library settings.",
       "folder": "Folder",
       "libraryNote": "Merging needs a library that keeps each book in its own folder.",
       "submit": "Merge",
@@ -12235,7 +12238,7 @@
       "done": "{count, plural, one {# file filed} other {All # files filed as one book}}",
       "partial": "{done} of {total} files filed",
       "failed": "Could not merge those files",
-      "primaryByPriority": "Picked by the library's format priority."
+      "primaryByPriority": "Until you pick another file, the details come from the main file."
     },
     "processing": {
       "waiting": "Waiting in line",

@@ -90,6 +90,21 @@ describe('BookDockCombineDialog', () => {
     expect(wrapper.emitted('combined')).toHaveLength(1)
   })
 
+  it('only picks the details: the main file stays the one the library format priority ranks first (fork)', async () => {
+    libraryList.value = [{ id: 1, name: 'Books', formatPriority: ['epub', 'm4b'] } as never, { id: 3, formatPriority: ['m4b', 'epub'] } as never]
+    const wrapper = mountDialog([file(1, 'Book A.m4b'), file(2, 'Book A.epub')])
+    await wrapper.findAll('input[type="radio"]')[0]!.setValue(true)
+
+    const rows = wrapper.findAll('label')
+    expect(rows[0]!.find('[data-testid="combine-main-file"]').exists()).toBe(false)
+    expect(rows[1]!.find('[data-testid="combine-main-file"]').text()).toBe('Main file')
+    expect(wrapper.get('legend').text()).toBe('Take details from')
+    expect(wrapper.get('[data-testid="combine-main-file-note"]').text()).toContain(
+      'format priority in the settings of Books, so it will be Book A.epub.',
+    )
+    libraryList.value = [{ id: 1, formatPriority: ['epub', 'm4b'] } as never, { id: 3, formatPriority: ['m4b', 'epub'] } as never]
+  })
+
   it('sends the primary file the person picked', async () => {
     const wrapper = mountDialog([file(1, 'Book A.m4b'), file(2, 'Book A.epub')])
     await wrapper.findAll('input[type="radio"]')[0]!.setValue(true)
