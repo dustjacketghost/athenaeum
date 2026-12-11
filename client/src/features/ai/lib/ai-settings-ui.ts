@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { MessagesSquare, Network, ScanLine } from '@lucide/vue'
+import { EyeOff, MessagesSquare, Network, ScanLine } from '@lucide/vue'
 import type { AiFeatureId, AiSlot } from '@bookorbit/types'
 
 /**
@@ -50,6 +50,7 @@ export const SLOT_DOT: Record<AiSlot, string> = {
   fast: 'bg-[var(--pill-source-blue)]',
   careful: 'bg-[var(--pill-source-purple)]',
   vision: 'bg-[var(--pill-source-orange)]',
+  sensitive: 'bg-[var(--pill-source-red)]',
 }
 
 export function slotDotClass(slot: string): string {
@@ -60,6 +61,7 @@ export const FEATURE_ICONS: Record<AiFeatureId, Component> = {
   'story-guides': Network,
   'vision-scan': ScanLine,
   'reading-help': MessagesSquare,
+  'scene-skip': EyeOff,
 }
 
 /** Status dot colours, matching the status text beside them. */

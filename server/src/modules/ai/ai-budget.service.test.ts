@@ -65,7 +65,7 @@ function snapshot(
 ) {
   const slot = { ...emptySlot(), connectionId: 1, model: 'model-a', prices: overrides.prices === false ? null : PRICES };
   const settings: AiSettingsSnapshot = {
-    slots: { fast: slot, careful: slot, vision: emptySlot() },
+    slots: { fast: slot, careful: slot, vision: emptySlot(), sensitive: emptySlot() },
     slotHealth: {},
     features: {
       'story-guides': {

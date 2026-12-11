@@ -70,6 +70,7 @@ function settings(fastConnectionId: number | null = null): AiSettings {
       fast: fastConnectionId === null ? EMPTY_SLOT : { ...EMPTY_SLOT, connectionId: fastConnectionId, model: 'model-a' },
       careful: EMPTY_SLOT,
       vision: EMPTY_SLOT,
+      sensitive: EMPTY_SLOT,
     },
     slotHealth: {},
     features: [

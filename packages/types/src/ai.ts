@@ -12,8 +12,11 @@ export function isAiApiType(value: unknown): value is AiApiType {
   return typeof value === "string" && (AI_API_TYPES as readonly string[]).includes(value);
 }
 
-/** Named roles a feature asks for. Features never name a provider. `vision` reads photos. */
-export const AI_SLOTS = ["fast", "careful", "vision"] as const;
+/**
+ * Named roles a feature asks for. Features never name a provider. `vision` reads photos. Fork:
+ * `sensitive` reads explicit passages, for a model that does not refuse them.
+ */
+export const AI_SLOTS = ["fast", "careful", "vision", "sensitive"] as const;
 export type AiSlot = (typeof AI_SLOTS)[number];
 
 /** How a slot asks for JSON. `auto` follows what the last connection test found. */
@@ -38,7 +41,7 @@ export function isAiEffort(value: unknown): value is AiEffort {
 }
 
 /** AI features the server knows. Settings, ledger rows and budgets are keyed by these ids. */
-export const AI_FEATURES = ["story-guides", "vision-scan", "reading-help"] as const;
+export const AI_FEATURES = ["story-guides", "vision-scan", "reading-help", "scene-skip"] as const;
 export type AiFeatureId = (typeof AI_FEATURES)[number];
 
 export const AI_CONNECTION_LIMITS = {
@@ -377,6 +380,12 @@ export const AI_FEATURE_DEFINITIONS = {
     limits: {},
     runs: "requests",
     perReader: true,
+  },
+  "scene-skip": {
+    id: "scene-skip",
+    slots: ["sensitive"],
+    limits: {},
+    runs: "requests",
   },
 } satisfies Record<AiFeatureId, AiFeatureDefinition>;
 

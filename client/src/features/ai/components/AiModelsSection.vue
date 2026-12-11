@@ -55,6 +55,7 @@ const runs = reactive<Record<AiSlot, SlotRun>>({
   fast: { saving: false, trying: false, result: null, error: null },
   careful: { saving: false, trying: false, result: null, error: null },
   vision: { saving: false, trying: false, result: null, error: null },
+  sensitive: { saving: false, trying: false, result: null, error: null },
 })
 
 const DEFINITIONS: AiFeatureDefinition[] = Object.values(AI_FEATURE_DEFINITIONS)
@@ -64,6 +65,7 @@ const USED_BY: Record<AiSlot, Array<{ id: string; optional: boolean }>> = {
   fast: usersOf('fast'),
   careful: usersOf('careful'),
   vision: usersOf('vision'),
+  sensitive: usersOf('sensitive'),
 }
 
 function usersOf(slot: AiSlot): Array<{ id: string; optional: boolean }> {

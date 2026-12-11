@@ -21,6 +21,7 @@ function settingsWith(state: AiFeatureState): AiSettings {
       fast: { connectionId: 1, model: 'a', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] },
       careful: { connectionId: 1, model: 'b', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] },
       vision: { connectionId: 1, model: 'c', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] },
+      sensitive: { connectionId: 1, model: 'd', prices: null, jsonMode: 'auto', maxOutputTokens: null, effort: 'auto', backups: [] },
     },
     slotHealth: {},
     features: [state],

@@ -128,6 +128,7 @@ import { VisionScanModule } from './modules/vision-scan/vision-scan.module';
 import { ReadingHelpModule } from './modules/reading-help/reading-help.module';
 import { StoryEditsModule } from './modules/story-edits/story-edits.module';
 import { StoryGuidesModule } from './modules/story-guides/story-guides.module';
+import { SceneSkipModule } from './modules/scene-skip/scene-skip.module';
 import { StoryRecapModule } from './modules/story-recap/story-recap.module';
 import { StoryGuideReportModule } from './modules/story-guide-report/story-guide-report.module';
 import { ReadingHelpAppModule } from './modules/reading-help-app/reading-help-app.module';
@@ -273,6 +274,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     StoryEditsModule,
     StoryGuidesModule,
     StoryRecapModule,
+    SceneSkipModule,
     StoryGuideReportModule,
     ReadingHelpAppModule,
     YearReviewAppModule,

@@ -11,6 +11,7 @@ const SLOTS = {
   fast: { connectionId: 1, model: 'claude-haiku-5-5' },
   careful: { connectionId: 1, model: 'claude-opus-5' },
   vision: { connectionId: null, model: null },
+  sensitive: { connectionId: null, model: null },
 } as never;
 const FEATURES = {
   'story-guides': { enabled: true },
@@ -60,7 +61,7 @@ describe('AiSetupFlow', () => {
 
   it('gives a feature one row per slot it runs on', async () => {
     const built = await card();
-    expect(built?.table?.rows).toHaveLength(4);
+    expect(built?.table?.rows).toHaveLength(5);
     expect(built?.table?.rows[0][1].text).toEqual({ key: 'setupOverview.ai.slots.fast' });
   });
 
@@ -91,7 +92,12 @@ describe('AiSetupFlow', () => {
 
   it('warns once per slot, however many switched-on features share it', async () => {
     const built = await card({
-      slots: { fast: { connectionId: null, model: null }, careful: { connectionId: null, model: null }, vision: { connectionId: null, model: null } },
+      slots: {
+        fast: { connectionId: null, model: null },
+        careful: { connectionId: null, model: null },
+        vision: { connectionId: null, model: null },
+        sensitive: { connectionId: null, model: null },
+      },
       features: {
         'story-guides': { enabled: true },
         'vision-scan': { enabled: true },
@@ -105,9 +111,14 @@ describe('AiSetupFlow', () => {
 
   it('does not count a slot pointing at a deleted connection as set', async () => {
     const built = await card({
-      slots: { fast: { connectionId: 99, model: 'x' }, careful: { connectionId: 1, model: 'y' }, vision: { connectionId: null, model: null } },
+      slots: {
+        fast: { connectionId: 99, model: 'x' },
+        careful: { connectionId: 1, model: 'y' },
+        vision: { connectionId: null, model: null },
+        sensitive: { connectionId: null, model: null },
+      },
     });
-    expect(built?.steps.find((s) => s.id === 'slot')?.lines[1]).toEqual({ key: 'setupOverview.ai.lines.slotB', values: { count: 1, total: 3 } });
+    expect(built?.steps.find((s) => s.id === 'slot')?.lines[1]).toEqual({ key: 'setupOverview.ai.lines.slotB', values: { count: 1, total: 4 } });
   });
 
   it('marks the budget as money so the page formats it as currency', async () => {

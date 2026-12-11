@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+
+import { findQuote, finishScenes, locateScenes, storyFraction, type FoundScene, type LocatablePassage } from './scene-skip-locate';
+
+function passage(s: number, lines: Array<[number, string]>, end?: number): LocatablePassage {
+  const last = lines.at(-1)!;
+  return { s, start: lines[0][0], end: end ?? last[0] + last[1].length, lines: lines.map(([at, text]) => ({ at, text })) };
+}
+
+describe('findQuote', () => {
+  it('finds a quote despite case, curly quotes and spacing', () => {
+    const text = 'He said, “Come  here.” She went.';
+    const found = findQuote(text, '"come here." she', 'start');
+    expect(found).not.toBeNull();
+    expect(text.slice(found!.from, found!.to)).toBe('Come  here.” She');
+  });
+
+  it('falls back to the start of a long quote whose end was reworded', () => {
+    const text = 'The door closed behind them and the room went quiet as the candle burned low on the table. Later.';
+    const quote = 'The door closed behind them and the room went quiet as the candle guttered and died away in the dark.';
+    const found = findQuote(text, quote, 'start');
+    expect(found?.from).toBe(0);
+  });
+
+  it('answers null when the quote is not there', () => {
+    expect(findQuote('Nothing to see.', 'Something else entirely', 'start')).toBeNull();
+  });
+});
+
+describe('locateScenes', () => {
+  const p = passage(2, [
+    [100, 'They talked at dinner.'],
+    [130, 'Then he took her hand. It went on.'],
+    [170, 'Afterwards they slept.'],
+    [200, 'Morning came.'],
+  ]);
+
+  it('maps the first and last sentences to raw offsets', () => {
+    const [scene] = locateScenes(p, [{ first: 'Then he took her hand.', last: 'Afterwards they slept.' }]);
+    expect(scene).toMatchObject({ section: 2, start: 130, endSection: 2, end: 170 + 'Afterwards they slept.'.length });
+    expect(scene.first).toBe('Then he took her hand.');
+  });
+
+  it('runs a scene still going to the end of the passage', () => {
+    const [scene] = locateScenes(p, [{ first: 'It went on.', last: null }]);
+    expect(scene.start).toBe(130 + 'Then he took her hand. '.length);
+    expect(scene.end).toBe(p.end);
+  });
+
+  it('drops a scene whose first sentence is not in the passage', () => {
+    expect(locateScenes(p, [{ first: 'Not in this book at all.', last: null }])).toEqual([]);
+  });
+});
+
+describe('finishScenes', () => {
+  const ranges = [
+    { s: 1, start: 0, end: 1000 },
+    { s: 2, start: 0, end: 1000 },
+  ];
+  const scene = (section: number, start: number, end: number): FoundScene => ({ section, start, endSection: section, end, first: 'a', last: 'b' });
+
+  it('orders scenes and adds their shares of the book', () => {
+    const scenes = finishScenes([scene(2, 500, 600), scene(1, 0, 100)], ranges);
+    expect(scenes.map((s) => [s.from, s.to])).toEqual([
+      [0, 0.05],
+      [0.75, 0.8],
+    ]);
+  });
+
+  it('joins scenes split by a passage break, also across sections', () => {
+    const scenes = finishScenes([scene(1, 800, 1000), scene(2, 0, 300)], ranges);
+    expect(scenes).toHaveLength(1);
+    expect(scenes[0]).toMatchObject({ section: 1, start: 800, endSection: 2, end: 300 });
+  });
+
+  it('keeps scenes far apart separate', () => {
+    expect(finishScenes([scene(1, 0, 100), scene(1, 600, 700)], ranges)).toHaveLength(2);
+  });
+
+  it('measures offsets against the story ranges', () => {
+    expect(storyFraction(ranges, 2, 0)).toBe(0.5);
+    expect(storyFraction(ranges, 9, 0)).toBe(1);
+  });
+});

@@ -58,5 +58,6 @@ export * from './ai-jobs';
 export * from './story-guides';
 export * from './story-guide-fixes';
 export * from './story-recaps';
+export * from './scene-skip';
 export * from './new-releases';
 export * from './user-ai-allowances';
