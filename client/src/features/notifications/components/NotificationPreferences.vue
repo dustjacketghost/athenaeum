@@ -30,6 +30,7 @@ const showStoryGuides = computed(() => hasPermission(Permission.LibraryGenerateS
 const showBulkActions = computed(() => hasPermission(Permission.LibraryEditMetadata) && !isDemoRestrictedAccount.value)
 /** Fork: only people who manage users are told when someone runs out of AI allowance. */
 const showAiAllowance = computed(() => hasPermission(Permission.ManageUsers))
+const showExplicitContent = computed(() => hasPermission(Permission.ManageMetadataConfig))
 const { popupEnabled, setPopupEnabled, loadPrefs } = useWhatsNew()
 
 const saving = ref(false)
@@ -72,6 +73,7 @@ function isCategoryVisible(category: NotificationCategory): boolean {
   if (category === 'storyGuides') return showStoryGuides.value
   if (category === 'bulkActions') return showBulkActions.value
   if (category === 'aiAllowance') return showAiAllowance.value
+  if (category === 'explicitContent') return showExplicitContent.value
   return true
 }
 

@@ -108,4 +108,6 @@ export class BookDetailDto {
   linkGroupId: number | null;
   linkIsLead: boolean;
   linkSelf: LinkedBookSummary | null;
+  /** Fork. */
+  explicit?: boolean;
 }

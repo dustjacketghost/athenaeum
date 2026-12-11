@@ -47,6 +47,8 @@ export const NotificationType = {
   BulkRunInterrupted: "bulk_run_interrupted",
   /** Fork: someone used up their monthly AI allowance; `meta` holds `{ userId, username, month, monthlyLimit }`. */
   AiAllowanceUsedUp: "ai_allowance_used_up",
+  /** Fork: scene skip marked a book explicit and it waits for review; `meta` holds `{ bookId, bookTitle }`. */
+  ExplicitNeedsReview: "explicit_needs_review",
 } as const;
 
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
@@ -80,6 +82,7 @@ export const NOTIFICATION_CATEGORY_IDS = [
   "storyGuides",
   "bulkActions",
   "aiAllowance",
+  "explicitContent",
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORY_IDS)[number];
@@ -138,6 +141,7 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, NotificationTypeMe
   [NotificationType.BulkRunFailed]: { category: "bulkActions", severity: "error" },
   [NotificationType.BulkRunInterrupted]: { category: "bulkActions", severity: "warning" },
   [NotificationType.AiAllowanceUsedUp]: { category: "aiAllowance", severity: "warning" },
+  [NotificationType.ExplicitNeedsReview]: { category: "explicitContent", severity: "warning" },
 };
 
 export const NOTIFICATION_CATEGORIES: Record<NotificationCategory, readonly NotificationType[]> = NOTIFICATION_CATEGORY_IDS.reduce(

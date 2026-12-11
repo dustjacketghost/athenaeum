@@ -5,8 +5,9 @@ import type { BookCard } from '@bookorbit/types';
 import { attachCardGuides } from './book-card-guides';
 
 const card = (id: number, extra: Partial<BookCard> = {}): BookCard => ({ id, ...extra }) as BookCard;
-const repo = (ids: number[]) => ({
+const repo = (ids: number[], explicitIds: number[] = []) => ({
   findBookIdsWithStoryGuide: vi.fn((asked: number[]) => Promise.resolve(new Set(asked.filter((id) => ids.includes(id))))),
+  findExplicitBookIds: vi.fn((asked: number[]) => Promise.resolve(new Set(asked.filter((id) => explicitIds.includes(id))))),
 });
 
 describe('attachCardGuides', () => {
@@ -29,5 +30,12 @@ describe('attachCardGuides', () => {
     const cards = [card(1)];
     await attachCardGuides(repo([]), cards);
     expect(cards).toEqual([card(1)]);
+  });
+
+  it('marks the cards of books marked explicit, but not a stack of several books', async () => {
+    const cards = [card(1), card(2), card(3, { collapsedSeries: { bookCount: 2 } as BookCard['collapsedSeries'] })];
+    await attachCardGuides(repo([], [2, 3]), cards);
+    expect(cards.map((c) => c.explicit)).toEqual([undefined, true, undefined]);
+    expect(cards[0]).not.toHaveProperty('explicit');
   });
 });

@@ -8,6 +8,8 @@ import { AiClient } from '../ai/ai-client.service';
 import { AiError } from '../ai/ai-client.types';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { BookService } from '../book/book.service';
+import { ExplicitContentService } from '../explicit-content/explicit-content.service';
+import { TextLocatorService } from '../position-converter/text-locator.service';
 import { StoryTextService } from '../story-guides/story-text.service';
 import { SceneSkipRepository } from './scene-skip.repository';
 import { SceneSkipService } from './scene-skip.service';
@@ -27,7 +29,18 @@ const read = {
 
 describe('SceneSkipService', () => {
   let service: SceneSkipService;
-  const repository = { files: vi.fn(), find: vi.fn(), start: vi.fn(), progress: vi.fn(), finish: vi.fn(), failStale: vi.fn() };
+  const repository = {
+    files: vi.fn(),
+    find: vi.fn(),
+    start: vi.fn(),
+    progress: vi.fn(),
+    finish: vi.fn(),
+    failStale: vi.fn(),
+    filesWithText: vi.fn(),
+    filesWithScenes: vi.fn(),
+  };
+  const explicit = { markScanned: vi.fn() };
+  const locator = { placeQuotes: vi.fn() };
   const books = { verifyBookAccess: vi.fn() };
   const texts = { file: vi.fn(), cached: vi.fn(), read: vi.fn(), current: vi.fn() };
   const ai = { resolveSlot: vi.fn(), complete: vi.fn() };
@@ -45,6 +58,11 @@ describe('SceneSkipService', () => {
     texts.read.mockResolvedValue(read);
     ai.resolveSlot.mockResolvedValue({ slot: 'sensitive', connectionId: 1, model: 'deepseek' });
     aiSettings.isFeatureEnabled.mockResolvedValue(true);
+    repository.filesWithText.mockResolvedValue([
+      { bookId: 1, fileId: 4 },
+      { bookId: 2, fileId: 9 },
+    ]);
+    explicit.markScanned.mockResolvedValue([1, 2]);
     const moduleRef = await Test.createTestingModule({
       providers: [
         SceneSkipService,
@@ -53,6 +71,8 @@ describe('SceneSkipService', () => {
         { provide: StoryTextService, useValue: texts },
         { provide: AiClient, useValue: ai },
         { provide: AiSettingsService, useValue: aiSettings },
+        { provide: ExplicitContentService, useValue: explicit },
+        { provide: TextLocatorService, useValue: locator },
       ],
     }).compile();
     service = moduleRef.get(SceneSkipService);
@@ -168,5 +188,69 @@ describe('SceneSkipService', () => {
       finishedAt: null,
     });
     await expect(service.status(1, 4, user)).resolves.toMatchObject({ state: 'running', scenes: [], done: 1, total: 4 });
+  });
+
+  it('marks every book holding the text explicit when the scan finds scenes', async () => {
+    ai.complete.mockResolvedValue({
+      json: { scenes: [{ first: 'Paragraph 5 tells', last: 'Paragraph 6 tells part of the story' }] },
+      finish: 'stop',
+      model: 'deepseek',
+      usage: { input: 1, output: 1, cost: 0.001 },
+      text: '',
+    });
+    await service.scan(1, undefined, false, user);
+    await service.idle();
+    expect(repository.filesWithText).toHaveBeenCalledWith('k1');
+    expect(explicit.markScanned).toHaveBeenCalledWith([
+      { bookId: 1, fileId: 4 },
+      { bookId: 2, fileId: 9 },
+    ]);
+  });
+
+  it('marks nothing when the scan finds no scenes, and keeps the scan when marking fails', async () => {
+    ai.complete.mockResolvedValue({ json: { scenes: [] }, finish: 'stop', model: 'deepseek', usage: { input: 1, output: 1, cost: 0 }, text: '' });
+    await service.scan(1, undefined, false, user);
+    await service.idle();
+    expect(explicit.markScanned).not.toHaveBeenCalled();
+
+    repository.find.mockResolvedValue({
+      textKey: 'k1',
+      state: 'ready',
+      scenes: [{ first: 'x' }],
+      sections: [],
+      done: 1,
+      total: 1,
+      error: null,
+      finishedAt: null,
+    });
+    explicit.markScanned.mockRejectedValue(new Error('db down'));
+    await expect(service.scan(1, undefined, false, user)).resolves.toMatchObject({ state: 'ready' });
+  });
+
+  it('lists the flagged passages, placed in the file, for people who edit metadata', async () => {
+    const editor = { id: 9, active: true, isSuperuser: false, permissions: [Permission.LibraryEditMetadata] } as unknown as RequestUser;
+    texts.cached.mockResolvedValue({ textKey: 'k1' });
+    repository.find.mockResolvedValue({
+      textKey: 'k1',
+      state: 'ready',
+      scenes: [
+        { section: 0, start: 0, endSection: 0, end: 10, from: 0.061, to: 0.07, first: 'She pulled him closer.', last: 'End.' },
+        { section: 2, start: 0, endSection: 2, end: 10, from: 0.5, to: 0.6, first: 'Nowhere to be found.', last: 'End.' },
+      ],
+      sections: [{ section: 0, chars: 10, title: 'Chapter 4' }],
+      finishedAt: new Date('2026-12-11T10:00:00Z'),
+    });
+    locator.placeQuotes.mockResolvedValue([{ cfi: 'epubcfi(/6/4!/4/2,/1:0,/1:22)', chapterIndex: 1, status: 'exact' }, null]);
+
+    await expect(service.passages(1, undefined, editor)).resolves.toEqual({
+      fileId: 4,
+      scannedAt: '2026-12-11T10:00:00.000Z',
+      passages: [
+        { chapter: 'Chapter 4', percent: 6, first: 'She pulled him closer.', cfi: 'epubcfi(/6/4!/4/2,/1:0,/1:22)' },
+        { chapter: null, percent: 50, first: 'Nowhere to be found.', cfi: null },
+      ],
+    });
+    expect(locator.placeQuotes).toHaveBeenCalledWith(4, [{ text: 'She pulled him closer.' }, { text: 'Nowhere to be found.' }]);
+    await expect(service.passages(1, undefined, reader)).rejects.toThrow(ForbiddenException);
   });
 });

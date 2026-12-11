@@ -77,6 +77,8 @@ import { missingMetadataFields } from '@/features/metadata-reminders/lib/missing
 import MetadataReminderSheet from '@/features/metadata-reminders/components/MetadataReminderSheet.vue'
 import MetadataSourceCard from './MetadataSourceCard.vue'
 import CustomMetadataValueInput from '../../CustomMetadataValueInput.vue'
+import ExplicitReviewPanel from './ExplicitReviewPanel.vue'
+import { useBookExplicit } from '@/features/book/composables/useBookExplicit'
 
 const AUTO_FILL_EMPTY_TOAST_DURATION_MS = 10_000
 
@@ -182,6 +184,8 @@ const FIELD_CONTROL_MONO_CLASS = `${FIELD_CONTROL_CLASS} font-mono`
 const NUMBER_CONTROL_CLASS = '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 
 const { form, saving, error, isDirty, includeAudioMetadata, includeNarrators, syncFromBook, reset, save } = useMetadataEditor()
+const explicit = useBookExplicit(computed(() => props.book.id))
+const { info: explicitInfo, draft: explicitDraft, passages: explicitPassages, saving: explicitSaving, needsReview: explicitNeedsReview } = explicit
 const {
   lockedFields,
   updating: updatingLocks,
@@ -382,7 +386,7 @@ const comicWideFields = computed(
 )
 
 const hasLockedFields = computed(() => lockedFields.value.length > 0)
-const hasPendingChanges = computed(() => isDirty.value || locksDirty.value || Boolean(coverPanel.value?.hasPending))
+const hasPendingChanges = computed(() => isDirty.value || locksDirty.value || Boolean(coverPanel.value?.hasPending) || explicit.dirty.value)
 const hasInvalidSeriesIndex = computed(() =>
   form.seriesMemberships.some(
     (membership) =>
@@ -402,6 +406,8 @@ let heldCoverChanges: (CoverMedium | null)[] | null = null
 
 async function submit() {
   if (submitDisabled.value) return
+  if (explicit.dirty.value) await saveExplicit(explicit.saveDraft())
+  if (!(isDirty.value || locksDirty.value || coverPanel.value?.hasPending)) return
   heldCoverChanges = []
   try {
     await saveFormAndCovers()
@@ -448,9 +454,26 @@ async function saveFormAndCovers() {
 }
 
 function handleReset() {
+  explicit.resetDraft()
   reset()
   resetLocks()
   coverPanel.value?.reset()
+}
+
+async function saveExplicit(saving: Promise<boolean>) {
+  if (!(await saving)) {
+    toast.error(t('book.detail.editMetadata.explicitFailed'))
+    return
+  }
+  if (explicitInfo.value) emit('saved', { ...props.book, explicit: explicitInfo.value.explicit })
+}
+
+async function handleExplicitKeep() {
+  await saveExplicit(explicit.set(true))
+}
+
+async function handleExplicitRemove() {
+  await saveExplicit(explicit.set(false))
 }
 
 const hoverRating = ref<number | null>(null)
@@ -1165,6 +1188,15 @@ function handleCoverChanged(medium: CoverMedium | null) {
     <div data-shadow-room class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
       <p v-if="combinedError" role="alert" class="flex-none text-sm text-destructive">{{ combinedError }}</p>
 
+      <ExplicitReviewPanel
+        v-if="explicitNeedsReview"
+        :book-id="book.id"
+        :passages="explicitPassages"
+        :saving="explicitSaving"
+        @keep="handleExplicitKeep"
+        @remove="handleExplicitRemove"
+      />
+
       <WriteAndRenameResultPanel
         v-if="writeAndRenameResult || writeAndRenameError"
         class="flex-none"
@@ -1383,6 +1415,22 @@ function handleCoverChanged(medium: CoverMedium | null) {
                     :class="controlClass(!form.language)"
                   />
                 </MetadataFieldLabel>
+
+                <div class="col-span-2 space-y-1">
+                  <span class="text-[10px] font-bold tracking-[0.1em] text-muted-foreground uppercase">{{
+                    t('book.detail.editMetadata.explicitLabel')
+                  }}</span>
+                  <label class="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-input bg-background px-3 sm:h-8">
+                    <input
+                      v-model="explicitDraft"
+                      type="checkbox"
+                      class="size-4 rounded-xs border-input accent-primary"
+                      :disabled="explicitSaving || explicitInfo === null"
+                      data-testid="explicit-checkbox"
+                    />
+                    <span class="text-sm">{{ t('book.detail.editMetadata.explicitLabel') }}</span>
+                  </label>
+                </div>
 
                 <MetadataFieldLabel
                   class="col-span-2"

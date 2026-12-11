@@ -2,6 +2,7 @@
 import type { BookCard, BookFileRef, ConcreteBookMediaKind, CoverAspectRatio } from '@bookorbit/types'
 import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS, READ_STATUSES } from '@bookorbit/types'
 import BookCardFormatBadges from './BookCardFormatBadges.vue'
+import ExplicitCoverBadge from './ExplicitCoverBadge.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardClassicHoverPanel from './BookCardClassicHoverPanel.vue'
 import { currentCardHoverStyle } from '../lib/card-hover-style'
@@ -713,6 +714,8 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               <Layers class="size-[9px] text-white" aria-hidden="true" />
               <span class="text-[9px] font-bold text-white leading-none" aria-hidden="true">{{ formatNumber(editionCount) }}</span>
             </div>
+
+            <ExplicitCoverBadge v-if="book.explicit" />
           </div>
 
           <!-- Bottom-left overlay: rating, and the story guide mark beside it -->

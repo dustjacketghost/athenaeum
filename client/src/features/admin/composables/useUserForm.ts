@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import { type AccessLevel, type AuthUser, type PasswordResetLink, type Permission, type UserLibraryGrant } from '@bookorbit/types'
+import { type AccessLevel, type AuthUser, type PasswordResetLink, Permission, type UserLibraryGrant } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { grantingPermissions, isRestrictionPermission, presetPermissions, toggledPermissions, type PermissionPreset } from '../lib/permission-presets'
 
@@ -98,7 +98,7 @@ export function useUserForm(
   const restrictionPermissionNames = computed(() => [...selectedPermissionNames.value].filter(isRestrictionPermission))
 
   const restrictionState = computed<RestrictionState>(() => {
-    const demo = restrictionPermissionNames.value.length > 0
+    const demo = restrictionPermissionNames.value.includes(Permission.DemoRestricted)
     if (demo && hasContentFilters.value) return 'both'
     if (demo) return 'demo'
     return hasContentFilters.value ? 'content' : 'none'

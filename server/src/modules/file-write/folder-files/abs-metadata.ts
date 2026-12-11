@@ -73,7 +73,7 @@ export interface AbsMetadataSource {
   abridged: boolean;
   chapters: readonly AudiobookChapter[];
   durationSeconds: number | null;
-  /** BookOrbit keeps no such flag of its own, so it is carried over from the folder's existing file. */
+  /** Fork: the book's explicit flag, or the folder file's own when the book has none. */
   explicit?: boolean;
   /** Fork: other names each credited author goes by. */
   authorsAlsoKnownAs?: Record<string, string[]>;

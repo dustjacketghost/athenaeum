@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { bookFiles, sceneSkipScans, type NewSceneSkipScanRow, type SceneSkipScanRow } from '../../db/schema';
+import { bookFileTexts, bookFiles, sceneSkipScans, type NewSceneSkipScanRow, type SceneSkipScanRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -72,6 +72,25 @@ export class SceneSkipRepository {
       .update(sceneSkipScans)
       .set({ ...values, finishedAt: sql`now()` })
       .where(eq(sceneSkipScans.textKey, textKey));
+  }
+
+  /** Fork. Every book file holding this text, so all copies of it share the scan's result. */
+  filesWithText(textKey: string): Promise<{ bookId: number; fileId: number }[]> {
+    return this.db
+      .select({ bookId: bookFiles.bookId, fileId: bookFiles.id })
+      .from(bookFileTexts)
+      .innerJoin(bookFiles, eq(bookFiles.id, bookFileTexts.fileId))
+      .where(eq(bookFileTexts.textKey, textKey));
+  }
+
+  /** Fork. Every book file whose text a finished scan found scenes in. */
+  filesWithScenes(): Promise<{ bookId: number; fileId: number }[]> {
+    return this.db
+      .select({ bookId: bookFiles.bookId, fileId: bookFiles.id })
+      .from(sceneSkipScans)
+      .innerJoin(bookFileTexts, eq(bookFileTexts.textKey, sceneSkipScans.textKey))
+      .innerJoin(bookFiles, eq(bookFiles.id, bookFileTexts.fileId))
+      .where(and(eq(sceneSkipScans.state, 'ready'), gt(sql`jsonb_array_length(${sceneSkipScans.scenes})`, 0)));
   }
 
   /** Scans left running by a restart can never finish. */

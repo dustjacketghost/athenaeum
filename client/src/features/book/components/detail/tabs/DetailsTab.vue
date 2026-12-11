@@ -29,6 +29,7 @@ import {
 import { toast } from 'vue-sonner'
 import { savePersonalRating } from '@/features/book/lib/personal-rating'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
+import ExplicitChip from '@/features/book/components/ExplicitChip.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '@/features/book/lib/book-formats'
 import { providerIconPathSafe } from '@/features/book/lib/provider-icons'
 import { createBookProviderLinks, createExternalProviderLinks } from '@/features/book/lib/provider-links'
@@ -1891,7 +1892,10 @@ watch(
       </div>
 
       <!-- Format badges + provider links -->
-      <div v-if="formatEntries.length || providerLinks.length || unlinkedCommunityBadges.length" class="flex flex-wrap items-center gap-2">
+      <div
+        v-if="formatEntries.length || providerLinks.length || unlinkedCommunityBadges.length || book.explicit"
+        class="flex flex-wrap items-center gap-2"
+      >
         <BookFormatChip
           v-for="entry in formatEntries"
           :key="entry.key"
@@ -1899,6 +1903,7 @@ watch(
           :primary="entry.primary"
           class="rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
         />
+        <ExplicitChip v-if="book.explicit" />
         <ReadAloudInviteChip v-if="readAloudInvite" @create="handleCreateReadAloud" />
         <Popover v-if="showReadAloudSync">
           <PopoverTrigger as-child>

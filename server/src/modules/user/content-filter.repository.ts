@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
-import type { ContentFilterRules, ContentFilterRulesWithNames } from '@bookorbit/types';
+import { Permission, type ContentFilterRules, type ContentFilterRulesWithNames } from '@bookorbit/types';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 
@@ -24,6 +24,7 @@ export class ContentFilterRepository {
         .where(eq(schema.userContentFilterGenres.userId, userId)),
       this.db.select({ seeOwnRequestedBooks: schema.users.seeOwnRequestedBooks }).from(schema.users).where(eq(schema.users.id, userId)).limit(1),
     ]);
+    const hideExplicit = await this.hidesExplicit(userId);
 
     return {
       includeTagIds: tagRows.filter((r) => r.filterType === 'include').map((r) => r.tagId),
@@ -31,7 +32,18 @@ export class ContentFilterRepository {
       includeGenreIds: genreRows.filter((r) => r.filterType === 'include').map((r) => r.genreId),
       excludeGenreIds: genreRows.filter((r) => r.filterType === 'exclude').map((r) => r.genreId),
       ...(exemptRows[0]?.seeOwnRequestedBooks ? { exemptRequestsFromUserId: userId } : {}),
+      ...(hideExplicit ? { hideExplicit: true } : {}),
     };
+  }
+
+  /** Fork. Whether an administrator turned explicit content off for this user. */
+  private async hidesExplicit(userId: number): Promise<boolean> {
+    const [row] = await this.db
+      .select({ userId: schema.userPermissions.userId })
+      .from(schema.userPermissions)
+      .where(and(eq(schema.userPermissions.userId, userId), eq(schema.userPermissions.permissionName, Permission.ExplicitContentBlocked)))
+      .limit(1);
+    return row !== undefined;
   }
 
   async findByUserIdWithNames(userId: number): Promise<ContentFilterRulesWithNames> {
