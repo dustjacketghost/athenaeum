@@ -56,12 +56,13 @@ function whole(status: number, body: unknown = { error: { message: 'Service unav
 function setup(options: { careful?: boolean } = {}) {
   const slot = { ...emptySlot(), connectionId: conn.id, model: 'gpt-6-luna', prices: { input: 1, output: 4 }, maxOutputTokens: null };
   const snapshot: AiSettingsSnapshot = {
-    slots: { fast: slot, careful: options.careful === false ? emptySlot() : { ...slot }, vision: { ...slot } },
+    slots: { fast: slot, careful: options.careful === false ? emptySlot() : { ...slot }, vision: { ...slot }, sensitive: { ...slot } },
     slotHealth: {},
     features: {
       'story-guides': { ...defaultFeatureSettings('story-guides'), enabled: true },
       'vision-scan': { ...defaultFeatureSettings('vision-scan'), enabled: true },
       'reading-help': { ...defaultFeatureSettings('reading-help'), enabled: true },
+      'scene-skip': defaultFeatureSettings('scene-skip'),
     },
     budget: { monthlyBudget: null, buildsPerMonth: null },
     privacy: {},
@@ -262,6 +263,7 @@ describe('AiClient.stream', () => {
           'story-guides': defaultFeatureSettings('story-guides'),
           'vision-scan': defaultFeatureSettings('vision-scan'),
           'reading-help': { ...defaultFeatureSettings('reading-help'), enabled: false },
+          'scene-skip': defaultFeatureSettings('scene-skip'),
         },
         budget: { monthlyBudget: null, buildsPerMonth: null },
         privacy: {},

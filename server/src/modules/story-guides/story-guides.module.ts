@@ -118,7 +118,8 @@ import { STORY_TEXT_KEY_MOVES, type StoryTextKeyMoves } from './story-text.types
       inject: [AiJobsService, StoryGuideFixesRepository, StoryGuideCopiesRepository, StoryGuideSharingRepository],
     },
   ],
-  exports: [StoryGuidesService],
+  // Fork: scene-skip reads book text the same way.
+  exports: [StoryGuidesService, StoryTextService],
 })
 export class StoryGuidesModule implements OnModuleInit {
   constructor(

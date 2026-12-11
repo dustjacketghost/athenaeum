@@ -275,6 +275,12 @@ export class UpdateAiSlotsDto {
   @ValidateNested()
   @Type(() => UpdateAiSlotDto)
   vision?: UpdateAiSlotDto;
+
+  /** Fork: the model scene skip reads explicit passages with. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UpdateAiSlotDto)
+  sensitive?: UpdateAiSlotDto;
 }
 
 /** Ranges are the feature's own and are checked by the service against its definition. */

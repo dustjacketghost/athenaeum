@@ -21,7 +21,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     // Fork: every feature that spends AI money, together, so each can be switched per person.
     id: 'aiFeatures',
-    use: [Permission.LibraryGenerateStoryGuide, Permission.ReadingHelpAccess, Permission.VisionScanAccess],
+    use: [Permission.LibraryGenerateStoryGuide, Permission.ReadingHelpAccess, Permission.VisionScanAccess, Permission.SceneSkipAccess],
     manage: [],
   },
   {

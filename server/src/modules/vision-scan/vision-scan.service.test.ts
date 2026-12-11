@@ -178,11 +178,13 @@ describe('VisionScanService', () => {
         'story-guides': defaultFeatureSettings('story-guides'),
         'vision-scan': { ...defaultFeatureSettings('vision-scan'), enabled },
         'reading-help': defaultFeatureSettings('reading-help'),
+        'scene-skip': defaultFeatureSettings('scene-skip'),
       },
       slots: {
         fast: emptySlot(),
         careful: emptySlot(),
         vision: hasModel ? { ...emptySlot(), connectionId: 1, model: 'vision-model' } : emptySlot(),
+        sensitive: emptySlot(),
       },
     };
     expect(setup().service.appInfo(settings)).toEqual({ enabled: expected });

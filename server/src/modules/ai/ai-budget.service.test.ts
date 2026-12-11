@@ -65,7 +65,7 @@ function snapshot(
 ) {
   const slot = { ...emptySlot(), connectionId: 1, model: 'model-a', prices: overrides.prices === false ? null : PRICES };
   const settings: AiSettingsSnapshot = {
-    slots: { fast: slot, careful: slot, vision: emptySlot() },
+    slots: { fast: slot, careful: slot, vision: emptySlot(), sensitive: emptySlot() },
     slotHealth: {},
     features: {
       'story-guides': {
@@ -75,6 +75,7 @@ function snapshot(
         buildsPerMonth: overrides.featureBuilds ?? null,
       },
       'vision-scan': defaultFeatureSettings('vision-scan'),
+      'scene-skip': defaultFeatureSettings('scene-skip'),
       'reading-help': defaultFeatureSettings('reading-help'),
     },
     budget: { monthlyBudget: overrides.budget ?? null, buildsPerMonth: overrides.builds ?? null },
