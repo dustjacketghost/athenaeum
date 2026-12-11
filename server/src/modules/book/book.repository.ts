@@ -55,6 +55,7 @@ import {
   bookCommunityRatings,
   bookFiles,
   bookFileTexts,
+  bookExplicitFlags,
   bookGenres,
   bookLinks,
   bookMetadata,
@@ -735,6 +736,16 @@ export class BookRepository {
       .innerJoin(bookFileTexts, eq(bookFileTexts.fileId, bookFiles.id))
       .innerJoin(aiArtifacts, and(eq(aiArtifacts.feature, STORY_GUIDE_FEATURE), eq(aiArtifacts.subjectKey, bookFileTexts.textKey)))
       .where(inArray(bookFiles.bookId, bookIds));
+    return new Set(rows.map((row) => row.bookId));
+  }
+
+  /** Fork. Which of these books are marked explicit. */
+  async findExplicitBookIds(bookIds: number[]): Promise<Set<number>> {
+    if (bookIds.length === 0) return new Set();
+    const rows = await this.db
+      .select({ bookId: bookExplicitFlags.bookId })
+      .from(bookExplicitFlags)
+      .where(and(inArray(bookExplicitFlags.bookId, bookIds), eq(bookExplicitFlags.explicit, true)));
     return new Set(rows.map((row) => row.bookId));
   }
 

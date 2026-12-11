@@ -18,6 +18,7 @@ const ALLOWED: Record<string, string> = {
   'modules/scanner/scanner.repository.ts': 'fan-out: which users see a scan event',
   'modules/book-move/book-move.repository.ts': 'fan-out: which readers lose access when books move',
   'modules/book-merge/book-merge.repository.ts': 'fan-out: which readers a merge affects',
+  'modules/explicit-content/explicit-content.repository.ts': 'fan-out: which metadata reviewers an explicit-flag notice reaches',
   'modules/achievement/achievement.repository.ts': 'account-level achievement evaluation, which runs for the account, not a request',
   'scripts/seed-apple-source-stats.ts': 'development seed script',
 };

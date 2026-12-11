@@ -297,6 +297,8 @@ export type BookCard = {
   linked?: import("./book-link").BookCardLinkInfo;
   /** `true` when a file of the book has a built story guide. Absent, never `false`, otherwise. Sent only by servers with `story-guide-counts`. */
   hasStoryGuide?: true;
+  /** Fork: `true` when the book is marked explicit. Absent, never `false`, otherwise. */
+  explicit?: true;
 };
 
 export type BookDetailFile = {
@@ -449,6 +451,8 @@ export type BookDetail = {
   editionName?: string | null;
   /** The work's first publication year, which this edition's `publishedYear` may be later than. Sent like `editionName`. */
   originalPublishedYear?: number | null;
+  /** Fork: whether the book is marked explicit. */
+  explicit?: boolean;
 };
 
 export type BookCoverSlot = {

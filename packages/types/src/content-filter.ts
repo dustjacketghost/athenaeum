@@ -10,6 +10,8 @@ export interface ContentFilterRules {
    * thread a `ContentFilterRules` through need no change; absent means today's behaviour.
    */
   exemptRequestsFromUserId?: number;
+  /** Fork: hides books marked explicit. Not lifted by the request exemption above. */
+  hideExplicit?: boolean;
 }
 
 export interface ContentFilterNamedItem {
@@ -37,6 +39,7 @@ export function isContentFilterEmpty(filters: ContentFilterRules): boolean {
     filters.includeTagIds.length === 0 &&
     filters.excludeTagIds.length === 0 &&
     filters.includeGenreIds.length === 0 &&
-    filters.excludeGenreIds.length === 0
+    filters.excludeGenreIds.length === 0 &&
+    filters.hideExplicit !== true
   );
 }

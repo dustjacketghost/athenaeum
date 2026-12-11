@@ -201,6 +201,7 @@ function makeService(
     hasCollapsibleLinks: vi.fn().mockResolvedValue(false),
     findLinkedBookIds: vi.fn().mockResolvedValue([]),
     findBookIdsWithStoryGuide: vi.fn().mockResolvedValue(new Set<number>()),
+    findExplicitBookIds: vi.fn().mockResolvedValue(new Set<number>()),
     findCardLinks: vi.fn().mockResolvedValue(new Map()),
     findJumpBuckets: vi.fn(),
     findJumpBucketsCollapsed: vi.fn(),

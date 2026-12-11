@@ -6010,6 +6010,12 @@
       "presetStandard": "Standard",
       "presetAdmin": "Admin",
       "presetClearAll": "Clear All",
+      "explicitContent": {
+        "title": "Content",
+        "allow": "Allow explicit content",
+        "hint": "Turned off, books marked Explicit are hidden from this person everywhere: the library, search, series, the app and their devices.",
+        "superuserHint": "Superusers always see explicit books."
+      },
       "aiAllowance": {
         "title": "Monthly AI limit",
         "hint": "A monthly limit on this person's AI use: reading help, series recaps, photo scans, and story guide builds they start. New AI requests stop once it is reached, though requests already running can finish past it. Leave it empty for no limit.",
@@ -7708,6 +7714,11 @@
   },
   "book": {
     "untitled": "Untitled",
+    "explicit": {
+      "label": "Explicit",
+      "badge": "E",
+      "title": "Explicit content"
+    },
     "placeholder": {
       "volume": "Vol. {number}",
       "genre": {
@@ -8096,6 +8107,7 @@
         "library": "Library",
         "format": "Format",
         "storyGuide": "Story Guide",
+        "explicit": "Explicit",
         "fileSize": "Primary File Size",
         "addedAt": "Added Date",
         "startedAt": "Date Started",
@@ -8883,6 +8895,24 @@
         },
         "durationLabel": "Duration (s)",
         "abridgedLabel": "Abridged",
+        "explicitLabel": "Explicit",
+        "explicitFailed": "The explicit flag could not be saved.",
+        "explicitLoadFailed": "The explicit flag could not be loaded.",
+        "explicitReview": {
+          "title": "Marked explicit by Scene skip",
+          "summary": "{count, plural, one {The scan found # scene. Open it in the reader to check it.} other {The scan found # scenes. Open each one in the reader to check it.}}",
+          "summaryOn": "{count, plural, one {The scan on {date} found # scene. Open it in the reader to check it.} other {The scan on {date} found # scenes. Open each one in the reader to check it.}}",
+          "noChapter": "Untitled section",
+          "percentIn": "{percent}% in",
+          "open": "Open",
+          "notFound": "Not found in this file",
+          "keep": "Reviewed: keep Explicit",
+          "remove": "Not explicit: remove flag",
+          "hint": "Either choice sticks, even if the book is scanned again.",
+          "loading": "Loading the flagged scenes...",
+          "loadFailed": "The flagged scenes could not be loaded.",
+          "retry": "Try again"
+        },
         "providerIds": "Provider IDs",
         "externalProviderUnavailable": "{provider} is no longer registered, so this id is kept but not used",
         "clearExternalProviderId": "Clear the {provider} id",
@@ -16707,6 +16737,10 @@
         "aiAllowance": {
           "label": "AI limits",
           "description": "When someone uses up their monthly AI limit."
+        },
+        "explicitContent": {
+          "label": "Explicit books",
+          "description": "When scene skip marks a book explicit and it is waiting for you to check it."
         },
         "storyGuides": {
           "label": "Story guides",

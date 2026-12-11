@@ -7,7 +7,8 @@ describe('permission-presets', () => {
   // The user form renders permissions by walking the groups, so a permission missing from every
   // group is not merely unlabelled: nobody but a superuser can ever hold it.
   it('offers every permission in exactly one group', () => {
-    const grouped = [...PERMISSION_GROUPS.flatMap(permissionsInGroup), ...RESTRICTION_PERMISSIONS]
+    // Fork: the explicit content switch has a card of its own.
+    const grouped = [...PERMISSION_GROUPS.flatMap(permissionsInGroup), ...RESTRICTION_PERMISSIONS, Permission.ExplicitContentBlocked]
 
     expect([...grouped].sort()).toEqual(Object.values(Permission).sort())
   })
@@ -19,6 +20,7 @@ describe('permission-presets', () => {
 
   it('never selects a restriction permission in the admin preset', () => {
     expect(presetPermissions('admin')).not.toContain(Permission.DemoRestricted)
+    expect(presetPermissions('admin')).not.toContain(Permission.ExplicitContentBlocked)
   })
 
   it('selects every granting permission in the admin preset', () => {

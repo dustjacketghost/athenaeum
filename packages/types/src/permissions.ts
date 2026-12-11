@@ -17,6 +17,8 @@ export enum Permission {
   BookRequestAccess = "book_request_access",
   NewReleasesAccess = "new_releases_access",
   DemoRestricted = "demo_restricted",
+  /** Fork: hides every book marked explicit from this account. Held by nobody unless an admin turns explicit content off. */
+  ExplicitContentBlocked = "explicit_content_blocked",
 
   // Devices & Access
   KoboSync = "kobo_sync",
@@ -63,6 +65,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   [Permission.BookRequestAccess]: "Request books",
   [Permission.NewReleasesAccess]: "New Releases",
   [Permission.DemoRestricted]: "Demo restricted",
+  [Permission.ExplicitContentBlocked]: "No explicit content",
   [Permission.KoboSync]: "Kobo sync",
   [Permission.KoreaderSync]: "KOReader sync",
   [Permission.HardcoverSync]: "Hardcover sync",
@@ -90,7 +93,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
  * Permissions that take something away rather than grant it. An API key keeps every one its owner
  * holds, whatever the key was granted: intersecting them away would let a key escape a restriction.
  */
-export const RESTRICTIVE_PERMISSIONS: readonly Permission[] = [Permission.DemoRestricted];
+export const RESTRICTIVE_PERMISSIONS: readonly Permission[] = [Permission.DemoRestricted, Permission.ExplicitContentBlocked];
 
 /**
  * Permissions that are inert without another one, and the dependency is enforced when permissions

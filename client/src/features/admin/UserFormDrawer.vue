@@ -23,6 +23,7 @@ import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { formatDate, formatDateTime, formatList, formatNumber } from '@/i18n/formatters'
 import StatusPill from './components/StatusPill.vue'
 import UserAiAllowanceCard from './components/UserAiAllowanceCard.vue'
+import UserExplicitContentCard from './components/UserExplicitContentCard.vue'
 import UserKindleRecipients from './components/UserKindleRecipients.vue'
 import UserPermissionsSection from './components/UserPermissionsSection.vue'
 import UserRestrictionsSection from './components/UserRestrictionsSection.vue'
@@ -607,6 +608,7 @@ async function handleSubmit() {
               @toggle="togglePermission"
               @preset="applyPreset"
             />
+            <UserExplicitContentCard :selected="selectedPermissionNames" :is-superuser-target="isSuperuserTarget" @toggle="togglePermission" />
             <UserAiAllowanceCard v-if="isEdit && user?.id !== undefined" :user-id="user.id" :is-superuser-target="isSuperuserTarget" />
           </section>
 

@@ -76,7 +76,8 @@ export function grantingPermissions(): Permission[] {
 }
 
 export function isRestrictionPermission(permissionName: string): boolean {
-  return RESTRICTION_PERMISSIONS.includes(permissionName as Permission)
+  // Fork: the explicit content switch takes something away too, so presets and counts pass it by.
+  return RESTRICTION_PERMISSIONS.includes(permissionName as Permission) || permissionName === Permission.ExplicitContentBlocked
 }
 
 /**

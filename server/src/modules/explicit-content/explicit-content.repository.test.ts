@@ -1,0 +1,79 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { ExplicitContentRepository } from './explicit-content.repository';
+
+type Db = ConstructorParameters<typeof ExplicitContentRepository>[0];
+
+/** Any query chain resolves to the next queued result. */
+function fakeDb(results: unknown[][]) {
+  const calls: string[] = [];
+  const chain: Record<string, unknown> = new Proxy(
+    {},
+    {
+      get(_target, key: string) {
+        if (key === 'then') {
+          const rows = results.shift() ?? [];
+          return (resolve: (value: unknown) => void) => resolve(rows);
+        }
+        return (...args: unknown[]) => {
+          calls.push(key);
+          if (key === 'values') calls.push(`rows:${(args[0] as unknown[]).length}`);
+          return chain;
+        };
+      },
+    },
+  );
+  return { db: chain as unknown as Db, calls };
+}
+
+describe('ExplicitContentRepository', () => {
+  let results: unknown[][];
+  let repository: ExplicitContentRepository;
+  let calls: string[];
+
+  beforeEach(() => {
+    results = [];
+    const fake = fakeDb(results);
+    calls = fake.calls;
+    repository = new ExplicitContentRepository(fake.db);
+  });
+
+  it('finds the flag row or null', async () => {
+    results.push([{ bookId: 7, explicit: true }], []);
+    await expect(repository.find(7)).resolves.toEqual({ bookId: 7, explicit: true });
+    await expect(repository.find(8)).resolves.toBeNull();
+  });
+
+  it('saves a manual decision', async () => {
+    results.push([{ bookId: 7, explicit: false, source: 'manual' }]);
+    await expect(repository.setManual(7, false)).resolves.toEqual({ bookId: 7, explicit: false, source: 'manual' });
+    expect(calls).toContain('onConflictDoUpdate');
+  });
+
+  it('marks scanned books once each, in batches, and returns the new ones', async () => {
+    await expect(repository.markScanned([])).resolves.toEqual([]);
+    const files = Array.from({ length: 1500 }, (_, i) => ({ bookId: i + 1, fileId: 1 }));
+    files.push({ bookId: 1, fileId: 2 });
+    results.push([{ bookId: 1 }], [{ bookId: 1200 }]);
+    await expect(repository.markScanned(files)).resolves.toEqual([1, 1200]);
+    expect(calls.filter((call) => call.startsWith('rows:'))).toEqual(['rows:1000', 'rows:500']);
+  });
+
+  it('names the flagged file only while the scan mark stands', async () => {
+    results.push([{ explicit: true, source: 'scene_skip', fileId: 4 }], [{ explicit: true, source: 'manual', fileId: null }], []);
+    await expect(repository.flaggedFile(7)).resolves.toBe(4);
+    await expect(repository.flaggedFile(7)).resolves.toBeNull();
+    await expect(repository.flaggedFile(7)).resolves.toBeNull();
+  });
+
+  it('reads titles by book', async () => {
+    await expect(repository.titles([])).resolves.toEqual(new Map());
+    results.push([{ bookId: 7, title: 'Dune' }]);
+    await expect(repository.titles([7])).resolves.toEqual(new Map([[7, 'Dune']]));
+  });
+
+  it('lists reviewer ids', async () => {
+    results.push([{ id: 1 }, { id: 2 }]);
+    await expect(repository.reviewers(7)).resolves.toEqual([1, 2]);
+  });
+});

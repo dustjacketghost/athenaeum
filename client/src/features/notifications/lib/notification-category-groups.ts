@@ -2,6 +2,7 @@ import {
   AudioLines,
   BookPlus,
   FileCog,
+  Flame,
   FolderSync,
   HardDriveDownload,
   Layers,
@@ -22,7 +23,7 @@ export const NOTIFICATION_CATEGORY_GROUPS = [
   { id: 'files', categories: ['fileWriteBack', 'fileRename', 'bulkRename', 'readAloud', 'storyGuides', 'migration'] },
   { id: 'integrations', categories: ['bookDock', 'bookRequests', 'email'] },
   { id: 'personal', categories: ['achievements'] },
-  { id: 'admin', categories: ['aiAllowance'] },
+  { id: 'admin', categories: ['aiAllowance', 'explicitContent'] },
 ] as const satisfies ReadonlyArray<{ id: string; categories: readonly NotificationCategory[] }>
 
 export const NOTIFICATION_CATEGORY_ICONS: Record<NotificationCategory, LucideIcon> = {
@@ -41,4 +42,5 @@ export const NOTIFICATION_CATEGORY_ICONS: Record<NotificationCategory, LucideIco
   storyGuides: Sparkles,
   achievements: Trophy,
   aiAllowance: Wallet,
+  explicitContent: Flame,
 }

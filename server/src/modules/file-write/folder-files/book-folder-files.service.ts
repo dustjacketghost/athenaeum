@@ -5,6 +5,7 @@ import { join } from 'path';
 import sharp from 'sharp';
 import { COVER_MEDIA, type CoverMedium, type FolderFilesEstimate, type FolderFilesStatus } from '@bookorbit/types';
 
+import { BookChangesService } from '../../../common/book-changes/book-changes.service';
 import { libraryFilePolicy, READ_ONLY_LIBRARY_MESSAGE } from '../../../common/services/library-file-policy';
 import { SelfWriteRegistry } from '../../../common/services/self-write-registry.service';
 import { mapWithConcurrency } from '../../../common/utils/batch.utils';
@@ -49,6 +50,7 @@ export class BookFolderFilesService implements OnModuleDestroy {
     private readonly lockService: FileLockService,
     private readonly selfWrites: SelfWriteRegistry,
     @Optional() config?: ConfigService,
+    @Optional() private readonly bookChanges?: BookChangesService,
   ) {
     const appDataPath = config?.get<string>('storage.appDataPath');
     this.writer = new FolderFileWriter(appDataPath ? join(appDataPath, 'folder-files') : null);
@@ -168,7 +170,7 @@ export class BookFolderFilesService implements OnModuleDestroy {
       if (payload) {
         const chapterSource = await this.repo.findChapterSource(bookId);
         const metadataPath = join(target.folderPath, METADATA_JSON_NAME);
-        const explicit = readExplicitFlag(await readFile(metadataPath, 'utf8').catch(() => null));
+        const explicit = await this.explicitFor(bookId, metadataPath);
         const authorsAlsoKnownAs = await this.repo.findAuthorOtherNames(bookId);
         const extras = await this.repo.findFolderExtras(bookId);
         const comicMetadata = {
@@ -224,6 +226,15 @@ export class BookFolderFilesService implements OnModuleDestroy {
     this.logger.warn(
       `[${EVENT}] [fail] bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${errorClass(error)} error="${sanitizeLogValue(errorMessage(error))}" - folder files could not be written`,
     );
+  }
+
+  /** Fork. The book's own explicit flag wins; with none, the folder file's flag is kept and becomes the book's. */
+  private async explicitFor(bookId: number, metadataPath: string): Promise<boolean> {
+    const own = await this.repo.findExplicit(bookId);
+    if (own !== null) return own;
+    const fromFile = readExplicitFlag(await readFile(metadataPath, 'utf8').catch(() => null));
+    if (fromFile && (await this.repo.adoptFileExplicit(bookId))) this.bookChanges?.notify({ bookIds: [bookId] });
+    return fromFile;
   }
 
   private async acquire(): Promise<void> {

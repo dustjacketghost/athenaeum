@@ -386,6 +386,7 @@ export class UserRepository {
         includeGenreIds: genreFilterRows.filter((r) => r.filterType === 'include').map((r) => r.genreId),
         excludeGenreIds: genreFilterRows.filter((r) => r.filterType === 'exclude').map((r) => r.genreId),
         ...(first.seeOwnRequestedBooks ? { exemptRequestsFromUserId: first.id } : {}),
+        ...(permissions.includes(Permission.ExplicitContentBlocked) ? { hideExplicit: true } : {}),
       },
     };
   }

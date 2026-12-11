@@ -39,4 +39,6 @@ export const BOOK_FILE_RETIRE_RULES: Readonly<Record<string, BookFileRetireRuleK
   'read_aloud_jobs.output_file_id': 'repoint',
   'read_aloud_jobs.replace_file_id': 'repoint',
   'story_guide_imports.file_id': 'repoint',
+  // Fork: which file a scene skip scan marked the book from.
+  'book_explicit_flags.file_id': 'repoint',
 };

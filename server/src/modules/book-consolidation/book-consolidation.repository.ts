@@ -705,6 +705,11 @@ export class BookConsolidationRepository {
     await tx.execute(sql`update book_dock_kept_files set book_id = ${k} where book_id = ${s}`);
     await tx.execute(sql`update upcoming_releases set owned_book_id = ${k} where owned_book_id = ${s}`);
     await tx.execute(sql`update scan_job_changes set book_id = ${k} where book_id = ${s}`);
+    // Fork: the kept book's explicit flag stands; with none, the source's comes along.
+    await tx.execute(sql`
+      update book_explicit_flags set book_id = ${k}
+      where book_id = ${s} and not exists (select 1 from book_explicit_flags where book_id = ${k})
+    `);
     // The same guide file open on both books is one import.
     await tx.execute(sql`
       delete from story_guide_imports x using story_guide_imports y
@@ -932,6 +937,7 @@ export class BookConsolidationRepository {
     await tx.execute(sql`update read_aloud_jobs set output_file_id = ${w} where output_file_id = ${l}`);
     await tx.execute(sql`update read_aloud_jobs set replace_file_id = ${w} where replace_file_id = ${l}`);
     await tx.execute(sql`update story_guide_imports set file_id = ${w} where file_id = ${l}`);
+    await tx.execute(sql`update book_explicit_flags set file_id = ${w} where file_id = ${l}`);
     await tx.execute(sql`delete from kobo_device_deliveries where source_file_id = ${l}`);
     await deleteBookFilesWithHashInvalidation(tx, eq(schema.bookFiles.id, l));
   }

@@ -51,6 +51,8 @@ function makeService(
     }),
     findChapterSource: vi.fn().mockResolvedValue({ chapters: [{ title: 'One', startMs: 0 }], durationSeconds: 90, abridged: false }),
     findAuthorOtherNames: vi.fn().mockResolvedValue({}),
+    findExplicit: vi.fn().mockResolvedValue(null),
+    adoptFileExplicit: vi.fn().mockResolvedValue(true),
     findFolderExtras: vi
       .fn()
       .mockResolvedValue({ editionName: null, originalPublishedYear: null, seriesMemberships: [], communityRatings: [], externalProviderIds: {} }),
@@ -84,6 +86,7 @@ function makeService(
       Promise.resolve(covers.includes(medium) ? join(root, medium === 'ebook' ? 'ebook.jpg' : 'audio.png') : null),
     ),
   };
+  const bookChanges = { notify: vi.fn() };
   const service = new BookFolderFilesService(
     repo as never,
     fileWriteRepo as never,
@@ -91,8 +94,9 @@ function makeService(
     new FileLockService(),
     new SelfWriteRegistry(),
     { get: () => join(root, 'app-data') } as never,
+    bookChanges as never,
   );
-  return { service, repo, fileWriteRepo, coverStore };
+  return { service, repo, fileWriteRepo, coverStore, bookChanges };
 }
 
 describe('BookFolderFilesService', () => {
@@ -182,6 +186,28 @@ describe('BookFolderFilesService', () => {
     fileWriteRepo.loadPayload.mockResolvedValue({ ...payload, title: 'Renamed' });
     await service.writeForBook(7);
     expect(JSON.parse(await readFile(join(folder, 'metadata.json'), 'utf8'))).toMatchObject({ title: 'Renamed', explicit: true });
+  });
+
+  it('adopts the folder file explicit flag as the book flag when the book has none', async () => {
+    await writeFile(join(folder, 'metadata.json'), JSON.stringify({ title: 'From Audiobookshelf', explicit: true }));
+    const { service, repo, bookChanges } = makeService({ folderCovers: 'off' });
+    await service.writeForBook(7);
+    expect(repo.adoptFileExplicit).toHaveBeenCalledWith(7);
+    expect(bookChanges.notify).toHaveBeenCalledWith({ bookIds: [7] });
+  });
+
+  it("writes the book's own explicit flag over the one in the folder", async () => {
+    await writeFile(join(folder, 'metadata.json'), JSON.stringify({ title: 'From Audiobookshelf', explicit: true }));
+    const { service, repo } = makeService({ folderCovers: 'off' });
+    repo.findExplicit.mockResolvedValue(false);
+    await service.writeForBook(7);
+    expect(JSON.parse(await readFile(join(folder, 'metadata.json'), 'utf8')).explicit).toBe(false);
+    expect(repo.adoptFileExplicit).not.toHaveBeenCalled();
+
+    repo.findExplicit.mockResolvedValue(true);
+    await writeFile(join(folder, 'metadata.json'), JSON.stringify({ title: 'Plain' }));
+    await service.writeForBook(7);
+    expect(JSON.parse(await readFile(join(folder, 'metadata.json'), 'utf8')).explicit).toBe(true);
   });
 
   it('leaves no temporary files behind', async () => {

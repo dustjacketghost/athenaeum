@@ -13,6 +13,7 @@ function makeService() {
     findById: vi.fn(),
     updateMetadataFields: vi.fn(),
     findBookIdsWithStoryGuide: vi.fn(),
+    findExplicitBookIds: vi.fn().mockResolvedValue(new Set<number>()),
   };
   const service = new BookReadService(bookRepo as never);
   return { service, bookRepo };

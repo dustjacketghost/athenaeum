@@ -1,5 +1,12 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
-import { Permission, SCENE_SKIP_FEATURE, isContentBookFile, type SceneSkipSection, type SceneSkipStatus } from '@bookorbit/types';
+import {
+  Permission,
+  SCENE_SKIP_FEATURE,
+  isContentBookFile,
+  type SceneSkipPassages,
+  type SceneSkipSection,
+  type SceneSkipStatus,
+} from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -8,6 +15,8 @@ import { AiClient } from '../ai/ai-client.service';
 import { isAiError, type AiSlotChoice } from '../ai/ai-client.types';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { BookService } from '../book/book.service';
+import { ExplicitContentService } from '../explicit-content/explicit-content.service';
+import { TextLocatorService } from '../position-converter/text-locator.service';
 import { textStep } from '../story-guides/pipeline/text-step';
 import { StoryTextService } from '../story-guides/story-text.service';
 import { isStoryTextFormat } from '../story-guides/story-text.types';
@@ -68,12 +77,16 @@ export class SceneSkipService implements OnModuleInit {
     private readonly texts: StoryTextService,
     private readonly ai: AiClient,
     private readonly aiSettings: AiSettingsService,
+    private readonly explicit: ExplicitContentService,
+    private readonly locator: TextLocatorService,
   ) {}
 
   async onModuleInit(): Promise<void> {
     if (process.env.NODE_ENV === 'test') return;
     const failed = await this.repository.failStale();
     if (failed > 0) this.logger.log(`[${EVENT}] [end] stale=${failed} - scans left running by a restart marked failed`);
+    // Fork: scans finished before books were marked explicit, or before a copy of the text was added.
+    await this.markExplicit(() => this.repository.filesWithScenes());
   }
 
   async status(bookId: number, fileId: number | undefined, user: RequestUser): Promise<SceneSkipStatus> {
@@ -96,7 +109,10 @@ export class SceneSkipService implements OnModuleInit {
     if (!full) throw new NotFoundException(`Book file ${file.id} not found`);
     const plan = await this.plan(full);
     const existing = await this.repository.find(plan.key);
-    if (existing && (existing.state === 'running' || (existing.state === 'ready' && !again))) return toStatus(existing, file.id, true);
+    if (existing && (existing.state === 'running' || (existing.state === 'ready' && !again))) {
+      if (existing.state === 'ready' && existing.scenes.length > 0) await this.markExplicit(() => this.repository.filesWithText(plan.key));
+      return toStatus(existing, file.id, true);
+    }
     const choice = await this.slotChoice();
     const started = await this.repository.start(
       {
@@ -120,6 +136,49 @@ export class SceneSkipService implements OnModuleInit {
     return toStatus(started, file.id, true);
   }
 
+  /**
+   * Fork. The scenes a finished scan of the book's EPUB found, each placed in the file so the reader
+   * can open it, for a person to check why the book was marked explicit.
+   */
+  async passages(bookId: number, fileId: number | undefined, user: RequestUser): Promise<SceneSkipPassages> {
+    if (!user.isSuperuser && !user.permissions.includes(Permission.LibraryEditMetadata)) {
+      throw new ForbiddenException('You do not have permission to see why a book was marked explicit');
+    }
+    await this.books.verifyBookAccess(bookId, user);
+    const file = await this.pickFile(bookId, fileId, fileId === undefined ? await this.explicit.flaggedFile(bookId) : null);
+    const full = file ? await this.texts.file(file.id) : null;
+    const cached = full ? await this.texts.cached(full) : null;
+    const row = cached?.textKey ? await this.repository.find(cached.textKey) : null;
+    if (!file || !row || row.state !== 'ready') return { fileId: file?.id ?? null, scannedAt: null, passages: [] };
+    const places =
+      (await this.locator.placeQuotes(
+        file.id,
+        row.scenes.map((scene) => ({ text: scene.first })),
+      )) ?? [];
+    const titles = new Map(row.sections.map((section) => [section.section, section.title]));
+    return {
+      fileId: file.id,
+      scannedAt: row.finishedAt?.toISOString() ?? null,
+      passages: row.scenes.map((scene, at) => ({
+        chapter: titles.get(scene.section) ?? null,
+        percent: Math.round(scene.from * 100),
+        first: scene.first,
+        cfi: places[at]?.cfi ?? null,
+      })),
+    };
+  }
+
+  /** Marking is extra to the scan, so a failure is logged and the scan keeps its result. */
+  private async markExplicit(files: () => Promise<{ bookId: number; fileId: number }[]>): Promise<void> {
+    try {
+      await this.explicit.markScanned(await files());
+    } catch (error) {
+      this.logger.warn(
+        `[explicit.mark_scanned] [fail] errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - books not marked explicit`,
+      );
+    }
+  }
+
   /** Waits for scans this process started; for tests. */
   async idle(): Promise<void> {
     await Promise.all([...this.running.values()]);
@@ -139,9 +198,11 @@ export class SceneSkipService implements OnModuleInit {
     }
   }
 
-  private async pickFile(bookId: number, fileId: number | undefined) {
+  private async pickFile(bookId: number, fileId: number | undefined, preferred: number | null = null) {
     const files = (await this.repository.files(bookId)).filter((file) => isContentBookFile(file) && isStoryTextFormat(file.format));
     if (fileId !== undefined) return files.find((file) => file.id === fileId) ?? null;
+    const marking = preferred === null ? undefined : files.find((file) => file.id === preferred);
+    if (marking) return marking;
     return files.find((file) => file.format?.toLowerCase() === 'epub') ?? files[0] ?? null;
   }
 
@@ -243,6 +304,7 @@ export class SceneSkipService implements OnModuleInit {
       }
       const scenes = finishScenes(found, plan.ranges);
       await this.repository.finish(plan.key, { state: 'ready', scenes, done, error: null, model, costMicros });
+      if (scenes.length > 0) await this.markExplicit(() => this.repository.filesWithText(plan.key));
       this.logger.log(
         `[${EVENT}] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} scenes=${scenes.length} refused=${refused} failed=${failed} costMicros=${costMicros ?? 'unknown'} - scene scan finished`,
       );

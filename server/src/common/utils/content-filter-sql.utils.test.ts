@@ -113,4 +113,25 @@ describe('buildContentFilterClauses', () => {
     expect(clauses[0]).toMatchObject({ type: 'or' });
     expect(where).toHaveBeenCalledTimes(4);
   });
+
+  it('hides explicit books with a not-exists clause of its own', () => {
+    const { db } = makeDb();
+
+    const clauses = buildContentFilterClauses({ ...EMPTY_CONTENT_FILTER_RULES, hideExplicit: true }, db as any);
+
+    expect(clauses).toEqual([expect.objectContaining({ type: 'notExists' })]);
+  });
+
+  it('keeps explicit books hidden outside the request exemption', () => {
+    const { db } = makeDb();
+
+    const clauses = buildContentFilterClauses(
+      { ...EMPTY_CONTENT_FILTER_RULES, excludeTagIds: [3], exemptRequestsFromUserId: 9, hideExplicit: true },
+      db as any,
+    );
+
+    expect(clauses).toHaveLength(2);
+    expect(clauses[0]).toMatchObject({ type: 'or' });
+    expect(clauses[1]).toMatchObject({ type: 'notExists' });
+  });
 });

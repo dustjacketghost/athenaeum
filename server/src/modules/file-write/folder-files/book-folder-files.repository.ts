@@ -133,6 +133,27 @@ export class BookFolderFilesRepository {
     };
   }
 
+  /** Fork. The book's explicit flag, or null when nothing has marked it either way. */
+  async findExplicit(bookId: number): Promise<boolean | null> {
+    const [row] = await this.db
+      .select({ explicit: schema.bookExplicitFlags.explicit })
+      .from(schema.bookExplicitFlags)
+      .where(eq(schema.bookExplicitFlags.bookId, bookId))
+      .limit(1);
+    return row?.explicit ?? null;
+  }
+
+  /** Fork. Takes the flag a folder's metadata.json already had, unless the book has a decision of its own. */
+  /** True when the book took the file's flag. */
+  async adoptFileExplicit(bookId: number): Promise<boolean> {
+    const rows = await this.db
+      .insert(schema.bookExplicitFlags)
+      .values({ bookId, explicit: true, source: 'file' })
+      .onConflictDoNothing()
+      .returning({ bookId: schema.bookExplicitFlags.bookId });
+    return rows.length > 0;
+  }
+
   async findChapterSource(bookId: number): Promise<{ chapters: AudiobookChapter[]; durationSeconds: number | null; abridged: boolean }> {
     const [meta] = await this.db
       .select({ chapters: bookMetadata.chapters, durationSeconds: bookMetadata.durationSeconds, abridged: bookMetadata.abridged })

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Permission, type SceneSkipStatus } from '@bookorbit/types';
+import { Permission, type SceneSkipPassages, type SceneSkipStatus } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -25,6 +25,17 @@ export class SceneSkipController {
     @CurrentUser() user: RequestUser,
   ): Promise<SceneSkipStatus> {
     return this.service.status(bookId, fileId, user);
+  }
+
+  /** Fork. The flagged passages, placed in the file, for checking why the book was marked explicit. */
+  @Get('passages')
+  @RequirePermission(Permission.LibraryEditMetadata)
+  passages(
+    @Param('bookId', ParseIntPipe) bookId: number,
+    @Query('fileId', new ParseIntPipe({ optional: true })) fileId: number | undefined,
+    @CurrentUser() user: RequestUser,
+  ): Promise<SceneSkipPassages> {
+    return this.service.passages(bookId, fileId, user);
   }
 
   /** Starts a scan in the background; poll the status for the result. */

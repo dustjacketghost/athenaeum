@@ -4171,6 +4171,7 @@ export class BookService {
       linkGroupId: linked.groupId,
       linkIsLead: linked.isLead,
       linkSelf: linked.self,
+      explicit: (await this.bookRepo.findExplicitBookIds([id])).has(id),
     };
   }
 

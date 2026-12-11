@@ -75,7 +75,9 @@ export function buildContentFilterClauses(contentFilters: ContentFilterRules, db
     clauses.push(notExists(sq));
   }
 
-  if (clauses.length === 0) return clauses;
+  // Fork: explicit books stay hidden even from a request the user made.
+  const explicitClauses = contentFilters.hideExplicit ? [hiddenExplicitClause(db)] : [];
+  if (clauses.length === 0) return explicitClauses;
 
   // Exemption wraps the whole rule set rather than joining the include side, because a book the
   // user asked for should also survive their exclude rules: an operator who ticks this is saying
@@ -114,8 +116,18 @@ export function buildContentFilterClauses(contentFilters: ContentFilterRules, db
           ),
         ),
     );
-    return [or(requestedByUser, joinedByUser, and(...clauses))!];
+    return [or(requestedByUser, joinedByUser, and(...clauses))!, ...explicitClauses];
   }
 
-  return clauses;
+  return [...clauses, ...explicitClauses];
+}
+
+/** Fork. Leaves out books marked explicit. */
+function hiddenExplicitClause(db: Db): SQL {
+  return notExists(
+    db
+      .select({ one: sql`1` })
+      .from(schema.bookExplicitFlags)
+      .where(and(sql`${schema.bookExplicitFlags.bookId} = ${schema.books.id}`, eq(schema.bookExplicitFlags.explicit, true))),
+  );
 }
