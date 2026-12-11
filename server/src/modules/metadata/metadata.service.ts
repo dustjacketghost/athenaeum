@@ -72,6 +72,14 @@ const AUDIO_DURATION_PROBE_CONCURRENCY = 4;
 export type CoverDownloadChoice = { url: string; fit?: 'match' | 'unknown' | 'mismatch' };
 const NORMALIZED_AUTHOR_NAME_SQL = normalizePersonNameKeySql(authors.name);
 
+function abortedBy(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    const fail = () => reject(signal.reason instanceof Error ? signal.reason : new Error('Aborted'));
+    if (signal.aborted) fail();
+    else signal.addEventListener('abort', fail, { once: true });
+  });
+}
+
 function normalizePublishedYear(year: number | null | undefined): number | null | undefined {
   if (year === undefined) return undefined;
   if (year === null) return null;
@@ -495,7 +503,8 @@ export class MetadataService {
    * Redirects are followed by hand so every hop is checked: a cover link can come from a user
    * (Library Dock, a book request), and must not reach an address inside the server's own network.
    * The address is pinned so the one that was checked is the one connected to, and one deadline
-   * covers every hop and the body.
+   * covers every hop and the body. The race is for the address check, whose lookup cannot be
+   * aborted: a late answer finds the signal aborted and starts no request.
    */
   private async fetchCoverResponse(url: string, deadline: AbortSignal): Promise<Response | null> {
     let next = url;
@@ -503,7 +512,7 @@ export class MetadataService {
       deadline.throwIfAborted();
       let res: Response;
       try {
-        res = await safeFetch(next, { redirect: 'manual', signal: deadline }, { pinResolvedAddress: true });
+        res = await Promise.race([safeFetch(next, { redirect: 'manual', signal: deadline }, { pinResolvedAddress: true }), abortedBy(deadline)]);
       } catch (error) {
         if (!(error instanceof BadRequestException)) throw error;
         const reason = sanitizeLogValue(error.message);

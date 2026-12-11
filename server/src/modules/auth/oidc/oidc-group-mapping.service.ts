@@ -6,6 +6,7 @@ import { DB } from '../../../db/db.module';
 import * as schema from '../../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 @Injectable()
 export class OidcGroupMappingService {
@@ -26,6 +27,7 @@ export class OidcGroupMappingService {
     this.logger.log(`[auth.oidc_group_sync] [start] userId=${userId} providerId=${providerId} groupCount=${groups.length} - group sync started`);
 
     await this.db.transaction(async (tx) => {
+      await this.lockAccount(tx, userId);
       // Get mappings for this specific provider
       const providerMappings = await tx.query.oidcGroupMappings.findMany({
         where: eq(schema.oidcGroupMappings.providerId, providerId),
@@ -112,8 +114,17 @@ export class OidcGroupMappingService {
     });
   }
 
+  /**
+   * Fork: the lock `UserRepository.setPermissions` takes, so a permission this revokes cannot be
+   * put back by a save that read the account's permissions just before.
+   */
+  private async lockAccount(tx: Tx, userId: number): Promise<void> {
+    await tx.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, userId)).for('update');
+  }
+
   async removeProviderGrants(userId: number, providerId: number): Promise<void> {
     await this.db.transaction(async (tx) => {
+      await this.lockAccount(tx, userId);
       // Remove grants from this provider
       await tx
         .delete(schema.oidcPermissionGrants)

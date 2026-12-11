@@ -948,6 +948,28 @@ describe('MetadataService', () => {
       expect(coverStore.saveExtracted).not.toHaveBeenCalled();
     });
 
+    it('gives up at the deadline when the address check never answers, and starts no request', async () => {
+      const deadline = new AbortController();
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+      try {
+        const coverStore = makeStore(false);
+        const service = makeService(makeDb().db, undefined, { coverStore });
+        const fetchMock = serve({});
+        const { safeFetch } = await import('../../common/utils/safe-fetch');
+        vi.mocked(safeFetch).mockImplementationOnce(() => new Promise(() => {}));
+
+        const download = service.downloadAndSaveCover([{ url: 'https://stalled.example/cover.jpg' }], 9, 'ebook', { userChosen: true });
+        await vi.waitFor(() => expect(safeFetch).toHaveBeenCalledWith('https://stalled.example/cover.jpg', expect.anything(), expect.anything()));
+        deadline.abort(new DOMException('The operation timed out', 'TimeoutError'));
+
+        await expect(download).resolves.toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(coverStore.saveExtracted).not.toHaveBeenCalled();
+      } finally {
+        timeout.mockRestore();
+      }
+    });
+
     it('checks every redirect hop and stops at one that leads to a private address', async () => {
       const coverStore = makeStore(false);
       const service = makeService(makeDb().db, undefined, { coverStore });
