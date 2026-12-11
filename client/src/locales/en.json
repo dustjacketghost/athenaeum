@@ -12226,9 +12226,7 @@
       "instructions": "Merge keeps the files together as one item in Library Dock, so you can finish its details and file it later. Merge and file now files them straight away. Either way, the files become one book, each as another format of it, for example the ebook and the audiobook of the same book.",
       "primaryLabel": "Take details from",
       "primaryHint": "The book takes its title, authors, cover and other details from this file: {title}.",
-      "mainFile": "Main file",
-      "mainFileNote": "This only picks the details. The main file, the one the book opens with, follows the format priority in the settings of {library}, which currently puts {file} first.",
-      "mainFileNoteNoLibrary": "This only picks the details. The main file, the one the book opens with, follows the format priority in the library settings.",
+      "mainFileNote": "This only picks the details. The main file, the one the book opens with, is chosen by the format priority in the library settings when the files are filed.",
       "folder": "Folder",
       "libraryNote": "Merging needs a library that keeps each book in its own folder.",
       "submit": "Merge",
@@ -12238,7 +12236,7 @@
       "done": "{count, plural, one {# file filed} other {All # files filed as one book}}",
       "partial": "{done} of {total} files filed",
       "failed": "Could not merge those files",
-      "primaryByPriority": "Until you pick another file, the details come from the main file."
+      "primaryByPriority": "Until you pick another file, this follows the library's format priority."
     },
     "processing": {
       "waiting": "Waiting in line",

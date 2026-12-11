@@ -3,13 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Combine, ExternalLink, Loader2, X } from '@lucide/vue'
 import { useRouter } from 'vue-router'
-import {
-  DEFAULT_FORMAT_PRIORITY,
-  READ_ALONG_FORMAT_PRIORITY,
-  pickByFormatPriority,
-  type BookDockCombineResult,
-  type BookDockFile,
-} from '@bookorbit/types'
+import { DEFAULT_FORMAT_PRIORITY, pickByFormatPriority, type BookDockCombineResult, type BookDockFile } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { useBookDestination } from '@/features/library/composables/useBookDestination'
 import BookDestinationFields from '@/features/library/components/BookDestinationFields.vue'
@@ -35,54 +29,22 @@ function extensionOf(file: BookDockFile): string {
   return dot > 0 ? file.fileName.slice(dot + 1).toLowerCase() : ''
 }
 
-/** Null until the person picks one, so a change of library can still move the default. */
-const pickedPrimaryId = ref<number | null>(null)
+/** Where the book is headed: a file's own target library, else the default picked here. */
+const destinationLibraryId = computed(() => props.files.find((file) => file.targetLibraryId != null)?.targetLibraryId ?? libraryId.value)
 
 /**
- * Where the book is headed. The details file is filed first, so once one is picked its own target
- * library decides; before that, any file's own target library, else the default picked here.
+ * Where the details come from until the person picks a file: the file whose format ranks highest in
+ * that library's format priority. Fork: this choice is only about details. The library picks the
+ * book's main file from its own format priority when the files are filed, so it is not shown here.
  */
-const destinationLibraryId = computed(() => {
-  const picked = props.files.find((file) => file.id === pickedPrimaryId.value)
-  if (picked) return picked.targetLibraryId ?? libraryId.value
-  return props.files.find((file) => file.targetLibraryId != null)?.targetLibraryId ?? libraryId.value
-})
-
-const destinationLibrary = computed(() => libraries.value.find((library) => library.id === destinationLibraryId.value))
-
-/**
- * The file whose format ranks highest in that library's format priority. The library makes it the
- * book's main file once the files are filed, whichever file the details come from, and it is also
- * where the details come from until the person picks another file.
- */
-const libraryMainId = computed(() => {
-  const priority = destinationLibrary.value?.formatPriority ?? DEFAULT_FORMAT_PRIORITY
+const defaultDetailsId = computed(() => {
+  const priority = libraries.value.find((library) => library.id === destinationLibraryId.value)?.formatPriority ?? DEFAULT_FORMAT_PRIORITY
   return pickByFormatPriority(props.files, extensionOf, priority)?.id ?? 0
 })
 
-/**
- * A library that ranks read-along EPUBs apart may make an EPUB the main file only once filing finds
- * its narration, which the list does not know. Then no file is named as the main file here.
- */
-const mainFileUncertain = computed(() => {
-  const priority = (destinationLibrary.value?.formatPriority ?? DEFAULT_FORMAT_PRIORITY).map((entry) => entry.toLowerCase())
-  const readAlongRank = priority.indexOf(READ_ALONG_FORMAT_PRIORITY)
-  if (readAlongRank === -1 || !props.files.some((file) => extensionOf(file) === 'epub')) return false
-  const main = props.files.find((file) => file.id === libraryMainId.value)
-  const mainRank = main ? priority.indexOf(extensionOf(main)) : -1
-  return mainRank === -1 || readAlongRank < mainRank
-})
-
-const shownMainId = computed(() => (mainFileUncertain.value ? null : libraryMainId.value))
-
-const mainFileNote = computed(() => {
-  const main = props.files.find((file) => file.id === shownMainId.value)
-  return destinationLibrary.value && main
-    ? t('bookDock.combine.mainFileNote', { library: destinationLibrary.value.name, file: main.fileName })
-    : t('bookDock.combine.mainFileNoteNoLibrary')
-})
-
-const primaryFileId = computed(() => pickedPrimaryId.value ?? libraryMainId.value)
+/** Null until the person picks one, so a change of library can still move the default. */
+const pickedPrimaryId = ref<number | null>(null)
+const primaryFileId = computed(() => pickedPrimaryId.value ?? defaultDetailsId.value)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const result = ref<BookDockCombineResult | null>(null)
@@ -214,13 +176,9 @@ function goToBook(bookId: number) {
                 @change="choosePrimary(file.id)"
               />
               <span class="min-w-0 flex-1 break-words">{{ file.fileName }}</span>
-              <span v-if="file.id === shownMainId" class="shrink-0 text-[11px] text-muted-foreground" data-testid="combine-main-file">
-                {{ t('bookDock.combine.mainFile') }}
-              </span>
               <BookFormatChip
                 v-if="extensionOf(file)"
                 :format-key="extensionOf(file)"
-                :primary="file.id === shownMainId"
                 class="shrink-0 rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
                 data-testid="combine-format-chip"
               />
@@ -230,7 +188,7 @@ function goToBook(bookId: number) {
               {{ t('bookDock.combine.primaryHint', { title: primaryTitle }) }}
               <span v-if="primaryReason"> {{ primaryReason }}</span>
             </p>
-            <p class="text-xs break-words text-muted-foreground" data-testid="combine-main-file-note">{{ mainFileNote }}</p>
+            <p class="text-xs break-words text-muted-foreground" data-testid="combine-main-file-note">{{ t('bookDock.combine.mainFileNote') }}</p>
           </fieldset>
 
           <BookDestinationFields
