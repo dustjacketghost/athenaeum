@@ -3,7 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Combine, ExternalLink, Loader2, X } from '@lucide/vue'
 import { useRouter } from 'vue-router'
-import { DEFAULT_FORMAT_PRIORITY, pickByFormatPriority, type BookDockCombineResult, type BookDockFile } from '@bookorbit/types'
+import {
+  DEFAULT_FORMAT_PRIORITY,
+  READ_ALONG_FORMAT_PRIORITY,
+  pickByFormatPriority,
+  type BookDockCombineResult,
+  type BookDockFile,
+} from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { useBookDestination } from '@/features/library/composables/useBookDestination'
 import BookDestinationFields from '@/features/library/components/BookDestinationFields.vue'
@@ -29,8 +35,18 @@ function extensionOf(file: BookDockFile): string {
   return dot > 0 ? file.fileName.slice(dot + 1).toLowerCase() : ''
 }
 
-/** Where the book is headed: a file's own target library, else the default picked here. */
-const destinationLibraryId = computed(() => props.files.find((file) => file.targetLibraryId != null)?.targetLibraryId ?? libraryId.value)
+/** Null until the person picks one, so a change of library can still move the default. */
+const pickedPrimaryId = ref<number | null>(null)
+
+/**
+ * Where the book is headed. The details file is filed first, so once one is picked its own target
+ * library decides; before that, any file's own target library, else the default picked here.
+ */
+const destinationLibraryId = computed(() => {
+  const picked = props.files.find((file) => file.id === pickedPrimaryId.value)
+  if (picked) return picked.targetLibraryId ?? libraryId.value
+  return props.files.find((file) => file.targetLibraryId != null)?.targetLibraryId ?? libraryId.value
+})
 
 const destinationLibrary = computed(() => libraries.value.find((library) => library.id === destinationLibraryId.value))
 
@@ -44,15 +60,28 @@ const libraryMainId = computed(() => {
   return pickByFormatPriority(props.files, extensionOf, priority)?.id ?? 0
 })
 
-const mainFileNote = computed(() => {
+/**
+ * A library that ranks read-along EPUBs apart may make an EPUB the main file only once filing finds
+ * its narration, which the list does not know. Then no file is named as the main file here.
+ */
+const mainFileUncertain = computed(() => {
+  const priority = (destinationLibrary.value?.formatPriority ?? DEFAULT_FORMAT_PRIORITY).map((entry) => entry.toLowerCase())
+  const readAlongRank = priority.indexOf(READ_ALONG_FORMAT_PRIORITY)
+  if (readAlongRank === -1 || !props.files.some((file) => extensionOf(file) === 'epub')) return false
   const main = props.files.find((file) => file.id === libraryMainId.value)
+  const mainRank = main ? priority.indexOf(extensionOf(main)) : -1
+  return mainRank === -1 || readAlongRank < mainRank
+})
+
+const shownMainId = computed(() => (mainFileUncertain.value ? null : libraryMainId.value))
+
+const mainFileNote = computed(() => {
+  const main = props.files.find((file) => file.id === shownMainId.value)
   return destinationLibrary.value && main
     ? t('bookDock.combine.mainFileNote', { library: destinationLibrary.value.name, file: main.fileName })
     : t('bookDock.combine.mainFileNoteNoLibrary')
 })
 
-/** Null until the person picks one, so a change of library can still move the default. */
-const pickedPrimaryId = ref<number | null>(null)
 const primaryFileId = computed(() => pickedPrimaryId.value ?? libraryMainId.value)
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -185,13 +214,13 @@ function goToBook(bookId: number) {
                 @change="choosePrimary(file.id)"
               />
               <span class="min-w-0 flex-1 break-words">{{ file.fileName }}</span>
-              <span v-if="file.id === libraryMainId" class="shrink-0 text-[11px] text-muted-foreground" data-testid="combine-main-file">
+              <span v-if="file.id === shownMainId" class="shrink-0 text-[11px] text-muted-foreground" data-testid="combine-main-file">
                 {{ t('bookDock.combine.mainFile') }}
               </span>
               <BookFormatChip
                 v-if="extensionOf(file)"
                 :format-key="extensionOf(file)"
-                :primary="file.id === libraryMainId"
+                :primary="file.id === shownMainId"
                 class="shrink-0 rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
                 data-testid="combine-format-chip"
               />
