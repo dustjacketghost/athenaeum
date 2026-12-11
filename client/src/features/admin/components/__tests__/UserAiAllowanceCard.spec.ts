@@ -21,7 +21,7 @@ vi.mock('../../composables/useUserAiAllowance', () => ({
     saveFailed: ref(false),
     invalid: computed(() => false),
     dirty: computed(() => false),
-    save: vi.fn(),
+    save: vi.fn<() => Promise<void>>(),
   }),
 }))
 
