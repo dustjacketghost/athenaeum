@@ -12227,7 +12227,7 @@
       "primaryLabel": "Take details from",
       "primaryHint": "The book takes its title, authors, cover and other details from this file: {title}.",
       "mainFile": "Main file",
-      "mainFileNote": "This only picks the details. The main file, the one the book opens with, follows the format priority in the settings of {library}, so it will be {file}.",
+      "mainFileNote": "This only picks the details. The main file, the one the book opens with, follows the format priority in the settings of {library}, which currently puts {file} first.",
       "mainFileNoteNoLibrary": "This only picks the details. The main file, the one the book opens with, follows the format priority in the library settings.",
       "folder": "Folder",
       "libraryNote": "Merging needs a library that keeps each book in its own folder.",

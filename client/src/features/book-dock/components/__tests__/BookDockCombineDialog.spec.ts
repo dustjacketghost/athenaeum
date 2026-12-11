@@ -100,7 +100,7 @@ describe('BookDockCombineDialog', () => {
     expect(rows[1]!.find('[data-testid="combine-main-file"]').text()).toBe('Main file')
     expect(wrapper.get('legend').text()).toBe('Take details from')
     expect(wrapper.get('[data-testid="combine-main-file-note"]').text()).toContain(
-      'format priority in the settings of Books, so it will be Book A.epub.',
+      'format priority in the settings of Books, which currently puts Book A.epub first.',
     )
     libraryList.value = [{ id: 1, formatPriority: ['epub', 'm4b'] } as never, { id: 3, formatPriority: ['m4b', 'epub'] } as never]
   })
