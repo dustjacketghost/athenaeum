@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const api = vi.fn()
+const api = vi.fn<(...args: unknown[]) => Promise<Response>>()
 vi.mock('@/lib/api', () => ({ api: (...args: unknown[]) => api(...args) }))
 
 import { useBookExplicit } from '../useBookExplicit'
