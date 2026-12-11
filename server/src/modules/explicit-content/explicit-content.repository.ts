@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, notExists, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { bookExplicitFlags, type BookExplicitFlagRow } from '../../db/schema';
+import { Permission } from '@bookorbit/types';
+import { bookExplicitFlags, books, userLibraryAccess, userPermissions, users, type BookExplicitFlagRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -69,5 +70,40 @@ export class ExplicitContentRepository {
       .from(schema.bookMetadata)
       .where(inArray(schema.bookMetadata.bookId, [...bookIds]));
     return new Map(rows.map((row) => [row.bookId, row.title]));
+  }
+
+  /**
+   * Who to ask about a newly marked book: active superusers, and people who manage metadata, can open the
+   * book's library and are allowed explicit books.
+   */
+  async reviewers(bookId: number): Promise<number[]> {
+    const hasPermission = (name: Permission) =>
+      exists(
+        this.db
+          .select({ one: sql`1` })
+          .from(userPermissions)
+          .where(and(eq(userPermissions.userId, users.id), eq(userPermissions.permissionName, name))),
+      );
+    const canOpenLibrary = exists(
+      this.db
+        .select({ one: sql`1` })
+        .from(userLibraryAccess)
+        .innerJoin(books, eq(books.libraryId, userLibraryAccess.libraryId))
+        .where(and(eq(userLibraryAccess.userId, users.id), eq(books.id, bookId))),
+    );
+    const blocked = this.db
+      .select({ one: sql`1` })
+      .from(userPermissions)
+      .where(and(eq(userPermissions.userId, users.id), eq(userPermissions.permissionName, Permission.ExplicitContentBlocked)));
+    const rows = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(
+          eq(users.active, true),
+          or(eq(users.isSuperuser, true), and(hasPermission(Permission.ManageMetadataConfig), canOpenLibrary, notExists(blocked))),
+        ),
+      );
+    return rows.map((row) => row.id);
   }
 }

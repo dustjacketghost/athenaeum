@@ -15,7 +15,7 @@ const updatedAt = new Date('2026-12-11T12:00:00Z');
 
 describe('ExplicitContentService', () => {
   let service: ExplicitContentService;
-  const repository = { find: vi.fn(), setManual: vi.fn(), markScanned: vi.fn(), titles: vi.fn(), flaggedFile: vi.fn() };
+  const repository = { find: vi.fn(), setManual: vi.fn(), markScanned: vi.fn(), titles: vi.fn(), flaggedFile: vi.fn(), reviewers: vi.fn() };
   const notifications = { notify: vi.fn() };
   const books = { verifyBookAccess: vi.fn() };
   const folderFiles = { schedule: vi.fn() };
@@ -23,6 +23,7 @@ describe('ExplicitContentService', () => {
 
   beforeEach(async () => {
     vi.resetAllMocks();
+    repository.reviewers.mockResolvedValue([1]);
     const moduleRef = await Test.createTestingModule({
       providers: [
         ExplicitContentService,
@@ -84,7 +85,7 @@ describe('ExplicitContentService', () => {
         type: 'explicit_needs_review',
         title: 'Check the explicit flag on Midnight Contract',
         actionUrl: '/book/5?tab=edit',
-        scope: { kind: 'permission', permission: 'manage_metadata_config' },
+        scope: { kind: 'users', userIds: [1] },
       }),
     );
   });
@@ -123,5 +124,14 @@ describe('ExplicitContentService', () => {
   it('names the file whose scan marked the book, for the review', async () => {
     repository.flaggedFile.mockResolvedValue(8);
     await expect(service.flaggedFile(5)).resolves.toBe(8);
+  });
+
+  it('sends no notice when nobody who can see the book reviews metadata', async () => {
+    repository.markScanned.mockResolvedValue([5]);
+    repository.titles.mockResolvedValue(new Map([[5, 'Midnight Contract']]));
+    repository.reviewers.mockResolvedValue([]);
+    await service.markScanned([{ bookId: 5, fileId: 8 }]);
+    expect(repository.reviewers).toHaveBeenCalledWith(5);
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 });

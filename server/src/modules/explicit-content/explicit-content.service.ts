@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { NotificationType, Permission, type BookExplicitInfo } from '@bookorbit/types';
+import { NotificationType, type BookExplicitInfo } from '@bookorbit/types';
 
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import type { RequestUser } from '../../common/types/request-user';
@@ -83,13 +83,15 @@ export class ExplicitContentService {
       for (const bookId of batch) {
         const bookTitle = titles.get(bookId)?.trim() || `Book ${bookId}`;
         try {
+          const userIds = await this.repository.reviewers(bookId);
+          if (userIds.length === 0) continue;
           await this.notifications.notify({
             type: NotificationType.ExplicitNeedsReview,
             title: `Check the explicit flag on ${shorten(bookTitle, TITLE_ROOM)}`,
             message: 'Scene skip found explicit scenes and marked it explicit. Open Edit Metadata to keep or remove the flag.',
             actionUrl: `/book/${bookId}?tab=edit`,
             meta: { bookId, bookTitle },
-            scope: { kind: 'permission', permission: Permission.ManageMetadataConfig },
+            scope: { kind: 'users', userIds },
           });
         } catch (error) {
           this.logReviewFailure(1, error, bookId);
