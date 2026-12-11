@@ -8899,8 +8899,8 @@
         "explicitFailed": "The explicit flag could not be saved.",
         "explicitReview": {
           "title": "Marked explicit by Scene skip",
-          "summary": "The scan found {count} scene. Open it in the reader to check it. | The scan found {count} scenes. Open each one in the reader to check it.",
-          "summaryOn": "The scan on {date} found {count} scene. Open it in the reader to check it. | The scan on {date} found {count} scenes. Open each one in the reader to check it.",
+          "summary": "{count, plural, one {The scan found # scene. Open it in the reader to check it.} other {The scan found # scenes. Open each one in the reader to check it.}}",
+          "summaryOn": "{count, plural, one {The scan on {date} found # scene. Open it in the reader to check it.} other {The scan on {date} found # scenes. Open each one in the reader to check it.}}",
           "noChapter": "Untitled section",
           "percentIn": "{percent}% in",
           "open": "Open",

@@ -16,8 +16,8 @@ const summary = computed(() => {
   const count = props.passages?.passages.length ?? 0
   const scannedAt = props.passages?.scannedAt
   return scannedAt
-    ? t('book.detail.editMetadata.explicitReview.summaryOn', { date: formatDate(new Date(scannedAt)), count }, count)
-    : t('book.detail.editMetadata.explicitReview.summary', { count }, count)
+    ? t('book.detail.editMetadata.explicitReview.summaryOn', { date: formatDate(new Date(scannedAt)), count })
+    : t('book.detail.editMetadata.explicitReview.summary', { count })
 })
 
 function readerLink(passage: ExplicitScenePassage) {
