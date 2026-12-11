@@ -14,7 +14,7 @@ function makeService(editableLibraryIds = [1]) {
     }),
     findAuthors: vi.fn().mockResolvedValue(new Map([[3, ['A', 'B', 'C', 'D']]])),
     findCoverBookIds: vi.fn().mockResolvedValue(new Map([[3, [30, 31]]])),
-    seriesExists: vi.fn().mockResolvedValue(true),
+    seriesInScope: vi.fn().mockResolvedValue(true),
     markFine: vi.fn().mockResolvedValue(undefined),
     unmarkFine: vi.fn().mockResolvedValue(undefined),
     findWaiting: vi.fn().mockResolvedValue({
@@ -64,8 +64,13 @@ describe('SeriesReviewService', () => {
     expect(repo.markFine).toHaveBeenCalledWith(3, 7);
     expect(repo.unmarkFine).toHaveBeenCalledWith(3);
 
-    repo.seriesExists.mockResolvedValue(false);
+    expect(repo.seriesInScope).toHaveBeenCalledWith(3, { libraryIds: [1], contentFilters: user.contentFilters });
+
+    repo.seriesInScope.mockResolvedValue(false);
     await expect(service.markFine(user, 99)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.unmarkFine(user, 99)).rejects.toBeInstanceOf(NotFoundException);
+    expect(repo.markFine).toHaveBeenCalledTimes(1);
+    expect(repo.unmarkFine).toHaveBeenCalledTimes(1);
   });
 
   it('lists waiting books with their authors', async () => {

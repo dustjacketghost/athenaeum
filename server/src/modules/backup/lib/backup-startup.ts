@@ -2,6 +2,7 @@ import { resolve } from 'path';
 import type { MigrationMeta } from 'drizzle-orm/migrator';
 import type { Pool } from 'pg';
 
+import { APP_NAME } from '../../../common/fork-brand';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import { createBackup, listBackups, resolveBackupDir } from './backup-archive';
 import { BACKUP_SETTINGS_KEY, parseBackupSettings, pruneBackups } from './backup-policy';
@@ -76,7 +77,7 @@ export async function runBackupStartup(
     );
     if (refuse) {
       throw new Error(
-        `BookOrbit is set not to update without a backup, and the backup failed: ${message}. Fix the backups folder and restart, or set BACKUP_SKIP_PRE_UPDATE=true to update once without a backup.`,
+        `${APP_NAME} is set not to update without a backup, and the backup failed: ${message}. Fix the backups folder and restart, or set BACKUP_SKIP_PRE_UPDATE=true to update once without a backup.`,
         { cause: error },
       );
     }

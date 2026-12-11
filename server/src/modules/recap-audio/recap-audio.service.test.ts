@@ -1,10 +1,11 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { SeriesRecapResponse } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import type { AiUserAllowanceService } from '../ai/ai-user-allowance.service';
 import type { StoryRecapService } from '../story-recap/story-recap.service';
 import type { TtsService } from '../tts/tts.service';
 import { RecapAudioService } from './recap-audio.service';
@@ -42,6 +43,7 @@ describe('RecapAudioService', () => {
   let providers: { id: string; name: string; type: string }[];
   let prefs: { providerId: string | null; voiceId: string | null; speed: number } | null;
   let voices: Record<string, { id: string }[]>;
+  let assertAvailable: ReturnType<typeof vi.fn>;
   let service: RecapAudioService;
 
   beforeEach(async () => {
@@ -51,6 +53,7 @@ describe('RecapAudioService', () => {
     providers = [{ id: '1', name: 'Kokoro', type: 'openai-compatible' }];
     prefs = { providerId: '1', voiceId: 'af_heart', speed: 1.1 };
     voices = { '1': [{ id: 'af_bella' }, { id: 'af_heart' }] };
+    assertAvailable = vi.fn().mockResolvedValue(undefined);
     service = new RecapAudioService(
       { seriesRecap } as unknown as StoryRecapService,
       {
@@ -59,6 +62,7 @@ describe('RecapAudioService', () => {
         getAvailableProviderInfos: vi.fn(() => Promise.resolve(providers)),
         getVoices: vi.fn((id: string) => Promise.resolve(voices[id] ?? [])),
       } as unknown as TtsService,
+      { assertAvailable } as unknown as AiUserAllowanceService,
       { appDataPath: dir, bookDockPath: dir, libraryBrowseRoot: '/' },
     );
   });
@@ -141,6 +145,59 @@ describe('RecapAudioService', () => {
     seriesRecap.mockResolvedValue(recapAnswer(null));
     await expect(service.previously(2, user)).resolves.toMatchObject({ recap: null, writable: { bookId: 1, title: 'Book 1' } });
     await expect(service.audio(2, user)).rejects.toMatchObject({ response: { errorCode: 'PREVIOUSLY_NO_RECAP' } });
+  });
+
+  it('makes nothing new for someone whose AI allowance is used up, but still plays saved audio', async () => {
+    await service.audio(2, user);
+    assertAvailable.mockRejectedValue(new Error('used up'));
+
+    await expect(service.audio(2, user)).resolves.toBeInstanceOf(Buffer);
+    seriesRecap.mockResolvedValue(recapAnswer('Ada came back.'));
+    await expect(service.audio(2, user)).rejects.toThrow('used up');
+    expect(synthesize).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the speed to steps of 0.05, so a nudge reuses the saved audio', async () => {
+    prefs = { providerId: '1', voiceId: 'af_heart', speed: 1.11 };
+    await service.audio(2, user);
+    prefs = { providerId: '1', voiceId: 'af_heart', speed: 1.09 };
+    await service.audio(2, user);
+
+    expect(synthesize).toHaveBeenCalledTimes(1);
+    expect(synthesize).toHaveBeenCalledWith(expect.objectContaining({ speed: 1.1 }));
+  });
+
+  it('deletes audio nobody has played for 90 days and leftover parts, and keeps the rest', async () => {
+    await service.audio(2, user);
+    const folder = join(dir, 'recap-audio');
+    const old = new Date('2026-01-01T00:00:00Z');
+    await writeFile(join(folder, 'old.mp3'), 'old');
+    await writeFile(join(folder, 'crashed.mp3.1.part'), 'part');
+    await writeFile(join(folder, 'notes.txt'), 'keep');
+    await utimes(join(folder, 'old.mp3'), old, old);
+    await utimes(join(folder, 'crashed.mp3.1.part'), old, old);
+    await utimes(join(folder, 'notes.txt'), old, old);
+
+    await expect(service.prune(new Date('2026-12-11T00:00:00Z'))).resolves.toBe(2);
+    const left = await readdir(folder);
+    expect(left).toContain('notes.txt');
+    expect(left.filter((f) => f.endsWith('.mp3'))).toHaveLength(1);
+  });
+
+  it('counts a play as use, so played audio is not deleted', async () => {
+    await service.audio(2, user);
+    const folder = join(dir, 'recap-audio');
+    const [name] = (await readdir(folder)).filter((f) => f.endsWith('.mp3'));
+    const old = new Date('2026-01-01T00:00:00Z');
+    await utimes(join(folder, name!), old, old);
+
+    await service.audio(2, user);
+    await vi.waitFor(async () => expect((await stat(join(folder, name!))).mtimeMs).toBeGreaterThan(old.getTime()));
+    await expect(service.prune()).resolves.toBe(0);
+  });
+
+  it('has nothing to delete before any audio is made', async () => {
+    await expect(service.prune()).resolves.toBe(0);
   });
 
   it('keeps nothing when making the audio fails', async () => {

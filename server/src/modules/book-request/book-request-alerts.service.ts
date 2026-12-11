@@ -9,6 +9,7 @@ import type {
   UpdateBookRequestAlertSettingsPayload,
 } from '@bookorbit/types';
 
+import { APP_NAME } from '../../common/fork-brand';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { RequestUser } from '../../common/types/request-user';
 import { DEV_CLIENT_ORIGIN } from '../../config/dev-client-origin';
@@ -101,7 +102,7 @@ export class BookRequestAlertService {
   async sendTest(channel: BookRequestAlertChannel): Promise<BookRequestAlertTestResult> {
     const stored = await this.readStored();
     const message: AlertMessage = {
-      subject: 'Test alert from BookOrbit',
+      subject: `Test alert from ${APP_NAME}`,
       lines: ['This is a test. New book requests will be announced here.'],
       link: this.requestsLink(),
     };
@@ -181,7 +182,7 @@ export class BookRequestAlertService {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: 'BookOrbit',
+          username: APP_NAME,
           allowed_mentions: { parse: [] },
           embeds: [
             {

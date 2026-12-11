@@ -5,8 +5,9 @@ import { Sparkles } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { formatAiCost, formatDollars } from '@/features/ai/lib/ai-format'
 import { useUserAiAllowance } from '../composables/useUserAiAllowance'
+import { AI_FEATURE_PERMISSIONS } from '../lib/permission-presets'
 
-const props = defineProps<{ userId?: number; isSuperuserTarget: boolean }>()
+const props = defineProps<{ userId?: number; isSuperuserTarget: boolean; selected: ReadonlySet<string> }>()
 
 const { t } = useI18n()
 const inputId = `ai-allowance-${useId()}`
@@ -20,6 +21,10 @@ const spentLine = computed(() => {
     ? t('adminFeature.userForm.aiAllowance.spentNoLimit', { spent })
     : t('adminFeature.userForm.aiAllowance.spentOfLimit', { spent, limit: formatDollars(value.monthlyLimit) })
 })
+
+const unlimited = computed(
+  () => allowance.value?.monthlyLimit === null && AI_FEATURE_PERMISSIONS.some((permission) => props.selected.has(permission)),
+)
 
 async function handleSave() {
   await save()
@@ -65,6 +70,7 @@ async function handleSave() {
       </div>
       <p v-if="invalid" class="text-xs text-destructive">{{ t('adminFeature.userForm.aiAllowance.invalid') }}</p>
       <p v-if="saveFailed" class="text-xs text-destructive">{{ t('adminFeature.userForm.aiAllowance.saveFailed') }}</p>
+      <p v-if="unlimited" class="text-xs font-medium text-[var(--pill-warning)]">{{ t('adminFeature.userForm.aiAllowance.noLimitWarning') }}</p>
       <p v-if="spentLine" class="text-xs text-muted-foreground">{{ spentLine }}</p>
     </template>
   </section>

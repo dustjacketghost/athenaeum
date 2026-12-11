@@ -12,6 +12,14 @@ export interface PermissionGroup {
  * end, because splitting it three ways spent three headings on rows that are all the same answer to
  * "should this account run the server".
  */
+/** Fork: the features that spend AI money, which the monthly AI limit card warns about. */
+export const AI_FEATURE_PERMISSIONS: Permission[] = [
+  Permission.LibraryGenerateStoryGuide,
+  Permission.ReadingHelpAccess,
+  Permission.VisionScanAccess,
+  Permission.SceneSkipAccess,
+]
+
 export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     id: 'libraryBooks',
@@ -21,7 +29,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     // Fork: every feature that spends AI money, together, so each can be switched per person.
     id: 'aiFeatures',
-    use: [Permission.LibraryGenerateStoryGuide, Permission.ReadingHelpAccess, Permission.VisionScanAccess, Permission.SceneSkipAccess],
+    use: AI_FEATURE_PERMISSIONS,
     manage: [],
   },
   {

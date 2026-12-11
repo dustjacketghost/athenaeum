@@ -218,9 +218,17 @@ export class SeriesReviewRepository {
     return result;
   }
 
-  async seriesExists(seriesId: number): Promise<boolean> {
-    const [row] = await this.db.select({ id: schema.bookSeries.id }).from(schema.bookSeries).where(eq(schema.bookSeries.id, seriesId)).limit(1);
-    return row != null;
+  /** Whether the series has a book the caller may edit: the same books the review lists it from. */
+  async seriesInScope(seriesId: number, scope: Scope): Promise<boolean> {
+    if (scope.libraryIds.length === 0) return false;
+    const rows = await this.db.execute(sql`
+      SELECT 1
+      FROM ${books}
+      JOIN book_series_memberships ON book_series_memberships.book_id = ${books.id}
+      WHERE book_series_memberships.series_id = ${seriesId} AND ${this.scopeWhere(scope)}
+      LIMIT 1
+    `);
+    return rows.rows.length > 0;
   }
 
   async markFine(seriesId: number, userId: number): Promise<void> {
