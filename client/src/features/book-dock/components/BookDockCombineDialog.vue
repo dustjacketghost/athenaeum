@@ -33,17 +33,18 @@ function extensionOf(file: BookDockFile): string {
 const destinationLibraryId = computed(() => props.files.find((file) => file.targetLibraryId != null)?.targetLibraryId ?? libraryId.value)
 
 /**
- * The file whose format ranks highest in that library's format priority, the same rule the server
- * applies, so the default shown is the one that happens if left alone.
+ * Where the details come from until the person picks a file: the file whose format ranks highest in
+ * that library's format priority. Fork: this choice is only about details. The library picks the
+ * book's main file from its own format priority when the files are filed, so it is not shown here.
  */
-const defaultPrimaryId = computed(() => {
+const defaultDetailsId = computed(() => {
   const priority = libraries.value.find((library) => library.id === destinationLibraryId.value)?.formatPriority ?? DEFAULT_FORMAT_PRIORITY
   return pickByFormatPriority(props.files, extensionOf, priority)?.id ?? 0
 })
 
 /** Null until the person picks one, so a change of library can still move the default. */
 const pickedPrimaryId = ref<number | null>(null)
-const primaryFileId = computed(() => pickedPrimaryId.value ?? defaultPrimaryId.value)
+const primaryFileId = computed(() => pickedPrimaryId.value ?? defaultDetailsId.value)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const result = ref<BookDockCombineResult | null>(null)
@@ -178,7 +179,6 @@ function goToBook(bookId: number) {
               <BookFormatChip
                 v-if="extensionOf(file)"
                 :format-key="extensionOf(file)"
-                :primary="file.id === primaryFileId"
                 class="shrink-0 rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
                 data-testid="combine-format-chip"
               />
@@ -188,6 +188,7 @@ function goToBook(bookId: number) {
               {{ t('bookDock.combine.primaryHint', { title: primaryTitle }) }}
               <span v-if="primaryReason"> {{ primaryReason }}</span>
             </p>
+            <p class="text-xs break-words text-muted-foreground" data-testid="combine-main-file-note">{{ t('bookDock.combine.mainFileNote') }}</p>
           </fieldset>
 
           <BookDestinationFields
