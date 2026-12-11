@@ -6018,7 +6018,8 @@
       },
       "aiAllowance": {
         "title": "Monthly AI limit",
-        "hint": "A monthly limit on this person's AI use: reading help, series recaps, photo scans, and story guide builds they start. New AI requests stop once it is reached, though requests already running can finish past it. Leave it empty for no limit.",
+        "hint": "A monthly limit on this person's AI use: reading help, series recaps, photo scans, scene scans, and story guide builds they start. New AI requests stop once it is reached, though requests already running can finish past it. Leave it empty for no limit.",
+        "noLimitWarning": "No limit is set while AI features are switched on for this person, so only the server-wide AI budget caps their spending.",
         "superuserHint": "Superusers are never limited.",
         "label": "Monthly AI limit in dollars",
         "placeholder": "No limit",

@@ -609,7 +609,12 @@ async function handleSubmit() {
               @preset="applyPreset"
             />
             <UserExplicitContentCard :selected="selectedPermissionNames" :is-superuser-target="isSuperuserTarget" @toggle="togglePermission" />
-            <UserAiAllowanceCard v-if="isEdit && user?.id !== undefined" :user-id="user.id" :is-superuser-target="isSuperuserTarget" />
+            <UserAiAllowanceCard
+              v-if="isEdit && user?.id !== undefined"
+              :user-id="user.id"
+              :is-superuser-target="isSuperuserTarget"
+              :selected="selectedPermissionNames"
+            />
           </section>
 
           <UserRestrictionsSection
