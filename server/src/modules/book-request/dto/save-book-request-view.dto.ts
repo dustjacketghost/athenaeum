@@ -16,7 +16,7 @@ import type {
   BookRequestTrackingStatusFilter,
 } from '@bookorbit/types';
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
+import { IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
 
 export class BookRequestSavedViewFiltersDto implements BookRequestSavedViewFilters {
   @IsOptional()
@@ -56,6 +56,7 @@ export class SaveBookRequestViewDto {
   @MaxLength(BOOK_REQUEST_SAVED_VIEW_NAME_MAX_LENGTH)
   name!: string;
 
+  @IsObject()
   @ValidateNested()
   @Type(() => BookRequestSavedViewFiltersDto)
   filters!: BookRequestSavedViewFiltersDto;

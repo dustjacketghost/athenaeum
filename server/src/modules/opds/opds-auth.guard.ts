@@ -1,12 +1,23 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { Permission } from '@bookorbit/types';
 import type { ContentFilterRules } from '@bookorbit/types';
 import { PermissionService } from '../../common/services/permission.service';
+import { AuthFailureLimiter } from '../../common/utils/auth-failure-limiter';
+import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { OpdsUserService } from './opds-user.service';
 import { UserService } from '../user/user.service';
 
@@ -50,8 +61,13 @@ function parseCoverToken(token: string, secret: string): number | null {
   return userId;
 }
 
+export const OPDS_AUTH_FAILURE_LIMITS = { windowMs: 60_000, maxPairFailures: 5, maxIpFailures: 20, maxTrackedKeys: 10_000 };
+
 @Injectable()
 export class OpdsAuthGuard implements CanActivate {
+  private readonly logger = new Logger(OpdsAuthGuard.name);
+  private readonly failureLimiter = new AuthFailureLimiter(OPDS_AUTH_FAILURE_LIMITS);
+
   constructor(
     private readonly opdsUserService: OpdsUserService,
     private readonly userService: UserService,
@@ -109,11 +125,23 @@ export class OpdsAuthGuard implements CanActivate {
     const username = decoded.slice(0, colonIndex);
     const password = decoded.slice(colonIndex + 1);
 
+    const clientIp = request.ip ?? null;
+    const retryAfterSeconds = this.failureLimiter.blockedRetryAfterSeconds(clientIp, username);
+    if (retryAfterSeconds !== null) {
+      reply.header('Retry-After', String(retryAfterSeconds));
+      throw new HttpException({ message: 'Too many failed OPDS sign-in attempts', retryAfterSeconds }, HttpStatus.TOO_MANY_REQUESTS);
+    }
+
     const result = await this.opdsUserService.validateCredentials(username, password);
     if (!result) {
+      this.failureLimiter.recordFailure(clientIp, username);
+      this.logger.warn(
+        `[opds.auth] [fail] username="${sanitizeLogValue(username.slice(0, 128))}" ip="${sanitizeLogValue(clientIp ?? 'unknown')}" - OPDS sign-in failed`,
+      );
       reply.header('WWW-Authenticate', 'Basic realm="bookorbit OPDS"');
       throw new UnauthorizedException('Invalid credentials');
     }
+    this.failureLimiter.clearSuccess(clientIp, username);
 
     if (!result.parentUser.active) {
       throw new UnauthorizedException('Account is disabled');

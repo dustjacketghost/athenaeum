@@ -271,12 +271,30 @@ describe('NewReleasesService', () => {
     submit.mockResolvedValueOnce({} as never).mockRejectedValueOnce(new Error('format locked'));
 
     await expect(service.autoRequest(1_000)).resolves.toEqual({ filed: 1, failed: 1 });
-    expect(repository.findPendingAutoRequests).toHaveBeenCalledWith('request', 100, { language: 'en', strict: false });
+    expect(repository.findPendingAutoRequests).toHaveBeenCalledWith('request', 100, { language: 'en', strict: false }, 0);
     expect(repository.setRequested).toHaveBeenCalledTimes(1);
 
     submit.mockClear();
     await service.autoRequest(2_000);
     expect(submit).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 4 }));
+  });
+
+  it('reads past a full page of requests that are waiting to be retried', async () => {
+    appValues.set('new_releases_default_format', 'ebook');
+    const stuck = Array.from({ length: 100 }, (_, index) => ({ userId: 3, releaseId: index + 1 }));
+    repository.findPendingAutoRequests.mockImplementation((_delivery, _limit, _language, offset) =>
+      Promise.resolve(offset === 0 ? stuck : offset === 100 ? [{ userId: 3, releaseId: 500 }] : []),
+    );
+    repository.findReleaseById.mockResolvedValue(listed);
+    findActingUser.mockResolvedValue({ id: 3, isSuperuser: false, permissions: ['new_releases_access', 'book_request_access'] } as never);
+    submit.mockRejectedValue(new Error('format locked'));
+
+    await expect(service.autoRequest(1_000)).resolves.toEqual({ filed: 0, failed: 100 });
+
+    submit.mockReset();
+    submit.mockResolvedValue({} as never);
+    await expect(service.autoRequest(2_000)).resolves.toEqual({ filed: 1, failed: 0 });
+    expect(repository.findReleaseById).toHaveBeenLastCalledWith(500);
   });
 
   it('never requests for someone without the permission', async () => {
@@ -304,11 +322,11 @@ describe('NewReleasesService', () => {
     appValues.set('new_releases_language', 'en');
     appValues.set('new_releases_language_strict', 'true');
     await service.autoRequest(1_000);
-    expect(repository.findPendingAutoRequests).toHaveBeenCalledWith('request', 100, { language: 'en', strict: true });
+    expect(repository.findPendingAutoRequests).toHaveBeenCalledWith('request', 100, { language: 'en', strict: true }, 0);
 
     appValues.set('new_releases_language', 'any');
     await service.autoRequest(2_000);
-    expect(repository.findPendingAutoRequests).toHaveBeenLastCalledWith('request', 100, { language: null, strict: false });
+    expect(repository.findPendingAutoRequests).toHaveBeenLastCalledWith('request', 100, { language: null, strict: false }, 0);
   });
 
   it('gives no widget data to someone without New Releases access', async () => {

@@ -1,3 +1,14 @@
+vi.mock('../../common/utils/ssrf.utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../common/utils/ssrf.utils')>();
+  return {
+    ...actual,
+    ensureSafeUrl: vi.fn<typeof actual.ensureSafeUrl>((rawUrl, options) => {
+      const parsed = new URL(rawUrl);
+      return /^[\d.]+$|^\[/.test(parsed.hostname) || parsed.protocol === 'file:' ? actual.ensureSafeUrl(rawUrl, options) : Promise.resolve(parsed);
+    }),
+  };
+});
+
 vi.mock('fs/promises', () => ({
   readFile: vi.fn(),
   stat: vi.fn(),
@@ -923,6 +934,42 @@ describe('MetadataService', () => {
       await expect(service.downloadAndSaveCover([{ url: 'https://img.example/square.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(true);
 
       expect(coverStore.hasActiveSlot).not.toHaveBeenCalled();
+      expect(coverStore.saveExtracted).toHaveBeenCalledWith(9, 'ebook', square, { origin: 'provider', overwrite: true });
+    });
+
+    it('refuses a cover link that points at a private address', async () => {
+      const coverStore = makeStore(false);
+      const service = makeService(makeDb().db, undefined, { coverStore });
+      const fetchMock = serve({ 'http://192.168.1.10/admin.jpg': await image(600, 600) });
+
+      await expect(service.downloadAndSaveCover([{ url: 'http://192.168.1.10/admin.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(false);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(coverStore.saveExtracted).not.toHaveBeenCalled();
+    });
+
+    it('checks every redirect hop and stops at one that leads to a private address', async () => {
+      const coverStore = makeStore(false);
+      const service = makeService(makeDb().db, undefined, { coverStore });
+      const square = await image(600, 600);
+      const fetchMock = vi.fn((url: URL | string) => {
+        const target = String(url);
+        if (target === 'https://img.example/moved.jpg') {
+          return Promise.resolve(new Response(null, { status: 302, headers: { location: '/final.jpg' } }));
+        }
+        if (target === 'https://img.example/inward.jpg') {
+          return Promise.resolve(new Response(null, { status: 302, headers: { location: 'http://127.0.0.1:8080/secret.jpg' } }));
+        }
+        return Promise.resolve(new Response(new Uint8Array(square)));
+      });
+      global.fetch = fetchMock as never;
+
+      await expect(service.downloadAndSaveCover([{ url: 'https://img.example/inward.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(coverStore.saveExtracted).not.toHaveBeenCalled();
+
+      await expect(service.downloadAndSaveCover([{ url: 'https://img.example/moved.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(true);
+      expect(String(fetchMock.mock.calls[2][0])).toBe('https://img.example/final.jpg');
       expect(coverStore.saveExtracted).toHaveBeenCalledWith(9, 'ebook', square, { origin: 'provider', overwrite: true });
     });
 

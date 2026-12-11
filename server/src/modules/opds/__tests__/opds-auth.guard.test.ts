@@ -1,8 +1,8 @@
-import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, HttpException, UnauthorizedException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { Permission } from '@bookorbit/types';
 
-import { createCoverToken, OpdsAuthGuard } from '../opds-auth.guard';
+import { createCoverToken, OPDS_AUTH_FAILURE_LIMITS, OpdsAuthGuard } from '../opds-auth.guard';
 import type { OpdsRequestUser } from '../opds-auth.guard';
 import type { OpdsUserService } from '../opds-user.service';
 import type { UserService } from '../../user/user.service';
@@ -10,10 +10,10 @@ import type { PermissionService } from '../../../common/services/permission.serv
 
 const TEST_SECRET = 'test-jwt-secret';
 
-function mockContext(authHeader?: string, tokenParam?: string, url = '/api/v1/opds/libraries') {
+function mockContext(authHeader?: string, tokenParam?: string, url = '/api/v1/opds/libraries', ip = '203.0.113.5') {
   const query: Record<string, string> = {};
   if (tokenParam) query.t = tokenParam;
-  const request: Record<string, unknown> = { headers: { authorization: authHeader }, query, url };
+  const request: Record<string, unknown> = { headers: { authorization: authHeader }, query, url, ip };
   const reply = { header: vi.fn() };
   return {
     request,
@@ -105,6 +105,35 @@ describe('OpdsAuthGuard', () => {
     const { context, reply } = mockContext(basicHeader('bad', 'creds'));
     await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
     expect(reply.header).toHaveBeenCalledWith('WWW-Authenticate', 'Basic realm="bookorbit OPDS"');
+  });
+
+  it('answers 429 after repeated wrong passwords for one name, without checking the password again', async () => {
+    const validateCredentials = vi.fn<OpdsUserService['validateCredentials']>().mockResolvedValue(null);
+    const guard = new OpdsAuthGuard(
+      { validateCredentials } as unknown as OpdsUserService,
+      {} as unknown as UserService,
+      {} as unknown as PermissionService,
+      {} as unknown as ConfigService,
+    );
+    for (let attempt = 0; attempt < OPDS_AUTH_FAILURE_LIMITS.maxPairFailures; attempt++) {
+      await expect(guard.canActivate(mockContext(basicHeader('reader', `guess${attempt}`)).context)).rejects.toThrow(UnauthorizedException);
+    }
+
+    const blocked = mockContext(basicHeader('Reader', 'another'));
+    await expect(guard.canActivate(blocked.context)).rejects.toMatchObject({ status: 429 });
+    await expect(guard.canActivate(blocked.context)).rejects.toBeInstanceOf(HttpException);
+    expect(blocked.reply.header).toHaveBeenCalledWith('Retry-After', expect.any(String));
+    expect(validateCredentials).toHaveBeenCalledTimes(OPDS_AUTH_FAILURE_LIMITS.maxPairFailures);
+
+    const elsewhere = mockContext(basicHeader('reader', 'guess'), undefined, undefined, '198.51.100.7');
+    await expect(guard.canActivate(elsewhere.context)).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('does not count successful sign-ins toward the limit', async () => {
+    const guard = makeGuard();
+    for (let attempt = 0; attempt < OPDS_AUTH_FAILURE_LIMITS.maxIpFailures + 5; attempt++) {
+      await expect(guard.canActivate(mockContext(basicHeader('reader', 'secret')).context)).resolves.toBe(true);
+    }
   });
 
   it('returns 401 when parent user is inactive', async () => {

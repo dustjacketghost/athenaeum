@@ -15,6 +15,7 @@ import * as schema from '../../db/schema';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { isFileDerivedChapterSource } from '../../common/utils/audiobook-chapters.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { ensureSafeUrl } from '../../common/utils/ssrf.utils';
 import { inNameOrder } from '../../common/utils/insert-lock-order.utils';
 import { isKnownPlaceholderCover } from '../../common/utils/placeholder-cover.utils';
 import { chooseCanonicalMetadataTextRow, normalizeMetadataText } from '../../common/utils/metadata-text-normalize.utils';
@@ -64,6 +65,7 @@ const MAX_PUBLISHED_YEAR = 2200;
 const MAX_COVER_DOWNLOADS = 3;
 const MAX_COVER_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 const COVER_DOWNLOAD_TIMEOUT_MS = 15_000;
+const MAX_COVER_REDIRECTS = 3;
 const AUDIO_DURATION_PROBE_CONCURRENCY = 4;
 
 /** A fetched cover and how the provider's stated shape fits the slot it is meant for. */
@@ -467,15 +469,8 @@ export class MetadataService {
   }
 
   private async fetchCoverBytes(url: string): Promise<Buffer | null> {
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      return null;
-    }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    const res = await fetch(parsed, { signal: AbortSignal.timeout(COVER_DOWNLOAD_TIMEOUT_MS) });
-    if (!res.ok || !res.body) return null;
+    const res = await this.fetchCoverResponse(url);
+    if (!res?.ok || !res.body) return null;
     const declared = Number(res.headers.get('content-length'));
     if (Number.isFinite(declared) && declared > MAX_COVER_DOWNLOAD_BYTES) return null;
 
@@ -493,6 +488,31 @@ export class MetadataService {
       chunks.push(value);
     }
     return total > 0 ? Buffer.concat(chunks) : null;
+  }
+
+  /**
+   * Redirects are followed by hand so every hop is checked: a cover link can come from a user
+   * (Library Dock, a book request), and must not reach an address inside the server's own network.
+   */
+  private async fetchCoverResponse(url: string): Promise<Response | null> {
+    let next = url;
+    for (let hop = 0; hop <= MAX_COVER_REDIRECTS; hop++) {
+      let safe: URL;
+      try {
+        safe = await ensureSafeUrl(next);
+      } catch (error) {
+        const reason = sanitizeLogValue(error instanceof Error ? error.message : String(error));
+        this.logger.warn(`[metadata.cover_download] [fail] hop=${hop} error="${reason}" - cover link refused`);
+        return null;
+      }
+      const res = await fetch(safe, { redirect: 'manual', signal: AbortSignal.timeout(COVER_DOWNLOAD_TIMEOUT_MS) });
+      if (!(res.status >= 300 && res.status < 400)) return res;
+      const location = res.headers.get('location');
+      await res.body?.cancel();
+      if (!location || !URL.canParse(location, safe)) return null;
+      next = new URL(location, safe).href;
+    }
+    return null;
   }
 
   private async measureCoverFit(bytes: Buffer, medium: CoverMedium): Promise<'fits' | 'wrong_shape' | 'unusable'> {

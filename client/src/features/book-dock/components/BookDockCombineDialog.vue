@@ -200,7 +200,7 @@ function goToBook(bookId: number) {
 
           <p class="text-xs text-muted-foreground">{{ t('bookDock.combine.libraryNote') }}</p>
 
-          <p v-if="error" role="alert" class="text-xs text-red-500 bg-red-500/10 rounded-lg p-2">{{ error }}</p>
+          <p v-if="error" role="alert" class="text-xs text-destructive bg-destructive/10 rounded-lg p-2">{{ error }}</p>
 
           <div class="flex items-center justify-end gap-2 pt-2">
             <button type="button" class="h-8 px-4 rounded-lg text-sm text-muted-foreground hover:text-foreground transition-all" @click="handleClose">
