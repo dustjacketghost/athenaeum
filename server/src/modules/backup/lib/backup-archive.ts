@@ -7,6 +7,7 @@ import { ZipArchive } from 'archiver';
 import * as unzipper from 'unzipper';
 import type { BackupInfo, BackupKind } from '@bookorbit/types';
 
+import { APP_NAME } from '../../../common/fork-brand';
 import { BACKUP_PROGRESS_INTERVAL_MS, type BackupProgress } from './backup-progress';
 
 export const BACKUP_FORMAT = 'bookorbit-backup';
@@ -274,13 +275,21 @@ export async function createBackup(options: CreateBackupOptions): Promise<Backup
 export async function readManifest(path: string): Promise<BackupManifest> {
   const directory = await unzipper.Open.file(path);
   const entry = directory.files.find((file) => file.path === MANIFEST_ENTRY);
-  if (!entry) throw new Error('Not a BookOrbit backup: manifest.json is missing');
-  if (entry.uncompressedSize > MAX_MANIFEST_BYTES) throw new Error('Not a BookOrbit backup: manifest.json is too large');
+  if (!entry) throw new Error(`Not an ${APP_NAME} backup: manifest.json is missing`);
+  if (entry.uncompressedSize > MAX_MANIFEST_BYTES) throw new Error(`Not an ${APP_NAME} backup: manifest.json is too large`);
   const manifest = JSON.parse((await entry.buffer()).toString('utf8')) as Partial<BackupManifest>;
-  if (manifest.format !== BACKUP_FORMAT || typeof manifest.formatVersion !== 'number') throw new Error('Not a BookOrbit backup');
-  if (manifest.formatVersion > BACKUP_FORMAT_VERSION) throw new Error('This backup was made by a newer version of BookOrbit');
+  if (manifest.format !== BACKUP_FORMAT || typeof manifest.formatVersion !== 'number') throw new Error(`Not an ${APP_NAME} backup`);
+  if (manifest.formatVersion > BACKUP_FORMAT_VERSION) throw new Error(`This backup was made by a newer version of ${APP_NAME}`);
   if (!directory.files.some((file) => file.path === DATABASE_ENTRY)) throw new Error('This backup has no database in it');
-  return manifest as BackupManifest;
+  return { ...manifest, dataDirs: knownDataDirs(manifest.dataDirs) } as BackupManifest;
+}
+
+/**
+ * A manifest is a file someone can upload, and a restore swaps the folders it lists: anything but
+ * the folders a backup can hold is dropped, so a crafted list can never reach another folder.
+ */
+function knownDataDirs(dirs: unknown): string[] {
+  return (BACKED_UP_DATA_DIRS as readonly string[]).filter((dir) => Array.isArray(dirs) && dirs.includes(dir));
 }
 
 export async function listBackups(backupDir: string): Promise<BackupInfo[]> {
