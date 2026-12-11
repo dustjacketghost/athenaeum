@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, CircleAlert, ExternalLink, X } from '@lucide/vue'
+import { Check, CircleAlert, ExternalLink, RotateCw, X } from '@lucide/vue'
 import type { ExplicitScenePassage, SceneSkipPassages } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/i18n/formatters'
 
-const props = defineProps<{ bookId: number; passages: SceneSkipPassages | null; saving: boolean }>()
+const props = defineProps<{ bookId: number; passages: SceneSkipPassages | null; saving: boolean; failed: boolean }>()
 
-const emit = defineEmits<{ keep: []; remove: [] }>()
+const emit = defineEmits<{ keep: []; remove: []; retry: [] }>()
 
 const { t } = useI18n()
 
+const ready = computed(() => props.passages !== null)
+
 const summary = computed(() => {
+  if (props.failed) return t('book.detail.editMetadata.explicitReview.loadFailed')
+  if (!props.passages) return t('book.detail.editMetadata.explicitReview.loading')
   const count = props.passages?.passages.length ?? 0
   const scannedAt = props.passages?.scannedAt
   return scannedAt
@@ -33,6 +37,10 @@ function handleKeep() {
 function handleRemove() {
   emit('remove')
 }
+
+function handleRetry() {
+  emit('retry')
+}
 </script>
 
 <template>
@@ -41,7 +49,13 @@ function handleRemove() {
       <CircleAlert :size="15" aria-hidden="true" />
       {{ t('book.detail.editMetadata.explicitReview.title') }}
     </h3>
-    <p class="mt-0.5 text-xs text-muted-foreground">{{ summary }}</p>
+    <p class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      {{ summary }}
+      <Button v-if="failed" size="sm" variant="outline" @click="handleRetry">
+        <RotateCw :size="12" aria-hidden="true" />
+        {{ t('book.detail.editMetadata.explicitReview.retry') }}
+      </Button>
+    </p>
     <ol v-if="passages && passages.passages.length > 0" class="mt-1.5">
       <li v-for="(passage, index) in passages.passages" :key="index" class="flex items-start gap-2 border-t border-border py-1.5 first:border-t-0">
         <span class="w-24 flex-none text-[11px] font-semibold text-muted-foreground">
@@ -61,11 +75,11 @@ function handleRemove() {
       </li>
     </ol>
     <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
-      <Button size="sm" :disabled="saving" @click="handleKeep">
+      <Button size="sm" :disabled="saving || !ready" @click="handleKeep">
         <Check :size="14" aria-hidden="true" />
         {{ t('book.detail.editMetadata.explicitReview.keep') }}
       </Button>
-      <Button size="sm" variant="outline" :disabled="saving" @click="handleRemove">
+      <Button size="sm" variant="outline" :disabled="saving || !ready" @click="handleRemove">
         <X :size="14" aria-hidden="true" />
         {{ t('book.detail.editMetadata.explicitReview.remove') }}
       </Button>

@@ -144,8 +144,14 @@ export class BookFolderFilesRepository {
   }
 
   /** Fork. Takes the flag a folder's metadata.json already had, unless the book has a decision of its own. */
-  async adoptFileExplicit(bookId: number): Promise<void> {
-    await this.db.insert(schema.bookExplicitFlags).values({ bookId, explicit: true, source: 'file' }).onConflictDoNothing();
+  /** True when the book took the file's flag. */
+  async adoptFileExplicit(bookId: number): Promise<boolean> {
+    const rows = await this.db
+      .insert(schema.bookExplicitFlags)
+      .values({ bookId, explicit: true, source: 'file' })
+      .onConflictDoNothing()
+      .returning({ bookId: schema.bookExplicitFlags.bookId });
+    return rows.length > 0;
   }
 
   async findChapterSource(bookId: number): Promise<{ chapters: AudiobookChapter[]; durationSeconds: number | null; abridged: boolean }> {

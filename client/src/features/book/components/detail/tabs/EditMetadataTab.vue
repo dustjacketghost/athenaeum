@@ -185,7 +185,15 @@ const NUMBER_CONTROL_CLASS = '[appearance:textfield] [&::-webkit-inner-spin-butt
 
 const { form, saving, error, isDirty, includeAudioMetadata, includeNarrators, syncFromBook, reset, save } = useMetadataEditor()
 const explicit = useBookExplicit(computed(() => props.book.id))
-const { info: explicitInfo, draft: explicitDraft, passages: explicitPassages, saving: explicitSaving, needsReview: explicitNeedsReview } = explicit
+const {
+  info: explicitInfo,
+  draft: explicitDraft,
+  passages: explicitPassages,
+  saving: explicitSaving,
+  needsReview: explicitNeedsReview,
+  loadFailed: explicitLoadFailed,
+  passagesFailed: explicitPassagesFailed,
+} = explicit
 const {
   lockedFields,
   updating: updatingLocks,
@@ -474,6 +482,10 @@ async function handleExplicitKeep() {
 
 async function handleExplicitRemove() {
   await saveExplicit(explicit.set(false))
+}
+
+async function handleExplicitRetry() {
+  await explicit.retry()
 }
 
 const hoverRating = ref<number | null>(null)
@@ -1193,8 +1205,10 @@ function handleCoverChanged(medium: CoverMedium | null) {
         :book-id="book.id"
         :passages="explicitPassages"
         :saving="explicitSaving"
+        :failed="explicitPassagesFailed"
         @keep="handleExplicitKeep"
         @remove="handleExplicitRemove"
+        @retry="handleExplicitRetry"
       />
 
       <WriteAndRenameResultPanel
@@ -1430,6 +1444,12 @@ function handleCoverChanged(medium: CoverMedium | null) {
                     />
                     <span class="text-sm">{{ t('book.detail.editMetadata.explicitLabel') }}</span>
                   </label>
+                  <p v-if="explicitLoadFailed" class="flex items-center gap-2 text-xs text-destructive">
+                    {{ t('book.detail.editMetadata.explicitLoadFailed') }}
+                    <button type="button" class="font-semibold underline" @click="handleExplicitRetry">
+                      {{ t('book.detail.editMetadata.explicitReview.retry') }}
+                    </button>
+                  </p>
                 </div>
 
                 <MetadataFieldLabel

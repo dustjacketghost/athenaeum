@@ -145,7 +145,7 @@ export class SceneSkipService implements OnModuleInit {
       throw new ForbiddenException('You do not have permission to see why a book was marked explicit');
     }
     await this.books.verifyBookAccess(bookId, user);
-    const file = await this.pickFile(bookId, fileId);
+    const file = await this.pickFile(bookId, fileId, fileId === undefined ? await this.explicit.flaggedFile(bookId) : null);
     const full = file ? await this.texts.file(file.id) : null;
     const cached = full ? await this.texts.cached(full) : null;
     const row = cached?.textKey ? await this.repository.find(cached.textKey) : null;
@@ -198,9 +198,11 @@ export class SceneSkipService implements OnModuleInit {
     }
   }
 
-  private async pickFile(bookId: number, fileId: number | undefined) {
+  private async pickFile(bookId: number, fileId: number | undefined, preferred: number | null = null) {
     const files = (await this.repository.files(bookId)).filter((file) => isContentBookFile(file) && isStoryTextFormat(file.format));
     if (fileId !== undefined) return files.find((file) => file.id === fileId) ?? null;
+    const marking = preferred === null ? undefined : files.find((file) => file.id === preferred);
+    if (marking) return marking;
     return files.find((file) => file.format?.toLowerCase() === 'epub') ?? files[0] ?? null;
   }
 

@@ -39,7 +39,7 @@ describe('SceneSkipService', () => {
     filesWithText: vi.fn(),
     filesWithScenes: vi.fn(),
   };
-  const explicit = { markScanned: vi.fn() };
+  const explicit = { markScanned: vi.fn(), flaggedFile: vi.fn() };
   const locator = { placeQuotes: vi.fn() };
   const books = { verifyBookAccess: vi.fn() };
   const texts = { file: vi.fn(), cached: vi.fn(), read: vi.fn(), current: vi.fn() };
@@ -252,5 +252,18 @@ describe('SceneSkipService', () => {
     });
     expect(locator.placeQuotes).toHaveBeenCalledWith(4, [{ text: 'She pulled him closer.' }, { text: 'Nowhere to be found.' }]);
     await expect(service.passages(1, undefined, reader)).rejects.toThrow(ForbiddenException);
+  });
+
+  it('shows the scenes of the file whose scan marked the book', async () => {
+    const editor = { id: 9, active: true, isSuperuser: false, permissions: [Permission.LibraryEditMetadata] } as unknown as RequestUser;
+    repository.files.mockResolvedValue([
+      { id: 4, format: 'epub', role: 'content' },
+      { id: 7, format: 'epub', role: 'content' },
+    ]);
+    explicit.flaggedFile.mockResolvedValue(7);
+    await expect(service.passages(1, undefined, editor)).resolves.toMatchObject({ fileId: 7 });
+    expect(texts.file).toHaveBeenCalledWith(7);
+    explicit.flaggedFile.mockResolvedValue(99);
+    await expect(service.passages(1, undefined, editor)).resolves.toMatchObject({ fileId: 4 });
   });
 });

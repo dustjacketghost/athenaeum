@@ -12,20 +12,31 @@ export function useBookExplicit(bookId: Ref<number>) {
   const passages = ref<SceneSkipPassages | null>(null)
   const saving = ref(false)
   const failed = ref(false)
+  const loadFailed = ref(false)
+  const passagesFailed = ref(false)
 
   const dirty = computed(() => info.value !== null && draft.value !== info.value.explicit)
   const needsReview = computed(() => info.value?.explicit === true && info.value.source === 'scene_skip')
 
   async function loadPassages(id: number) {
     passages.value = null
-    const res = await api(`/api/v1/books/${id}/scene-skip/passages`)
-    if (res.ok && id === bookId.value) passages.value = (await res.json()) as SceneSkipPassages
+    passagesFailed.value = false
+    try {
+      const res = await api(`/api/v1/books/${id}/scene-skip/passages`)
+      if (!res.ok) throw new Error()
+      const body = (await res.json()) as SceneSkipPassages
+      if (id === bookId.value) passages.value = body
+    } catch {
+      if (id === bookId.value) passagesFailed.value = true
+    }
   }
 
   async function load(id: number) {
     info.value = null
     passages.value = null
     failed.value = false
+    loadFailed.value = false
+    passagesFailed.value = false
     try {
       const res = await api(`/api/v1/books/${id}/explicit`)
       if (!res.ok) throw new Error()
@@ -35,8 +46,12 @@ export function useBookExplicit(bookId: Ref<number>) {
       draft.value = body.explicit
       if (needsReview.value) await loadPassages(id)
     } catch {
-      if (id === bookId.value) failed.value = true
+      if (id === bookId.value) loadFailed.value = true
     }
+  }
+
+  function retry(): Promise<void> {
+    return info.value === null ? load(bookId.value) : loadPassages(bookId.value)
   }
 
   watch(bookId, (id) => void load(id), { immediate: true })
@@ -75,5 +90,5 @@ export function useBookExplicit(bookId: Ref<number>) {
     draft.value = info.value?.explicit ?? false
   }
 
-  return { info, draft, passages, saving, failed, dirty, needsReview, set, saveDraft, resetDraft }
+  return { info, draft, passages, saving, failed, loadFailed, passagesFailed, dirty, needsReview, set, saveDraft, resetDraft, retry }
 }

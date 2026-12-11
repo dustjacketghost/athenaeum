@@ -10,6 +10,10 @@ import { BookFolderFilesService } from '../file-write/folder-files/book-folder-f
 import { NotificationService } from '../notification/notification.service';
 import { ExplicitContentRepository, type ScannedBookFile } from './explicit-content.repository';
 
+/** Notification titles hold 255 characters; the rest of the title text takes 27. */
+const TITLE_ROOM = 200;
+const REVIEW_BATCH = 500;
+
 function toInfo(row: BookExplicitFlagRow | null): BookExplicitInfo {
   return {
     explicit: row?.explicit ?? false,
@@ -39,6 +43,11 @@ export class ExplicitContentService {
     return toInfo(await this.repository.find(bookId));
   }
 
+  /** The file whose scan marked the book, so the review shows that scan's scenes. */
+  flaggedFile(bookId: number): Promise<number | null> {
+    return this.repository.flaggedFile(bookId);
+  }
+
   /** A person's choice, which later scans leave alone. */
   async set(bookId: number, explicit: boolean, user: RequestUser): Promise<BookExplicitInfo> {
     await this.books.verifyBookAccess(bookId, user, 'editor');
@@ -63,23 +72,39 @@ export class ExplicitContentService {
 
   /** Tells the admins each newly marked book is waiting to be checked. A failed notice leaves the mark. */
   private async askForReview(bookIds: readonly number[]): Promise<void> {
-    try {
-      const titles = await this.repository.titles(bookIds);
-      for (const bookId of bookIds) {
-        const bookTitle = titles.get(bookId)?.trim() || `Book ${bookId}`;
-        await this.notifications.notify({
-          type: NotificationType.ExplicitNeedsReview,
-          title: `Check the explicit flag on ${bookTitle}`,
-          message: 'Scene skip found explicit scenes and marked it explicit. Open Edit Metadata to keep or remove the flag.',
-          actionUrl: `/book/${bookId}?tab=edit`,
-          meta: { bookId, bookTitle },
-          scope: { kind: 'permission', permission: Permission.ManageMetadataConfig },
-        });
+    for (let at = 0; at < bookIds.length; at += REVIEW_BATCH) {
+      const batch = bookIds.slice(at, at + REVIEW_BATCH);
+      let titles = new Map<number, string | null>();
+      try {
+        titles = await this.repository.titles(batch);
+      } catch (error) {
+        this.logReviewFailure(batch.length, error);
       }
-    } catch (error) {
-      this.logger.warn(
-        `[explicit.review_notice] [fail] books=${bookIds.length} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - review notice not sent`,
-      );
+      for (const bookId of batch) {
+        const bookTitle = titles.get(bookId)?.trim() || `Book ${bookId}`;
+        try {
+          await this.notifications.notify({
+            type: NotificationType.ExplicitNeedsReview,
+            title: `Check the explicit flag on ${shorten(bookTitle, TITLE_ROOM)}`,
+            message: 'Scene skip found explicit scenes and marked it explicit. Open Edit Metadata to keep or remove the flag.',
+            actionUrl: `/book/${bookId}?tab=edit`,
+            meta: { bookId, bookTitle },
+            scope: { kind: 'permission', permission: Permission.ManageMetadataConfig },
+          });
+        } catch (error) {
+          this.logReviewFailure(1, error, bookId);
+        }
+      }
     }
   }
+
+  private logReviewFailure(books: number, error: unknown, bookId?: number): void {
+    this.logger.warn(
+      `[explicit.review_notice] [fail] ${bookId === undefined ? '' : `bookId=${bookId} `}books=${books} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - review notice not sent`,
+    );
+  }
+}
+
+function shorten(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 3).trimEnd()}...`;
 }

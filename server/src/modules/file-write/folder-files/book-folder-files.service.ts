@@ -5,6 +5,7 @@ import { join } from 'path';
 import sharp from 'sharp';
 import { COVER_MEDIA, type CoverMedium, type FolderFilesEstimate, type FolderFilesStatus } from '@bookorbit/types';
 
+import { BookChangesService } from '../../../common/book-changes/book-changes.service';
 import { libraryFilePolicy, READ_ONLY_LIBRARY_MESSAGE } from '../../../common/services/library-file-policy';
 import { SelfWriteRegistry } from '../../../common/services/self-write-registry.service';
 import { mapWithConcurrency } from '../../../common/utils/batch.utils';
@@ -49,6 +50,7 @@ export class BookFolderFilesService implements OnModuleDestroy {
     private readonly lockService: FileLockService,
     private readonly selfWrites: SelfWriteRegistry,
     @Optional() config?: ConfigService,
+    @Optional() private readonly bookChanges?: BookChangesService,
   ) {
     const appDataPath = config?.get<string>('storage.appDataPath');
     this.writer = new FolderFileWriter(appDataPath ? join(appDataPath, 'folder-files') : null);
@@ -231,7 +233,7 @@ export class BookFolderFilesService implements OnModuleDestroy {
     const own = await this.repo.findExplicit(bookId);
     if (own !== null) return own;
     const fromFile = readExplicitFlag(await readFile(metadataPath, 'utf8').catch(() => null));
-    if (fromFile) await this.repo.adoptFileExplicit(bookId);
+    if (fromFile && (await this.repo.adoptFileExplicit(bookId))) this.bookChanges?.notify({ bookIds: [bookId] });
     return fromFile;
   }
 

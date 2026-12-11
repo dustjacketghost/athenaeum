@@ -15,7 +15,7 @@ const updatedAt = new Date('2026-12-11T12:00:00Z');
 
 describe('ExplicitContentService', () => {
   let service: ExplicitContentService;
-  const repository = { find: vi.fn(), setManual: vi.fn(), markScanned: vi.fn(), titles: vi.fn() };
+  const repository = { find: vi.fn(), setManual: vi.fn(), markScanned: vi.fn(), titles: vi.fn(), flaggedFile: vi.fn() };
   const notifications = { notify: vi.fn() };
   const books = { verifyBookAccess: vi.fn() };
   const folderFiles = { schedule: vi.fn() };
@@ -64,6 +64,7 @@ describe('ExplicitContentService', () => {
 
   it('rewrites metadata.json only for the books a scan newly marked', async () => {
     repository.markScanned.mockResolvedValue([5]);
+    repository.titles.mockResolvedValue(new Map());
     const files = [
       { bookId: 5, fileId: 8 },
       { bookId: 6, fileId: 9 },
@@ -97,5 +98,30 @@ describe('ExplicitContentService', () => {
     repository.markScanned.mockResolvedValue([6]);
     repository.titles.mockRejectedValue(new Error('db down'));
     await expect(service.markScanned([{ bookId: 6, fileId: 9 }])).resolves.toEqual([6]);
+  });
+
+  it('still tells the admins about the other books when one notice fails, and keeps long titles short', async () => {
+    const long = 'A'.repeat(400);
+    repository.markScanned.mockResolvedValue([5, 6]);
+    repository.titles.mockResolvedValue(
+      new Map([
+        [5, 'Midnight Contract'],
+        [6, long],
+      ]),
+    );
+    notifications.notify.mockRejectedValueOnce(new Error('insert failed')).mockResolvedValue(undefined);
+    await service.markScanned([
+      { bookId: 5, fileId: 8 },
+      { bookId: 6, fileId: 9 },
+    ]);
+    expect(notifications.notify).toHaveBeenCalledTimes(2);
+    const second = notifications.notify.mock.calls[1][0] as { title: string; meta: { bookTitle: string } };
+    expect(second.title.length).toBeLessThanOrEqual(255);
+    expect(second.meta.bookTitle).toBe(long);
+  });
+
+  it('names the file whose scan marked the book, for the review', async () => {
+    repository.flaggedFile.mockResolvedValue(8);
+    await expect(service.flaggedFile(5)).resolves.toBe(8);
   });
 });

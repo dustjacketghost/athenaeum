@@ -8,6 +8,9 @@ import { bookExplicitFlags, type BookExplicitFlagRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
+/** Rows per insert, well under Postgres's bound parameter limit. */
+const BATCH = 1000;
+
 export interface ScannedBookFile {
   bookId: number;
   fileId: number;
@@ -39,12 +42,23 @@ export class ExplicitContentRepository {
     if (files.length === 0) return [];
     const byBook = new Map<number, number>();
     for (const file of files) if (!byBook.has(file.bookId)) byBook.set(file.bookId, file.fileId);
-    const rows = await this.db
-      .insert(bookExplicitFlags)
-      .values([...byBook].map(([bookId, fileId]) => ({ bookId, explicit: true, source: 'scene_skip' as const, fileId })))
-      .onConflictDoNothing()
-      .returning({ bookId: bookExplicitFlags.bookId });
-    return rows.map((row) => row.bookId);
+    const values = [...byBook].map(([bookId, fileId]) => ({ bookId, explicit: true, source: 'scene_skip' as const, fileId }));
+    const marked: number[] = [];
+    for (let at = 0; at < values.length; at += BATCH) {
+      const rows = await this.db
+        .insert(bookExplicitFlags)
+        .values(values.slice(at, at + BATCH))
+        .onConflictDoNothing()
+        .returning({ bookId: bookExplicitFlags.bookId });
+      for (const row of rows) marked.push(row.bookId);
+    }
+    return marked;
+  }
+
+  /** The file whose scan marked the book, while the book still holds the scan's mark. */
+  async flaggedFile(bookId: number): Promise<number | null> {
+    const row = await this.find(bookId);
+    return row?.explicit && row.source === 'scene_skip' ? row.fileId : null;
   }
 
   /** Book titles for the review notice. */
