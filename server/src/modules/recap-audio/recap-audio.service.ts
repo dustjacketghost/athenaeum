@@ -77,6 +77,8 @@ export class RecapAudioService {
       const running = this.making.get(file);
       if (running) return running;
       await this.allowances.assertAvailable(user);
+      const saved = await readFile(file).catch(() => null);
+      if (saved) return saved;
       const started = this.making.get(file);
       if (started) return started;
       const made = this.make(bookId, user, recap, voice, file).finally(() => this.making.delete(file));

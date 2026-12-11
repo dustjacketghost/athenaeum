@@ -12,7 +12,7 @@ export interface AiAllowanceHolder {
   userId: number;
   username: string;
   isSuperuser: boolean;
-  /** Null when the person has no limit. */
+  /** Null when no limit was saved for the person, which counts as $0 unless they are a superuser. */
   monthlyLimitMicros: number | null;
 }
 

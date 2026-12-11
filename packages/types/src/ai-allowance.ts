@@ -2,7 +2,7 @@
 export interface UserAiAllowance {
   /** `YYYY-MM` in the server's time zone. */
   month: string;
-  /** Dollars a month; null for no limit. */
+  /** Dollars a month; null only for superusers, who have no limit. With nothing saved it is 0. */
   monthlyLimit: number | null;
   spentMicros: number;
   /** Superusers are never limited, whatever is saved. */
@@ -11,7 +11,7 @@ export interface UserAiAllowance {
 }
 
 export interface UpdateUserAiAllowanceRequest {
-  /** Dollars a month; null removes the limit. */
+  /** Dollars a month; null clears the saved limit, which puts the person back at $0. */
   monthlyLimit: number | null;
 }
 

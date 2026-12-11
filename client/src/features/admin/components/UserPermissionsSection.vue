@@ -19,6 +19,8 @@ const props = defineProps<{
   granted: number
   /** Context a permission needs beyond its checkbox, such as where it actually takes effect. */
   notes?: Partial<Record<string, { text: string; warning: boolean }>>
+  /** Fork: whether the viewer may switch a permission on or off. Rows they may not change are disabled. */
+  mayToggle?: (permissionName: string, turningOn: boolean) => boolean
 }>()
 
 const emit = defineEmits<{
@@ -52,6 +54,7 @@ interface PermissionRow {
   label: string
   manage: boolean
   checked: boolean
+  locked: boolean
   note?: { id: string; text: string; warning: boolean }
 }
 
@@ -79,11 +82,13 @@ const groups = computed<RenderedGroup[]>(() => {
     const rows = permissions
       .map((permission): PermissionRow => {
         const note = props.notes?.[permission]
+        const checked = props.selected.has(permission)
         return {
           name: permission,
           label: permissionLabel(permission, t),
           manage: group.manage.includes(permission),
-          checked: props.selected.has(permission),
+          checked,
+          locked: props.mayToggle ? !props.mayToggle(permission, !checked) : false,
           note: note && { ...note, id: `${noteIdPrefix}-${permission}` },
         }
       })
@@ -214,10 +219,14 @@ function clearFilters() {
         </div>
         <div :class="group.wide ? 'grid gap-x-4 @md:grid-cols-2 @xl:grid-cols-3' : ''">
           <div v-for="row in group.rows" :key="row.name">
-            <label class="flex cursor-pointer items-start gap-2 rounded-xs py-1 focus-within:ring-2 focus-within:ring-ring">
+            <label
+              class="flex items-start gap-2 rounded-xs py-1 focus-within:ring-2 focus-within:ring-ring"
+              :class="row.locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
+            >
               <input
                 type="checkbox"
                 :checked="row.checked"
+                :disabled="row.locked"
                 :aria-describedby="row.note?.id"
                 class="mt-0.5 size-4 shrink-0 rounded-xs border-input accent-primary"
                 @change="togglePermission(row.name)"

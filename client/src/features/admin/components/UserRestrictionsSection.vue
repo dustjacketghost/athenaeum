@@ -14,6 +14,8 @@ const props = defineProps<{
   isSuperuserTarget: boolean
   selected: ReadonlySet<string>
   contentFiltersEnabled: boolean
+  /** Fork: whether the viewer may switch a restriction on or off. Rows they may not change are disabled. */
+  mayToggle?: (permissionName: string, turningOn: boolean) => boolean
 }>()
 
 const emit = defineEmits<{
@@ -37,12 +39,16 @@ const contentFiltersId = useId()
 const canEditContentFilters = computed(() => props.isEdit && !props.isSuperuserTarget)
 
 const restrictions = computed(() =>
-  RESTRICTION_PERMISSIONS.map((permission) => ({
-    name: permission,
-    label: PERMISSION_LABELS[permission] ?? permission,
-    hint: permission === Permission.DemoRestricted ? t('adminFeature.userForm.demoRestrictedHint') : '',
-    checked: props.selected.has(permission),
-  })),
+  RESTRICTION_PERMISSIONS.map((permission) => {
+    const checked = props.selected.has(permission)
+    return {
+      name: permission,
+      label: PERMISSION_LABELS[permission] ?? permission,
+      hint: permission === Permission.DemoRestricted ? t('adminFeature.userForm.demoRestrictedHint') : '',
+      checked,
+      locked: props.mayToggle ? !props.mayToggle(permission, !checked) : false,
+    }
+  }),
 )
 
 function toggleRestriction(permissionName: string) {
@@ -132,11 +138,13 @@ function toggleContentFilters(enabled: boolean) {
       <label
         v-for="restriction in restrictions"
         :key="restriction.name"
-        class="flex cursor-pointer items-start gap-2 focus-within:ring-2 focus-within:ring-ring"
+        class="flex items-start gap-2 focus-within:ring-2 focus-within:ring-ring"
+        :class="restriction.locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
       >
         <input
           type="checkbox"
           :checked="restriction.checked"
+          :disabled="restriction.locked"
           class="mt-0.5 size-4 shrink-0 rounded-xs border-input accent-primary"
           @change="toggleRestriction(restriction.name)"
         />

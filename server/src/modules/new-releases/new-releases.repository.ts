@@ -280,12 +280,18 @@ export class NewReleasesRepository {
   }
 
   /** The author a series' books are most often first credited to, to tell it from a same-named series. */
-  async findSeriesAuthor(seriesId: number): Promise<string | null> {
+  async findSeriesAuthor(seriesId: number, libraryIds: number[]): Promise<string | null> {
+    if (libraryIds.length === 0) return null;
+    const libraries = sql.join(
+      libraryIds.map((id) => sql`${id}`),
+      sql`, `,
+    );
     const result = await this.db.execute<{ name: string }>(sql`
       SELECT a.name FROM book_series_memberships m
+      JOIN books b ON b.id = m.book_id
       JOIN book_authors ba ON ba.book_id = m.book_id AND ba.display_order = 0
       JOIN authors a ON a.id = ba.author_id
-      WHERE m.series_id = ${seriesId}
+      WHERE m.series_id = ${seriesId} AND b.library_id IN (${libraries})
       GROUP BY a.name ORDER BY count(*) DESC, a.name LIMIT 1
     `);
     return result.rows[0]?.name ?? null;
@@ -661,6 +667,7 @@ export class NewReleasesRepository {
     defaultDelivery: string,
     limit: number,
     language: { language: string | null; strict: boolean } = { language: null, strict: false },
+    offset = 0,
   ): Promise<{ userId: number; releaseId: number }[]> {
     const languageOk = releaseLanguageCondition(language.language, language.strict);
     const result = await this.db.execute<{ user_id: number; release_id: number }>(sql`
@@ -683,7 +690,7 @@ export class NewReleasesRepository {
           SELECT 1 FROM user_permissions p WHERE p.user_id = u.id AND p.permission_name = 'new_releases_access'
         ))
       ORDER BY r.release_date, r.id, u.id
-      LIMIT ${limit}
+      LIMIT ${limit} OFFSET ${offset}
     `);
     return result.rows.map((row) => ({ userId: row.user_id, releaseId: row.release_id }));
   }

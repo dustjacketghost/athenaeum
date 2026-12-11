@@ -10,6 +10,11 @@ const { apiMock } = vi.hoisted(() => ({
 
 vi.mock('@/lib/api', () => ({ api: apiMock }))
 
+vi.mock('@/features/auth/composables/usePermissions', async () => {
+  const { ref } = await import('vue')
+  return { usePermissions: () => ({ isSuperuser: ref(true), userPermissions: ref<string[]>([]) }) }
+})
+
 // The sheet portals its content out of the wrapper, which puts every assertion behind
 // `document`. Stubbing it keeps the markup under test where Test Utils can see it.
 vi.mock('@/components/ui/sheet', () => ({

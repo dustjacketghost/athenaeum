@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { ConfigType } from '@nestjs/config';
 import { hash } from 'bcryptjs';
 import { randomBytes } from 'crypto';
-import { Permission } from '@bookorbit/types';
+import { Permission, RESTRICTIVE_PERMISSIONS, withRequiredPermissions } from '@bookorbit/types';
 import type { PasswordResetLink, ProvisioningMethod, UserAttentionResponse, UserLibraryGrant, UserListSummary, UserSettings } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -137,8 +137,9 @@ export class UserService {
     return user;
   }
 
-  async createUser(dto: CreateUserDto) {
+  async createUser(dto: CreateUserDto, requestingUser: RequestUser) {
     this.authenticationPolicy.assertPasswordLoginEnabled();
+    this.assertCanChangePermissions(requestingUser, [], withRequiredPermissions(this.uniquePermissions(dto.permissionNames ?? [])));
     const { resetToken, ...user } = await this.createManagedAccount(dto, false);
     return { ...user, ...this.formatResetLink(resetToken!) };
   }
@@ -373,8 +374,28 @@ export class UserService {
       throw new ForbiddenException('Only administrators can modify administrator permissions');
     }
 
-    const permissionNames = this.uniquePermissions(dto.permissionNames);
-    await this.userRepo.setPermissions(targetUserId, permissionNames);
+    const permissionNames = withRequiredPermissions(this.uniquePermissions(dto.permissionNames));
+    await this.userRepo.setPermissions(targetUserId, permissionNames, (current) =>
+      this.assertCanChangePermissions(requestingUser, current, permissionNames),
+    );
+  }
+
+  /**
+   * Fork: someone who manages users without being an administrator can hand out only what they hold
+   * themselves, and cannot lift a restriction they are under. Otherwise "Manage users" alone would
+   * be a way to every other permission through a second account.
+   */
+  private assertCanChangePermissions(requestingUser: RequestUser, current: Permission[], next: Permission[]): void {
+    if (requestingUser.isSuperuser) return;
+    const own = new Set<string>(requestingUser.permissions);
+    const granted = next.filter((name) => !current.includes(name) && !RESTRICTIVE_PERMISSIONS.includes(name) && !own.has(name));
+    const lifted = current.filter((name) => !next.includes(name) && RESTRICTIVE_PERMISSIONS.includes(name) && own.has(name));
+    if (granted.length > 0) {
+      throw new ForbiddenException(`You can only grant permissions you hold yourself: ${granted.join(', ')}`);
+    }
+    if (lifted.length > 0) {
+      throw new ForbiddenException(`You cannot lift a restriction that applies to you: ${lifted.join(', ')}`);
+    }
   }
 
   async setSuperuser(targetUserId: number, isSuperuser: boolean, requestingUser: RequestUser) {

@@ -25,7 +25,7 @@ vi.mock('../../composables/useUserAiAllowance', () => ({
   }),
 }))
 
-const WARNING = 'adminFeature.userForm.aiAllowance.noLimitWarning'
+const WARNING = 'adminFeature.userForm.aiAllowance.zeroLimitWarning'
 
 function state(monthlyLimit: number | null): UserAiAllowance {
   return { month: '2026-12', monthlyLimit, spentMicros: 0, exempt: false, usedUp: false }
@@ -36,9 +36,16 @@ function mountCard(selected: string[], isSuperuserTarget = false) {
 }
 
 describe('UserAiAllowanceCard', () => {
-  it('warns when an AI feature is switched on and no limit is set', () => {
-    allowance.value = state(null)
+  it('warns when an AI feature is switched on and the limit is still $0', () => {
+    allowance.value = state(0)
     expect(mountCard([Permission.ReadingHelpAccess]).text()).toContain(WARNING)
+  })
+
+  it('does not call a $0 limit used up', () => {
+    allowance.value = { ...state(0), usedUp: true }
+    expect(mountCard([Permission.ReadingHelpAccess]).text()).not.toContain('adminFeature.userForm.aiAllowance.usedUp')
+    allowance.value = { ...state(2), usedUp: true }
+    expect(mountCard([Permission.ReadingHelpAccess]).text()).toContain('adminFeature.userForm.aiAllowance.usedUp')
   })
 
   it('stays quiet once a limit is set', () => {
@@ -47,7 +54,7 @@ describe('UserAiAllowanceCard', () => {
   })
 
   it('stays quiet when no AI feature is switched on', () => {
-    allowance.value = state(null)
+    allowance.value = state(0)
     expect(mountCard([Permission.LibraryDownload]).text()).not.toContain(WARNING)
   })
 

@@ -24,6 +24,7 @@ vi.mock('@/components/ui/sheet', () => ({
 vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({
     isSuperuser: computed(() => permState.isSuperuser),
+    userPermissions: computed<string[]>(() => []),
     hasPermission: vi.fn<(name: string) => boolean>((name) => !permState.denied.includes(name)),
   }),
 }))

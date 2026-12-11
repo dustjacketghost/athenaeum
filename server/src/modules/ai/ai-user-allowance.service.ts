@@ -17,6 +17,11 @@ export interface AiAllowanceRequest {
   jobId?: string;
 }
 
+/** Null only for superusers. Nobody else is unlimited: with nothing saved, their limit is $0. */
+function limitMicrosOf(holder: AiAllowanceHolder): number | null {
+  return holder.isSuperuser ? null : (holder.monthlyLimitMicros ?? 0);
+}
+
 function toMicros(dollars: number): number {
   return Math.round(dollars * 1_000_000);
 }
@@ -32,10 +37,15 @@ export function allowanceUsedUpMessage(month: string): string {
   return `Your AI allowance for this month is used up. It resets on ${allowanceResetLabel(month)}.`;
 }
 
+export function allowanceNotSetMessage(): string {
+  return 'No AI allowance is set for your account yet. Ask the person who runs this server to set one.';
+}
+
 /**
  * Fork. A monthly dollar limit per person, on top of the server and feature budgets. It counts the
- * person's own requests (reading help, recaps) and the builds they started. Superusers and people
- * without a limit are never stopped. When someone runs out, the admins hear once that month.
+ * person's own requests (reading help, recaps) and the builds they started. Superusers are never
+ * stopped. Everyone else starts at $0 until a limit is saved for them, so switching an AI feature on
+ * never opens unlimited spending by itself. When someone runs out, the admins hear once that month.
  */
 @Injectable()
 export class AiUserAllowanceService {
@@ -51,13 +61,13 @@ export class AiUserAllowanceService {
     if (!holder) throw new NotFoundException('User not found');
     const month = aiMonthKey(new Date());
     const spentMicros = await this.repo.spentMicros(month, userId);
-    const limit = holder.monthlyLimitMicros;
+    const limit = limitMicrosOf(holder);
     return {
       month,
       monthlyLimit: limit === null ? null : limit / 1_000_000,
       spentMicros,
       exempt: holder.isSuperuser,
-      usedUp: !holder.isSuperuser && limit !== null && spentMicros >= limit,
+      usedUp: limit !== null && spentMicros >= limit,
     };
   }
 
@@ -75,8 +85,9 @@ export class AiUserAllowanceService {
     if (user.isSuperuser) return;
     const month = aiMonthKey(new Date());
     const holder = await this.repo.holder(user.id);
-    if (!holder || !(await this.over(holder, month))) return;
-    throw new HttpException({ message: allowanceUsedUpMessage(month), errorCode: AI_ALLOWANCE_USED_UP }, HttpStatus.TOO_MANY_REQUESTS);
+    const refusal = holder ? await this.refusal(holder, month) : null;
+    if (refusal === null) return;
+    throw new HttpException({ message: refusal, errorCode: AI_ALLOWANCE_USED_UP }, HttpStatus.TOO_MANY_REQUESTS);
   }
 
   /**
@@ -88,23 +99,26 @@ export class AiUserAllowanceService {
     if (userId === null) return null;
     const holder = await this.repo.holder(userId);
     if (!holder) return null;
-    const month = aiMonthKey(new Date());
-    if (await this.over(holder, month)) throw new AiError('budget', allowanceUsedUpMessage(month));
+    const refusal = await this.refusal(holder, aiMonthKey(new Date()));
+    if (refusal !== null) throw new AiError('budget', refusal);
     return userId;
   }
 
   /** For the jobs engine: false while the person a job bills has used up their allowance, so it stays paused. */
   async payerAllowed(userId: number): Promise<boolean> {
     const holder = await this.repo.holder(userId);
-    return !holder || !(await this.over(holder, aiMonthKey(new Date())));
+    return !holder || (await this.refusal(holder, aiMonthKey(new Date()))) === null;
   }
 
-  private async over(holder: AiAllowanceHolder, month: string): Promise<boolean> {
-    if (holder.isSuperuser || holder.monthlyLimitMicros === null) return false;
+  /** What to tell the person when their request cannot go ahead; null when it can. */
+  private async refusal(holder: AiAllowanceHolder, month: string): Promise<string | null> {
+    const limit = limitMicrosOf(holder);
+    if (limit === null) return null;
+    if (limit === 0) return allowanceNotSetMessage();
     const spent = await this.repo.spentMicros(month, holder.userId);
-    const over = spent >= holder.monthlyLimitMicros;
-    if (over) await this.tellAdmins(holder, month, spent);
-    return over;
+    if (spent < limit) return null;
+    await this.tellAdmins(holder, month, spent);
+    return allowanceUsedUpMessage(month);
   }
 
   private async tellAdmins(holder: AiAllowanceHolder, month: string, spentMicros: number): Promise<void> {

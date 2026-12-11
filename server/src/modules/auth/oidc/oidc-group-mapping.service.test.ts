@@ -1,7 +1,10 @@
 import { OidcGroupMappingService } from './oidc-group-mapping.service';
 
 function makeTx() {
+  const lock = vi.fn().mockResolvedValue([{ id: 1 }]);
   return {
+    lock,
+    select: vi.fn(() => ({ from: () => ({ where: () => ({ for: lock }) }) })),
     query: {
       oidcGroupMappings: { findMany: vi.fn().mockResolvedValue([]) },
       oidcPermissionGrants: { findMany: vi.fn().mockResolvedValue([]) },
@@ -30,6 +33,16 @@ describe('OidcGroupMappingService', () => {
   beforeEach(() => {
     db = makeDb();
     service = new OidcGroupMappingService(db as never);
+  });
+
+  it('locks the account before reading or changing its permissions', async () => {
+    await service.syncUserGroups(1, 1, []);
+    expect(db.tx.lock).toHaveBeenCalledWith('update');
+    expect(db.tx.lock.mock.invocationCallOrder[0]).toBeLessThan(db.tx.query.oidcGroupMappings.findMany.mock.invocationCallOrder[0]);
+
+    await service.removeProviderGrants(1, 1);
+    expect(db.tx.lock).toHaveBeenCalledTimes(2);
+    expect(db.tx.lock.mock.invocationCallOrder[1]).toBeLessThan(db.tx.delete.mock.invocationCallOrder.at(-1)!);
   });
 
   it('does nothing when no system mappings exist', async () => {

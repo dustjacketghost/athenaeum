@@ -59,6 +59,7 @@ const KEEP_RELEASED_DAYS = 120;
 const STALE_DAYS = 60;
 /** Requests filed on people's behalf per run, so a large backlog spreads over several runs. */
 const AUTO_REQUESTS_PER_RUN = 100;
+const AUTO_REQUEST_MAX_PAGES = 5;
 /** A book that could not be requested for someone is not tried again for them for this long. */
 const AUTO_REQUEST_RETRY_MS = 24 * 60 * 60 * 1000;
 /** Lets a new follow get its first look soon, without starting a run per click. */
@@ -136,7 +137,10 @@ export class NewReleasesService implements OnApplicationBootstrap {
     const name = input.name.trim();
     const key = nameKey(name);
     if (!key) throw new BadRequestException('A follow needs a name');
-    const authorHint = input.kind === 'series' && input.seriesId ? await this.repository.findSeriesAuthor(input.seriesId) : null;
+    const authorHint =
+      input.kind === 'series' && input.seriesId
+        ? await this.repository.findSeriesAuthor(input.seriesId, await this.libraryService.findAccessibleLibraryIds(user))
+        : null;
     const follow: FollowInput = {
       kind: input.kind,
       name,
@@ -493,16 +497,12 @@ export class NewReleasesService implements OnApplicationBootstrap {
   async autoRequest(now: number = Date.now()): Promise<{ filed: number; failed: number }> {
     const server = await this.serverSettings();
     const filter = languageFilterOf(server);
-    const pending = await this.repository.findPendingAutoRequests(server.defaultDelivery, AUTO_REQUESTS_PER_RUN, {
-      language: filter.language,
-      strict: filter.strictLanguage,
-    });
+    const pending = await this.findAutoRequestsToTry(server.defaultDelivery, { language: filter.language, strict: filter.strictLanguage }, now);
     let filed = 0;
     let failed = 0;
     const users = new Map<number, RequestUser | null>();
     for (const { userId, releaseId } of pending) {
       const key = `${userId}:${releaseId}`;
-      if ((this.autoRequestRetryAt.get(key) ?? 0) > now) continue;
       if (!users.has(userId)) users.set(userId, await this.auth.findActingUser(userId));
       const user = users.get(userId);
       const allowed =
@@ -529,6 +529,25 @@ export class NewReleasesService implements OnApplicationBootstrap {
       );
     }
     return { filed, failed };
+  }
+
+  /** Reads past rows still waiting to be retried, so ones that keep failing cannot hold up the rest. */
+  private async findAutoRequestsToTry(
+    defaultDelivery: string,
+    language: { language: string | null; strict: boolean },
+    now: number,
+  ): Promise<{ userId: number; releaseId: number }[]> {
+    // Keyed, because a row can shift onto the next page when the list changes between two reads.
+    const toTry = new Map<string, { userId: number; releaseId: number }>();
+    for (let page = 0; page < AUTO_REQUEST_MAX_PAGES && toTry.size < AUTO_REQUESTS_PER_RUN; page++) {
+      const rows = await this.repository.findPendingAutoRequests(defaultDelivery, AUTO_REQUESTS_PER_RUN, language, page * AUTO_REQUESTS_PER_RUN);
+      for (const row of rows) {
+        const key = `${row.userId}:${row.releaseId}`;
+        if ((this.autoRequestRetryAt.get(key) ?? 0) <= now) toTry.set(key, row);
+      }
+      if (rows.length < AUTO_REQUESTS_PER_RUN) break;
+    }
+    return [...toTry.values()].slice(0, AUTO_REQUESTS_PER_RUN);
   }
 
   async serverSettings(): Promise<NewReleasesServerSettings> {

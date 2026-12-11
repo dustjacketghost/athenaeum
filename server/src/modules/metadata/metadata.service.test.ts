@@ -1,3 +1,14 @@
+vi.mock('../../common/utils/safe-fetch', async () => {
+  const ssrf = await vi.importActual<typeof import('../../common/utils/ssrf.utils')>('../../common/utils/ssrf.utils');
+  return {
+    safeFetch: vi.fn<typeof import('../../common/utils/safe-fetch').safeFetch>(async (rawUrl, init) => {
+      const parsed = new URL(rawUrl);
+      if (/^[\d.]+$|^\[/.test(parsed.hostname) || parsed.protocol === 'file:') await ssrf.ensureSafeUrl(rawUrl);
+      return fetch(parsed, init);
+    }),
+  };
+});
+
 vi.mock('fs/promises', () => ({
   readFile: vi.fn(),
   stat: vi.fn(),
@@ -923,6 +934,68 @@ describe('MetadataService', () => {
       await expect(service.downloadAndSaveCover([{ url: 'https://img.example/square.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(true);
 
       expect(coverStore.hasActiveSlot).not.toHaveBeenCalled();
+      expect(coverStore.saveExtracted).toHaveBeenCalledWith(9, 'ebook', square, { origin: 'provider', overwrite: true });
+    });
+
+    it('refuses a cover link that points at a private address', async () => {
+      const coverStore = makeStore(false);
+      const service = makeService(makeDb().db, undefined, { coverStore });
+      const fetchMock = serve({ 'http://192.168.1.10/admin.jpg': await image(600, 600) });
+
+      await expect(service.downloadAndSaveCover([{ url: 'http://192.168.1.10/admin.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(false);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(coverStore.saveExtracted).not.toHaveBeenCalled();
+    });
+
+    it('gives up at the deadline when the address check never answers, and starts no request', async () => {
+      const deadline = new AbortController();
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+      try {
+        const coverStore = makeStore(false);
+        const service = makeService(makeDb().db, undefined, { coverStore });
+        const fetchMock = serve({});
+        const { safeFetch } = await import('../../common/utils/safe-fetch');
+        vi.mocked(safeFetch).mockImplementationOnce(() => new Promise(() => {}));
+
+        const download = service.downloadAndSaveCover([{ url: 'https://stalled.example/cover.jpg' }], 9, 'ebook', { userChosen: true });
+        await vi.waitFor(() => expect(safeFetch).toHaveBeenCalledWith('https://stalled.example/cover.jpg', expect.anything(), expect.anything()));
+        deadline.abort(new DOMException('The operation timed out', 'TimeoutError'));
+
+        await expect(download).resolves.toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(coverStore.saveExtracted).not.toHaveBeenCalled();
+      } finally {
+        timeout.mockRestore();
+      }
+    });
+
+    it('checks every redirect hop and stops at one that leads to a private address', async () => {
+      const coverStore = makeStore(false);
+      const service = makeService(makeDb().db, undefined, { coverStore });
+      const square = await image(600, 600);
+      const fetchMock = vi.fn((url: URL | string) => {
+        const target = String(url);
+        if (target === 'https://img.example/moved.jpg') {
+          return Promise.resolve(new Response(null, { status: 302, headers: { location: '/final.jpg' } }));
+        }
+        if (target === 'https://img.example/inward.jpg') {
+          return Promise.resolve(new Response(null, { status: 302, headers: { location: 'http://127.0.0.1:8080/secret.jpg' } }));
+        }
+        return Promise.resolve(new Response(new Uint8Array(square)));
+      });
+      global.fetch = fetchMock as never;
+
+      await expect(service.downloadAndSaveCover([{ url: 'https://img.example/inward.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(coverStore.saveExtracted).not.toHaveBeenCalled();
+
+      await expect(service.downloadAndSaveCover([{ url: 'https://img.example/moved.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(true);
+      expect(String(fetchMock.mock.calls[2][0])).toBe('https://img.example/final.jpg');
+      const { safeFetch } = await import('../../common/utils/safe-fetch');
+      const [, init, options] = vi.mocked(safeFetch).mock.calls.at(-1)!;
+      expect(init).toMatchObject({ redirect: 'manual', signal: expect.any(AbortSignal) });
+      expect(options).toMatchObject({ pinResolvedAddress: true });
       expect(coverStore.saveExtracted).toHaveBeenCalledWith(9, 'ebook', square, { origin: 'provider', overwrite: true });
     });
 

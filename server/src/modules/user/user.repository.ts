@@ -544,8 +544,20 @@ export class UserRepository {
     if (resolved.length) await tx.insert(schema.userPermissions).values(resolved.map((permissionName) => ({ userId, permissionName })));
   }
 
-  async setPermissions(userId: number, permissionNames: Permission[]) {
+  /**
+   * `assertAllowed` sees the permissions held at the moment of the write, under a lock on the
+   * account, so a check and the replacement it guards cannot be split by another change.
+   */
+  async setPermissions(userId: number, permissionNames: Permission[], assertAllowed?: (current: Permission[]) => void) {
     await this.db.transaction(async (tx) => {
+      await tx.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, userId)).for('update');
+      if (assertAllowed) {
+        const held = await tx
+          .select({ permissionName: schema.userPermissions.permissionName })
+          .from(schema.userPermissions)
+          .where(eq(schema.userPermissions.userId, userId));
+        assertAllowed(held.map((row) => row.permissionName as Permission));
+      }
       await tx.delete(schema.userPermissions).where(eq(schema.userPermissions.userId, userId));
       await this.insertPermissions(tx, userId, permissionNames);
     });

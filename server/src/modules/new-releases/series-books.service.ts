@@ -84,7 +84,7 @@ export class SeriesBooksService {
     const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
     const links = await this.repository.findLibraryLinks([], [seriesName], libraryIds);
     const seriesId = links.series.get(seriesName.toLowerCase()) ?? null;
-    const authorHint = author?.trim() || (seriesId ? await this.repository.findSeriesAuthor(seriesId) : null);
+    const authorHint = author?.trim() || (seriesId ? await this.repository.findSeriesAuthor(seriesId, libraryIds) : null);
     const server = await this.newReleases.serverSettings();
     const formats = formatsToRequest(server.defaultFormat);
 

@@ -6,7 +6,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import type { NotificationService } from '../notification/notification.service';
 import { AiError } from './ai-client.types';
 import type { AiAllowanceHolder, AiUserAllowanceRepository } from './ai-user-allowance.repository';
-import { AiUserAllowanceService, allowanceResetLabel } from './ai-user-allowance.service';
+import { AiUserAllowanceService, allowanceNotSetMessage, allowanceResetLabel } from './ai-user-allowance.service';
 
 const reader = (overrides: Partial<AiAllowanceHolder> = {}): AiAllowanceHolder => ({
   userId: 7,
@@ -61,12 +61,27 @@ describe('AiUserAllowanceService', () => {
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 
-  it('never limits superusers or people without a limit', async () => {
+  it('never limits superusers, with or without a saved limit', async () => {
     const superuser = setup(reader({ isSuperuser: true }), 9_000_000);
     await expect(superuser.service.checkRequest({ userId: 7 })).resolves.toBe(7);
-    const unlimited = setup(reader({ monthlyLimitMicros: null }), 9_000_000);
-    await expect(unlimited.service.checkRequest({ userId: 7 })).resolves.toBe(7);
-    expect(unlimited.repo.spentMicros).not.toHaveBeenCalled();
+    const nothingSaved = setup(reader({ isSuperuser: true, monthlyLimitMicros: null }), 9_000_000);
+    await expect(nothingSaved.service.checkRequest({ userId: 7 })).resolves.toBe(7);
+    await expect(nothingSaved.service.state(7)).resolves.toMatchObject({ monthlyLimit: null, exempt: true, usedUp: false });
+    expect(superuser.repo.claimNotice).not.toHaveBeenCalled();
+  });
+
+  it('treats a person with no saved limit as having $0, and says so without telling the admins', async () => {
+    const { service, repo, notifications } = setup(reader({ monthlyLimitMicros: null }), 0);
+
+    const refusal = await service.assertAvailable(user()).catch((error: unknown) => error);
+    expect((refusal as HttpException).getStatus()).toBe(429);
+    expect((refusal as HttpException).getResponse()).toMatchObject({ message: allowanceNotSetMessage(), errorCode: AI_ALLOWANCE_USED_UP });
+    await expect(service.checkRequest({ userId: 7 })).rejects.toMatchObject({ code: 'budget', message: allowanceNotSetMessage() });
+    await expect(service.payerAllowed(7)).resolves.toBe(false);
+    await expect(service.state(7)).resolves.toMatchObject({ monthlyLimit: 0, exempt: false, usedUp: true });
+
+    expect(repo.claimNotice).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('bills a build to the person who started it while anything is left', async () => {
