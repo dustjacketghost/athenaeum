@@ -32,10 +32,10 @@ export class SceneSkipRepository {
   }
 
   /**
-   * Starts a scan unless one is running: a finished or failed one is replaced. Null when another
-   * request started one first.
+   * Starts a scan unless one is running: a failed one is replaced, and a finished one only when
+   * [again]. Null when another request got there first.
    */
-  async start(row: NewSceneSkipScanRow): Promise<SceneSkipScanRow | null> {
+  async start(row: NewSceneSkipScanRow, again: boolean): Promise<SceneSkipScanRow | null> {
     const [saved] = await this.db
       .insert(sceneSkipScans)
       .values(row)
@@ -54,7 +54,7 @@ export class SceneSkipRepository {
           startedAt: sql`now()`,
           finishedAt: null,
         },
-        setWhere: sql`${sceneSkipScans.state} <> 'running'`,
+        setWhere: again ? sql`${sceneSkipScans.state} <> 'running'` : sql`${sceneSkipScans.state} = 'failed'`,
       })
       .returning();
     return saved ?? null;

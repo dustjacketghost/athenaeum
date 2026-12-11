@@ -75,6 +75,7 @@ function snapshot(
         buildsPerMonth: overrides.featureBuilds ?? null,
       },
       'vision-scan': defaultFeatureSettings('vision-scan'),
+      'scene-skip': defaultFeatureSettings('scene-skip'),
       'reading-help': defaultFeatureSettings('reading-help'),
     },
     budget: { monthlyBudget: overrides.budget ?? null, buildsPerMonth: overrides.builds ?? null },

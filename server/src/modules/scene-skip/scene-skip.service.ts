@@ -11,7 +11,7 @@ import { BookService } from '../book/book.service';
 import { textStep } from '../story-guides/pipeline/text-step';
 import { StoryTextService } from '../story-guides/story-text.service';
 import { isStoryTextFormat } from '../story-guides/story-text.types';
-import { finishScenes, locateScenes, passageText, type FoundScene, type LocatablePassage, type StoryRange } from './scene-skip-locate';
+import { finishScenes, locateScenes, type FoundScene, type LocatablePassage, type StoryRange } from './scene-skip-locate';
 import { SCENE_SKIP_MAX_OUTPUT_TOKENS, SCENE_SKIP_SCHEMA, SCENE_SKIP_SYSTEM, parseScenes, sceneSkipUser } from './scene-skip-prompt';
 import { SceneSkipRepository } from './scene-skip.repository';
 
@@ -98,15 +98,24 @@ export class SceneSkipService implements OnModuleInit {
     const existing = await this.repository.find(plan.key);
     if (existing && (existing.state === 'running' || (existing.state === 'ready' && !again))) return toStatus(existing, file.id, true);
     const choice = await this.slotChoice();
-    const started = await this.repository.start({
-      textKey: plan.key,
-      state: 'running',
-      sections: plan.sections,
-      total: plan.passages.length,
-      startedBy: user.id,
-    });
+    const started = await this.repository.start(
+      {
+        textKey: plan.key,
+        state: 'running',
+        sections: plan.sections,
+        total: plan.passages.length,
+        startedBy: user.id,
+      },
+      again,
+    );
     if (!started) return toStatus(await this.repository.find(plan.key), file.id, true);
-    const run = this.run(plan, choice, bookId, user).finally(() => this.running.delete(plan.key));
+    const run = this.run(plan, choice, bookId, user)
+      .catch((error: unknown) => {
+        this.logger.error(
+          `[${EVENT}] [fail] bookId=${bookId} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - scene scan could not record its end`,
+        );
+      })
+      .finally(() => this.running.delete(plan.key));
     this.running.set(plan.key, run);
     return toStatus(started, file.id, true);
   }
@@ -137,20 +146,34 @@ export class SceneSkipService implements OnModuleInit {
   }
 
   private async plan(file: Parameters<StoryTextService['read']>[0]): Promise<ScanPlan> {
+    // Saves the file's text key first, so status finds the scan as soon as it starts.
+    await this.texts.current(file);
     const read = await this.texts.read(file);
-    const { chapters, passages } = textStep(read.book, read.sections, read.key);
-    const linesBySection = new Map(chapters.map((chapter) => [chapter.s, chapter.lines]));
+    const { passages } = textStep(read.book, read.sections, read.key);
+    const rawBySection = new Map(read.book.sections.map((section) => [section.index, section.text]));
     return {
       key: read.key,
       passages: passages.map((passage) => ({
         s: passage.s,
         start: passage.start,
         end: passage.end,
-        lines: (linesBySection.get(passage.s) ?? []).filter((line) => line.at >= passage.start && line.at < passage.end),
+        text: passage.text,
+        raw: (rawBySection.get(passage.s) ?? '').slice(passage.start, passage.end),
       })),
       ranges: read.sections.map((section) => ({ s: section.s, start: section.start, end: section.end })),
       sections: read.sections.map((section) => ({ section: section.s, chars: section.chars, title: section.title })),
     };
+  }
+
+  /** Progress is only for show, so a failed write must not stop a lane mid-scan. */
+  private async saveProgress(key: string, done: number): Promise<void> {
+    try {
+      await this.repository.progress(key, done);
+    } catch (error) {
+      this.logger.warn(
+        `[${EVENT}] [fail] errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - scan progress not saved`,
+      );
+    }
   }
 
   private async run(plan: ScanPlan, choice: AiSlotChoice, bookId: number, user: RequestUser): Promise<void> {
@@ -174,7 +197,7 @@ export class SceneSkipService implements OnModuleInit {
             slot: 'sensitive',
             use: choice,
             system: SCENE_SKIP_SYSTEM,
-            user: sceneSkipUser(passageText(passage)),
+            user: sceneSkipUser(passage.text),
             schema: SCENE_SKIP_SCHEMA,
             maxOutputTokens: SCENE_SKIP_MAX_OUTPUT_TOKENS,
             userId: user.id,
@@ -186,17 +209,22 @@ export class SceneSkipService implements OnModuleInit {
           if (quoted === null) refused++;
           else found.push(...locateScenes(passage, quoted));
         } catch (error) {
+          if (isAiError(error) && error.spent) {
+            if (error.spent.cost === undefined) costKnown = false;
+            else cost += error.spent.cost;
+          }
           if (isAiError(error) && STOPPING.has(error.code)) stop ??= error.message;
           else failed++;
         }
         done++;
         const allowed = plan.passages.length * MAX_REFUSED_SHARE;
-        if (refused > allowed) {
-          stop ??= 'The model turned down too much of the book. Pick another model for the Sensitive slot in Settings > AI.';
-        } else if (failed > allowed) {
-          stop ??= 'Too many passages could not be read. Try again later, or pick another model for the Sensitive slot.';
+        if (refused + failed > allowed) {
+          stop ??=
+            refused >= failed
+              ? 'The model turned down too much of the book. Pick another model for the Sensitive slot in Settings > AI.'
+              : 'Too many passages could not be read. Try again later, or pick another model for the Sensitive slot.';
         }
-        if (done % 5 === 0) await this.repository.progress(plan.key, done);
+        if (done % 5 === 0) await this.saveProgress(plan.key, done);
       }
     };
     try {

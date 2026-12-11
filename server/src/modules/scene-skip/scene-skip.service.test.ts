@@ -29,7 +29,7 @@ describe('SceneSkipService', () => {
   let service: SceneSkipService;
   const repository = { files: vi.fn(), find: vi.fn(), start: vi.fn(), progress: vi.fn(), finish: vi.fn(), failStale: vi.fn() };
   const books = { verifyBookAccess: vi.fn() };
-  const texts = { file: vi.fn(), cached: vi.fn(), read: vi.fn() };
+  const texts = { file: vi.fn(), cached: vi.fn(), read: vi.fn(), current: vi.fn() };
   const ai = { resolveSlot: vi.fn(), complete: vi.fn() };
   const aiSettings = { isFeatureEnabled: vi.fn() };
 
@@ -94,6 +94,32 @@ describe('SceneSkipService', () => {
     expect(finished.state).toBe('failed');
     expect(finished.error).toContain('turned down');
     expect(finished.costMicros).toBeNull();
+  });
+
+  it('counts what failed attempts were billed', async () => {
+    const error = new AiError('invalid-json', 'bad reply');
+    error.spent = { input: 1, output: 1, cost: 0.002 };
+    ai.complete.mockRejectedValue(error);
+    await service.scan(1, undefined, false, user);
+    await service.idle();
+    const [, finished] = repository.finish.mock.calls[0];
+    expect(finished.state).toBe('failed');
+    expect(finished.costMicros).toBe(2000);
+  });
+
+  it('carries on when progress cannot be saved', async () => {
+    repository.progress.mockRejectedValue(new Error('db down'));
+    ai.complete.mockResolvedValue({ json: { scenes: [] }, finish: 'stop', model: 'm', usage: { input: 1, output: 1, cost: 0 }, text: '' });
+    await service.scan(1, undefined, false, user);
+    await service.idle();
+    expect(repository.finish).toHaveBeenCalledWith('k1', expect.objectContaining({ state: 'ready' }));
+  });
+
+  it('saves the text key before the scan starts', async () => {
+    await service.scan(1, undefined, false, user);
+    await service.idle();
+    expect(texts.current).toHaveBeenCalledBefore(repository.start);
+    expect(repository.start).toHaveBeenCalledWith(expect.objectContaining({ textKey: 'k1' }), false);
   });
 
   it('keeps a finished scan unless asked to scan again', async () => {

@@ -2,12 +2,16 @@ import type { SkipScene } from '@bookorbit/types';
 
 import type { QuotedScene } from './scene-skip-prompt';
 
-/** A passage of story text, with its lines' offsets in the section's raw text. */
+/** A passage of story text: what the model reads, and the raw section text it came from. */
 export interface LocatablePassage {
   s: number;
+  /** Raw offsets of the passage in its section's text. */
   start: number;
   end: number;
-  lines: ReadonlyArray<{ at: number; text: string }>;
+  /** The model input: flattened lines joined with line breaks. */
+  text: string;
+  /** The section's raw text from `start` to `end`, where quotes are placed. */
+  raw: string;
 }
 
 /** A section's story range, in reading order, for turning offsets into a share of the book. */
@@ -23,6 +27,8 @@ const MERGE_GAP = 400;
 const PARTIAL = 60;
 /** Punctuation that closes a sentence, kept with a found quote although folding drops it. */
 const CLOSING = /[.!?…"'”’)\]]/;
+/** Characters the flattened model text leaves out, so they never split a word in the raw text. */
+const INVISIBLE = /[\u200B\u00AD\u2060\uFEFF]/;
 
 interface Folded {
   text: string;
@@ -36,13 +42,16 @@ function fold(source: string): Folded {
   const index: number[] = [];
   let space = true;
   for (let i = 0; i < source.length; i++) {
+    if (INVISIBLE.test(source[i])) continue;
     const c = source[i]
       .toLowerCase()
       .replace(/[‘’‚‛′]/, "'")
       .replace(/[“”„‟″]/, '"');
     if (/[\p{L}\p{N}']/u.test(c)) {
-      chars.push(c);
-      index.push(i);
+      for (let k = 0; k < c.length; k++) {
+        chars.push(c[k]);
+        index.push(i);
+      }
       space = false;
     } else if (!space) {
       chars.push(' ');
@@ -70,25 +79,6 @@ export function findQuote(text: string, quote: string, keep: 'start' | 'end'): {
   return null;
 }
 
-/** The raw section offset of an offset in the passage's joined lines. */
-function rawOffset(passage: LocatablePassage, offset: number): number {
-  let lineStart = 0;
-  for (let i = 0; i < passage.lines.length; i++) {
-    const line = passage.lines[i];
-    const lineEnd = lineStart + line.text.length;
-    if (offset <= lineEnd) {
-      const next = passage.lines[i + 1]?.at ?? passage.end;
-      return Math.min(line.at + (offset - lineStart), next);
-    }
-    lineStart = lineEnd + 1;
-  }
-  return passage.end;
-}
-
-export function passageText(passage: LocatablePassage): string {
-  return passage.lines.map((line) => line.text).join('\n');
-}
-
 export interface FoundScene {
   section: number;
   start: number;
@@ -101,25 +91,30 @@ export interface FoundScene {
 /**
  * Places a passage's quoted scenes in its section's raw text. A scene whose first sentence cannot
  * be found is dropped; one whose last sentence cannot be found, or is still going, runs to the end
- * of the passage.
+ * of the passage. The sentences kept are the book's own words, flattened.
  */
 export function locateScenes(passage: LocatablePassage, quoted: readonly QuotedScene[]): FoundScene[] {
-  const text = passageText(passage);
+  const raw = passage.raw;
+  const flat = (from: number, to: number) =>
+    raw
+      .slice(from, to)
+      .replace(/\s+/g, ' ')
+      .replace(/[\u200B\u00AD\u2060\uFEFF]/g, '')
+      .trim();
   return quoted.flatMap((scene): FoundScene[] => {
-    const first = findQuote(text, scene.first, 'start');
+    const first = findQuote(raw, scene.first, 'start');
     if (!first) return [];
-    const after = text.slice(first.from);
-    const last = scene.last ? findQuote(after, scene.last, 'end') : null;
-    const endInText = last ? first.from + last.to : text.length;
-    const lastText = last ? scene.last! : text.slice(Math.max(first.from, text.lastIndexOf('\n', text.length - 2) + 1)).trim();
+    const found = scene.last ? findQuote(raw.slice(first.from), scene.last, 'end') : null;
+    const last = found ? { from: first.from + found.from, to: first.from + found.to } : null;
+    const lastLine = passage.text.slice(passage.text.lastIndexOf('\n') + 1).trim();
     return [
       {
         section: passage.s,
-        start: rawOffset(passage, first.from),
+        start: passage.start + first.from,
         endSection: passage.s,
-        end: last ? rawOffset(passage, endInText) : passage.end,
-        first: text.slice(first.from, first.to),
-        last: lastText.slice(-300),
+        end: last ? passage.start + last.to : passage.end,
+        first: flat(first.from, first.to),
+        last: (last ? flat(last.from, last.to) : lastLine).slice(-300),
       },
     ];
   });

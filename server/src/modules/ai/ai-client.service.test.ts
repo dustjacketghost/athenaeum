@@ -87,12 +87,13 @@ function setup(
     backups: options.backups ?? [],
   };
   const snapshot: AiSettingsSnapshot = {
-    slots: { fast: slot, careful: { ...slot }, vision: { ...slot } },
+    slots: { fast: slot, careful: { ...slot }, vision: { ...slot }, sensitive: { ...slot } },
     slotHealth: {},
     features: {
       'story-guides': { ...defaultFeatureSettings('story-guides'), enabled: options.enabled ?? true },
       'vision-scan': { ...defaultFeatureSettings('vision-scan'), enabled: options.enabled ?? true },
       'reading-help': { ...defaultFeatureSettings('reading-help'), enabled: options.enabled ?? true },
+      'scene-skip': defaultFeatureSettings('scene-skip'),
     },
     budget: { monthlyBudget: null, buildsPerMonth: null },
     privacy: {},

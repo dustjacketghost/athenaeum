@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { findQuote, finishScenes, locateScenes, storyFraction, type FoundScene, type LocatablePassage } from './scene-skip-locate';
 
-function passage(s: number, lines: Array<[number, string]>, end?: number): LocatablePassage {
-  const last = lines.at(-1)!;
-  return { s, start: lines[0][0], end: end ?? last[0] + last[1].length, lines: lines.map(([at, text]) => ({ at, text })) };
+function passage(s: number, start: number, raw: string): LocatablePassage {
+  return { s, start, end: start + raw.length, raw, text: raw.replace(/\s+/g, ' ').trim() };
 }
 
 describe('findQuote', () => {
@@ -28,27 +27,34 @@ describe('findQuote', () => {
 });
 
 describe('locateScenes', () => {
-  const p = passage(2, [
-    [100, 'They talked at dinner.'],
-    [130, 'Then he took her hand. It went on.'],
-    [170, 'Afterwards they slept.'],
-    [200, 'Morning came.'],
-  ]);
+  const raw = 'They talked at dinner.Then he took her hand.   It went on.Afterwards they slept.Morning came.';
+  const p = passage(2, 100, raw);
 
   it('maps the first and last sentences to raw offsets', () => {
     const [scene] = locateScenes(p, [{ first: 'Then he took her hand.', last: 'Afterwards they slept.' }]);
-    expect(scene).toMatchObject({ section: 2, start: 130, endSection: 2, end: 170 + 'Afterwards they slept.'.length });
+    expect(scene).toMatchObject({ section: 2, start: 100 + raw.indexOf('Then'), endSection: 2, end: 100 + raw.indexOf('Morning') });
     expect(scene.first).toBe('Then he took her hand.');
   });
 
-  it('runs a scene still going to the end of the passage', () => {
+  it('counts raw whitespace the model text collapsed', () => {
     const [scene] = locateScenes(p, [{ first: 'It went on.', last: null }]);
-    expect(scene.start).toBe(130 + 'Then he took her hand. '.length);
+    expect(scene.start).toBe(100 + raw.indexOf('It went'));
     expect(scene.end).toBe(p.end);
+  });
+
+  it('keeps the book wording of the last sentence', () => {
+    const [scene] = locateScenes(p, [{ first: 'then he took her hand', last: 'AFTERWARDS THEY SLEPT' }]);
+    expect(scene.last).toBe('Afterwards they slept.');
   });
 
   it('drops a scene whose first sentence is not in the passage', () => {
     expect(locateScenes(p, [{ first: 'Not in this book at all.', last: null }])).toEqual([]);
+  });
+
+  it('reads past soft hyphens and letters that lower-case to two units', () => {
+    const text = 'İ said. A won\u00ADderful night began.';
+    const [scene] = locateScenes(passage(0, 0, text), [{ first: 'A wonderful night began.', last: null }]);
+    expect(scene.start).toBe(text.indexOf('A won'));
   });
 });
 
