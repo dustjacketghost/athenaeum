@@ -8107,6 +8107,7 @@
         "library": "Library",
         "format": "Format",
         "storyGuide": "Story Guide",
+        "explicit": "Explicit",
         "fileSize": "Primary File Size",
         "addedAt": "Added Date",
         "startedAt": "Date Started",

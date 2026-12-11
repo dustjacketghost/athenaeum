@@ -305,6 +305,22 @@ describe('BookQueryBuilder', () => {
     expect(getRuleSql(where)).toMatchObject({ type: 'not', value: { type: 'sql' } });
   });
 
+  it('matches books flagged explicit, and negates it for the missing operator', () => {
+    const { builder } = makeBuilder();
+
+    const present = builder.buildWhere(wrapRule({ type: 'rule', field: 'explicit', operator: 'isPresent' }) as never, BASE_CTX) as Record<
+      string,
+      unknown
+    >;
+    const missing = builder.buildWhere(wrapRule({ type: 'rule', field: 'explicit', operator: 'isMissing' }) as never, BASE_CTX) as Record<
+      string,
+      unknown
+    >;
+
+    expect(getRuleSql(present)).toMatchObject({ type: 'sql' });
+    expect(getRuleSql(missing)).toMatchObject({ type: 'not', value: { type: 'sql' } });
+  });
+
   it('combines library scope, implicit library, and filter rules into one AND clause', () => {
     const { builder } = makeBuilder();
 

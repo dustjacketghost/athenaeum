@@ -44,6 +44,7 @@ import { BookSortBuilder, customMetadataValueColumn, resolveRandomSortSeed, type
 import {
   audiobookProgress,
   aiArtifacts,
+  bookExplicitFlags,
   authors,
   bookAuthors,
   bookCustomMetadataValues,
@@ -254,6 +255,8 @@ export class BookQueryBuilder {
         return this.formatRuleToSql(operator, value as string[]);
       case 'storyGuide':
         return this.storyGuideRuleToSql(operator);
+      case 'explicit':
+        return this.explicitRuleToSql(operator);
       case 'fileSize':
         return this.numericRuleToSql(
           sql<number>`(SELECT ${bookFiles.sizeBytes} FROM ${bookFiles} WHERE ${bookFiles.id} = ${books.primaryFileId})`,
@@ -744,6 +747,24 @@ export class BookQueryBuilder {
         return not(hasStoryGuide);
       default:
         throw new BadRequestException(`Invalid operator '${operator}' for storyGuide field`);
+    }
+  }
+
+  /** Fork. Books flagged explicit, whoever set the flag. */
+  private explicitRuleToSql(operator: string): SQL {
+    const sq = this.db
+      .select({ one: sql`1` })
+      .from(bookExplicitFlags)
+      .where(and(eq(bookExplicitFlags.bookId, books.id), eq(bookExplicitFlags.explicit, true)));
+    const isExplicit = sql`exists (${sq})`;
+
+    switch (operator) {
+      case 'isPresent':
+        return isExplicit;
+      case 'isMissing':
+        return not(isExplicit);
+      default:
+        throw new BadRequestException(`Invalid operator '${operator}' for explicit field`);
     }
   }
 

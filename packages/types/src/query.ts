@@ -21,6 +21,7 @@ import type { CommunityRatingProviderKey } from "./metadata-fetch";
  * - `library` - resolved via `books.library_id` join to `libraries.name`
  * - `format` - matches `book_files.format` on any of the book's files, not only the primary one
  * - `storyGuide` - whether any of the book's files has a built Story Guide artifact
+ * - `explicit` - fork: whether the book is flagged explicit in `book_explicit_flags`
  * - `fileSize` - resolved via `book_files.size_bytes` (primary file; rule values are bytes)
  * - `isbn` - matches both `isbn10` and `isbn13` in `book_metadata`
  * - `publishedDate` - uses full dates when available and falls back to published year
@@ -52,6 +53,7 @@ export type StaticRuleField =
   | "library"
   | "format"
   | "storyGuide"
+  | "explicit"
   | "fileSize"
   | "addedAt"
   | "startedAt"
@@ -131,6 +133,7 @@ export const FIELD_OPERATORS: Record<StaticRuleField, RuleOperator[]> = {
   library: ["includesAny", "excludesAll"],
   format: ["includesAny", "excludesAll"],
   storyGuide: ["isMissing", "isPresent"],
+  explicit: ["isPresent", "isMissing"],
   fileSize: ["eq", "notEq", "gt", "gte", "lt", "lte", "between", "isEmpty", "isNotEmpty"],
   publishedDate: ["before", "after", "between", "withinLast", "moreThanAgo", "isEmpty", "isNotEmpty"],
   publishedYear: ["eq", "notEq", "gt", "gte", "lt", "lte", "between", "isEmpty", "isNotEmpty"],
