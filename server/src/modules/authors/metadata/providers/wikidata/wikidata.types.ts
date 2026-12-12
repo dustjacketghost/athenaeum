@@ -29,6 +29,8 @@ export type WikidataApiError = { error?: { code?: string; info?: string } };
 
 export type WikidataSearchResponse = WikidataApiError & {
   search?: { id?: string; label?: string; description?: string }[];
+  /** Present when the search has more results than this page. */
+  'search-continue'?: number;
 };
 
 export type WikidataEntitiesResponse = WikidataApiError & {

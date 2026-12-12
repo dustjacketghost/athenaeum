@@ -171,6 +171,46 @@ describe('AuthorMetadataFetchService', () => {
     });
   });
 
+  it('fork: skips an automatic match when a provider that asks for it finds two people with the name', async () => {
+    const lookupById = vi.fn();
+    const twoPeople = [
+      { provider: 'wikidata', providerId: 'Q100', name: 'Jane Writer' },
+      { provider: 'wikidata', providerId: 'Q400', name: 'Jane Writer' },
+    ];
+    registry.select.mockReturnValue([
+      {
+        key: 'wikidata',
+        label: 'Wikidata',
+        identifiable: true,
+        autoMatchNeedsUniqueName: true,
+        search: vi.fn().mockResolvedValue(twoPeople),
+        lookupById,
+      },
+    ]);
+
+    await expect(service.quickSearchDetailed({ name: 'Jane Writer' })).resolves.toMatchObject({ candidate: null, failure: null });
+    expect(lookupById).not.toHaveBeenCalled();
+  });
+
+  it('fork: still matches when the other result is a weaker name', async () => {
+    const lookupById = vi.fn().mockResolvedValue({ provider: 'wikidata', providerId: 'Q100', name: 'Jane Writer' });
+    registry.select.mockReturnValue([
+      {
+        key: 'wikidata',
+        label: 'Wikidata',
+        identifiable: true,
+        autoMatchNeedsUniqueName: true,
+        search: vi.fn().mockResolvedValue([
+          { provider: 'wikidata', providerId: 'Q100', name: 'Jane Writer' },
+          { provider: 'wikidata', providerId: 'Q401', name: 'Jane Q. Writer' },
+        ]),
+        lookupById,
+      },
+    ]);
+
+    await expect(service.quickSearchDetailed({ name: 'Jane Writer' })).resolves.toMatchObject({ candidate: { providerId: 'Q100' } });
+  });
+
   it('search returns empty when no providers match the filter', async () => {
     registry.select.mockReturnValue([]);
 

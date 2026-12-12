@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AUTHOR_PROVIDER_SUPPORTED_FIELDS, AuthorMetadataCandidate, AuthorMetadataField, AuthorMetadataProviderKey } from '@bookorbit/types';
 
 import { canonicalId, canonicalText } from '../../../../../common/provider-cache/canonicalize';
-import { markProviderDegraded, markProviderFailed } from '../../../../../common/provider-cache/provider-call-context';
+import { markProviderDegraded, markProviderFailed, markProviderTruncated } from '../../../../../common/provider-cache/provider-call-context';
 import type { ProviderCacheSpec } from '../../../../../common/provider-cache/provider-cache-spec';
 import { sanitizeLogValue } from '../../../../../common/utils/log-sanitize.utils';
 import { authorProviderFetch, authorRequestSignal } from '../author-fetch';
@@ -33,6 +33,7 @@ const MAX_LIMIT = 25;
 const PHOTO_WIDTH = 500;
 const MAX_LINKED_LABELS = 20;
 const QID = /^Q[1-9]\d*$/;
+const MAX_LIFE_YEAR = 9999;
 
 const PROP = {
   instanceOf: 'P31',
@@ -83,6 +84,9 @@ export class WikidataAuthorMetadataProvider implements IdentifiableAuthorMetadat
   readonly label = 'Wikidata';
   readonly identifiable = true as const;
   readonly supportedFields: readonly AuthorMetadataField[] = AUTHOR_PROVIDER_SUPPORTED_FIELDS[AuthorMetadataProviderKey.WIKIDATA];
+  // Wikidata fills in for authors the other providers do not know, often less famous ones who share a
+  // name with another writer, so an automatic match needs the name to point at one person.
+  readonly autoMatchNeedsUniqueName = true;
 
   private readonly logger = new Logger(WikidataAuthorMetadataProvider.name);
 
@@ -132,6 +136,8 @@ export class WikidataAuthorMetadataProvider implements IdentifiableAuthorMetadat
       candidates.push(candidate);
       if (candidates.length >= limit) break;
     }
+    // Only this page was checked, so "nobody here" is not proof that no author has the name.
+    if (candidates.length === 0 && found['search-continue'] !== undefined) markProviderTruncated();
     return candidates;
   }
 
@@ -195,8 +201,12 @@ export class WikidataAuthorMetadataProvider implements IdentifiableAuthorMetadat
       wikidataUrl({ action: 'wbgetentities', ids: ids.join('|'), props: 'labels', languages: 'en|mul' }),
       signal,
     );
+    if (!body.entities || typeof body.entities !== 'object') {
+      markProviderFailed('wikidata_unexpected_labels_body');
+      throw new AuthorMetadataProviderError('[author.wikidata] [fail] op=labels - wikidata labels response had no entities', { transient: true });
+    }
     const labels = new Map<string, string>();
-    for (const entity of Object.values(body.entities ?? {})) {
+    for (const entity of Object.values(body.entities)) {
       const label = englishText(entity?.labels);
       if (entity?.id && label) labels.set(entity.id, label);
     }
@@ -316,7 +326,7 @@ function wikidataUrl(params: Record<string, string>): string {
 function isAuthor(entity: WikidataEntity): boolean {
   if (!itemIds(entity, PROP.instanceOf).includes(HUMAN)) return false;
   if (itemIds(entity, PROP.occupation).some((occupation) => WRITER_OCCUPATIONS.has(occupation))) return true;
-  return BOOK_SITE_IDS.some((property) => (entity.claims?.[property]?.length ?? 0) > 0);
+  return BOOK_SITE_IDS.some((property) => stringValues(entity, property).length > 0);
 }
 
 /** Preferred statements when there are any, otherwise the normal ones; deprecated ones never count. */
@@ -356,10 +366,19 @@ export function lifeDate(statements: WikidataStatement[]): { date?: string; year
 
   const [, sign, rawYear, month, day] = match;
   const year = Number(rawYear) * (sign === '-' ? -1 : 1);
-  if (!Number.isSafeInteger(year) || year === 0) return {};
+  // Life years outside this range are not authors' and would not fit the integer year columns.
+  if (!Number.isSafeInteger(year) || year === 0 || Math.abs(year) > MAX_LIFE_YEAR) return {};
 
-  const fullDate = value.precision >= 11 && year >= 1 && year <= 9999 && value.calendarmodel === GREGORIAN && month !== '00' && day !== '00';
+  const fullDate = value.precision >= 11 && year >= 1 && value.calendarmodel === GREGORIAN && isRealDate(year, Number(month), Number(day));
   return fullDate ? { date: `${String(year).padStart(4, '0')}-${month}-${day}`, year } : { year };
+}
+
+// Wikibase accepts any day from 1 to 31 in any month, so 2020-02-31 has to be caught here.
+function isRealDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1) return false;
+  const parsed = new Date(0);
+  parsed.setUTCFullYear(year, month - 1, day);
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
 }
 
 export function commonsImageUrl(file: string): string {

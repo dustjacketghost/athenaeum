@@ -13,7 +13,7 @@ import { canonicalId, canonicalText } from '../../../common/provider-cache/canon
 import { DEFAULT_CACHE_DIRECTIVE, type CacheDirective } from '../../../common/provider-cache/provider-cache-spec';
 import { ProviderOperationExecutor } from '../../metadata-cache/provider-operation-executor.service';
 import { AuthorProviderRun } from './author-provider-run';
-import { pickBestAuthorNameMatch } from './author-name-match';
+import { AuthorNameMatch, pickBestAuthorNameMatch, scoreAuthorNameMatch } from './author-name-match';
 import { AuthorMetadataProviderRegistry } from './provider-registry';
 import {
   AuthorMetadataProvider,
@@ -146,6 +146,7 @@ export class AuthorMetadataFetchService {
 
       const bestMatch = pickBestAuthorNameMatch(params.name, matches.value);
       if (!bestMatch) continue;
+      if (provider.autoMatchNeedsUniqueName && hasRivalMatch(params.name, matches.value, bestMatch)) continue;
 
       if (!isIdentifiableAuthorProvider(provider)) {
         return { candidate: bestMatch.candidate, failure: null, ...summarize(runs) };
@@ -267,6 +268,15 @@ export class AuthorMetadataFetchService {
       transient: true,
     };
   }
+}
+
+/** Fork: another person, not just another record of the same one, scores as well as the best match. */
+function hasRivalMatch(name: string, candidates: AuthorMetadataCandidate[], best: AuthorNameMatch): boolean {
+  return candidates.some((candidate) => {
+    if (candidate.providerId === best.candidate.providerId) return false;
+    const match = scoreAuthorNameMatch(name, candidate);
+    return match.accept && match.score >= best.score;
+  });
 }
 
 function withCache(candidate: AuthorMetadataCandidate, cache: MetadataCandidateCacheInfo | undefined): AuthorMetadataSearchCandidateEvent {

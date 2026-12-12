@@ -142,6 +142,22 @@ describe('WikidataAuthorMetadataProvider', () => {
       expect((init.headers as Record<string, string>)['user-agent']).toMatch(/^BookOrbit\//);
     });
 
+    it('marks an emptied first page as incomplete when Wikidata has more results', async () => {
+      global.fetch = route({ search: { search: [{ id: 'Q300' }], 'search-continue': 16 }, entities: { entities: { Q300: FOOTBALLER } } }) as never;
+
+      const { record, value } = await settle(() => provider.search({ name: 'Jane Writer' }));
+
+      expect(value).toEqual([]);
+      expect(record.truncated).toBe(true);
+    });
+
+    it('does not count a deprecated book-site id as proof of an author', async () => {
+      const deprecated: WikidataEntity = { ...BOOK_SITE_ONLY, claims: { P31: [item('Q5')], P648: [text('OL123A', 'deprecated')] } };
+      global.fetch = route({ search: { search: [{ id: 'Q400' }] }, entities: { entities: { Q400: deprecated } } }) as never;
+
+      expect(await provider.search({ name: 'Jane Writer' })).toEqual([]);
+    });
+
     it('returns nothing for a blank name without a request', async () => {
       global.fetch = vi.fn() as never;
 
@@ -235,6 +251,15 @@ describe('WikidataAuthorMetadataProvider', () => {
       await expect(provider.search({ name: 'Jane Writer' })).rejects.toMatchObject({ httpStatus: 429, transient: true });
     });
 
+    it('fails the lookup instead of dropping genres when the label answer is malformed', async () => {
+      global.fetch = route({ entities: { entities: { Q100: JANE } }, labels: {}, wikipedia: { query: { pages: [] } } }) as never;
+
+      const { record, error } = await settle(() => provider.lookupById('Q100'));
+
+      expect(error).toBeInstanceOf(AuthorMetadataProviderError);
+      expect(record.failureReasons).toContain('wikidata_unexpected_labels_body');
+    });
+
     it('wraps a network error as a transient provider error', async () => {
       global.fetch = vi.fn().mockRejectedValue(new TypeError('fetch failed')) as never;
 
@@ -248,6 +273,14 @@ describe('lifeDate', () => {
     expect(lifeDate([time('+1975-12-19T00:00:00Z', 11)])).toEqual({ date: '1975-12-19', year: 1975 });
     expect(lifeDate([time('+1564-04-26T00:00:00Z', 11, JULIAN)])).toEqual({ year: 1564 });
     expect(lifeDate([time('+1975-12-00T00:00:00Z', 10)])).toEqual({ year: 1975 });
+  });
+
+  it('keeps only the year of a day that does not exist', () => {
+    expect(lifeDate([time('+2020-02-31T00:00:00Z', 11)])).toEqual({ year: 2020 });
+  });
+
+  it('drops a year too large to be a life year', () => {
+    expect(lifeDate([time('+99999999999-00-00T00:00:00Z', 9)])).toEqual({});
   });
 
   it('keeps years before the common era as negative years', () => {

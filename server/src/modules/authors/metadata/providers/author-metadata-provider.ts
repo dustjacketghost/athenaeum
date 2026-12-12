@@ -17,6 +17,11 @@ export interface AuthorMetadataProvider {
   /** Fields this provider can actually return. Assigning it to any other field
    *  would be inert, so preferences and the settings UI both filter on this. */
   readonly supportedFields: readonly AuthorMetadataField[];
+  /**
+   * Fork: when true, an automatic match is skipped if two different people share the best-scoring
+   * name, since picking the first would save the wrong person's details. The match picker still lists both.
+   */
+  readonly autoMatchNeedsUniqueName?: boolean;
   /** Absent for providers that have not opted into the metadata cache. */
   readonly cache?: ProviderCacheSpec<AuthorMetadataSearchParams>;
   search(params: AuthorMetadataSearchParams): Promise<AuthorMetadataCandidate[]>;
