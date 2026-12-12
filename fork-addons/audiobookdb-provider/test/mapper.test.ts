@@ -84,6 +84,7 @@ test('turns HTML descriptions into plain text', () => {
   assert.equal(plainText('<p></p>'), undefined);
   assert.equal(plainText('a < b and c > d'), 'a  d');
   assert.equal(plainText('a < b'), 'a < b');
+  assert.equal(plainText('Before <a title="1 > 0" data-x=\'<\'>bold</a> after'), 'Before bold after');
   assert.equal(plainText('Hi <scr<b>ipt>alert(1)</script> there'), 'Hi alert(1) there');
   assert.equal(plainText(null), undefined);
 });

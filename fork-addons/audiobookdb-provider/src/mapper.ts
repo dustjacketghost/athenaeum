@@ -180,15 +180,19 @@ export function plainText(value: string | null | undefined): string | undefined 
 
 /**
  * Drops tags in one linear pass. Nesting is counted, so a tag split around another (`<scr<b>ipt>`)
- * goes whole. A `<` with no `>` anywhere after it is ordinary text.
+ * goes whole, and brackets inside quoted attribute values do not count. A `<` with no `>` anywhere after it is ordinary text.
  */
 function stripTags(value: string): string {
   const lastClose = value.lastIndexOf('>');
   let out = '';
   let depth = 0;
+  let quote: string | null = null;
   for (let index = 0; index < value.length; index++) {
     const char = value[index];
-    if (char === '<' && index < lastClose) depth++;
+    if (depth > 0 && quote) {
+      if (char === quote) quote = null;
+    } else if (depth > 0 && (char === '"' || char === "'")) quote = char;
+    else if (char === '<' && index < lastClose) depth++;
     else if (char === '>' && depth > 0) depth--;
     else if (depth === 0) out += char;
   }
