@@ -68,6 +68,12 @@ test('leaves out what AudiobookDB does not have', () => {
   });
 });
 
+test('ignores relations that are not lists', () => {
+  const odd = { id: 'b', title: 'T', releases: {}, people: 'x', genres: null } as unknown as AbdbBook;
+  assert.deepEqual(releasesOf(odd), []);
+  assert.deepEqual(toProviderBook(odd, { id: 'r', people: {} } as never)?.authors, undefined);
+});
+
 test('needs a release id and a title', () => {
   assert.equal(toProviderBook({ id: 'b', title: 'T' }, {}), null);
   assert.equal(toProviderBook({ id: 'b', title: '  ' }, { id: 'r' }), null);
@@ -76,6 +82,8 @@ test('needs a release id and a title', () => {
 test('turns HTML descriptions into plain text', () => {
   assert.equal(plainText('<div>One &#39;two&#x27;</div>\n\n\n<ul><li>three</li></ul>'), "One 'two'\n\nthree");
   assert.equal(plainText('<p></p>'), undefined);
+  assert.equal(plainText('a < b and c > d'), 'a  d');
+  assert.equal(plainText('a < b'), 'a < b');
   assert.equal(plainText('Hi <scr<b>ipt>alert(1)</script> there'), 'Hi alert(1) there');
   assert.equal(plainText(null), undefined);
 });

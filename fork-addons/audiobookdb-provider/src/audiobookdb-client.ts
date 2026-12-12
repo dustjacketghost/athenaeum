@@ -64,14 +64,14 @@ export class AudiobookDbClient {
 
   /** A book with its releases, or null when AudiobookDB has no such book. */
   async book(id: string, authorization: string | null): Promise<AbdbBook | null> {
-    return (await this.request(`/books/${encodeURIComponent(id)}?include=releases`, {
-      headers: this.credentials(authorization) ?? {},
-    })) as AbdbBook | null;
+    return record<AbdbBook>(
+      await this.request(`/books/${encodeURIComponent(id)}?include=releases`, { headers: this.credentials(authorization) ?? {} }),
+    );
   }
 
   /** One release, or null when AudiobookDB has no such release. */
   async release(id: string, authorization: string | null): Promise<AbdbRelease | null> {
-    return (await this.request(`/releases/${encodeURIComponent(id)}`, { headers: this.credentials(authorization) ?? {} })) as AbdbRelease | null;
+    return record<AbdbRelease>(await this.request(`/releases/${encodeURIComponent(id)}`, { headers: this.credentials(authorization) ?? {} }));
   }
 
   /**
@@ -114,10 +114,10 @@ export class AudiobookDbClient {
         headers: { 'User-Agent': this.userAgent, Accept: 'application/json' },
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-      await res.arrayBuffer();
     } catch {
       throw new UpstreamError(502, 'AudiobookDB did not answer');
     }
+    await res.arrayBuffer().catch(() => undefined);
     if (res.status === 429) throw new UpstreamError(429, 'AudiobookDB rate limit reached', 429, retryAfter(res));
     const token = csrfCookie(res.headers.getSetCookie());
     if (!token) throw new UpstreamError(502, 'AudiobookDB gave no search token');
@@ -157,6 +157,13 @@ export class AudiobookDbClient {
       throw new UpstreamError(502, 'AudiobookDB answer was not JSON', res.status);
     }
   }
+}
+
+/** A detail answer must be one JSON object; anything else is a broken answer, not a missing record. */
+function record<T>(body: unknown): T | null {
+  if (body === null) return null;
+  if (typeof body !== 'object' || Array.isArray(body)) throw new UpstreamError(502, 'AudiobookDB answer was not a record');
+  return body as T;
 }
 
 function csrfCookie(setCookies: string[]): string | null {

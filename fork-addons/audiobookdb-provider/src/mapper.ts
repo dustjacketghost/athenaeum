@@ -58,20 +58,16 @@ export function toProviderBook(book: AbdbBook, release: AbdbRelease): ProviderBo
     url: `${SITE_URL}/releases/${encodeURIComponent(providerId)}`,
   };
   assign(match, 'subtitle', text(book.subtitle));
-  assign(match, 'authors', nonEmpty(creditNames(book.people, 'Author')));
-  assign(match, 'narrators', nonEmpty(creditNames(release.people, 'Narrator')));
+  assign(match, 'authors', nonEmpty(creditNames(list(book.people), 'Author')));
+  assign(match, 'narrators', nonEmpty(creditNames(list(release.people), 'Narrator')));
   assign(match, 'description', plainText(book.description));
   assign(match, 'publisher', publisherName(release));
   assign(match, 'publishedDate', releaseDate);
   assign(match, 'publishedYear', releaseDate?.slice(0, 4));
   assign(match, 'languageCode', languageCode(release.language?.name));
-  assign(match, 'genres', nonEmpty(dedupe((book.genres ?? []).map((genre) => text(genre?.title) ?? text(genre?.name)))));
+  assign(match, 'genres', nonEmpty(dedupe(list(book.genres).map((genre) => text(genre?.title) ?? text(genre?.name)))));
   assign(match, 'series', nonEmpty(seriesEntries(book)));
-  assign(
-    match,
-    'cover',
-    coverUrl([release.coverImage, release.image, ...(release.images ?? []), book.coverImage, book.image, ...(book.images ?? [])]),
-  );
+  assign(match, 'cover', coverUrl([release.coverImage, release.image, ...list(release.images), book.coverImage, book.image, ...list(book.images)]));
   return match;
 }
 
@@ -80,7 +76,7 @@ export function releasesOf(book: AbdbBook): AbdbRelease[] {
   const bookId = text(book.id);
   const seen = new Set<string>();
   const releases: AbdbRelease[] = [];
-  for (const release of book.releases ?? []) {
+  for (const release of list(book.releases)) {
     const id = text(release?.id);
     if (!id || seen.has(id)) continue;
     const parent = text(release.book?.id);
@@ -91,10 +87,10 @@ export function releasesOf(book: AbdbBook): AbdbRelease[] {
   return releases;
 }
 
-function creditNames(people: AbdbCredit[] | null | undefined, role: string): string[] {
+function creditNames(people: AbdbCredit[], role: string): string[] {
   const names: string[] = [];
   const seen = new Set<string>();
-  for (const credit of people ?? []) {
+  for (const credit of people) {
     if (credit?.role?.name !== role) continue;
     const name = text(credit.person?.name);
     if (!name) continue;
@@ -107,7 +103,7 @@ function creditNames(people: AbdbCredit[] | null | undefined, role: string): str
 }
 
 function publisherName(release: AbdbRelease): string | undefined {
-  const candidates: (AbdbNamed | null | undefined)[] = [...(release.publishers ?? []), release.publisher];
+  const candidates: (AbdbNamed | null | undefined)[] = [...list(release.publishers), release.publisher];
   for (const publisher of candidates) {
     const name = text(publisher?.creditedName) ?? text(publisher?.name);
     if (name) return name;
@@ -116,7 +112,7 @@ function publisherName(release: AbdbRelease): string | undefined {
 }
 
 function seriesEntries(book: AbdbBook): { series: string; sequence?: string }[] {
-  return (book.series ?? []).flatMap((entry) => {
+  return list(book.series).flatMap((entry) => {
     const name = text(entry?.series?.title);
     if (!name) return [];
     const position = entry.position;
@@ -166,7 +162,7 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 
 /** Descriptions can carry HTML. BookOrbit wants plain text with paragraphs kept. */
 export function plainText(value: string | null | undefined): string | undefined {
-  const raw = text(value);
+  const raw = text(value)?.slice(0, 200_000);
   if (!raw) return undefined;
   const result = stripTags(raw.replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, '\n\n'))
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
@@ -182,15 +178,26 @@ export function plainText(value: string | null | undefined): string | undefined 
   return result ? result.slice(0, 50_000) : undefined;
 }
 
-/** Repeats until nothing changes, so a tag split around another (`<scr<b>ipt>`) cannot survive. */
+/**
+ * Drops tags in one linear pass. Nesting is counted, so a tag split around another (`<scr<b>ipt>`)
+ * goes whole. A `<` with no `>` anywhere after it is ordinary text.
+ */
 function stripTags(value: string): string {
-  let previous: string;
-  let current = value;
-  do {
-    previous = current;
-    current = current.replace(/<[^<>]*>/g, '');
-  } while (current !== previous);
-  return current;
+  const lastClose = value.lastIndexOf('>');
+  let out = '';
+  let depth = 0;
+  for (let index = 0; index < value.length; index++) {
+    const char = value[index];
+    if (char === '<' && index < lastClose) depth++;
+    else if (char === '>' && depth > 0) depth--;
+    else if (depth === 0) out += char;
+  }
+  return out;
+}
+
+/** AudiobookDB omits empty relations; anything that is not a list is treated as none. */
+function list<T>(value: T[] | null | undefined): T[] {
+  return Array.isArray(value) ? value : [];
 }
 
 function text(value: unknown): string | undefined {

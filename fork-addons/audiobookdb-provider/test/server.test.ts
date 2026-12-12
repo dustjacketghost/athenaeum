@@ -217,6 +217,31 @@ test('keeps searches and keys out of the log', async () => {
   assert.ok(logs.every((line) => !line.includes('Secret') && !line.includes('hidden-key')));
 });
 
+test('still reports a rate limit after some matches were found', async () => {
+  routes = [
+    csrfPrime,
+    searchFinds,
+    (call) => (call.url.includes('bk0000000002') ? { status: 429, body: {}, headers: { 'Retry-After': '42' } } : undefined),
+    books,
+  ];
+  const res = await fetch(`${base}/search?query=The%20Quiet%20Orchard&limit=10`);
+  assert.equal(res.status, 429);
+  assert.equal(res.headers.get('retry-after'), '42');
+});
+
+test('returns what it has, marked partial, when a later book fails', async () => {
+  routes = [csrfPrime, searchFinds, (call) => (call.url.includes('bk0000000002') ? { status: 500, body: {} } : undefined), books];
+  const body = (await (await fetch(`${base}/search?query=The%20Quiet%20Orchard&limit=10`)).json()) as { matches: unknown[]; partial?: boolean };
+  assert.equal(body.matches.length, 2);
+  assert.equal(body.partial, true);
+});
+
+test('treats a book answer that is not a record as a failure', async () => {
+  routes = [(call) => (call.url === `${API}/releases/rl0000000001` ? { body: [] } : undefined)];
+  const res = await fetch(`${base}/book/rl0000000001`);
+  assert.equal(res.status, 502);
+});
+
 test('uses the first of several authors for the filter', () => {
   assert.equal(primaryAuthor('Mara Ellison, Theo Grant'), 'Mara Ellison');
   assert.equal(primaryAuthor('Mara Ellison & Theo Grant'), 'Mara Ellison');

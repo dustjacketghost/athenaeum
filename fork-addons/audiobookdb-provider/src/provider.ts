@@ -1,4 +1,4 @@
-import type { AudiobookDbClient } from './audiobookdb-client.ts';
+import { UpstreamError, type AudiobookDbClient } from './audiobookdb-client.ts';
 import type { AbdbBook } from './audiobookdb-types.ts';
 import { releasesOf, toProviderBook, type ProviderBook } from './mapper.ts';
 
@@ -52,7 +52,7 @@ export class AudiobookDbProvider {
       try {
         book = await this.book(id, authorization);
       } catch (error) {
-        if (matches.length === 0) throw error;
+        if (matches.length === 0 || (error instanceof UpstreamError && error.status === 429)) throw error;
         partial = true;
         break;
       }

@@ -13,7 +13,13 @@ export type Log = (line: string) => void;
 export function createHandler(provider: AudiobookDbProvider, log: Log) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const startedAt = Date.now();
-    const url = new URL(req.url ?? '/', 'http://provider.local');
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', 'http://provider.local');
+    } catch {
+      send(res, 400, { error: 'bad request' });
+      return;
+    }
     const route = routeName(url.pathname);
     let status = 500;
     try {
