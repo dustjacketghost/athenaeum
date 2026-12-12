@@ -1,5 +1,5 @@
 /**
- * The parts of AudiobookDB's answers this add-on reads. Every field is optional because the API
+ * The parts of AudiobookDB's answers BookOrbit reads. Every field is optional because the API
  * omits empty relations, and anonymous callers get fewer fields than keyed ones.
  */
 export interface AbdbNamed {

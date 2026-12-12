@@ -137,6 +137,22 @@ export function useProviderRows(): ComputedRef<ProviderRowDef[]> {
     { key: 'audnexus', label: 'AudNexus', group: 'audiobooks', hint: t('settings.metadata.providers.hints.audnexus'), fields: [] },
     { key: 'librofm', label: 'Libro.fm', group: 'audiobooks', hint: t('settings.metadata.providers.hints.librofm'), fields: [] },
     {
+      key: 'audiobookdb',
+      label: 'AudiobookDB',
+      group: 'audiobooks',
+      hint: t('settings.metadata.providers.hints.audiobookdb'),
+      fields: [
+        {
+          key: 'apiKey',
+          label: t('settings.metadata.providers.fields.apiKey'),
+          type: 'password',
+          helper: t('settings.metadata.providers.helpers.audiobookdbApiKey'),
+          alwaysEditable: true,
+          widthClass: SECRET_WIDTH,
+        },
+      ],
+    },
+    {
       key: 'comicvine',
       label: 'ComicVine',
       group: 'comics',

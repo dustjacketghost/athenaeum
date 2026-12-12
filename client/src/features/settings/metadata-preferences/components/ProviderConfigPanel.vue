@@ -2,14 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BookImage, BookOpen, Headphones, Loader2, RotateCcw, Save, Search } from '@lucide/vue'
-import { MetadataProviderKey } from '@bookorbit/types'
-import type {
-  BuiltInMetadataProviderKey,
-  ProviderConfigurations,
-  ProviderConnectionTestResult,
-  ProviderStatus,
-  ProviderThrottleRuntimeState,
-} from '@bookorbit/types'
+import { AUDIOBOOKDB_PROVIDER_KEY, MetadataProviderKey } from '@bookorbit/types'
+import type { ProviderConfigurations, ProviderConnectionTestResult, ProviderStatus, ProviderThrottleRuntimeState } from '@bookorbit/types'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { formatList } from '@/i18n/formatters'
@@ -44,7 +38,7 @@ const GROUP_ICONS: Record<ProviderGroupId, typeof BookOpen> = {
   comics: BookImage,
 }
 
-const TESTABLE_PROVIDERS: BuiltInMetadataProviderKey[] = [MetadataProviderKey.AMAZON, MetadataProviderKey.HARDCOVER]
+const TESTABLE_PROVIDERS: (keyof ProviderConfigurations)[] = [MetadataProviderKey.AMAZON, MetadataProviderKey.HARDCOVER, AUDIOBOOKDB_PROVIDER_KEY]
 
 const rows = useProviderRows()
 const draft = ref<ProviderConfigurations | null>(null)
@@ -111,11 +105,11 @@ function testResultFor(key: string): ProviderConnectionTestResult | null {
   return props.testResultsByKey?.[key as MetadataProviderKey] ?? null
 }
 
-function isTestable(key: keyof ProviderConfigurations): key is BuiltInMetadataProviderKey {
+function isTestable(key: keyof ProviderConfigurations): boolean {
   return TESTABLE_PROVIDERS.includes(key)
 }
 
-function currentProviderSignature(key: BuiltInMetadataProviderKey): string {
+function currentProviderSignature(key: keyof ProviderConfigurations): string {
   if (!draft.value) return ''
   if (key !== MetadataProviderKey.HARDCOVER) return JSON.stringify(draft.value[key] ?? null)
   return JSON.stringify({
@@ -124,7 +118,7 @@ function currentProviderSignature(key: BuiltInMetadataProviderKey): string {
   })
 }
 
-function hasPassingTestForCurrentInput(key: BuiltInMetadataProviderKey): boolean {
+function hasPassingTestForCurrentInput(key: keyof ProviderConfigurations): boolean {
   const expectedSignature = props.passingTestSignatureByKey?.[key]
   const result = testResultFor(key)
   if (!expectedSignature || !result || !result.ok || result.status !== 'success') return false
@@ -152,7 +146,7 @@ function isConfigured(row: ProviderRowDef): boolean {
 
 function needsSetup(row: ProviderRowDef): boolean {
   if (statusFor(row.key)) return !isConfigured(row)
-  return !draft.value?.[row.key].enabled && enableBlockedMessage(row) !== null
+  return !draft.value?.[row.key]?.enabled && enableBlockedMessage(row) !== null
 }
 
 /**
@@ -170,7 +164,7 @@ function chipFor(row: ProviderRowDef): ProviderChipView | null {
       title: t('settings.metadata.providers.retryIn', { duration: formatDuration(seconds) }),
     }
   }
-  if (draft.value[row.key].enabled) return { kind: 'active', label: t('settings.metadata.providers.badge.active') }
+  if (draft.value[row.key]?.enabled) return { kind: 'active', label: t('settings.metadata.providers.badge.active') }
   return { kind: 'ready', label: t('settings.metadata.providers.badge.ready') }
 }
 
@@ -188,12 +182,12 @@ const presentRows = computed(() => {
   return rows.value.filter((row) => Object.prototype.hasOwnProperty.call(config, row.key))
 })
 
-const enabledCount = computed(() => presentRows.value.filter((row) => draft.value?.[row.key].enabled).length)
+const enabledCount = computed(() => presentRows.value.filter((row) => draft.value?.[row.key]?.enabled).length)
 
 const filteredRows = computed(() => {
   const term = search.value.trim().toLowerCase()
   return presentRows.value.filter((row) => {
-    if (filter.value === 'enabled' && !draft.value?.[row.key].enabled) return false
+    if (filter.value === 'enabled' && !draft.value?.[row.key]?.enabled) return false
     if (filter.value === 'needsSetup' && !needsSetup(row)) return false
     if (!term) return true
     return `${row.label} ${row.hint ?? ''}`.toLowerCase().includes(term)
@@ -207,7 +201,7 @@ const groups = computed(() =>
     label: t(`settings.metadata.providers.groups.${id}`),
     rows: filteredRows.value.filter((row) => row.group === id),
     total: presentRows.value.filter((row) => row.group === id).length,
-    enabled: presentRows.value.filter((row) => row.group === id && draft.value?.[row.key].enabled).length,
+    enabled: presentRows.value.filter((row) => row.group === id && draft.value?.[row.key]?.enabled).length,
   })).filter((group) => group.rows.length > 0),
 )
 

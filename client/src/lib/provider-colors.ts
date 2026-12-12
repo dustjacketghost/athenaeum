@@ -16,6 +16,7 @@ const PROVIDER_HEX: Record<string, string> = {
   kobo: '#e23434',
   lubimyczytac: '#f47373',
   aladin: '#3E7FFF',
+  audiobookdb: '#c2410c',
   auto: '#8B5CF6',
 }
 
@@ -37,6 +38,7 @@ export const PROVIDER_SHORT_LABELS: Record<string, string> = {
   kobo: 'Kobo',
   lubimyczytac: 'LubimyCzytac',
   aladin: 'Aladin',
+  audiobookdb: 'AudiobookDB',
   auto: 'Fetched',
 }
 

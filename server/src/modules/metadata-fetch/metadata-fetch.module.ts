@@ -29,6 +29,8 @@ import { ComicVineProvider } from './providers/comicvine/comicvine.provider';
 import { KoboProvider } from './providers/kobo/kobo.provider';
 import { RanobeDbClient } from './providers/ranobedb/ranobedb.client';
 import { RanobeDbProvider } from './providers/ranobedb/ranobedb.provider';
+import { AudiobookDbClient } from './providers/audiobookdb/audiobookdb.client';
+import { AudiobookDbProvider } from './providers/audiobookdb/audiobookdb.provider';
 
 const PROVIDER_CLASSES = [
   GoogleProvider,
@@ -43,6 +45,7 @@ const PROVIDER_CLASSES = [
   ComicVineProvider,
   RanobeDbProvider,
   KoboProvider,
+  AudiobookDbProvider,
 ];
 
 @Module({
@@ -57,6 +60,7 @@ const PROVIDER_CLASSES = [
     HardcoverClient,
     ComicVineClient,
     RanobeDbClient,
+    AudiobookDbClient,
     ProviderRegistry,
     ProviderThrottleTracker,
     MetadataFetchRepository,

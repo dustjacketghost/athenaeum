@@ -1,11 +1,11 @@
-import { MetadataProviderKey, Permission } from '@bookorbit/types';
+import { AUDIOBOOKDB_PROVIDER_KEY, MetadataProviderKey, Permission } from '@bookorbit/types';
 import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
 
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { UpdateProviderConfigDto } from './dto/update-provider-config.dto';
 import { ProviderConfigService } from './provider-config.service';
 
-const KNOWN_PROVIDER_KEYS = new Set<MetadataProviderKey>(Object.values(MetadataProviderKey));
+const KNOWN_PROVIDER_KEYS = new Set<MetadataProviderKey>([...Object.values(MetadataProviderKey), AUDIOBOOKDB_PROVIDER_KEY]);
 
 function parseProviderKey(value: string): MetadataProviderKey {
   if (KNOWN_PROVIDER_KEYS.has(value as MetadataProviderKey)) return value as MetadataProviderKey;
