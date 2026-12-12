@@ -76,5 +76,6 @@ test('needs a release id and a title', () => {
 test('turns HTML descriptions into plain text', () => {
   assert.equal(plainText('<div>One &#39;two&#x27;</div>\n\n\n<ul><li>three</li></ul>'), "One 'two'\n\nthree");
   assert.equal(plainText('<p></p>'), undefined);
+  assert.equal(plainText('Hi <scr<b>ipt>alert(1)</script> there'), 'Hi alert(1) there');
   assert.equal(plainText(null), undefined);
 });

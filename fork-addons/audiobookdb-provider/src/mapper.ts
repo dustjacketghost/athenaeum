@@ -168,10 +168,7 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 export function plainText(value: string | null | undefined): string | undefined {
   const raw = text(value);
   if (!raw) return undefined;
-  const result = raw
-    .replace(/<\s*br\s*\/?>/gi, '\n')
-    .replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, '\n\n')
-    .replace(/<[^>]*>/g, '')
+  const result = stripTags(raw.replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, '\n\n'))
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
       if (code[0] === '#') {
         const point = code[1]?.toLowerCase() === 'x' ? Number.parseInt(code.slice(2), 16) : Number.parseInt(code.slice(1), 10);
@@ -183,6 +180,17 @@ export function plainText(value: string | null | undefined): string | undefined 
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   return result ? result.slice(0, 50_000) : undefined;
+}
+
+/** Repeats until nothing changes, so a tag split around another (`<scr<b>ipt>`) cannot survive. */
+function stripTags(value: string): string {
+  let previous: string;
+  let current = value;
+  do {
+    previous = current;
+    current = current.replace(/<[^<>]*>/g, '');
+  } while (current !== previous);
+  return current;
 }
 
 function text(value: unknown): string | undefined {
