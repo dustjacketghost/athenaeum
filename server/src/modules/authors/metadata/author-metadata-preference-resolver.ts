@@ -15,23 +15,38 @@ import {
 // was the only source with a photo for every author sampled, so it leads.
 // Audnexus still wins outright for technical and business authors, where
 // Goodreads pages are frequently bare, and first-wins ordering falls through to
-// it whenever Goodreads has nothing.
-const DESCRIPTION_PROVIDERS: AuthorMetadataProviderKey[] = [AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.AUDNEXUS];
-const PHOTO_PROVIDERS: AuthorMetadataProviderKey[] = [AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.AUDNEXUS];
+// it whenever Goodreads has nothing. Fork: Wikidata comes last everywhere, so it
+// only fills what the other two could not.
+const DESCRIPTION_PROVIDERS: AuthorMetadataProviderKey[] = [
+  AuthorMetadataProviderKey.GOODREADS,
+  AuthorMetadataProviderKey.AUDNEXUS,
+  AuthorMetadataProviderKey.WIKIDATA,
+];
+const PHOTO_PROVIDERS: AuthorMetadataProviderKey[] = [
+  AuthorMetadataProviderKey.GOODREADS,
+  AuthorMetadataProviderKey.AUDNEXUS,
+  AuthorMetadataProviderKey.WIKIDATA,
+];
 
-// Audnexus returns only asin/name/description/image, so Goodreads is the sole
-// source for everything below.
-const GOODREADS_ONLY: AuthorMetadataProviderKey[] = [AuthorMetadataProviderKey.GOODREADS];
+// Audnexus returns only asin/name/description/image, so it has no say below.
+const GOODREADS_THEN_WIKIDATA: AuthorMetadataProviderKey[] = [AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.WIKIDATA];
 
 const FIELD_DEFAULT_PROVIDERS: Record<AuthorMetadataField, AuthorMetadataProviderKey[]> = {
   description: DESCRIPTION_PROVIDERS,
   photo: PHOTO_PROVIDERS,
-  birthDate: GOODREADS_ONLY,
-  deathDate: GOODREADS_ONLY,
-  website: GOODREADS_ONLY,
-  genres: GOODREADS_ONLY,
-  influences: GOODREADS_ONLY,
+  birthDate: GOODREADS_THEN_WIKIDATA,
+  deathDate: GOODREADS_THEN_WIKIDATA,
+  website: GOODREADS_THEN_WIKIDATA,
+  genres: GOODREADS_THEN_WIKIDATA,
+  influences: GOODREADS_THEN_WIKIDATA,
+  penNames: [AuthorMetadataProviderKey.WIKIDATA],
 };
+
+// Fork: the providers that existed before preferences recorded which ones the user had seen.
+const LEGACY_KNOWN_PROVIDERS: AuthorMetadataProviderKey[] = [AuthorMetadataProviderKey.AUDNEXUS, AuthorMetadataProviderKey.GOODREADS];
+
+/** Fork: preferences as stored, with the providers that existed when they were last saved. */
+export type StoredAuthorMetadataPreferences = Partial<AuthorMetadataPreferences> & { knownProviders?: unknown };
 
 const DEFAULT_MERGE_STRATEGY: MergeStrategy = 'fillMissing';
 const MERGE_STRATEGY_SET = new Set<MergeStrategy>(MERGE_STRATEGIES);
@@ -51,13 +66,35 @@ export class AuthorMetadataPreferenceResolver {
     return { fields };
   }
 
-  resolve(stored: Partial<AuthorMetadataPreferences> | null | undefined): AuthorMetadataPreferences {
+  resolve(stored: StoredAuthorMetadataPreferences | null | undefined): AuthorMetadataPreferences {
     const defaults = this.getDefaultPreferences();
+    const known = this.knownProviders(stored);
     const fields = {} as Record<AuthorMetadataField, AuthorFieldPreference>;
     for (const field of ALL_AUTHOR_METADATA_FIELDS) {
-      fields[field] = this.normalizeFieldPreference(stored?.fields?.[field], defaults.fields[field], field);
+      const preference = this.normalizeFieldPreference(stored?.fields?.[field], defaults.fields[field], field);
+      fields[field] = this.withNewProviders(preference, defaults.fields[field], known);
     }
     return { fields };
+  }
+
+  /** Every provider there is now, recorded with saved preferences so a later provider can be told apart. */
+  allProviders(): AuthorMetadataProviderKey[] {
+    return Object.values(AuthorMetadataProviderKey);
+  }
+
+  private knownProviders(stored: StoredAuthorMetadataPreferences | null | undefined): Set<string> {
+    const recorded = stored?.knownProviders;
+    if (!Array.isArray(recorded)) return new Set(LEGACY_KNOWN_PROVIDERS);
+    return new Set(recorded.filter((key): key is string => typeof key === 'string'));
+  }
+
+  // Fork: a provider added after the preferences were saved joins the end of each field it fills by
+  // default, so it backs up the user's order without reordering it. One the user had seen and
+  // removed stays removed, and a field the user emptied stays empty.
+  private withNewProviders(preference: AuthorFieldPreference, fallback: AuthorFieldPreference, known: Set<string>): AuthorFieldPreference {
+    if (preference.providers.length === 0) return preference;
+    const added = fallback.providers.filter((key) => !known.has(key) && !preference.providers.includes(key));
+    return added.length > 0 ? { ...preference, providers: [...preference.providers, ...added] } : preference;
   }
 
   // Seeds every field from the single global write mode that governed author

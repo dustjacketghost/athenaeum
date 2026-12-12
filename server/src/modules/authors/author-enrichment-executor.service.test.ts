@@ -104,6 +104,47 @@ describe('AuthorEnrichmentExecutorService', () => {
     expect(metadataFetch.collectByProvider).not.toHaveBeenCalled();
   });
 
+  it('fork: lets Wikidata fill only what Goodreads and Audnexus left blank, and stores its pen names', async () => {
+    metadataFetch.collectByProvider.mockResolvedValue({
+      candidates: new Map([
+        [AuthorMetadataProviderKey.GOODREADS, { ...GOODREADS, website: undefined }],
+        [
+          AuthorMetadataProviderKey.WIKIDATA,
+          {
+            provider: AuthorMetadataProviderKey.WIKIDATA,
+            providerId: 'Q100',
+            name: 'Jane Doe',
+            description: 'Wikipedia bio',
+            website: 'https://wiki.example',
+            deathYear: 2018,
+            penNames: ['J. D. Quill'],
+          },
+        ],
+      ]),
+      failures: [],
+      cacheServed: [],
+      outboundRequests: 6,
+    });
+
+    await service.execute({ authorId: 5, preferences: prefs() });
+
+    expect(metadataFetch.collectByProvider).toHaveBeenCalledWith(
+      expect.anything(),
+      [AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.AUDNEXUS, AuthorMetadataProviderKey.WIKIDATA],
+      expect.anything(),
+    );
+    expect(authorsRepo.updateAuthorById).toHaveBeenCalledWith(
+      5,
+      expect.objectContaining({
+        description: 'Goodreads bio',
+        website: 'https://wiki.example',
+        deathYear: 2018,
+        penNameSuggestions: ['J. D. Quill'],
+        metadataProvider: AuthorMetadataProviderKey.GOODREADS,
+      }),
+    );
+  });
+
   it('honours the per-field provider order', async () => {
     const preferences = prefs({
       description: { providers: [AuthorMetadataProviderKey.AUDNEXUS, AuthorMetadataProviderKey.GOODREADS] },
@@ -373,6 +414,7 @@ describe('AuthorEnrichmentExecutorService', () => {
         website: null,
         genres: ['Thriller'],
         influences: null,
+        penNameSuggestions: null,
         metadataProvider: AuthorMetadataProviderKey.GOODREADS,
         metadataProviderId: '2222',
         metadataProviderPinned: true,

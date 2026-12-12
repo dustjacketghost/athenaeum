@@ -16,6 +16,7 @@ const FULL: AuthorMetadataCandidate = {
   website: 'https://jane.example',
   genres: ['Fantasy'],
   influences: ['Someone'],
+  penNames: ['J. Doe'],
 };
 
 describe('author cache codecs', () => {

@@ -901,6 +901,7 @@ export class AuthorsService {
       website: row.website,
       genres: row.genres ?? [],
       influences: row.influences ?? [],
+      penNameSuggestions: row.penNameSuggestions ?? [],
       metadataProvider: (row.metadataProvider as AuthorDetail['metadataProvider']) ?? null,
       metadataProviderId: row.metadataProviderId,
       metadataProviderPinned: row.metadataProviderPinned,

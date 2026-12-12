@@ -91,6 +91,8 @@ export type AuthorDetail = AuthorSummary & {
   metadataProviderId: string | null;
   /** True when a user chose the provider match; refreshes then look that id up instead of searching by name. */
   metadataProviderPinned: boolean;
+  /** Fork: pen names a provider (Wikidata) lists for this author, offered on the author page to add. */
+  penNameSuggestions?: string[];
 };
 
 /** Fork: the authors before and after one in the Authors list, as its sort and filters order it. */
@@ -125,6 +127,8 @@ export type MergeAuthorsResult = {
 export const AuthorMetadataProviderKey = {
   AUDNEXUS: "audnexus",
   GOODREADS: "goodreads",
+  /** Fork: Wikidata facts, with the biography from the author's English Wikipedia article. */
+  WIKIDATA: "wikidata",
 } as const;
 
 export type AuthorMetadataProviderKey = (typeof AuthorMetadataProviderKey)[keyof typeof AuthorMetadataProviderKey];
@@ -143,6 +147,8 @@ export type AuthorMetadataCandidate = {
   website?: string;
   genres?: string[];
   influences?: string[];
+  /** Fork: other names the author published under. */
+  penNames?: string[];
 };
 
 /** An author candidate as a search response or stream sends it; `cache` only when the cache answered. */
@@ -209,7 +215,7 @@ export type AuthorAutoEnrichmentConfig = {
   conditions: AuthorEnrichmentConditions;
 };
 
-export type AuthorMetadataField = "description" | "photo" | "birthDate" | "deathDate" | "website" | "genres" | "influences";
+export type AuthorMetadataField = "description" | "photo" | "birthDate" | "deathDate" | "website" | "genres" | "influences" | "penNames";
 
 export const ALL_AUTHOR_METADATA_FIELDS: AuthorMetadataField[] = [
   "description",
@@ -219,13 +225,15 @@ export const ALL_AUTHOR_METADATA_FIELDS: AuthorMetadataField[] = [
   "website",
   "genres",
   "influences",
+  "penNames",
 ];
 
 // What each provider can actually return. Audnexus exposes only asin, name,
 // description and image, so listing it against any other field would be inert.
 export const AUTHOR_PROVIDER_SUPPORTED_FIELDS: Record<AuthorMetadataProviderKey, AuthorMetadataField[]> = {
   [AuthorMetadataProviderKey.AUDNEXUS]: ["description", "photo"],
-  [AuthorMetadataProviderKey.GOODREADS]: [...ALL_AUTHOR_METADATA_FIELDS],
+  [AuthorMetadataProviderKey.GOODREADS]: ["description", "photo", "birthDate", "deathDate", "website", "genres", "influences"],
+  [AuthorMetadataProviderKey.WIKIDATA]: [...ALL_AUTHOR_METADATA_FIELDS],
 };
 
 export function providerSupportsAuthorField(provider: AuthorMetadataProviderKey, field: AuthorMetadataField): boolean {

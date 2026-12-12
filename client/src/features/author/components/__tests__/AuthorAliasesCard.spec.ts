@@ -23,9 +23,9 @@ const names: AuthorNames = {
   penNameOf: [],
 }
 
-function mountCard() {
+function mountCard(extra: { suggestedPenNames?: string[]; canEdit?: boolean } = {}) {
   return mount(AuthorAliasesCard, {
-    props: { authorId: 12, authorName: 'Seanan McGuire', names, canEdit: true },
+    props: { authorId: 12, authorName: 'Seanan McGuire', names, canEdit: true, suggestionSource: 'Wikidata', ...extra },
     global: {
       stubs: {
         InputWithSuggestions: {
@@ -115,5 +115,29 @@ describe('AuthorAliasesCard', () => {
     expect(wrapper.emitted('update:names')?.at(-1)).toEqual([shared])
     expect(wrapper.emitted('open')).toBeUndefined()
     expect(wrapper.find('[data-testid="co-author-form"]').exists()).toBe(false)
+  })
+
+  it('fork: offers provider pen names that are not already listed, and adds one as a pen name', async () => {
+    const added: AuthorNames = { ...names, penNames: [...names.penNames, { id: 41, name: 'Mira Grant', bookCount: 0 }] }
+    mocks.addAuthorName.mockResolvedValue({ names: added, mergedAuthorCount: 0, affectedBookCount: 0, openAuthorId: null })
+    const wrapper = mountCard({ suggestedPenNames: ['Mira Grant', 'a. deborah baker', 'S. McGuire', 'Seanan McGuire'] })
+
+    const offered = wrapper.get('[data-testid="author-pen-name-suggestions"]')
+    expect(offered.text()).toContain('Suggested by Wikidata')
+    expect(offered.text()).toContain('Mira Grant')
+    expect(offered.text()).not.toContain('Deborah')
+    expect(offered.text()).not.toContain('McGuire')
+
+    await wrapper.get('[data-testid="add-pen-name-suggestion-Mira Grant"]').trigger('click')
+    await flushPromises()
+    expect(mocks.addAuthorName).toHaveBeenCalledWith(12, 'Mira Grant', 'penName')
+    expect(wrapper.emitted('update:names')?.at(-1)).toEqual([added])
+  })
+
+  it('fork: shows suggestions without an add button to someone who cannot edit', () => {
+    const wrapper = mountCard({ suggestedPenNames: ['Mira Grant'], canEdit: false })
+
+    expect(wrapper.get('[data-testid="author-pen-name-suggestions"]').text()).toContain('Mira Grant')
+    expect(wrapper.find('[data-testid="add-pen-name-suggestion-Mira Grant"]').exists()).toBe(false)
   })
 })

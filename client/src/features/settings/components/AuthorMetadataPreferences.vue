@@ -65,8 +65,10 @@ function soleProviderLabel(field: AuthorMetadataField): string {
   return capableProviders(field)[0]?.label ?? t('settings.admin.authorEnrichment.metadataPreferences.noProviders')
 }
 
+const BIO_AND_PHOTO = new Set<AuthorMetadataField>(['description', 'photo'])
+
 const providersHint = computed(() => {
-  const limited = providers.value.filter((provider) => provider.supportedFields.length < ALL_AUTHOR_METADATA_FIELDS.length)
+  const limited = providers.value.filter((provider) => provider.supportedFields.every((field) => BIO_AND_PHOTO.has(field)))
   if (limited.length === 0) return ''
   return t('settings.admin.authorEnrichment.metadataPreferences.limitedProviders', {
     providers: limited.map((provider) => provider.label).join(', '),

@@ -1663,7 +1663,8 @@
           "deathDate": "Died",
           "website": "Website",
           "genres": "Genres",
-          "influences": "Influences"
+          "influences": "Influences",
+          "penNames": "Pen names"
         },
         "metadataPreferences": {
           "title": "Field sources",
@@ -7632,7 +7633,10 @@
         "removed": "Spelling removed",
         "penNameRemoved": "Pen name untied; its books keep their own author page",
         "addFailed": "Could not add the name",
-        "removeFailed": "Could not remove the name"
+        "removeFailed": "Could not remove the name",
+        "suggestedLabel": "Suggested by {provider}",
+        "addSuggestion": "Add {name} as a pen name",
+        "suggestionAdded": "{name} added as a pen name"
       },
       "penNameSection": {
         "heading": "As {name}",
@@ -7665,16 +7669,16 @@
     },
     "match": {
       "title": "Find the right author",
-      "description": "Pick the person behind {name}, from a name search or a pasted Goodreads or Audible link.",
+      "description": "Pick the person behind {name}, from a name search or a pasted Goodreads, Audible or Wikidata link.",
       "search": {
         "label": "Name",
         "submit": "Search"
       },
       "reference": {
-        "label": "Goodreads or Audible link or ID",
+        "label": "Goodreads, Audible or Wikidata link or ID",
         "placeholder": "goodreads.com/author/show/12345",
         "submit": "Look up",
-        "unrecognised": "Paste a Goodreads or Audible author link, a Goodreads ID or an Audible ASIN.",
+        "unrecognised": "Paste a Goodreads, Audible or Wikidata author link, a Goodreads ID, an Audible ASIN or a Wikidata Q-number.",
         "notFound": "No author has that ID.",
         "failed": "The lookup failed. Try again in a moment."
       },
