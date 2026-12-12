@@ -1,0 +1,9 @@
+{
+  "id": "rl0000000001",
+  "book": { "id": "bk0000000001", "title": "The Quiet Orchard" },
+  "people": [{ "person": { "id": "pe0000000003", "name": "Nadia Cole" }, "role": { "name": "Narrator" } }],
+  "publishers": [{ "id": "pu0000000001", "name": "Harbor Audio, Inc.", "creditedName": "Harbor Audio" }],
+  "releaseDate": "2021-03-09",
+  "language": { "name": "English" },
+  "coverImage": { "url": "https://cdn.audiobookdb.org/def456releasecover" }
+}

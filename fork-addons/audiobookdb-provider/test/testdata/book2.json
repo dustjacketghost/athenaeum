@@ -1,0 +1,6 @@
+{
+  "id": "bk0000000002",
+  "title": "The Quiet Orchard Cookbook",
+  "people": [{ "person": { "id": "pe0000000001", "name": "Mara Ellison" }, "role": { "name": "Author" } }],
+  "releases": [{ "id": "rl0000000003", "book": { "id": "bk0000000002" }, "releaseDate": "2024-05-02" }]
+}

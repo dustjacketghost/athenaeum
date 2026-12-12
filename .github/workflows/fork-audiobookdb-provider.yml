@@ -1,0 +1,93 @@
+# Fork-only: tests the AudiobookDB add-on (fork-addons/audiobookdb-provider) and publishes its image
+# to ghcr.io/<owner>/athenaeum-audiobookdb-provider when it changes on main. Pull requests build the
+# image without publishing it. Kept in its own file so upstream merges never conflict with it.
+name: Fork - AudiobookDB Add-on
+
+on:
+  pull_request:
+    paths:
+      - "fork-addons/audiobookdb-provider/**"
+      - ".github/workflows/fork-audiobookdb-provider.yml"
+  push:
+    branches: [main]
+    paths:
+      - "fork-addons/audiobookdb-provider/**"
+      - ".github/workflows/fork-audiobookdb-provider.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: fork-audiobookdb-provider-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test add-on
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: fork-addons/audiobookdb-provider
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+
+  image:
+    name: Build image
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Work out image tags
+        id: tags
+        shell: bash
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')/athenaeum-audiobookdb-provider"
+          version=$(node -p "require('./fork-addons/audiobookdb-provider/package.json').version")
+          {
+            echo "tags<<EOF"
+            echo "$image:latest"
+            echo "$image:$version"
+            echo "$image:sha-${SHA:0:12}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ github.token }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: fork-addons/audiobookdb-provider
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Athenaeum add-on that answers metadata searches from AudiobookDB
