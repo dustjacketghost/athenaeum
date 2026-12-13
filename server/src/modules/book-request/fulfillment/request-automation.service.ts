@@ -557,7 +557,7 @@ export class RequestAutomationService implements OnModuleInit {
 
     this.logger.log(`[book_request.auto_grab] [end] requestId=${requestId} trigger=${trigger} code=${code} - handed back to the approvers`);
 
-    await this.notifier.notifyApprovers(NotificationType.BookRequestNeedsRelease, {
+    await this.notifier.notifyApprovers(requestId, NotificationType.BookRequestNeedsRelease, {
       title: 'Book request needs a release',
       message: describe(title),
       actionUrl: '/requests',

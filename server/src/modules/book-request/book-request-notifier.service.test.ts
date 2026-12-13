@@ -8,10 +8,12 @@ function makeNotifier(
   libraryId: number | null = 5,
   restricted: number[] = [],
   exempt: number[] = [],
+  askersWhoManage: number[] = [],
 ) {
   const notifications = { notify: vi.fn().mockResolvedValue(undefined) };
   const repo = {
     findInterestedUserIds: vi.fn().mockResolvedValue(interested),
+    findAskersWhoManageRequests: vi.fn().mockResolvedValue(askersWhoManage),
     findBookLibraryId: vi.fn().mockResolvedValue(libraryId),
   };
   const libraries = { findUserIdsWithAccess: vi.fn().mockResolvedValue(new Set(reachers)) };
@@ -37,7 +39,7 @@ describe('BookRequestNotifier.notifyResponsible', () => {
     await notifier.notifyResponsible({ id: 7, selfServe: false }, NotificationType.BookRequestFailed, payload);
 
     expect(notifications.notify).toHaveBeenCalledWith(
-      expect.objectContaining({ scope: { kind: 'permission', permission: Permission.ManageBookRequests } }),
+      expect.objectContaining({ scope: { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds: [] } }),
     );
   });
 
@@ -125,5 +127,65 @@ describe('BookRequestNotifier.notifyBookAvailable content restrictions', () => {
     await notifier.notifyBookAvailable(7, 55, payload);
 
     expect(notifications.notify).toHaveBeenCalledWith(expect.objectContaining({ actionUrl: '/book/55', scope: { kind: 'user', userId: 3 } }));
+  });
+});
+
+/**
+ * Fork. An admin asking for a book is the person who will fulfil it, so every notice about their
+ * own request would only repeat what they just did. Everyone else is still told as before.
+ */
+describe('BookRequestNotifier own requests', () => {
+  const requester = { id: 3, name: 'Hads' } as never;
+  const announce = { requester, bookTitle: 'Dune', mediaKinds: ['ebook' as const], requestId: 7 };
+
+  it('leaves the requester out of the new request notice even while it waits for approval', async () => {
+    const { notifier, notifications } = makeNotifier([3], [3], 5, [], [], [3]);
+
+    await notifier.announceNewRequest({ ...announce, approved: false });
+
+    expect(notifications.notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ scope: { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds: [3] } }),
+    );
+  });
+
+  it("leaves out an admin who filed the request on somebody else's behalf", async () => {
+    const { notifier, notifications } = makeNotifier([4], [4], 5, [], [], [9]);
+
+    await notifier.announceNewRequest({ ...announce, requester: { id: 4, name: 'Sam' } as never, approved: true });
+
+    expect(notifications.notify).toHaveBeenCalledWith(expect.objectContaining({ scope: expect.objectContaining({ excludeUserIds: [4, 9] }) }));
+  });
+
+  it('leaves the requesting admin out of approver notices about their own request', async () => {
+    const { notifier, notifications } = makeNotifier([3], [3], 5, [], [], [3]);
+
+    await notifier.notifyApprovers(7, NotificationType.BookRequestNeedsRelease, payload);
+
+    expect(notifications.notify).toHaveBeenCalledWith(expect.objectContaining({ scope: expect.objectContaining({ excludeUserIds: [3] }) }));
+  });
+
+  it('does not tell a requesting admin that their own book landed, but still tells other subscribers', async () => {
+    const { notifier, notifications } = makeNotifier([3, 4], [3, 4], 5, [], [], [3]);
+
+    await notifier.notifyBookAvailable(7, 42, { title: 'Your requested book is available', message: '"Dune" is ready' });
+
+    expect(notifications.notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scope: { kind: 'user', userId: 4 } }));
+  });
+
+  it('still tells a requester who does not manage requests', async () => {
+    const { notifier, notifications } = makeNotifier([3], [3], 5, [], [], []);
+
+    await notifier.notifyInterested(7, NotificationType.BookRequestApproved, payload);
+
+    expect(notifications.notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scope: { kind: 'user', userId: 3 } }));
+  });
+
+  it('notifies as before when the own-request lookup fails', async () => {
+    const { notifier, notifications, repo } = makeNotifier([3]);
+    repo.findAskersWhoManageRequests.mockRejectedValue(new Error('database unavailable'));
+
+    await notifier.notifyInterested(7, NotificationType.BookRequestApproved, payload);
+
+    expect(notifications.notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scope: { kind: 'user', userId: 3 } }));
   });
 });
