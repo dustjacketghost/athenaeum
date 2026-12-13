@@ -94,7 +94,11 @@ export const SOURCE_EDITS = [
     find: SIDEBAR_LOGO,
     replace: `<img src="${SIDEBAR_LOGO_SRC}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 object-contain" />`,
   },
-  { file: 'src/components/AppSidebar.vue', find: SIDEBAR_WORDMARK, replace: `<span class="$1athenaeum-wordmark athenaeum-wordmark-sidebar$2">${NEW_NAME}` },
+  {
+    file: 'src/components/AppSidebar.vue',
+    find: SIDEBAR_WORDMARK,
+    replace: `<span class="$1athenaeum-wordmark athenaeum-wordmark-sidebar$2">${NEW_NAME}`,
+  },
   {
     file: 'src/features/auth/components/AuthPlate.vue',
     find: SPLIT_WORDMARK,

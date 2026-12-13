@@ -26,10 +26,10 @@
 }
 
 .athenaeum-wordmark-sidebar {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 300;
-  letter-spacing: 0.28em;
-  margin-inline-end: -0.28em;
+  letter-spacing: 0.25em;
+  margin-inline-end: -0.25em;
 }
 
 /* The sign-in background picture replaces upstream's endpaper patterns. */
