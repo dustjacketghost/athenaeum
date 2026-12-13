@@ -11,8 +11,11 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const WEIGHT = 1.5
+// Drawings made for the fork itself (drawn.json), such as a filled icon Hads picked, redrawn as a line.
+const DRAWN_PREFIX = 'athenaeum'
+const HERE_DIR = dirname(fileURLToPath(import.meta.url))
 // Families already drawn at the fork's line weight. Others are thinned to it.
-const NATIVE_FAMILIES = new Set(['hugeicons', 'solar', 'iconoven'])
+const NATIVE_FAMILIES = new Set(['hugeicons', 'solar', 'iconoven', DRAWN_PREFIX])
 const SHAPES = new Set(['path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon'])
 const INHERITED = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill-rule', 'clip-rule']
 const GEOMETRY = ['d', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'width', 'height', 'x1', 'y1', 'x2', 'y2', 'points']
@@ -81,7 +84,8 @@ function shapeAttributes(id, family, own, inherited) {
 
 function readDrawing(jsonDir, sets, id) {
   const [family, name] = id.split(':')
-  if (!sets.has(family)) sets.set(family, JSON.parse(readFileSync(join(jsonDir, `${family}.json`), 'utf8')))
+  const file = family === DRAWN_PREFIX ? join(HERE_DIR, 'drawn.json') : join(jsonDir, `${family}.json`)
+  if (!sets.has(family)) sets.set(family, JSON.parse(readFileSync(file, 'utf8')))
   const set = sets.get(family)
   const alias = set.aliases?.[name]
   if (alias && Object.keys(alias).some((key) => key !== 'parent')) throw new Error(`${id}: is a flipped or rotated copy`)

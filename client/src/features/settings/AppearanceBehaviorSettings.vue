@@ -8,12 +8,14 @@ import { useDisplaySettings, type BookDetailsButtonAction } from '@/composables/
 import { useSeriesCollapsePreference } from '@/features/book/composables/useSeriesCollapsePreference'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import RatingScaleSetting from './components/RatingScaleSetting.vue'
+import { useCawpileSetting } from '@/features/book/composables/useCawpileSetting'
 
 const { t } = useI18n()
 
 const { smartScopeFilterExpanded, bookDetailsButtonAction, openHighlightsInPeek } = useDisplaySettings()
 const { prefs, setPreference } = useSeriesCollapsePreference()
 const { showBookRequests, saving: savingBookRequestVisibility, setShowBookRequests } = useBookRequestVisibility()
+const { enabled: cawpileEnabled, saving: savingCawpile, setEnabled: setCawpileEnabled } = useCawpileSetting()
 
 const globalCollapseEnabled = computed(() => prefs.value?.global ?? false)
 
@@ -42,6 +44,10 @@ async function handleGlobalCollapseToggle(value: boolean) {
 
 async function handleBookRequestVisibilityToggle(value: boolean) {
   if (!(await setShowBookRequests(value))) toast.error(t('settings.appearance.behavior.bookRequests.saveFailed'))
+}
+
+async function handleCawpileToggle(value: boolean) {
+  if (!(await setCawpileEnabled(value))) toast.error(t('settings.appearance.behavior.ratings.cawpile.saveFailed'))
 }
 </script>
 
@@ -124,6 +130,22 @@ async function handleBookRequestVisibilityToggle(value: boolean) {
           :disabled="savingBookRequestVisibility"
           :aria-label="t('settings.appearance.behavior.bookRequests.label')"
           @update:model-value="handleBookRequestVisibilityToggle"
+        />
+      </div>
+    </div>
+
+    <p class="settings-group-label mt-5">{{ t('settings.appearance.behavior.ratings.title') }}</p>
+    <div class="settings-card">
+      <div class="flex items-center justify-between gap-3 px-4 py-3 md:px-5 md:py-3.5 bg-card">
+        <div class="min-w-0">
+          <p class="settings-label">{{ t('settings.appearance.behavior.ratings.cawpile.label') }}</p>
+          <p class="settings-hint">{{ t('settings.appearance.behavior.ratings.cawpile.hint') }}</p>
+        </div>
+        <ToggleSwitch
+          :model-value="cawpileEnabled"
+          :disabled="savingCawpile"
+          :aria-label="t('settings.appearance.behavior.ratings.cawpile.label')"
+          @update:model-value="handleCawpileToggle"
         />
       </div>
     </div>

@@ -73,6 +73,8 @@ export interface UserSettings {
   ratingScale?: import("./book").RatingScale;
   /** Grid card hover: the dock bar at the foot of the cover (default) or the classic overlay. */
   cardHoverStyle?: CardHoverStyle;
+  /** Show CAWPILE scoring beside the stars. Absent means off; turning it off keeps saved scores. */
+  cawpileRatings?: boolean;
 }
 
 export type CardHoverStyle = "dock" | "classic";

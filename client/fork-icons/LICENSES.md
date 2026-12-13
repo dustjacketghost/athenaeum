@@ -2,16 +2,18 @@
 
 The drawings in `icons.json` come from these families, through the Iconify icon sets
 (https://github.com/iconify/icon-sets). They are redrawn only in colour (they follow the text
-colour) and, for coolicons and Kubai Icons, in line weight (2 thinned to 1.5).
+colour) and, for coolicons and Kubai Icons, in line weight (2 thinned to 1.5; Iconaut 1.75 to 1.5).
 
 | Family      | Author              | Source                                                   | License   |
 | ----------- | ------------------- | -------------------------------------------------------- | --------- |
 | Huge Icons  | Hugeicons           | https://github.com/hugeicons/hugeicons                   | MIT       |
 | IconOven    | Appic Marketing     | https://iconoven.com/icons                               | MIT       |
+| Iconaut     | Iconaut             | https://github.com/iconaut-design/icons                  | MIT       |
 | coolicons   | Kryston Schwarze    | https://github.com/krystonschwarze/coolicons             | MIT       |
 | Kubai Icons | Kubai087            | https://github.com/kubai087/kubai-icons                  | MIT       |
 | Solar       | 480 Design          | https://www.figma.com/community/file/1166831539721848736 | CC BY 4.0 |
 | Lucide      | Lucide Contributors | https://lucide.dev                                       | ISC       |
+| Athenaeum   | this project        | `drawn.json`                                             | AGPL-3.0  |
 
 Solar is licensed under Creative Commons Attribution 4.0 International
 (https://creativecommons.org/licenses/by/4.0/). The app credits it in About.

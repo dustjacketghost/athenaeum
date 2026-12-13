@@ -7,6 +7,7 @@ import type {
   SeriesUnit,
   BookMetadataLockField,
   BookCommunityRating,
+  CawpileRating,
   CustomMetadataBookValue,
   LinkedBookSummary,
   ComicMetadataFields,
@@ -73,6 +74,8 @@ export class BookDetailDto {
   /** Fork. */
   pendingSeries: BookPendingSeries[];
   rating: number | null;
+  /** The caller's CAWPILE scores beside `rating`; null when none. */
+  cawpile?: CawpileRating | null;
   personalNote: string | null;
   personalNoteUpdatedAt: Date | null;
   communityRatings: BookCommunityRating[];

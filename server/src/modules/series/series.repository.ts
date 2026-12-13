@@ -4,6 +4,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import {
   type ContentFilterRules,
+  type SeriesBookSort,
   type SeriesNameMatch,
   type SeriesUnit,
   type SeriesUnitClass,
@@ -16,13 +17,13 @@ import { accentInsensitiveIlike, buildSearchPattern } from '../../common/utils/a
 import { compareSeriesIndexSql, compareSeriesVolumeSql, seriesIndexOrderBy } from '../../common/utils/series-index-sql.utils';
 import { seriesUnitClassFilter } from '../../common/utils/series-unit.utils';
 import { DB } from '../../db';
+import { bookPublicationDateOrderBy } from '../../db/book-publication-date-sql';
 import { workKeySql } from '../../db/book-work-key';
 import { LINK_FOLDED_BY_PREFERENCE_SQL, LINK_FOLDED_COUNT_SQL, linkMembersCte } from '../../db/link-collapse-sql';
 import { seriesHasGapsSql } from '../../db/series-gaps-sql';
 import * as schema from '../../db/schema';
 import { authors, bookAuthors, bookFiles, bookMetadata, books, bookSeries, bookSeriesMemberships, libraries, userBookStatus } from '../../db/schema';
 import type { SeriesListSort, SortDirection } from './dto/list-series.dto';
-import type { SeriesBookSort } from './dto/list-series-books.dto';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -892,6 +893,8 @@ export class SeriesRepository {
         return [dir(bookMetadata.titleSortKey), asc(books.id)];
       case 'addedAt':
         return [dir(books.addedAt), asc(books.id)];
+      case 'publishedDate':
+        return [bookPublicationDateOrderBy(order === 'asc' ? 'ASC' : 'DESC'), asc(books.id)];
       case 'seriesIndex':
       default:
         return [

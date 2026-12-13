@@ -209,7 +209,9 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      # Fork: upstream-sync PRs carry upstream's own translation updates and commit titles, already checked upstream. Keep this line when syncing.
       - name: Enforce localization change policy
+        if: github.repository == 'bookorbit/bookorbit' || !startsWith(github.head_ref, 'upstream-sync-')
         shell: bash
         env:
           IS_CROWDIN: ${{ steps.crowdin.outputs.is_crowdin }}
@@ -234,7 +236,9 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint --config commitlint.config.cjs
 
+      # Fork: upstream-sync PRs carry upstream's own translation updates and commit titles, already checked upstream. Keep this line when syncing.
       - name: Lint PR commit headers
+        if: github.repository == 'bookorbit/bookorbit' || !startsWith(github.head_ref, 'upstream-sync-')
         shell: bash
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -598,7 +602,7 @@ jobs:
           sudo apt-get install --yes --no-install-recommends luajit gettext
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -671,7 +675,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 

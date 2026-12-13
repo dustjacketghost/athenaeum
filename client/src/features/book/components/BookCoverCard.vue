@@ -74,6 +74,7 @@ import { seriesNameWithPosition, seriesPositionToken } from '@/features/series/l
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
 import { useLongPress } from '../composables/useLongPress'
 import { useCurrentRatingScale } from '../lib/rating-scale'
+import { regenerateCover } from '../api/regenerate-cover'
 
 const { t } = useI18n()
 const { format: formatRating } = useCurrentRatingScale()
@@ -150,14 +151,16 @@ const reExtractingCover = ref(false)
 
 async function reExtractCover() {
   if (reExtractingCover.value) return
+  const bookId = props.book.id
+  const kind = mediaView.value?.kind
+  const medium = kind === 'audiobook' ? 'audio' : kind ? 'ebook' : undefined
   reExtractingCover.value = true
   try {
-    const res = await fetch(`/api/v1/books/${props.book.id}/re-extract-cover`, { method: 'POST' })
-    if (!res.ok) {
-      toast.error(t('book.coverRegeneration.failed'))
+    if (!(await regenerateCover(bookId, medium))) {
+      toast.error(t('book.coverRegeneration.noUsableCover'))
       return
     }
-    bumpVersion(props.book.id)
+    bumpVersion(bookId)
   } catch {
     toast.error(t('book.coverRegeneration.failed'))
   } finally {
