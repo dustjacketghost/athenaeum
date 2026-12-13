@@ -105,7 +105,7 @@ describe('HistoryReadRow CAWPILE', () => {
     const classes = on.get('article').classes()
     expect(classes).toContain('md:grid-cols-[3.75rem_44px_minmax(0,1fr)_13rem]')
     expect(classes).toContain('min-[60rem]:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem]')
-    expect(classes).toContain('2xl:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem_13rem]')
+    expect(classes).toContain('2xl:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem_15rem]')
   })
 
   it('gives a rated read the same rating line whether or not it is scored, so the rows match in height', () => {
