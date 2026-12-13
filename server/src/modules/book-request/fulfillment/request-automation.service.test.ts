@@ -169,6 +169,7 @@ describe('RequestAutomationService.considerRequest', () => {
       FROM_APPROVED,
     );
     expect(notifier.notifyApprovers).toHaveBeenCalledWith(
+      7,
       'book_request_needs_release',
       expect.objectContaining({ message: expect.stringContaining('Dune'), meta: { requestId: 7 } }),
     );

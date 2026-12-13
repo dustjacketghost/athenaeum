@@ -37,7 +37,7 @@ export class BookRequestNotifier {
   /**
    * Fork. A new request, announced to approvers in the app and to admins outside it. One that is
    * approved on the way in still reaches the bell, so an instance with auto-approval on is not
-   * silent about who asked for what; its requester is left out, since they know what they asked.
+   * silent about who asked for what. Whoever asked is left out, since they know what they asked.
    */
   async announceNewRequest(input: {
     requester: RequestUser;
@@ -50,20 +50,23 @@ export class BookRequestNotifier {
     this.alerts?.announce({ requester, title: bookTitle, mediaKinds, approved });
 
     const both = mediaKinds.length > 1 ? ' as an ebook and an audiobook' : '';
+    const askers = await this.askersWhoManageRequests(requestId);
     await this.dispatch(NotificationType.BookRequestSubmitted, {
       title: approved ? 'New book request (approved automatically)' : 'New book request',
       message: `${requester.name} requested "${bookTitle}"${both}`,
       actionUrl: '/requests?tab=all',
       meta: { requestId },
-      scope: approved
-        ? { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds: [requester.id] }
-        : { kind: 'permission', permission: Permission.ManageBookRequests },
+      scope: { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds: [...new Set([requester.id, ...askers])] },
     });
   }
 
-  /** Everyone who can act on the queue, resolved by permission rather than by enumerating users. */
-  async notifyApprovers(type: NotificationType, payload: RequestNotification): Promise<void> {
-    await this.dispatch(type, { ...payload, scope: { kind: 'permission', permission: Permission.ManageBookRequests } });
+  /**
+   * Everyone who can act on the queue, resolved by permission rather than by enumerating users.
+   * An approver who asked for this request themselves is left out: it is their own work.
+   */
+  async notifyApprovers(requestId: number, type: NotificationType, payload: RequestNotification): Promise<void> {
+    const excludeUserIds = await this.askersWhoManageRequests(requestId);
+    await this.dispatch(type, { ...payload, scope: { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds } });
   }
 
   /**
@@ -75,12 +78,12 @@ export class BookRequestNotifier {
    */
   async notifyResponsible(request: { id: number; selfServe: boolean }, type: NotificationType, payload: RequestNotification): Promise<void> {
     if (request.selfServe) return this.notifyInterested(request.id, type, payload);
-    return this.notifyApprovers(type, payload);
+    return this.notifyApprovers(request.id, type, payload);
   }
 
   /** The requester plus every subscriber: everyone who put their name against this book. */
   async notifyInterested(requestId: number, type: NotificationType, payload: RequestNotification): Promise<void> {
-    const userIds = await this.repo.findInterestedUserIds(requestId);
+    const userIds = await this.findAudience(requestId);
     for (const userId of userIds) {
       await this.dispatch(type, { ...payload, scope: { kind: 'user', userId } });
     }
@@ -103,7 +106,7 @@ export class BookRequestNotifier {
    * rather than resolved exactly: one extra click beats a link that answers nothing.
    */
   async notifyBookAvailable(requestId: number, bookId: number | null, payload: Omit<RequestNotification, 'actionUrl'>): Promise<void> {
-    const userIds = await this.repo.findInterestedUserIds(requestId);
+    const userIds = await this.findAudience(requestId);
     const libraryId = bookId === null ? null : await this.repo.findBookLibraryId(bookId);
     const reachers = libraryId === null ? new Set<number>() : await this.libraries.findUserIdsWithAccess(libraryId, userIds);
 
@@ -114,6 +117,31 @@ export class BookRequestNotifier {
       const canOpen = reachers.has(userId) && (!restricted.has(userId) || exempt.has(userId));
       const actionUrl = bookId !== null && canOpen ? `/book/${bookId}` : '/requests';
       await this.dispatch(NotificationType.BookRequestAvailable, { ...payload, actionUrl, scope: { kind: 'user', userId } });
+    }
+  }
+
+  /**
+   * Fork. Everyone with their name against a request, less an admin who asked for it: they are
+   * the one fulfilling it, so a notice about their own request only repeats what they just did.
+   */
+  private async findAudience(requestId: number): Promise<number[]> {
+    const userIds = await this.repo.findInterestedUserIds(requestId);
+    if (userIds.length === 0) return userIds;
+    const askers = new Set(await this.askersWhoManageRequests(requestId));
+    return userIds.filter((userId) => !askers.has(userId));
+  }
+
+  /** Best effort, like the dispatch it serves: a failed lookup sends the notice rather than losing it. */
+  private async askersWhoManageRequests(requestId: number): Promise<number[]> {
+    try {
+      return await this.repo.findAskersWhoManageRequests(requestId);
+    } catch (err: unknown) {
+      const errorClass = err instanceof Error ? err.name : 'Error';
+      const message = sanitizeLogValue(err instanceof Error ? err.message : String(err));
+      this.logger.warn(
+        `[book_request.notify] [fail] requestId=${requestId} errorClass=${errorClass} error="${message}" - own-request lookup failed, notifying everyone`,
+      );
+      return [];
     }
   }
 

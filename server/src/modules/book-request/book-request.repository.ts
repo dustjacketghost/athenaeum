@@ -26,6 +26,7 @@ import {
   ACTIVE_BOOK_REQUEST_STATUSES,
   BOOK_REQUEST_FORMATS_BY_MEDIA_KIND,
   BOOK_REQUEST_MEDIA_KINDS,
+  Permission,
   SETTLED_BOOK_REQUEST_STATUSES,
   WORKER_WRITABLE_BOOK_REQUEST_STATUSES,
 } from '@bookorbit/types';
@@ -59,6 +60,7 @@ import {
   books,
   libraries,
   libraryFolders,
+  userPermissions,
   users,
   type BookRequestRow,
   type NewBookRequestRow,
@@ -1095,6 +1097,32 @@ export class BookRequestRepository {
       .from(bookRequestSubscribers)
       .where(eq(bookRequestSubscribers.requestId, requestId));
     return [...new Set([row.userId, ...subs.map((s) => s.userId)])];
+  }
+
+  /**
+   * Fork. The people who asked for this request (its requester, and whoever filed it on their
+   * behalf) who can also manage the request queue: an admin asking for a book is doing work they
+   * already know about, so the notifier leaves them out of notices about it.
+   */
+  async findAskersWhoManageRequests(requestId: number): Promise<number[]> {
+    const [row] = await this.db
+      .select({ userId: bookRequests.userId, createdByUserId: bookRequests.createdByUserId })
+      .from(bookRequests)
+      .where(eq(bookRequests.id, requestId))
+      .limit(1);
+    if (!row) return [];
+    const askerIds = [...new Set([row.userId, row.createdByUserId].filter((id): id is number => id !== null))];
+    const managesRequests = exists(
+      this.db
+        .select({ one: sql`1` })
+        .from(userPermissions)
+        .where(and(eq(userPermissions.userId, users.id), eq(userPermissions.permissionName, Permission.ManageBookRequests))),
+    );
+    const rows = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(inArray(users.id, askerIds), or(eq(users.isSuperuser, true), managesRequests)));
+    return rows.map((r) => r.id);
   }
 
   /**

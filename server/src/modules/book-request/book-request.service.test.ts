@@ -121,6 +121,7 @@ function makeService(
     restore: vi.fn().mockResolvedValue(undefined),
     remove: vi.fn().mockResolvedValue(true),
     findInterestedUserIds: vi.fn().mockResolvedValue([1]),
+    findAskersWhoManageRequests: vi.fn().mockResolvedValue([]),
     countLiveSelfServeForUser: vi.fn().mockResolvedValue(0),
     countByStatuses: vi.fn().mockResolvedValue(0),
     countForUser: vi.fn().mockResolvedValue(0),
@@ -232,7 +233,7 @@ describe('BookRequestService.submit', () => {
       expect.objectContaining({
         type: NotificationType.BookRequestSubmitted,
         actionUrl: '/requests?tab=all',
-        scope: { kind: 'permission', permission: Permission.ManageBookRequests },
+        scope: { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds: [1] },
       }),
     );
   });

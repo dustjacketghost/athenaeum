@@ -66,6 +66,7 @@ function makeService(
     findDismissedRequestIds: vi.fn().mockResolvedValue(new Set()),
     clearDismissals: vi.fn().mockResolvedValue(undefined),
     findInterestedUserIds: vi.fn().mockResolvedValue([3]),
+    findAskersWhoManageRequests: vi.fn().mockResolvedValue([]),
     ...overrides.requests,
   };
   const downloads = {
