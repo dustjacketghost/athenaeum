@@ -27,6 +27,8 @@ RUN pnpm --config.verify-deps-before-run=false --filter @bookorbit/types run bui
 COPY client/ ./client/
 # Fork: shows the app as Athenaeum. See client/fork-brand/rebrand.mjs.
 RUN node client/fork-brand/rebrand.mjs client
+# Fork: draws the icons Hads chose. See client/fork-icons/apply.mjs.
+RUN node client/fork-icons/apply.mjs client
 RUN pnpm --config.verify-deps-before-run=false --filter client run build-only
 
 # Stage 2: Build server + create deploy bundle
