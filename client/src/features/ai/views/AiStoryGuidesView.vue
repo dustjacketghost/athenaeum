@@ -2,22 +2,17 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, ChevronLeft, ChevronRight, Download, Search, Upload, X } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, ChevronLeft, ChevronRight, Search, X } from '@lucide/vue'
 import { Permission, type StoryGuideListItem, type StoryGuideListSort, type StoryGuideModelHistory } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
-import { buildStoryGuide, deleteStoryGuide, getStoryGuideStatus } from '@/features/story-guide/api/story-guide.api'
-import StoryGuideBulkExportDialog from '@/features/story-guide/components/sharing/StoryGuideBulkExportDialog.vue'
-import StoryGuidePublishDialog from '@/features/story-guide/components/sharing/StoryGuidePublishDialog.vue'
-import { storedGuideLink } from '@/features/story-guide/lib/story-guide-hub'
+import { buildStoryGuide, deleteStoryGuide } from '@/features/story-guide/api/story-guide.api'
 import { formatNumber } from '@/i18n/formatters'
 import { errorMessage } from '@/lib/api-json'
-import { copyToClipboard } from '@/lib/clipboard'
 import { formatBytes } from '@/lib/formatting'
 import AiStoryGuideRow from '../components/AiStoryGuideRow.vue'
 import AiStoryGuideSpeeds from '../components/AiStoryGuideSpeeds.vue'
@@ -42,30 +37,11 @@ const COLUMNS: readonly Column[] = [
 ]
 
 const { t } = useI18n()
-const { hasPermission, isDemoRestrictedAccount } = usePermissions()
+const { hasPermission } = usePermissions()
 const shelf = useStoryGuideShelf()
 const { query, sort, direction, offset, items, total, loading, failed, searching, summary, history, overviewLoading, overviewFailed } = shelf
 
 const canAct = computed(() => hasPermission(Permission.LibraryGenerateStoryGuide))
-const canShare = computed(() => canAct.value && !isDemoRestrictedAccount.value)
-const exporting = ref(false)
-const { user } = useAuth()
-/** Fork: the guide whose Publish to Guide Hub dialog is open; closing unmounts it, ending work still on its way. */
-const publishItem = ref<StoryGuideListItem | null>(null)
-/** Bumped when the publish dialog closes, so what the browser remembers of a publication is read again. */
-const publicationRead = ref(0)
-const publishedLinks = computed(() => {
-  void publicationRead.value
-  const id = user.value?.id
-  const links = new Map<string, string>()
-  if (id === undefined || !canShare.value) return links
-  for (const item of items.value) {
-    if (item.bookId === null || item.origin === 'import') continue
-    const link = storedGuideLink(id, item.bookId, item.fileId, item.builtAt)
-    if (link) links.set(item.key, link)
-  }
-  return links
-})
 const pageEnd = computed(() => Math.min(total.value, offset.value + items.value.length))
 const hasPrevious = computed(() => offset.value > 0)
 const hasNext = computed(() => offset.value + STORY_GUIDE_PAGE_SIZE < total.value)
@@ -211,56 +187,6 @@ async function confirmDelete() {
   }
 }
 
-function publishedLink(item: StoryGuideListItem): string | null {
-  return publishedLinks.value.get(item.key) ?? null
-}
-
-async function copyPublishedLink(link: string) {
-  if (await copyToClipboard(link)) toast.success(t('book.detail.storyGuide.publish.copied'))
-}
-
-/** The row may predate a rebuild, so the guide is read again: the dialog publishes and remembers the build that is there now. */
-async function currentBuild(item: StoryGuideListItem): Promise<StoryGuideListItem | null> {
-  if (item.bookId === null) return null
-  try {
-    const answer = await getStoryGuideStatus(item.bookId, item.fileId, null)
-    if (answer.kind !== 'fresh') return item
-    const guide = answer.status.guide
-    return guide ? { ...item, fileId: answer.status.fileId ?? item.fileId, builtAt: guide.builtAt } : null
-  } catch {
-    return item
-  }
-}
-
-async function startPublish(item: StoryGuideListItem) {
-  const link = publishedLink(item)
-  if (link) {
-    await copyPublishedLink(link)
-    return
-  }
-  const current = await currentBuild(item)
-  if (!current) {
-    toast.error(t('aiArea.storyGuides.list.publishGone', { name: guideName(item) }))
-    shelf.refresh()
-    return
-  }
-  if (current.builtAt !== item.builtAt) shelf.refresh()
-  publishItem.value = current
-}
-
-function closePublish() {
-  publishItem.value = null
-  publicationRead.value += 1
-}
-
-function startExport() {
-  exporting.value = true
-}
-
-function closeExport() {
-  exporting.value = false
-}
-
 function handleAllDeleted() {
   shelf.refresh()
 }
@@ -308,26 +234,6 @@ function handleAllDeleted() {
               data-testid="ai-story-guides-search"
             />
           </div>
-          <template v-if="canShare">
-            <Button size="sm" variant="outline" class="max-sm:flex-1" as-child>
-              <RouterLink :to="{ name: 'jobs-imported-guides' }" data-testid="ai-story-guides-import">
-                <Download class="size-[15px]" aria-hidden="true" />
-                {{ t('book.detail.storyGuide.actions.import') }}
-              </RouterLink>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              class="max-sm:flex-1"
-              :disabled="!summary || summary.count === 0"
-              data-testid="ai-story-guides-export"
-              @click="startExport"
-            >
-              <Upload class="size-[15px]" aria-hidden="true" />
-              {{ t('storyGuideImports.export.all') }}
-            </Button>
-          </template>
         </div>
       </div>
 
@@ -401,12 +307,9 @@ function handleAllDeleted() {
             :key="item.key"
             :item="item"
             :can-act="canAct"
-            :can-publish="canShare"
-            :published-link="publishedLink(item)"
             :busy="busy"
             @rebuild="startRebuild"
             @delete="startDelete"
-            @publish="startPublish"
           />
         </tbody>
       </table>
@@ -470,18 +373,6 @@ function handleAllDeleted() {
       <AiStoryGuidesData @deleted="handleAllDeleted" />
     </div>
 
-    <StoryGuideBulkExportDialog :open="exporting" selection="all" @close="closeExport" />
-    <StoryGuidePublishDialog
-      v-if="publishItem && publishItem.bookId !== null"
-      :key="publishItem.key"
-      :open="true"
-      :book-id="publishItem.bookId"
-      :file-id="publishItem.fileId"
-      :built-at="publishItem.builtAt"
-      :book-title="guideName(publishItem)"
-      :counts="null"
-      @close="closePublish"
-    />
     <ConfirmDialog
       :open="rebuildOpen"
       :title="t('aiArea.storyGuides.rebuild.title')"

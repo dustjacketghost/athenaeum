@@ -7,7 +7,7 @@ import type { StoryGuideReportModel, StoryGuideReportRun } from '@bookorbit/type
 import { Button } from '@/components/ui/button'
 import { formatCompactNumber, formatDateTime, formatNumber } from '@/i18n/formatters'
 import { useStoryGuideReport } from '../composables/useStoryGuideReport'
-import StoryGuideDialog from './sharing/StoryGuideDialog.vue'
+import StoryGuideDialog from './StoryGuideSheetDialog.vue'
 
 /** Fork. Which AI models built the guide, slot by slot, with each one's tries and cost, and the runs it took. */
 const props = defineProps<{

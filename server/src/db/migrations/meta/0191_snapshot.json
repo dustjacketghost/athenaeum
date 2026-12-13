@@ -1,6 +1,6 @@
 {
-  "id": "044ff7a2-8fe8-4a67-965e-7ec0a763f8e3",
-  "prevId": "887c18db-ed1c-459e-9954-8ca98407a4c8",
+  "id": "a56dd2b0-245d-4cb3-90b1-ca9cc934c18f",
+  "prevId": "106685ca-664d-4e38-84e7-d75ad896189b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7176,88 +7176,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.author_aliases": {
-      "name": "author_aliases",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_key": {
-          "name": "name_key",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "author_aliases_author_id_idx": {
-          "name": "author_aliases_author_id_idx",
-          "columns": [
-            {
-              "expression": "author_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "author_aliases_author_id_authors_id_fk": {
-          "name": "author_aliases_author_id_authors_id_fk",
-          "tableFrom": "author_aliases",
-          "tableTo": "authors",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "author_aliases_name_key_unique": {
-          "name": "author_aliases_name_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "name_key"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.author_enrichment_queue": {
       "name": "author_enrichment_queue",
       "schema": "",
@@ -7430,36 +7348,29 @@
       },
       "isRLSEnabled": false
     },
-    "public.author_pen_names": {
-      "name": "author_pen_names",
+    "public.author_links": {
+      "name": "author_links",
       "schema": "",
       "columns": {
-        "pen_name_author_id": {
-          "name": "pen_name_author_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
         "author_id": {
           "name": "author_id",
           "type": "integer",
-          "primaryKey": false,
+          "primaryKey": true,
           "notNull": true
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
+        "group_id": {
+          "name": "group_id",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": true
         }
       },
       "indexes": {
-        "author_pen_names_author_id_idx": {
-          "name": "author_pen_names_author_id_idx",
+        "author_links_group_id_idx": {
+          "name": "author_links_group_id_idx",
           "columns": [
             {
-              "expression": "author_id",
+              "expression": "group_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -7472,22 +7383,9 @@
         }
       },
       "foreignKeys": {
-        "author_pen_names_pen_name_author_id_authors_id_fk": {
-          "name": "author_pen_names_pen_name_author_id_authors_id_fk",
-          "tableFrom": "author_pen_names",
-          "tableTo": "authors",
-          "columnsFrom": [
-            "pen_name_author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "author_pen_names_author_id_authors_id_fk": {
-          "name": "author_pen_names_author_id_authors_id_fk",
-          "tableFrom": "author_pen_names",
+        "author_links_author_id_authors_id_fk": {
+          "name": "author_links_author_id_authors_id_fk",
+          "tableFrom": "author_links",
           "tableTo": "authors",
           "columnsFrom": [
             "author_id"
@@ -7499,15 +7397,7 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "author_pen_names_pen_name_author_id_author_id_pk": {
-          "name": "author_pen_names_pen_name_author_id_author_id_pk",
-          "columns": [
-            "pen_name_author_id",
-            "author_id"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -17330,12 +17220,6 @@
         "tracking_status": {
           "name": "tracking_status",
           "type": "varchar(30)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tracking_status_source": {
-          "name": "tracking_status_source",
-          "type": "varchar(10)",
           "primaryKey": false,
           "notNull": false
         },

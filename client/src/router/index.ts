@@ -641,6 +641,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: () => t('titles.yearReview') },
       },
       {
+        path: '/statistics/books',
+        name: 'statistics-books',
+        component: () => import('@/features/statistics/books/views/StatisticsBooksView.vue'),
+        meta: { titleRow: true, title: resolveStatisticsTitle },
+      },
+      {
         path: '/history',
         name: 'reading-history',
         component: () => import('@/features/reading-history/views/ReadingHistoryView.vue'),
@@ -776,16 +782,6 @@ export const routes: RouteRecordRaw[] = [
               requiredPermission: Permission.ManageAppSettings,
               permissionFallback: 'jobs-activity',
               title: () => t('titles.aiStoryGuides'),
-            },
-          },
-          {
-            path: 'imported-guides',
-            name: 'jobs-imported-guides',
-            component: () => import('@/features/story-guide/views/ImportedGuidesView.vue'),
-            meta: {
-              requiredPermission: Permission.LibraryGenerateStoryGuide,
-              permissionFallback: 'jobs-activity',
-              title: () => t('titles.importedGuides'),
             },
           },
           { path: ':pathMatch(.*)*', redirect: '/jobs/activity' },
