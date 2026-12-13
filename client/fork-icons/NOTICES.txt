@@ -5,6 +5,12 @@ came through the Iconify icon sets (https://github.com/iconify/icon-sets). They 
 changed in two ways: they take the colour of the text around them, and the coolicons and
 Kubai Icons drawings had their lines thinned from 2 to 1.5. Lucide icons are unchanged.
 --------------------------------------------------------------------------------
+Icons: Athenaeum's own drawings (athenaeum)
+
+Drawn for this website (the kettlebell, a line version of a filled icon). They are part of
+this project and shared under its license, the GNU Affero General Public License version 3:
+https://www.gnu.org/licenses/agpl-3.0.html
+--------------------------------------------------------------------------------
 Icons: coolicons (coolicons)
 
 MIT License
