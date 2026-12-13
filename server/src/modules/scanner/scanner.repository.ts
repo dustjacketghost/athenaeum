@@ -1255,19 +1255,22 @@ export class ScannerRepository {
    * title, so the next scan reads them again even when their folders look unchanged.
    */
   async findBooksAwaitingMetadata(libraryFolderId: number, limit: number): Promise<{ id: number; folderPath: string }[]> {
-    return this.db
-      .select({ id: books.id, folderPath: books.folderPath })
-      .from(books)
-      .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
-      .where(
-        and(
-          eq(books.libraryFolderId, libraryFolderId),
-          ne(books.status, 'missing'),
-          or(eq(books.status, 'processing'), sql`coalesce(trim(${bookMetadata.title}), '') = ''`),
-        ),
-      )
-      .orderBy(asc(books.id))
-      .limit(limit);
+    return (
+      this.db
+        .select({ id: books.id, folderPath: books.folderPath })
+        .from(books)
+        .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+        .where(
+          and(
+            eq(books.libraryFolderId, libraryFolderId),
+            ne(books.status, 'missing'),
+            or(eq(books.status, 'processing'), sql`coalesce(trim(${bookMetadata.title}), '') = ''`),
+          ),
+        )
+        // A random pick, so books whose files never yield a title cannot hold the same slots every scan.
+        .orderBy(sql`random()`)
+        .limit(limit)
+    );
   }
 
   // ── Dir Scan State (Incremental Scan) ────────────────────────────────────

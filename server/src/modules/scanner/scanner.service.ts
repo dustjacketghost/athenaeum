@@ -1961,7 +1961,7 @@ export class ScannerService implements OnApplicationBootstrap {
           scanStateVersion = (await this.scannerRepo.clearDirScanState(folder.id).catch(() => null)) ?? undefined;
         }
 
-        const retryMetadataBookIds = await this.prepareMetadataRetry(libraryId, jobId, folder.id, organizationMode, knownDirMtimes);
+        const retryMetadataBookIds = await this.prepareMetadataRetry(libraryId, jobId, folder.id, knownDirMtimes);
 
         try {
           const walkLogger = (msg: string) =>
@@ -2107,7 +2107,6 @@ export class ScannerService implements OnApplicationBootstrap {
     libraryId: number,
     jobId: number,
     libraryFolderId: number,
-    organizationMode: string,
     knownDirMtimes: Map<string, number> | undefined,
   ): Promise<Set<number>> {
     const event = 'scanner.retry_unfinished_imports';
@@ -2116,7 +2115,9 @@ export class ScannerService implements OnApplicationBootstrap {
       const rows = await this.scannerRepo.findBooksAwaitingMetadata(libraryFolderId, METADATA_RETRY_LIMIT);
       if (rows.length === 0) return new Set();
       for (const row of rows) {
-        knownDirMtimes?.delete(organizationMode === 'book_per_file' ? dirname(row.folderPath) : row.folderPath);
+        // A folder-backed book is keyed by its own folder; a file-backed one (loose mode, a file at the
+        // library root, or one of several stems in a folder) by the folder that holds it.
+        knownDirMtimes?.delete(knownDirMtimes.has(row.folderPath) ? row.folderPath : dirname(row.folderPath));
       }
       this.logger.log(
         `[${event}] [end] libraryId=${libraryId} jobId=${jobId} libraryFolderId=${libraryFolderId} durationMs=${Date.now() - startedAt} bookCount=${rows.length} capped=${rows.length >= METADATA_RETRY_LIMIT} - unfinished imports queued for another read`,
@@ -2692,7 +2693,8 @@ export class ScannerService implements OnApplicationBootstrap {
       );
     }
 
-    if (!audioWinnerLeadsMetadata && changedAudioFiles.length > 0 && !selfWriteInProgress) {
+    const audioNeedsRead = changedAudioFiles.length > 0 || (retryMetadata && audioContentFiles.length > 0);
+    if (!audioWinnerLeadsMetadata && audioNeedsRead && !selfWriteInProgress) {
       const sortedAudio = [...audioContentFiles].sort((a, b) => compareBookFilePaths(a.absolutePath, b.absolutePath));
       const firstAudio = sortedAudio[0];
       try {

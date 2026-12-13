@@ -3125,6 +3125,37 @@ describe('incremental scan — no re-extraction on unchanged winner', () => {
     expect(mockMetadata.extractAndSave).toHaveBeenCalledWith(1, m4b.absolutePath, 'm4b');
   });
 
+  it('reads audio chapters and narrators again for an unfinished import with an ebook primary', async () => {
+    const epub = makeFileStat({ absolutePath: '/library/Book/book.epub', relPath: 'Book/book.epub', ino: 8201n });
+    const m4b = makeFileStat({ absolutePath: '/library/Book/book.m4b', relPath: 'Book/book.m4b', ino: 8202n });
+
+    const repo = makeRepo({
+      findBooksByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([{ id: 1, libraryId: 1, libraryFolderId: 1, folderPath: '/library/Book', status: 'processing', primaryFileId: 10 }]),
+      findBookFilesByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([
+          makeBookFile({ id: 10, bookId: 1, absolutePath: epub.absolutePath, ino: epub.ino }),
+          makeBookFile({ id: 11, bookId: 1, absolutePath: m4b.absolutePath, ino: m4b.ino, format: 'm4b' }),
+        ]),
+      findBooksAwaitingMetadata: vi.fn().mockResolvedValue([{ id: 1, folderPath: '/library/Book' }]),
+    });
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate('/library/Book', [epub, m4b])],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+
+    const done = awaitScan(repo);
+    const { service } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(mockMetadata.extractAudioChaptersAndNarrators).toHaveBeenCalledWith(1, m4b.absolutePath, 'm4b');
+  });
+
   it('extracts chapters/narrators/duration from new m4b even when winner epub was already scanned', async () => {
     const epub = makeFileStat({ absolutePath: '/library/Book/book.epub', relPath: 'Book/book.epub', ino: 9001n });
     const m4b = makeFileStat({ absolutePath: '/library/Book/book.m4b', relPath: 'Book/book.m4b', ino: 9002n });
@@ -5065,6 +5096,30 @@ describe('incremental scan — dir state', () => {
     const repo = makeRepo({
       findDirScanStateSnapshot: vi.fn().mockResolvedValue({ version: 4, mtimes: storedMtimes }),
       findBooksAwaitingMetadata: vi.fn().mockResolvedValue([{ id: 7, folderPath: '/library/Author/Book' }]),
+    });
+    const { service } = makeService(repo);
+
+    let done = awaitScan(repo);
+    await service.startScan(1, 'manual');
+    await done;
+    await new Promise((r) => setTimeout(r, 10));
+
+    repo.createScanJob.mockResolvedValue({ id: 101 });
+    done = awaitScan(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(mockFindCandidates).toHaveBeenLastCalledWith('/library', [], expect.any(Function), new Map([['/library/Author', 1000]]), new Set());
+  });
+
+  it('forgets the holding folder of an unfinished import filed as a loose file', async () => {
+    const storedMtimes = new Map([
+      ['/library', 500],
+      ['/library/Author', 1000],
+    ]);
+    const repo = makeRepo({
+      findDirScanStateSnapshot: vi.fn().mockResolvedValue({ version: 4, mtimes: storedMtimes }),
+      findBooksAwaitingMetadata: vi.fn().mockResolvedValue([{ id: 8, folderPath: '/library/book.epub' }]),
     });
     const { service } = makeService(repo);
 

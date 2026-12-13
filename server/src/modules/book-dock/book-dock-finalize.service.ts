@@ -647,9 +647,18 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     existingDestinations: Map<string, number>,
     reportExit: BookDockOwnedFileExitReport,
   ): Promise<BookDockFinalizeFileResult> {
-    const result = await this.finalizePreparedCandidate(analysis, existingDestinations);
-    if (result.success && result.bookId !== undefined) await reportExit(result.fileId, { kind: 'filed', bookId: result.bookId });
-    return result;
+    // Fork: tracked as a whole, so shutdown also waits for the owning module to hear the file left.
+    const filing = (async () => {
+      const result = await this.finalizePreparedCandidate(analysis, existingDestinations);
+      if (result.success && result.bookId !== undefined) await reportExit(result.fileId, { kind: 'filed', bookId: result.bookId });
+      return result;
+    })();
+    this.filingsInFlight.add(filing);
+    try {
+      return await filing;
+    } finally {
+      this.filingsInFlight.delete(filing);
+    }
   }
 
   private async finalizeFile(

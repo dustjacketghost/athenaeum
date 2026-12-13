@@ -363,14 +363,14 @@ export class BulkRenameService {
       status: 'unchanged',
     };
 
-    if (!pattern) {
-      return { ...baseItem, status: 'no_pattern', reason: 'No naming pattern configured' };
-    }
-
     // Fork: a book whose import never finished has a blank title and no authors, so the pattern
     // would file it under a placeholder folder such as "_/Unknown Author".
     if (book.status === 'processing' || !book.title?.trim()) {
       return { ...baseItem, status: 'error', reason: UNFINISHED_IMPORT_REASON };
+    }
+
+    if (!pattern) {
+      return { ...baseItem, status: 'no_pattern', reason: 'No naming pattern configured' };
     }
 
     try {

@@ -214,6 +214,21 @@ describe('BulkRenameService', () => {
       expect(result.totalByStatus.will_rename).toBe(0);
     });
 
+    it('reports an unfinished import even when the library has no naming pattern', async () => {
+      bulkRenameRepo.findLibrarySettings.mockResolvedValue({
+        fileRenameEnabled: true,
+        fileNamingPattern: '',
+        organizationMode: 'book_per_file',
+        watch: false,
+      });
+      bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([makeBookData({ bookId: 1, status: 'processing' })]);
+
+      const result = await service.getPreview(1, 1, 50);
+
+      expect(result.items[0].status).toBe('error');
+      expect(result.items[0].reason).toMatch(/import has not finished/i);
+    });
+
     it('marks books as unchanged when path already matches', async () => {
       bulkRenameRepo.findLibrarySettings.mockResolvedValue({
         fileRenameEnabled: true,
