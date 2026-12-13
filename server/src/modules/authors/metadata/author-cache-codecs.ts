@@ -21,6 +21,7 @@ export const AUTHOR_CANDIDATE_FIELDS: Record<keyof AuthorMetadataCandidate, Cach
   website: 'string',
   genres: 'string[]',
   influences: 'string[]',
+  penNames: 'string[]',
 };
 
 function sanitizeCandidate(candidate: AuthorMetadataCandidate): AuthorMetadataCandidate {

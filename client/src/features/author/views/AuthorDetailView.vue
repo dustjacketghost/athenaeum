@@ -6,7 +6,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, CheckSquare, ChevronLeft, ImageMinus, Layers, LayoutGrid, Link, List, Square, Upload } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
-import type { AuthorDetail, AuthorNames, AuthorNeighbors, AuthorSummary, BookCard } from '@bookorbit/types'
+import {
+  AuthorMetadataProviderKey,
+  type AuthorDetail,
+  type AuthorNames,
+  type AuthorNeighbors,
+  type AuthorSummary,
+  type BookCard,
+} from '@bookorbit/types'
 import VirtualBookGrid from '@/features/book/components/VirtualBookGrid.vue'
 import SingleSortControl from '@/features/book/components/sort-filter/SingleSortControl.vue'
 import LibraryMenuButton from '@/components/browse-header/LibraryMenuButton.vue'
@@ -49,6 +56,7 @@ import type { AuthorBookSort, SortDirection } from '../types/author'
 import { authorListParamsFromQuery } from '../lib/author-list-route'
 import { useAuthorDetail } from '../composables/useAuthorDetail'
 import { useAuthorMetadataPreview } from '../composables/useAuthorMetadataPreview'
+import { authorProviderLabel } from '../lib/author-metadata-match'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import { showCacheFallbackToast } from '@/features/metadata-cache/lib/cache-feedback'
 import { splitMetadataCacheUsage, usageFallbackProviders } from '@/features/metadata-cache/lib/metadata-cache'
@@ -139,6 +147,8 @@ const {
 } = useAuthorMetadataPreview(authorName, pinnedMatch)
 
 const canUpdate = computed(() => hasPermissionInAnyLibrary('library_edit_metadata', 'editor'))
+// Fork: Wikidata is the only provider that lists pen names.
+const penNameSuggestionSource = authorProviderLabel(AuthorMetadataProviderKey.WIKIDATA)
 
 // Fork: the other names this author goes by. A pen name has no page of its own: its page sends the
 // reader on to the person behind it, or asks which one when the pen name is shared.
@@ -786,6 +796,8 @@ defineOptions({ name: 'AuthorDetailView' })
           :author-name="author.name"
           :names="names"
           :can-edit="canUpdate"
+          :suggested-pen-names="author.penNameSuggestions"
+          :suggestion-source="penNameSuggestionSource"
           @update:names="handleNamesUpdate"
           @changed="handleAliasesChanged"
           @open="handleOpenAuthor"

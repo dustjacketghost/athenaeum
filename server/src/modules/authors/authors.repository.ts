@@ -51,6 +51,7 @@ export type AuthorDetailRow = AuthorSummaryRow & {
   website: string | null;
   genres: string[] | null;
   influences: string[] | null;
+  penNameSuggestions: string[] | null;
   metadataProvider: string | null;
   metadataProviderId: string | null;
   metadataProviderPinned: boolean;
@@ -65,6 +66,7 @@ export type AuthorEnrichmentRow = AuthorSummaryRow & {
   website: string | null;
   genres: string[] | null;
   influences: string[] | null;
+  penNameSuggestions: string[] | null;
   metadataProvider: string | null;
   metadataProviderId: string | null;
   metadataProviderPinned: boolean;
@@ -210,6 +212,7 @@ export class AuthorsRepository {
         website: authors.website,
         genres: authors.genres,
         influences: authors.influences,
+        penNameSuggestions: authors.penNameSuggestions,
         metadataProvider: authors.metadataProvider,
         metadataProviderId: authors.metadataProviderId,
         metadataProviderPinned: authors.metadataProviderPinned,
@@ -235,6 +238,7 @@ export class AuthorsRepository {
         authors.website,
         authors.genres,
         authors.influences,
+        authors.penNameSuggestions,
         authors.metadataProvider,
         authors.metadataProviderId,
         authors.metadataProviderPinned,
@@ -259,6 +263,7 @@ export class AuthorsRepository {
         website: authors.website,
         genres: authors.genres,
         influences: authors.influences,
+        penNameSuggestions: authors.penNameSuggestions,
         metadataProvider: authors.metadataProvider,
         metadataProviderId: authors.metadataProviderId,
         metadataProviderPinned: authors.metadataProviderPinned,
@@ -282,6 +287,7 @@ export class AuthorsRepository {
         authors.website,
         authors.genres,
         authors.influences,
+        authors.penNameSuggestions,
         authors.metadataProvider,
         authors.metadataProviderId,
         authors.metadataProviderPinned,
@@ -380,6 +386,7 @@ export class AuthorsRepository {
       website: string | null;
       genres: string[] | null;
       influences: string[] | null;
+      penNameSuggestions: string[] | null;
       metadataProvider: string | null;
       metadataProviderId: string | null;
       metadataProviderPinned: boolean;

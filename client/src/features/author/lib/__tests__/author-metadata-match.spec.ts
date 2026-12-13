@@ -21,24 +21,40 @@ describe('parseAuthorProviderReference', () => {
     expect(parseAuthorProviderReference(input)).toEqual({ provider: 'audnexus', providerId })
   })
 
-  it.each(['', '   ', 'John Reid', 'https://www.goodreads.com/book/show/123', 'https://example.com/author/show/123', 'B12'])(
-    'does not recognise %j',
-    (input) => {
-      expect(parseAuthorProviderReference(input)).toBeNull()
-    },
-  )
+  it.each([
+    ['https://www.wikidata.org/wiki/Q2263906', 'Q2263906'],
+    ['wikidata.org/entity/q42?uselang=en', 'Q42'],
+    [' q42 ', 'Q42'],
+  ])('reads %s as a Wikidata item', (input, providerId) => {
+    expect(parseAuthorProviderReference(input)).toEqual({ provider: 'wikidata', providerId })
+  })
+
+  it.each([
+    '',
+    '   ',
+    'John Reid',
+    'https://www.goodreads.com/book/show/123',
+    'https://example.com/author/show/123',
+    'B12',
+    'Q0',
+    'https://www.wikidata.org/wiki/Property:P742',
+  ])('does not recognise %j', (input) => {
+    expect(parseAuthorProviderReference(input)).toBeNull()
+  })
 })
 
 describe('author provider helpers', () => {
   it('labels known providers and passes unknown keys through', () => {
     expect(authorProviderLabel('goodreads')).toBe('Goodreads')
     expect(authorProviderLabel('audnexus')).toBe('Audnexus')
+    expect(authorProviderLabel('wikidata')).toBe('Wikidata')
     expect(authorProviderLabel('openlibrary')).toBe('openlibrary')
   })
 
   it('builds the provider page for an id', () => {
     expect(authorProviderSourceUrl('goodreads', '42')).toBe('https://www.goodreads.com/author/show/42')
     expect(authorProviderSourceUrl('audnexus', 'B001H6UH2C')).toBe('https://www.audible.com/author/B001H6UH2C')
+    expect(authorProviderSourceUrl('wikidata', 'Q42')).toBe('https://www.wikidata.org/wiki/Q42')
     expect(authorProviderSourceUrl('openlibrary', 'OL1A')).toBeNull()
   })
 

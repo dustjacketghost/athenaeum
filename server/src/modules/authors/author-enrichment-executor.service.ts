@@ -320,6 +320,11 @@ export class AuthorEnrichmentExecutorService {
         if (influences.length === 0 && !allowEmpty) return null;
         return { influences: influences.length > 0 ? influences : null };
       }
+      case 'penNames': {
+        const penNames = candidate.penNames ?? [];
+        if (penNames.length === 0 && !allowEmpty) return null;
+        return { penNameSuggestions: penNames.length > 0 ? penNames : null };
+      }
     }
   }
 
@@ -379,6 +384,8 @@ export class AuthorEnrichmentExecutorService {
         return author.genres;
       case 'influences':
         return author.influences;
+      case 'penNames':
+        return author.penNameSuggestions;
     }
   }
 

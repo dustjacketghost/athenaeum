@@ -1,0 +1,1 @@
+ALTER TABLE "authors" ADD COLUMN "pen_name_suggestions" text[];

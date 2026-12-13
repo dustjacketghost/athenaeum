@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plus, Tags, UserPlus, X } from '@lucide/vue'
+import { Plus, Sparkles, Tags, UserPlus, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-import { AUTHOR_NAME_KINDS, type AuthorNameKind, type AuthorNameLink, type AuthorNames } from '@bookorbit/types'
+import { AUTHOR_NAME_KINDS, type AddAuthorNameResult, type AuthorNameKind, type AuthorNameLink, type AuthorNames } from '@bookorbit/types'
 
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
 import { useAuthorSearch } from '@/features/book/composables/useAuthorSearch'
 import { addAuthorName, fetchAuthorNames, removeAuthorSpelling, unlinkAuthorPenName } from '../api/author'
 
-const props = defineProps<{ authorId: number; authorName: string; names: AuthorNames; canEdit: boolean }>()
+const props = defineProps<{
+  authorId: number
+  authorName: string
+  names: AuthorNames
+  canEdit: boolean
+  /** Fork: pen names a metadata provider listed for this author, offered to add. */
+  suggestedPenNames?: string[]
+  suggestionSource?: string
+}>()
 const emit = defineEmits<{ 'update:names': [names: AuthorNames]; changed: []; open: [authorId: number] }>()
 
 const { t } = useI18n()
@@ -19,8 +27,23 @@ const draft = ref<string | null>('')
 const kind = ref<AuthorNameKind>('penName')
 const busy = ref(false)
 const total = computed(() => props.names.spellings.length + props.names.penNames.length)
-const visible = computed(() => total.value > 0 || props.canEdit)
+const suggestions = computed(() => {
+  const taken = new Set(
+    [
+      props.authorName,
+      ...props.names.penNames.map((penName) => penName.name),
+      ...props.names.spellings.map((alias) => alias.name),
+      ...props.names.penNameOf.map((owner) => owner.name),
+    ].map(nameKey),
+  )
+  return (props.suggestedPenNames ?? []).filter((name) => !taken.has(nameKey(name)))
+})
+const visible = computed(() => total.value > 0 || props.canEdit || suggestions.value.length > 0)
 const kindHint = computed(() => t(`author.detail.aliases.kinds.${kind.value}.hint`, { name: props.authorName }))
+
+function nameKey(name: string): string {
+  return name.trim().toLowerCase()
+}
 
 function setNames(next: AuthorNames) {
   emit('update:names', next)
@@ -49,22 +72,39 @@ async function submitName() {
     const result = await addAuthorName(props.authorId, name, kind.value)
     draft.value = ''
     adding.value = false
-    if (result.openAuthorId !== null) {
-      toast.success(t('author.detail.aliases.mainNameAdded', { name }))
-      emit('open', result.openAuthorId)
-      return
-    }
-    setNames(result.names)
-    if (result.mergedAuthorCount > 0) {
-      emit('changed')
-      toast.success(t('author.detail.aliases.addedAndCombined', { books: result.affectedBookCount }))
-    } else {
-      toast.success(t('author.detail.aliases.added'))
-    }
+    applyAddResult(name, result, t('author.detail.aliases.added'))
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('author.detail.aliases.addFailed'))
   } finally {
     busy.value = false
+  }
+}
+
+async function handleAddSuggestion(name: string) {
+  if (busy.value) return
+  busy.value = true
+  try {
+    const result = await addAuthorName(props.authorId, name, 'penName')
+    applyAddResult(name, result, t('author.detail.aliases.suggestionAdded', { name }))
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : t('author.detail.aliases.addFailed'))
+  } finally {
+    busy.value = false
+  }
+}
+
+function applyAddResult(name: string, result: AddAuthorNameResult, addedMessage: string) {
+  if (result.openAuthorId !== null) {
+    toast.success(t('author.detail.aliases.mainNameAdded', { name }))
+    emit('open', result.openAuthorId)
+    return
+  }
+  setNames(result.names)
+  if (result.mergedAuthorCount > 0) {
+    emit('changed')
+    toast.success(t('author.detail.aliases.addedAndCombined', { books: result.affectedBookCount }))
+  } else {
+    toast.success(addedMessage)
   }
 }
 
@@ -194,6 +234,33 @@ watch(
           @click="handleUnlinkPenName(penName.id)"
         >
           <X :size="12" />
+        </button>
+      </span>
+    </div>
+
+    <div v-if="suggestions.length > 0" class="mt-2 flex flex-wrap items-center gap-2" data-testid="author-pen-name-suggestions">
+      <span class="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+        <Sparkles :size="11" aria-hidden="true" />
+        {{ t('author.detail.aliases.suggestedLabel', { provider: suggestionSource ?? '' }) }}
+      </span>
+      <span
+        v-for="name in suggestions"
+        :key="name"
+        class="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-border pl-3 text-sm text-muted-foreground"
+        :class="canEdit ? 'pr-1' : 'pr-3'"
+      >
+        {{ name }}
+        <button
+          v-if="canEdit"
+          type="button"
+          class="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+          :disabled="busy"
+          :aria-label="t('author.detail.aliases.addSuggestion', { name })"
+          :title="t('author.detail.aliases.addSuggestion', { name })"
+          :data-testid="`add-pen-name-suggestion-${name}`"
+          @click="handleAddSuggestion(name)"
+        >
+          <Plus :size="12" />
         </button>
       </span>
     </div>

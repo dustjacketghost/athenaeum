@@ -7,7 +7,7 @@ import { APP_SETTING_KEYS } from '../../common/constants/app-settings.constants'
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { AuthorMetadataPreferenceResolver } from './metadata/author-metadata-preference-resolver';
+import { AuthorMetadataPreferenceResolver, StoredAuthorMetadataPreferences } from './metadata/author-metadata-preference-resolver';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -27,7 +27,7 @@ export class AuthorMetadataPreferencesService {
 
     if (row?.value) {
       try {
-        return this.resolver.resolve(JSON.parse(row.value) as Partial<AuthorMetadataPreferences>);
+        return this.resolver.resolve(JSON.parse(row.value) as StoredAuthorMetadataPreferences);
       } catch (error) {
         const errorClass = error instanceof Error ? error.name : 'UnknownError';
         const message = sanitizeLogValue(error instanceof Error ? error.message : 'unknown error');
@@ -42,7 +42,8 @@ export class AuthorMetadataPreferencesService {
   }
 
   async setPreferences(preferences: AuthorMetadataPreferences): Promise<AuthorMetadataPreferences> {
-    const normalized = this.resolver.resolve(preferences);
+    // The settings page listed every provider there is, so whatever the user left out was a choice.
+    const normalized = this.resolver.resolve({ ...preferences, knownProviders: this.resolver.allProviders() });
     await this.persist(normalized);
     return normalized;
   }
@@ -88,7 +89,8 @@ export class AuthorMetadataPreferencesService {
   }
 
   private async persist(preferences: AuthorMetadataPreferences, options?: { onlyIfAbsent?: boolean }): Promise<void> {
-    const value = JSON.stringify(preferences);
+    const stored: StoredAuthorMetadataPreferences = { ...preferences, knownProviders: this.resolver.allProviders() };
+    const value = JSON.stringify(stored);
     const insert = this.db.insert(schema.appSettings).values({ key: APP_SETTING_KEYS.AUTHORS_METADATA_PREFERENCES, value });
 
     if (options?.onlyIfAbsent) {

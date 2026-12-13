@@ -38,13 +38,14 @@ describe('AuthorMetadataPreferencesService', () => {
 
     const prefs = await service.getPreferences();
 
+    // Fork: saved before Wikidata existed, so Wikidata joins the end of the stored order.
     expect(prefs.fields.description).toEqual({
       enabled: false,
-      providers: [AuthorMetadataProviderKey.AUDNEXUS],
+      providers: [AuthorMetadataProviderKey.AUDNEXUS, AuthorMetadataProviderKey.WIKIDATA],
       mergeStrategy: 'overwrite',
     });
     // Fields absent from the stored blob still come back populated.
-    expect(prefs.fields.genres.providers).toEqual([AuthorMetadataProviderKey.GOODREADS]);
+    expect(prefs.fields.genres.providers).toEqual([AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.WIKIDATA]);
   });
 
   it('falls back to defaults when the stored value is unparseable', async () => {
@@ -106,5 +107,18 @@ describe('AuthorMetadataPreferencesService', () => {
 
     expect(saved.fields.description.providers).toEqual([AuthorMetadataProviderKey.GOODREADS]);
     expect(onConflictDoUpdate).toHaveBeenCalled();
+  });
+
+  it('fork: records every provider on save, so one the user removed is not added back', async () => {
+    const { db, values } = dbFor({});
+    const service = new AuthorMetadataPreferencesService(db, resolver);
+
+    await service.setPreferences({
+      fields: { description: { enabled: true, providers: ['goodreads'], mergeStrategy: 'fillMissing' } },
+    } as never);
+
+    const stored = JSON.parse((values.mock.calls[0][0] as { value: string }).value) as { knownProviders: string[] };
+    expect(stored.knownProviders).toEqual(Object.values(AuthorMetadataProviderKey));
+    expect(resolver.resolve(stored as never).fields.description.providers).toEqual([AuthorMetadataProviderKey.GOODREADS]);
   });
 });

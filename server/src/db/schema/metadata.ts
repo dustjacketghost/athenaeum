@@ -278,6 +278,8 @@ export const authors = pgTable(
     website: varchar('website', { length: 2048 }),
     genres: text('genres').array(),
     influences: text('influences').array(),
+    /** Fork: pen names a provider listed, offered on the author page; adding one creates a real pen-name link. */
+    penNameSuggestions: text('pen_name_suggestions').array(),
     metadataProvider: varchar('metadata_provider', { length: 50 }),
     metadataProviderId: varchar('metadata_provider_id', { length: 128 }),
     /** Set when a user chose this provider match; enrichment then looks the id up instead of searching by name. */
