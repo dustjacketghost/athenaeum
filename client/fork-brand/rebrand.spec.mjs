@@ -45,12 +45,13 @@ describe('fork rebrand', () => {
     expect(sidebar).toContain('<img src="/athenaeum-sidebar-logo.png"')
     expect(sidebar).not.toContain('<Orbit')
     expect(sidebar).not.toContain('Book<span')
-    expect(sidebar).toMatch(/<span class="[^"]*\bfont-sans\b[^"]*">Athenaeum/)
+    expect(sidebar).toMatch(/<span class="[^"]*\bathenaeum-wordmark athenaeum-wordmark-sidebar\b[^"]*">Athenaeum/)
+    expect(sidebar).not.toContain('font-serif')
   })
 
-  it('writes the sign-in name in the script font', () => {
+  it('writes the sign-in name like the app does', () => {
     const plate = rebrand(clientDir, { write: false }).files.get('src/features/auth/components/AuthPlate.vue')
-    expect(plate).toContain('<span class="athenaeum-script">Athenaeum</span>')
+    expect(plate).toContain('<span class="athenaeum-wordmark athenaeum-wordmark-sign-in">Athenaeum</span>')
     expect(rebrand(clientDir, { write: false }).files.get('index.html')).toContain('href="/fork-brand.css"')
     expect(plate).toContain('class="athenaeum-backdrop ')
   })
