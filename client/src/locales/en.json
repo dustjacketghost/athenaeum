@@ -1741,7 +1741,8 @@
           "cover": "Counts when a cover image is stored",
           "providerId": "Counts when the ID is stored",
           "seriesIndex": "Counts when above zero, so volume 0 never counts",
-          "audiobookChapters": "Counts only for books with an M4B file, when they have real chapters rather than none or bare track numbers"
+          "audiobookChapters": "Counts only for books with an M4B file, when they have real chapters rather than none or bare track numbers",
+          "pageCount": "Counts when it is above zero. Not counted for audiobooks with no ebook file"
         },
         "rail": {
           "title": "Where your books land",

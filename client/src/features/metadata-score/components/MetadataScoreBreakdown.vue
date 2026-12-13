@@ -10,6 +10,7 @@ import {
   hasRealAudiobookChapters,
   isNumberedChapterTitle,
   isPositiveSeriesIndex,
+  pageCountApplies,
   type MetadataScoreField,
   type MetadataScoreGroup,
 } from '@bookorbit/types'
@@ -121,6 +122,8 @@ const groups = computed<GroupEntry[]>(() => {
     if (weight === 0) continue
     // Fork. Audiobook chapters only count for a book with an M4B file, as on the server.
     if (field === 'audiobookChapters' && !audiobookChaptersApply(props.book.files.map((file) => file.format))) continue
+    // Fork. Page count does not count for an audiobook with no ebook or comic file, as on the server.
+    if (field === 'pageCount' && !pageCountApplies(props.book.files)) continue
     const entry: FieldEntry = { field, label: t(scoreFieldLabelKey(field)), weight, filled: isFieldFilled(field) }
     const list = map.get(meta.group) ?? []
     list.push(entry)
