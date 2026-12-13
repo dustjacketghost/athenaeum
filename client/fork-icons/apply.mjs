@@ -12,6 +12,7 @@
 // fork-icons/apply.spec.mjs fails on the PR that brings the change in, before it can break a
 // build.
 
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
@@ -120,6 +121,8 @@ const WEIGHT_FIND = 'strokeWidth: strokeWidth ?? strokeWidthKebabCase ?? context
 // Scales rather than replaces, so a place that asks for a bolder icon keeps its emphasis.
 const WEIGHT_REPLACE = `strokeWidth: Number(strokeWidth ?? strokeWidthKebabCase ?? contextStrokeWidth) * ${WEIGHT / 2} || (strokeWidth ?? strokeWidthKebabCase ?? contextStrokeWidth), ${MARKER}`
 
+const VERSION_SUFFIX = /-fork\.[0-9a-f]+$/
+
 const LUCIDE_IMPORT = /import\s*\{([^}]*)\}\s*from\s*'@lucide\/vue'/g
 const specifier = (name) => new RegExp(`(^|[\\s,])${name}(?=\\s*(?:,|$))`)
 
@@ -201,6 +204,16 @@ export function applyIcons(clientPath, { write = true } = {}) {
     else modules.set(file, iconModule(file, drawings[id]))
   }
 
+  // Stored icon names are drawn from files in a folder named after the package version, which
+  // browsers and the offline cache keep forever. A new set of drawings needs a new folder name.
+  const packagePath = join(esmDir, '..', '..', 'package.json')
+  const packageJson = JSON.parse(readFileSync(packagePath, 'utf8'))
+  const digest = createHash('sha256')
+    .update(JSON.stringify([WEIGHT, ...modules]))
+    .digest('hex')
+    .slice(0, 8)
+  const version = `${packageJson.version.replace(VERSION_SUFFIX, '')}-fork.${digest}`
+
   const weightPath = join(esmDir, 'Icon.mjs')
   const weightSource = readFileSync(weightPath, 'utf8')
   if (!weightSource.includes(WEIGHT_FIND) && !weightSource.includes(WEIGHT_REPLACE)) {
@@ -243,17 +256,18 @@ export function applyIcons(clientPath, { write = true } = {}) {
   if (write && problems.length === 0) {
     for (const [file, text] of modules) replaceFile(iconPath(file), text)
     replaceFile(weightPath, weightSource.replace(WEIGHT_FIND, WEIGHT_REPLACE))
+    replaceFile(packagePath, `${JSON.stringify({ ...packageJson, version }, null, 2)}\n`)
     for (const [file, text] of files) writeFileSync(join(clientDir, file), text)
   }
-  return { problems, files, modules }
+  return { problems, files, modules, version }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const clientDir = resolve(process.argv[2] ?? join(HERE, '..'))
-  const { problems, files, modules } = applyIcons(clientDir)
+  const { problems, files, modules, version } = applyIcons(clientDir)
   if (problems.length) {
     console.error(`[fork.icons] [fail] problems=${problems.length} - the icons could not be applied:\n${problems.join('\n')}`)
     process.exit(1)
   }
-  console.log(`[fork.icons] [end] icons=${modules.size} files=${files.size} weight=${WEIGHT} - drew the fork's icons`)
+  console.log(`[fork.icons] [end] icons=${modules.size} files=${files.size} weight=${WEIGHT} version=${version} - drew the fork's icons`)
 }

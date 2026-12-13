@@ -56,6 +56,14 @@ describe('fork icons', () => {
     expect(JSON.parse(files.get('src/locales/en.json')).components.legalNotices.contributors).toContain(ICON_CREDIT)
   })
 
+  it('gives the stored-name icon files a folder name that changes with the drawings', () => {
+    const { version } = applyIcons(clientDir, { write: false })
+    expect(version).toMatch(/^\d+\.\d+\.\d+-fork\.[0-9a-f]{8}$/)
+    expect(applyIcons(clientDir, { write: false }).version).toBe(version)
+    // The server caches a Lucide folder forever only when its name looks like a package version.
+    expect(version).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/)
+  })
+
   it('redirects one imported name without touching the others', () => {
     const source = "import { Check, Users, X } from '@lucide/vue'\nconst icon = Users\n"
     expect(redirectImport(source, 'Users', 'UsersRound')).toBe("import { Check, UsersRound as Users, X } from '@lucide/vue'\nconst icon = Users\n")
