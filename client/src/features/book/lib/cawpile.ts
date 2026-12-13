@@ -1,8 +1,7 @@
-import { CAWPILE_SCORE_MAX, cawpileStars } from '@bookorbit/types'
+import { CAWPILE_SCORE_MAX, CAWPILE_SCORE_MIN, cawpileStars } from '@bookorbit/types'
 import type { BookDetail, CawpileRating, ReadingHistoryItem, ReadingHistoryRatingResponse, SaveCawpileRequest } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/i18n/formatters'
-import { metadataScoreColor } from '@/lib/metadata-score-color'
 
 /** Saves a CAWPILE rating, or removes it when `request` is null. Resolves false when the write failed. */
 export type CawpilePersist = (request: SaveCawpileRequest | null) => Promise<boolean>
@@ -24,9 +23,14 @@ export function formatCawpileScore(score: number): string {
   return formatNumber(score, { minimumFractionDigits: score === CAWPILE_SCORE_MAX ? 0 : 1, maximumFractionDigits: 1 })
 }
 
-/** A 1-10 score on the app's red-to-green score ramp. */
+/**
+ * A 1-10 score in the theme's button colour (fork). An ombre theme's second button hue is reached at 10,
+ * so a row of filled steps fades the way its buttons do; other themes have one hue and stay solid.
+ */
 export function cawpileScoreColor(score: number): string {
-  return metadataScoreColor(score * 10)
+  const clamped = Math.min(CAWPILE_SCORE_MAX, Math.max(CAWPILE_SCORE_MIN, score))
+  const share = ((clamped - CAWPILE_SCORE_MIN) / (CAWPILE_SCORE_MAX - CAWPILE_SCORE_MIN)) * 100
+  return `color-mix(in oklch, var(--ct-primary-2, var(--primary)) ${share.toFixed(2)}%, var(--primary))`
 }
 
 /** The rating a response carries, or `current` when it came from a server that does not send one. */

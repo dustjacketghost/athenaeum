@@ -16,6 +16,7 @@ import { SheetClose, SheetTitle } from '@/components/ui/sheet'
 import { formatNumber } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import PersonalRatingStars from '../PersonalRatingStars.vue'
+import CawpileSlotInfo from './CawpileSlotInfo.vue'
 import { cawpileScoreColor, cawpileStarsChangedByHand, formatCawpileScore, type CawpileAction } from '../../lib/cawpile'
 
 const props = defineProps<{
@@ -113,12 +114,12 @@ function stepClass(value: number | null, step: number) {
   return cn(
     'p-0 font-semibold tabular-nums transition-shadow motion-reduce:transition-none hover:shadow-[inset_0_0_0_1.5px_var(--ring)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
     sheet.value ? 'h-8 rounded-md text-xs' : 'h-[22px] rounded-[4px] text-[10px]',
-    value !== null && step <= value ? 'text-background' : 'bg-muted text-muted-foreground',
+    value !== null && step <= value ? 'text-primary-foreground' : 'bg-muted text-muted-foreground',
   )
 }
 
-function stepStyle(value: number | null, color: string | null, step: number) {
-  return value !== null && color && step <= value ? { backgroundColor: color } : undefined
+function stepStyle(value: number | null, step: number) {
+  return value !== null && step <= value ? { backgroundColor: cawpileScoreColor(step) } : undefined
 }
 
 function tint(color: string | null) {
@@ -275,8 +276,11 @@ defineExpose({ focusFirst, restoreFocus })
           >{{ row.letter }}</span
         >
         <span class="grid text-[12.5px] leading-tight font-semibold text-foreground">
-          <span :id="row.nameId" class="col-start-1 row-start-1">{{ row.name }}</span>
-          <span v-if="!sheet" class="invisible col-start-1 row-start-1" aria-hidden="true">{{ row.otherName }}</span>
+          <span class="col-start-1 row-start-1 flex items-center gap-1">
+            <span :id="row.nameId">{{ row.name }}</span>
+            <CawpileSlotInfo :category="row.slot" :variant="variant" :name="row.name" />
+          </span>
+          <span v-if="!sheet" class="invisible col-start-1 row-start-1 pe-6" aria-hidden="true">{{ row.otherName }}</span>
         </span>
         <div
           role="radiogroup"
@@ -296,7 +300,7 @@ defineExpose({ focusFirst, restoreFocus })
             :tabindex="step === (row.value ?? CAWPILE_SCORE_MIN) ? 0 : -1"
             :data-value="step"
             :class="stepClass(row.value, step)"
-            :style="stepStyle(row.value, row.color, step)"
+            :style="stepStyle(row.value, step)"
             @click="handleStep(row.slot, step)"
           >
             {{ formatNumber(step) }}
