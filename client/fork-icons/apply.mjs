@@ -28,6 +28,11 @@ export const WEIGHT = 1.5
 export const ICON_CREDIT = 'Icons: Huge Icons, IconOven, coolicons and Kubai Icons (MIT), Solar by 480 Design (CC BY 4.0), and Lucide (ISC).'
 const CREDIT_KEY = ['components', 'legalNotices', 'contributors']
 
+/** Where the build puts the families' own license texts (NOTICES.txt), so every copy carries them. */
+export const NOTICES_FILE = 'public/icon-licenses.txt'
+const NOTICES_LINK =
+  '<a href="/icon-licenses.txt" target="_blank" rel="noopener noreferrer" class="font-medium text-primary underline-offset-4 hover:underline">Icon licenses</a>'
+
 const AUTHOR = 'job-author'
 const AUTHORS = 'job-authors'
 const NOT_INTERESTED = 'job-not-interested'
@@ -92,6 +97,11 @@ export const IMPORT_EDITS = [
 
 /** Places where only one of a file's uses of an icon changes. Each `find` must match once. */
 export const TEXT_EDITS = [
+  {
+    file: 'components/legal/LegalNotices.vue',
+    find: /^( *)(<p>\{\{ t\('components\.legalNotices\.contributors'\) \}\}<\/p>)$/gm,
+    replace: `$1$2\n$1<p>${NOTICES_LINK}</p>`,
+  },
   {
     file: 'components/LucideSymbolIcon.vue',
     find: /stroke-width="2"/g,
@@ -170,6 +180,11 @@ function iconModule(file, node) {
 function replaceFile(path, text) {
   rmSync(path, { force: true })
   writeFileSync(path, text)
+}
+
+/** The families NOTICES.txt has an entry for: each entry is named "Icons: <family> (<Iconify prefix>)". */
+export function noticeFamilies(notices) {
+  return new Set([...notices.matchAll(/^Icons: .+ \(([a-z0-9-]+)\)$/gm)].map((match) => match[1]))
 }
 
 function addCredit(catalog) {
@@ -252,6 +267,13 @@ export function applyIcons(clientPath, { write = true } = {}) {
     if (!addCredit(catalog) && name === 'en.json') problems.push(`${file}: no ${CREDIT_KEY.join('.')} to add the icon credit to`)
     files.set(file, `${JSON.stringify(catalog, null, 2)}\n`)
   }
+
+  const notices = readFileSync(join(HERE, 'NOTICES.txt'), 'utf8')
+  const families = new Set([...Object.values(choices.icons), ...Object.values(choices.extra)].map((id) => id.split(':')[0]))
+  for (const family of [...families, 'lucide']) {
+    if (!noticeFamilies(notices).has(family)) problems.push(`NOTICES.txt has no license entry for the ${family} icons`)
+  }
+  files.set(NOTICES_FILE, notices)
 
   if (write && problems.length === 0) {
     for (const [file, text] of modules) replaceFile(iconPath(file), text)

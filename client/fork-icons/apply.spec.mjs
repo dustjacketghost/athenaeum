@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyIcons, ensureImport, ICON_CREDIT, redirectImport, WEIGHT } from './apply.mjs'
+import { applyIcons, ensureImport, ICON_CREDIT, noticeFamilies, NOTICES_FILE, redirectImport, WEIGHT } from './apply.mjs'
 import { toNodes } from './make-icons.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -54,6 +54,19 @@ describe('fork icons', () => {
     const { files } = applyIcons(clientDir, { write: false })
     expect(files.get('src/components/LucideSymbolIcon.vue')).toContain(`stroke-width="${WEIGHT}"`)
     expect(JSON.parse(files.get('src/locales/en.json')).components.legalNotices.contributors).toContain(ICON_CREDIT)
+  })
+
+  it("ships every family's own license text and links it from About", () => {
+    const { files } = applyIcons(clientDir, { write: false })
+    const notices = files.get(NOTICES_FILE)
+    expect(notices).toBe(readFileSync(join(here, 'NOTICES.txt'), 'utf8'))
+    const choices = readJson('choices.json')
+    const used = new Set([...Object.values(choices.icons), ...Object.values(choices.extra)].map((id) => id.split(':')[0]))
+    expect([...noticeFamilies(notices)].sort()).toEqual([...used, 'lucide'].sort())
+    expect(notices).toContain('Permission is hereby granted, free of charge')
+    expect(notices).toContain('https://creativecommons.org/licenses/by/4.0/')
+    const about = files.get('src/components/legal/LegalNotices.vue')
+    expect(about.match(/href="\/icon-licenses\.txt"/g)).toHaveLength(1)
   })
 
   it('gives the stored-name icon files a folder name that changes with the drawings', () => {

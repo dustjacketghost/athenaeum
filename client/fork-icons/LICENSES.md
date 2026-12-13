@@ -16,21 +16,10 @@ colour) and, for coolicons and Kubai Icons, in line weight (2 thinned to 1.5).
 Solar is licensed under Creative Commons Attribution 4.0 International
 (https://creativecommons.org/licenses/by/4.0/). The app credits it in About.
 
-## MIT License
+## License texts
 
-Copyright (c) Hugeicons, Appic Marketing, Kryston Schwarze and Kubai087, each for their own family.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
-associated documentation files (the "Software"), to deal in the Software without restriction,
-including without limitation the rights to use, copy, modify, merge, publish, distribute,
-sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or
-substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
-NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
-OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+`NOTICES.txt` holds each family's own copyright line and license text, taken from the family's own
+project. The build copies it into the website as `/icon-licenses.txt`, and About links to it, so
+every copy of the website carries the notices the MIT and ISC licenses ask for. When a new family
+is chosen, add its entry there: `apply.spec.mjs` fails until every family in `choices.json` has
+one.
