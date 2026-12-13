@@ -144,6 +144,14 @@ function handleNext(): void {
         </p>
       </div>
 
+      <div
+        v-if="item.status === 'error' && item.reason"
+        class="mb-4 flex items-start gap-2.5 rounded-md border border-destructive/28 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+      >
+        <ShieldAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <p>{{ item.reason }}</p>
+      </div>
+
       <section>
         <h3 class="mb-2 text-[0.6875rem] font-bold tracking-wider text-muted-foreground uppercase">
           {{ t('tools.bulkRename.detail.whatChanges') }}

@@ -353,6 +353,45 @@ describe('BookDockFinalizeService', () => {
     mockUnlink.mockResolvedValue(undefined);
   });
 
+  describe('shutting down (fork)', () => {
+    it('waits for a filing under way before the module goes away', async () => {
+      const { service } = makeService();
+      let finish!: (value: unknown) => void;
+      vi.spyOn(service as never, 'placeAndFinishCandidate').mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }) as never,
+      );
+      const row = makeRow({ id: 1 });
+      const filing = (service as any).finalizePreparedCandidate({ fileId: 1, fileName: row.fileName, row, status: 'ready' }, new Map());
+
+      let destroyed = false;
+      const destroying = service.onModuleDestroy().then(() => {
+        destroyed = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(destroyed).toBe(false);
+
+      finish({ fileId: 1, fileName: row.fileName, success: true, bookId: 42 });
+      await destroying;
+      expect(destroyed).toBe(true);
+      await expect(filing).resolves.toMatchObject({ success: true });
+    });
+
+    it('refuses to start a filing once shutdown has begun, leaving the file in Book Dock', async () => {
+      const { service } = makeService();
+      const place = vi.spyOn(service as never, 'placeAndFinishCandidate');
+      await service.onModuleDestroy();
+
+      const row = makeRow({ id: 3 });
+      const result = await (service as any).finalizePreparedCandidate({ fileId: 3, fileName: row.fileName, row, status: 'ready' }, new Map());
+
+      expect(place).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ fileId: 3, success: false });
+      expect(result.message).toMatch(/stays in Book Dock/);
+    });
+  });
+
   describe('triggerAutoFinalize', () => {
     describe('the dock digest (D32)', () => {
       const autoFileOn = { enabled: true, threshold: 85, libraryId: 5, folderId: 9, metadataMode: 'safe_merge' };

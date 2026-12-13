@@ -1250,6 +1250,29 @@ export class ScannerRepository {
     return { rows, authorRows, fileRows, genreRows };
   }
 
+  /**
+   * Fork: books whose import never finished reading their files, or that came out of it with no
+   * title, so the next scan reads them again even when their folders look unchanged.
+   */
+  async findBooksAwaitingMetadata(libraryFolderId: number, limit: number): Promise<{ id: number; folderPath: string }[]> {
+    return (
+      this.db
+        .select({ id: books.id, folderPath: books.folderPath })
+        .from(books)
+        .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+        .where(
+          and(
+            eq(books.libraryFolderId, libraryFolderId),
+            ne(books.status, 'missing'),
+            or(eq(books.status, 'processing'), sql`coalesce(trim(${bookMetadata.title}), '') = ''`),
+          ),
+        )
+        // A random pick, so books whose files never yield a title cannot hold the same slots every scan.
+        .orderBy(sql`random()`)
+        .limit(limit)
+    );
+  }
+
   // ── Dir Scan State (Incremental Scan) ────────────────────────────────────
 
   async findDirScanStateSnapshot(libraryFolderId: number): Promise<{ version: number; mtimes: Map<string, number> } | null> {

@@ -12,6 +12,7 @@ function makeBookData(overrides: Partial<BulkRenameBookData> & { bookId?: number
 
   return {
     bookId,
+    status: 'present',
     title: 'Test Book',
     primaryFileId,
     absolutePath,
@@ -189,6 +190,43 @@ describe('BulkRenameService', () => {
       expect(result.items[0].newPath).toContain('Dune');
       expect(result.total).toBe(1);
       expect(result.totalByStatus.will_rename).toBe(1);
+    });
+
+    it.each([
+      ['an import that never finished', { status: 'processing', title: 'Dune' }],
+      ['a book with a blank title', { title: null }],
+    ])('refuses to rename %s', async (_label, overrides) => {
+      bulkRenameRepo.findLibrarySettings.mockResolvedValue({
+        fileRenameEnabled: true,
+        fileNamingPattern: '{authors}/{title}',
+        organizationMode: 'book_per_file',
+        watch: false,
+      });
+      const book = makeBookData({ bookId: 1, ...overrides });
+      book.metadata.title = book.title;
+      bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([book]);
+
+      const result = await service.getPreview(1, 1, 50);
+
+      expect(result.items[0].status).toBe('error');
+      expect(result.items[0].newPath).toBeNull();
+      expect(result.items[0].reason).toMatch(/import has not finished/i);
+      expect(result.totalByStatus.will_rename).toBe(0);
+    });
+
+    it('reports an unfinished import even when the library has no naming pattern', async () => {
+      bulkRenameRepo.findLibrarySettings.mockResolvedValue({
+        fileRenameEnabled: true,
+        fileNamingPattern: '',
+        organizationMode: 'book_per_file',
+        watch: false,
+      });
+      bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([makeBookData({ bookId: 1, status: 'processing' })]);
+
+      const result = await service.getPreview(1, 1, 50);
+
+      expect(result.items[0].status).toBe('error');
+      expect(result.items[0].reason).toMatch(/import has not finished/i);
     });
 
     it('marks books as unchanged when path already matches', async () => {
