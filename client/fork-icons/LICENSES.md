@@ -10,6 +10,7 @@ colour) and, for coolicons and Kubai Icons, in line weight (2 thinned to 1.5; Ic
 | IconOven    | Appic Marketing     | https://iconoven.com/icons                               | MIT       |
 | Iconaut     | Iconaut             | https://github.com/iconaut-design/icons                  | MIT       |
 | coolicons   | Kryston Schwarze    | https://github.com/krystonschwarze/coolicons             | MIT       |
+| Myna UI     | Praveen Juge        | https://github.com/praveenjuge/mynaui-icons              | MIT       |
 | Kubai Icons | Kubai087            | https://github.com/kubai087/kubai-icons                  | MIT       |
 | Solar       | 480 Design          | https://www.figma.com/community/file/1166831539721848736 | CC BY 4.0 |
 | Lucide      | Lucide Contributors | https://lucide.dev                                       | ISC       |

@@ -103,13 +103,13 @@ const showRowCawpile = computed(() => cawpileEnabled.value && !!props.item.cawpi
 const showRatingLine = computed(() => cawpileEnabled.value && !!props.persistCawpile && (!!props.item.rating || !!props.item.cawpile))
 
 /**
- * With CAWPILE on, the chip follows the stars on one line: a rem more for the meta column up to 2xl
+ * With CAWPILE on, the chip follows the stars on one line: a wider meta column up to 2xl (16rem, for the fork's bigger chip)
  * (below 60rem the sidebar leaves the title too little to give up, so the chip wraps there), and a
- * stars column wide enough for both from 2xl.
+ * stars column wide enough for both from 2xl (15rem, since the fork's chip has bigger icon boxes).
  */
 const rowLayout = computed(() =>
   cawpileEnabled.value
-    ? 'md:grid-cols-[3.75rem_44px_minmax(0,1fr)_13rem] min-[60rem]:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem] md:gap-x-3.5 md:px-2 2xl:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem_13rem]'
+    ? 'md:grid-cols-[3.75rem_44px_minmax(0,1fr)_13rem] min-[60rem]:grid-cols-[3.75rem_44px_minmax(0,1fr)_16rem] md:gap-x-3.5 md:px-2 2xl:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem_15rem]'
     : 'md:grid-cols-[3.75rem_44px_minmax(0,1fr)_13rem] md:gap-x-3.5 md:px-2 2xl:grid-cols-[3.75rem_44px_minmax(0,1fr)_17rem_5.5rem]',
 )
 

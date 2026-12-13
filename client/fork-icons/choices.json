@@ -365,6 +365,10 @@
   "extra": {
     "job-author": "iconoven:user",
     "job-authors": "iconoven:team",
-    "job-not-interested": "hugeicons:book-dashed"
+    "job-not-interested": "hugeicons:book-dashed",
+    "cawpile-characters": "solar:masks-linear",
+    "cawpile-writing": "mynaui:pen",
+    "cawpile-plot": "athenaeum:route-split",
+    "cawpile-intrigue": "iconoven:incognito"
   }
 }

@@ -25,7 +25,8 @@ const MARKER = '// fork-icons'
 /** The line weight of the chosen families. Lucide draws at 2. */
 export const WEIGHT = 1.5
 
-export const ICON_CREDIT = 'Icons: Huge Icons, IconOven, Iconaut, coolicons and Kubai Icons (MIT), Solar by 480 Design (CC BY 4.0), and Lucide (ISC).'
+export const ICON_CREDIT =
+  'Icons: Huge Icons, IconOven, Iconaut, Myna UI, coolicons and Kubai Icons (MIT), Solar by 480 Design (CC BY 4.0), and Lucide (ISC).'
 const CREDIT_KEY = ['components', 'legalNotices', 'contributors']
 
 /** Where the build puts the families' own license texts (NOTICES.txt), so every copy carries them. */
@@ -36,6 +37,13 @@ const NOTICES_LINK =
 const AUTHOR = 'job-author'
 const AUTHORS = 'job-authors'
 const NOT_INTERESTED = 'job-not-interested'
+const CAWPILE_EXTRAS = [
+  ['UserRound', 'cawpile-characters'],
+  ['PenLine', 'cawpile-writing'],
+  ['Route', 'cawpile-plot'],
+  ['Eye', 'cawpile-intrigue'],
+]
+const CAWPILE_FILES = ['features/book/lib/filter-fields.ts', 'features/book/lib/sort-fields.ts', 'features/book/lib/cawpile-slot-icons.ts']
 
 /**
  * Places where every use of one imported icon in a file means something that has its own icon.
@@ -67,6 +75,9 @@ export const IMPORT_EDITS = [
   ['features/settings/lib/settings-nav.ts', 'Globe', 'Languages'],
 
   ['features/book/composables/useBookStatus.ts', 'Ban', NOT_INTERESTED],
+
+  // CAWPILE's Characters, Writing, Plot and Intrigue have their own icons, apart from these icons' other uses.
+  ...CAWPILE_FILES.flatMap((file) => CAWPILE_EXTRAS.map(([name, extra]) => [file, name, extra])),
 
   // Retry is one arrow everywhere. Refresh, reset and rebuild keep theirs.
   ['views/DashboardView.vue', 'RefreshCw', 'RotateCw'],

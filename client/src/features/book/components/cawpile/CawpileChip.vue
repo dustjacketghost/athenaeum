@@ -6,6 +6,7 @@ import { CAWPILE_SLOTS } from '@bookorbit/types'
 import type { CawpileRating } from '@bookorbit/types'
 import { cn } from '@/lib/utils'
 import { cawpileScoreColor, cawpileStarsChangedByHand, formatCawpileScore } from '../../lib/cawpile'
+import { CAWPILE_SLOT_ICONS } from '../../lib/cawpile-slot-icons'
 
 const props = withDefaults(
   defineProps<{
@@ -28,14 +29,17 @@ const label = computed(() => {
   const score = formatCawpileScore(props.cawpile.score)
   return changedByHand.value ? t('cawpile.chip.scoredByHand', { score }) : t('cawpile.chip.scored', { score })
 })
-const letters = computed(() =>
-  CAWPILE_SLOTS.map((slot) => {
+// Fork: each slot shows its icon (named on hover) instead of its letter.
+const cells = computed(() => {
+  const variant = props.cawpile?.variant ?? 'fiction'
+  return CAWPILE_SLOTS.map((slot) => {
     const value = props.cawpile?.scores[slot]
-    if (!value) return { slot, letter: slot.toUpperCase(), style: undefined }
+    const name = t(`cawpile.slots.${variant}.${slot}.name`)
+    if (!value) return { slot, name, icon: CAWPILE_SLOT_ICONS[slot], style: undefined }
     const color = cawpileScoreColor(value)
-    return { slot, letter: slot.toUpperCase(), style: { backgroundColor: `color-mix(in oklch, ${color} 24%, transparent)`, color } }
-  }),
-)
+    return { slot, name, icon: CAWPILE_SLOT_ICONS[slot], style: { backgroundColor: `color-mix(in oklch, ${color} 24%, transparent)`, color } }
+  })
+})
 const scoreColor = computed(() => (props.cawpile ? cawpileScoreColor(props.cawpile.score) : undefined))
 const buttonClass = computed(() =>
   cn(
@@ -45,11 +49,8 @@ const buttonClass = computed(() =>
     props.readonly ? 'cursor-default' : 'cursor-pointer enabled:hover:border-primary/55',
   ),
 )
-const letterClass = computed(() =>
-  small.value
-    ? 'grid h-3.5 w-3 place-items-center rounded-[3px] text-[8.5px] font-extrabold'
-    : 'grid h-4 w-3.5 place-items-center rounded-[3px] text-[9.5px] font-extrabold',
-)
+const cellClass = computed(() => (small.value ? 'grid size-4 place-items-center rounded-[3px]' : 'grid size-[18px] place-items-center rounded-[3px]'))
+const iconClass = computed(() => (small.value ? 'size-3' : 'size-3.5'))
 </script>
 
 <template>
@@ -64,12 +65,15 @@ const letterClass = computed(() =>
   >
     <span class="inline-flex gap-px" aria-hidden="true">
       <span
-        v-for="cell in letters"
+        v-for="cell in cells"
         :key="cell.slot"
-        :class="[letterClass, cell.style ? undefined : 'bg-muted text-muted-foreground']"
+        data-cawpile-cell
+        :class="[cellClass, cell.style ? undefined : 'bg-muted text-muted-foreground']"
         :style="cell.style"
-        >{{ cell.letter }}</span
+        :title="cell.name"
       >
+        <component :is="cell.icon" :class="iconClass" />
+      </span>
     </span>
     <span
       v-if="cawpile"

@@ -24,15 +24,16 @@ describe('CawpileChip', () => {
     expect(button.find('[data-cawpile-hand-dot]').exists()).toBe(false)
   })
 
-  it('names the score and tints each letter by its own score', () => {
+  it('names the score and tints each slot icon by its own score', () => {
     const button = mountChip({ cawpile: scored, stars: 4 }).get('button')
 
     expect(button.attributes('aria-label')).toBe('CAWPILE score 8.4 out of 10')
     expect(button.text()).toContain('8.4')
     expect(button.classes()).not.toContain('border-dashed')
-    const letters = button.findAll('[aria-hidden="true"] > span')
-    expect(letters.map((letter) => letter.text()).join('')).toBe('CAWPILE')
-    expect(letters.every((letter) => letter.attributes('style')?.includes('color-mix'))).toBe(true)
+    const cells = button.findAll('[data-cawpile-cell]')
+    expect(cells.map((cell) => cell.attributes('title'))).toEqual(['Characters', 'Atmosphere', 'Writing', 'Plot', 'Intrigue', 'Logic', 'Enjoyment'])
+    expect(cells.every((cell) => cell.find('svg').exists())).toBe(true)
+    expect(cells.every((cell) => cell.attributes('style')?.includes('color-mix'))).toBe(true)
     expect(button.find('[data-cawpile-hand-dot]').exists()).toBe(false)
   })
 
@@ -65,5 +66,13 @@ describe('CawpileChip', () => {
   it('comes in the 24 px book page size and the 20 px row size', () => {
     expect(mountChip().get('button').classes()).toContain('h-6')
     expect(mountChip({ size: 'sm' }).get('button').classes()).toContain('h-5')
+  })
+
+  it("names each slot icon by the rating's own variant", () => {
+    const nonfiction: CawpileRating = { ...scored, variant: 'nonfiction' }
+    const cells = mountChip({ cawpile: nonfiction, stars: 4 }).findAll('[data-cawpile-cell]')
+
+    expect(cells[0].attributes('title')).toBe('Credibility')
+    expect(cells[3].attributes('title')).toBe('Personal impact')
   })
 })
