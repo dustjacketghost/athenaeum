@@ -9,9 +9,10 @@ Dockerfile runs `rebrand.mjs` on the build's copy of `client/` just before `vite
   real outside things (BookOrbit Guides, the BookOrbit KOReader plugin, the official BookOrbit
   apps) and the attribution that ADDITIONAL_TERMS.md requires;
 - adds the "modified version of BookOrbit" notice, with the build date, to About;
-- renames the tab title, the installed-app name and the sign-in and sidebar wordmarks. The
-  sign-in name uses Fleur De Leah (`public/fonts`, SIL OFL, loaded by `fork-brand.css`);
-  the sidebar name uses the interface font chosen in Appearance;
+- renames the tab title, the installed-app name and the sign-in and sidebar wordmarks. Both
+  names are set like the Android app's "ATHENAEUM": light, widely spaced capitals in Roboto
+  (`public/fonts/roboto-latin.woff2`, SIL OFL, loaded by `fork-brand.css` under the name
+  "Athenaeum Wordmark");
 - puts the transparent temple logo (`public/athenaeum-sidebar-logo.png`: temple, crescent moon,
   laurels and open book) in the sidebar in place of the colored tile;
 - puts Hads' picture (`public/athenaeum-sign-in.webp`) behind the sign-in pages in place of the
