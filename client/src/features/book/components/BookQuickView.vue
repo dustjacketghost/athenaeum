@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { BookOpen, ExternalLink, Eye, Folder, FolderPlus, Headphones, Pencil, Trash2, X } from '@lucide/vue'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet'
@@ -39,6 +39,7 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const route = useRoute()
 const { detail, loading, fetch } = useBookDetail()
 
 const coverLoaded = ref(false)
@@ -83,8 +84,16 @@ const seriesLine = computed(() => {
 })
 
 const authorLine = computed(() => detail.value?.authors.map((a) => a.name).join(', ') ?? null)
+const authorLinks = computed(() => detail.value?.authors.filter((author) => author.name.trim().length > 0) ?? [])
+const seriesLocation = computed<RouteLocationRaw | null>(() =>
+  detail.value?.seriesId == null ? null : { name: 'series-detail', params: { seriesId: detail.value.seriesId }, query: { from: route.fullPath } },
+)
 const coverAuthors = computed(() => detail.value?.authors.map((a) => a.name) ?? null)
 const providerLinks = computed(() => (detail.value ? createBookProviderLinks(detail.value.providerIds) : []))
+
+function authorLocation(authorId: number): RouteLocationRaw {
+  return { name: 'author-detail', params: { id: authorId }, query: { from: route.fullPath } }
+}
 
 const safeDescription = useSafeHtml(() => detail.value?.description)
 
@@ -161,6 +170,10 @@ function editMetadata() {
 function openDetails() {
   if (!detail.value) return
   router.push({ name: 'book-detail', params: { bookId: detail.value.id } })
+  emit('update:open', false)
+}
+
+function handleLinkNavigate() {
   emit('update:open', false)
 }
 
@@ -262,8 +275,25 @@ function handleDelete() {
                     <span v-else class="text-[8px] font-bold leading-none text-foreground">{{ link.fallback }}</span>
                   </a>
                 </div>
-                <p v-if="authorLine" class="text-xs text-foreground mt-2">{{ authorLine }}</p>
-                <p v-if="seriesLine" class="text-xs text-muted-foreground mt-0.5 italic">{{ seriesLine }}</p>
+                <p v-if="authorLinks.length" class="text-xs text-foreground mt-2" data-testid="quick-view-authors">
+                  <template v-for="(author, index) in authorLinks" :key="`${author.id}-${index}`">
+                    <RouterLink
+                      :to="authorLocation(author.id)"
+                      class="transition-colors hover:text-primary hover:underline underline-offset-2"
+                      @click="handleLinkNavigate"
+                      >{{ author.name }}</RouterLink><span v-if="index < authorLinks.length - 1">, </span>
+                  </template>
+                </p>
+                <p v-if="seriesLine" class="text-xs text-muted-foreground mt-0.5 italic" data-testid="quick-view-series">
+                  <RouterLink
+                    v-if="seriesLocation"
+                    :to="seriesLocation"
+                    class="transition-colors hover:text-primary hover:underline underline-offset-2"
+                    @click="handleLinkNavigate"
+                    >{{ seriesLine }}</RouterLink
+                  >
+                  <template v-else>{{ seriesLine }}</template>
+                </p>
                 <div v-if="detail.rating != null" class="mt-2 flex items-center gap-1">
                   <PersonalRatingStars :rating="detail.ratingExact ?? detail.rating" :size="12" />
                   <span v-if="ratingScale !== 'ten'" class="text-[10px] text-muted-foreground ml-1"

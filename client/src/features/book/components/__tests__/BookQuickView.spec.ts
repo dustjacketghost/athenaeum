@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { BookDetail } from '@bookorbit/types'
@@ -25,6 +25,9 @@ vi.mock('vue-router', async (importOriginal) => {
     ...actual,
     useRouter: () => ({
       push: pushMock,
+    }),
+    useRoute: () => ({
+      fullPath: '/home',
     }),
   }
 })
@@ -160,6 +163,7 @@ const globalStubs = {
     DialogClose: { template: '<button><slot /></button>' },
     BookCoverPlaceholder: { template: '<div />' },
     Skeleton: { template: '<div />' },
+    RouterLink: RouterLinkStub,
   },
 }
 
@@ -235,6 +239,45 @@ describe('BookQuickView', () => {
     const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
 
     expect(wrapper.find('[data-testid="quick-view-action-delete"]').exists()).toBe(false)
+  })
+
+  it('links each author to their author page and closes on click', async () => {
+    detailRef.value = makeDetail({
+      authors: [
+        { id: 7, name: 'Kristy Boyce', sortName: null },
+        { id: 8, name: 'Second Author', sortName: null },
+      ],
+    })
+    const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
+
+    const links = wrapper.findAllComponents(RouterLinkStub)
+    expect(links.map((link) => link.text())).toEqual(['Kristy Boyce', 'Second Author'])
+    expect(links[0].props('to')).toEqual({ name: 'author-detail', params: { id: 7 }, query: { from: '/home' } })
+    expect(wrapper.get('[data-testid="quick-view-authors"]').text()).toBe('Kristy Boyce, Second Author')
+
+    await links[1].trigger('click')
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+  })
+
+  it('links the series line to the series page', async () => {
+    detailRef.value = makeDetail({ seriesId: 5, seriesName: 'Gaming and Romance', seriesIndex: '2' })
+    const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
+
+    const link = wrapper.get('[data-testid="quick-view-series"]').getComponent(RouterLinkStub)
+    expect(link.props('to')).toEqual({ name: 'series-detail', params: { seriesId: 5 }, query: { from: '/home' } })
+    expect(link.text()).toContain('Gaming and Romance')
+
+    await link.trigger('click')
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+  })
+
+  it('shows the series as plain text when it has no series id', () => {
+    detailRef.value = makeDetail({ seriesId: null, seriesName: 'Loose Series', seriesIndex: '1' })
+    const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
+
+    const series = wrapper.get('[data-testid="quick-view-series"]')
+    expect(series.findComponent(RouterLinkStub).exists()).toBe(false)
+    expect(series.text()).toContain('Loose Series')
   })
 
   it('renders RanobeDB provider icon link', () => {
