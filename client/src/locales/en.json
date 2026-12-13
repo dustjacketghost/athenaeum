@@ -16549,6 +16549,70 @@
       "cawpileI": "Intrigue",
       "cawpileL": "Logic",
       "cawpileE": "Enjoyment"
+    },
+    "info": {
+      "label": "What {name} means",
+      "scale": "1 to 3: poor. 4 to 6: okay. 7 to 8: good. 9 to 10: outstanding.",
+      "fiction": {
+        "c": {
+          "meaning": "How well the people in the story are written: whether they feel believable, grow over the book, and make you care what happens to them.",
+          "rate": "Score low if they felt flat or hard to tell apart. Score high if they felt like real people you will remember. You do not have to like them, only believe them."
+        },
+        "a": {
+          "meaning": "The mood and sense of place: the world, the setting and the feeling the book leaves you with.",
+          "rate": "Score low if the setting felt like a blank stage. Score high if you could picture it and felt the mood the author was going for."
+        },
+        "w": {
+          "meaning": "The author's style: the sentences, the dialogue and how the words read on the page.",
+          "rate": "Score low if the prose got in the way or felt clumsy. Score high if the writing itself was a pleasure and suited the story, whether plain or poetic."
+        },
+        "p": {
+          "meaning": "What happens and how it is put together: the structure, the pacing, the twists and the ending.",
+          "rate": "Score low if it dragged, wandered or fell apart. Score high if events built well and the ending paid off."
+        },
+        "i": {
+          "meaning": "How strongly the book pulled you along: the urge to keep turning pages.",
+          "rate": "Score low if you had to push yourself to pick it up. Score high if you could not put it down."
+        },
+        "l": {
+          "meaning": "Whether the story makes sense on its own terms: the world's rules, any magic or technology, and why people act the way they do.",
+          "rate": "Score low for plot holes or choices that made no sense. Score high if everything held together, even the fantastical parts."
+        },
+        "e": {
+          "meaning": "Your overall gut feeling about the book, separate from how well made it is.",
+          "rate": "Set the other scores aside. Score low if you did not enjoy your time with it. Score high if you loved it, flaws and all."
+        }
+      },
+      "nonfiction": {
+        "c": {
+          "meaning": "How far you can trust the book: its research, its sources and the author's knowledge of the subject.",
+          "rate": "Score low if claims went unsupported or felt shaky. Score high if it was well researched and backed up what it said."
+        },
+        "a": {
+          "meaning": "Whether the author brings something genuine and their own: a fresh angle, an honest voice or real experience.",
+          "rate": "Score low if it felt like a rehash of things you have read before. Score high if it offered a view only this author could."
+        },
+        "w": {
+          "meaning": "How clearly and engagingly the author explains things.",
+          "rate": "Score low if it was dry, confusing or padded out. Score high if it was clear, well paced and a pleasure to read."
+        },
+        "p": {
+          "meaning": "How much the book affected you: what you learned, or how it changed your thinking or habits.",
+          "rate": "Score low if it left no mark. Score high if you will keep thinking about it or acting on it."
+        },
+        "i": {
+          "meaning": "How well the book held your interest from start to finish.",
+          "rate": "Score low if you had to push yourself to pick it up. Score high if you could not put it down."
+        },
+        "l": {
+          "meaning": "How well the argument is built: whether it is organised, reasoned and easy to follow.",
+          "rate": "Score low if it jumped around or the conclusions did not follow. Score high if each point built clearly on the last."
+        },
+        "e": {
+          "meaning": "Your overall gut feeling about the book, separate from how useful or well made it is.",
+          "rate": "Set the other scores aside. Score low if you did not enjoy your time with it. Score high if you loved it, flaws and all."
+        }
+      }
     }
   },
   "metadataScore": {
