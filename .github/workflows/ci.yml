@@ -209,7 +209,9 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      # Fork: upstream-sync PRs carry upstream's own translation updates and commit titles, already checked upstream. Keep this line when syncing.
       - name: Enforce localization change policy
+        if: github.repository == 'bookorbit/bookorbit' || !startsWith(github.head_ref, 'upstream-sync-')
         shell: bash
         env:
           IS_CROWDIN: ${{ steps.crowdin.outputs.is_crowdin }}
@@ -234,7 +236,9 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint --config commitlint.config.cjs
 
+      # Fork: upstream-sync PRs carry upstream's own translation updates and commit titles, already checked upstream. Keep this line when syncing.
       - name: Lint PR commit headers
+        if: github.repository == 'bookorbit/bookorbit' || !startsWith(github.head_ref, 'upstream-sync-')
         shell: bash
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
