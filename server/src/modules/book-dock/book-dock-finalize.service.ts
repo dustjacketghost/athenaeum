@@ -178,6 +178,9 @@ const MAX_PUBLISHED_YEAR = 2200;
 const PUBLISHED_YEAR_RANGE_CONSTRAINT = 'book_metadata_published_year_range_chk';
 const INVALID_PUBLISHED_YEAR_MESSAGE = `Invalid metadata: published year must be between ${MIN_PUBLISHED_YEAR} and ${MAX_PUBLISHED_YEAR}.`;
 const INVALID_METADATA_MESSAGE = 'Invalid metadata values for this file. Review metadata fields and try again.';
+/** Fork: how long shutdown waits for filings already under way, inside Docker's default 30s grace. */
+const SHUTDOWN_FILING_WAIT_MS = 20_000;
+const SHUTTING_DOWN_MESSAGE = 'The server was shutting down, so this file was not filed and stays in Book Dock.';
 const DATABASE_FAILURE_MESSAGE = 'Filing this book failed while saving it to the BookOrbit database. Check the server log for the cause.';
 
 type NormalizedFinalizeMetadata = {
@@ -370,6 +373,9 @@ function claimFreeName(candidates: [string, ...string[]], taken: Set<string>): s
 @Injectable()
 export class BookDockFinalizeService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(BookDockFinalizeService.name);
+  /** Fork: filings under way, so shutdown can let them finish or roll back before the process exits. */
+  private readonly filingsInFlight = new Set<Promise<unknown>>();
+  private shuttingDown = false;
   private readonly autoFinalizeQueue: BookDockWorkQueue;
   /** Works out again why files wait, after an edit. Never files anything. */
   private readonly holdReviewQueue: BookDockWorkQueue;
@@ -460,9 +466,35 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     }
   }
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
     this.autoFinalizeQueue.stop();
     this.holdReviewQueue.stop();
+    await this.waitForFilingsInFlight();
+  }
+
+  /**
+   * Fork. A filing moves the files before it writes the book, so a process that exits part-way
+   * leaves them in the library with a blank book and no Book Dock entry. Refuse new filings once
+   * shutdown starts and give the ones under way time to finish, or to put their files back.
+   */
+  private async waitForFilingsInFlight(): Promise<void> {
+    this.shuttingDown = true;
+    if (this.filingsInFlight.size === 0) return;
+    const event = 'book_dock.shutdown_wait';
+    const startedAt = Date.now();
+    const inFlight = this.filingsInFlight.size;
+    this.logger.log(`[${event}] [start] inFlight=${inFlight} - waiting for filings under way before shutdown`);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(true), SHUTDOWN_FILING_WAIT_MS);
+    });
+    const settled = Promise.allSettled([...this.filingsInFlight]).then(() => false);
+    const didTimeOut = await Promise.race([settled, timedOut]);
+    clearTimeout(timer);
+    const message = didTimeOut ? 'filings still under way at shutdown' : 'filings under way finished before shutdown';
+    const log = `[${event}] [end] inFlight=${inFlight} durationMs=${Date.now() - startedAt} remaining=${this.filingsInFlight.size} timedOut=${didTimeOut} - ${message}`;
+    if (didTimeOut) this.logger.warn(log);
+    else this.logger.log(log);
   }
 
   async finalize(
@@ -637,6 +669,21 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
   }
 
   private async finalizePreparedCandidate(
+    preparedAnalysis: FinalizeCandidateAnalysis,
+    existingDestinations: Map<string, number>,
+  ): Promise<BookDockFinalizeFileResult> {
+    const row = preparedAnalysis.row;
+    if (this.shuttingDown) return { fileId: row.id, fileName: row.fileName, success: false, message: SHUTTING_DOWN_MESSAGE };
+    const filing = this.placeAndFinishCandidate(preparedAnalysis, existingDestinations);
+    this.filingsInFlight.add(filing);
+    try {
+      return await filing;
+    } finally {
+      this.filingsInFlight.delete(filing);
+    }
+  }
+
+  private async placeAndFinishCandidate(
     preparedAnalysis: FinalizeCandidateAnalysis,
     existingDestinations: Map<string, number>,
   ): Promise<BookDockFinalizeFileResult> {
@@ -1309,7 +1356,11 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
   /** Undoes a part-placed unit. Never throws: it runs while another error is on its way up. */
   private async undoPlacement(undo: Array<() => Promise<unknown>>): Promise<void> {
     for (const step of undo) {
-      await step().catch(() => {});
+      await step().catch((err: unknown) => {
+        this.logger.error(
+          `[book_dock.finalize_rollback] [fail] errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - could not put a placed file back in Book Dock`,
+        );
+      });
     }
   }
 
