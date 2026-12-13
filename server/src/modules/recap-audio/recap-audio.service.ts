@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { BadGatewayException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
-import type { PreviouslyAnswer } from '@bookorbit/types';
+import type { PreviouslyAnswer, RecapVoiceAnswer } from '@bookorbit/types';
 
 import { storageConfig } from '../../config/config';
 import type { RequestUser } from '../../common/types/request-user';
@@ -13,18 +13,18 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AiUserAllowanceService } from '../ai/ai-user-allowance.service';
 import { StoryRecapService } from '../story-recap/story-recap.service';
 import { TtsService } from '../tts/tts.service';
-import { previouslyText, recapChunks, writableEarlierBook, type PreviouslyText } from './recap-audio-text';
+import { previouslyText, recapChunks, writableEarlierBook } from './recap-audio-text';
 
 interface Voice {
+  providerName: string;
   providerId: string;
   voiceId: string;
-  speed: number;
 }
 
 /** Audio nobody has played for this long is deleted; it is made again the next time it is asked for. */
 const UNPLAYED_KEEP_MS = 90 * 24 * 60 * 60 * 1000;
-/** Speeds are kept to steps of 0.05, so nudging the speed cannot make an endless run of new audio. */
-const SPEED_STEPS_PER_UNIT = 20;
+/** Audio is always made at normal speed: the app plays it at the reader's own recap speed. */
+const RECORDED_SPEED = 1;
 
 function coded(errorCode: string, message: string): { message: string; errorCode: string } {
   return { message, errorCode };
@@ -32,8 +32,8 @@ function coded(errorCode: string, message: string): { message: string; errorCode
 
 /**
  * Fork. "Previously..." for the app: the series recap a later book starts with, read aloud by the
- * reader's text-to-speech voice. Audio is made once per recap and voice and kept on disk, so a paid
- * voice is paid for once. New audio counts as AI work: someone whose monthly AI allowance is used up
+ * reader's text-to-speech voice, and the app's other "Listen" buttons. Audio is made once per text and
+ * voice and kept on disk, so a paid voice is paid for once. New audio counts as AI work: someone whose monthly AI allowance is used up
  * can still play what is already made, but nothing new is made for them.
  */
 @Injectable()
@@ -59,16 +59,31 @@ export class RecapAudioService {
       recap: recap && { seriesName: recap.seriesName, bookTitle: recap.bookTitle, text: recap.text },
       writable: recap ? null : writableEarlierBook(answer),
       voiceReady: voice !== null,
-      audioReady: recap !== null && voice !== null && (await this.exists(this.fileFor(recap, voice))),
+      audioReady: recap !== null && voice !== null && (await this.exists(this.fileFor(recap.spoken, voice))),
     };
   }
 
   async audio(bookId: number, user: RequestUser): Promise<Buffer> {
     const recap = previouslyText(await this.recaps.seriesRecap(bookId, user));
     if (!recap) throw new NotFoundException(coded('PREVIOUSLY_NO_RECAP', 'No earlier book of this series has a recap yet'));
+    return this.spoken(recap.spoken, user, `bookId=${bookId}`);
+  }
+
+  /** Any text the app reads aloud, such as a reading help answer, in the reader's server voice. */
+  speak(text: string, user: RequestUser): Promise<Buffer> {
+    return this.spoken(text.trim(), user, 'source=speak');
+  }
+
+  /** Which voice the app's recaps and "Listen" buttons use, so the app can say so. */
+  async voice(user: RequestUser): Promise<RecapVoiceAnswer> {
+    const voice = await this.voiceFor(user);
+    return { ready: voice !== null, provider: voice?.providerName ?? null, voice: voice?.voiceId ?? null };
+  }
+
+  private async spoken(text: string, user: RequestUser, logIds: string): Promise<Buffer> {
     const voice = await this.voiceFor(user);
     if (!voice) throw new ConflictException(coded('PREVIOUSLY_NO_VOICE', 'No text-to-speech voice is set up on the server'));
-    const file = this.fileFor(recap, voice);
+    const file = this.fileFor(text, voice);
     try {
       const audio = await readFile(file);
       void utimes(file, new Date(), new Date()).catch(() => undefined);
@@ -81,22 +96,24 @@ export class RecapAudioService {
       if (saved) return saved;
       const started = this.making.get(file);
       if (started) return started;
-      const made = this.make(bookId, user, recap, voice, file).finally(() => this.making.delete(file));
+      const made = this.make(logIds, user, text, voice, file).finally(() => this.making.delete(file));
       this.making.set(file, made);
       return made;
     }
   }
 
-  private async make(bookId: number, user: RequestUser, recap: PreviouslyText, voice: Voice, file: string): Promise<Buffer> {
+  private async make(logIds: string, user: RequestUser, text: string, voice: Voice, file: string): Promise<Buffer> {
     const started = Date.now();
-    const chunks = recapChunks(recap.spoken);
+    const chunks = recapChunks(text);
     this.logger.log(
-      `[recap_audio.make] [start] bookId=${bookId} userId=${user.id} providerId=${voice.providerId} chunks=${chunks.length} chars=${recap.spoken.length} - making recap audio`,
+      `[recap_audio.make] [start] ${logIds} userId=${user.id} providerId=${voice.providerId} chunks=${chunks.length} chars=${text.length} - making recap audio`,
     );
     try {
       const parts: Buffer[] = [];
-      for (const text of chunks) {
-        parts.push(await this.tts.synthesize({ text, providerId: voice.providerId, voiceId: voice.voiceId, speed: voice.speed, format: 'mp3' }));
+      for (const chunk of chunks) {
+        parts.push(
+          await this.tts.synthesize({ text: chunk, providerId: voice.providerId, voiceId: voice.voiceId, speed: RECORDED_SPEED, format: 'mp3' }),
+        );
       }
       const audio = Buffer.concat(parts);
       if (audio.length === 0) throw new BadGatewayException('The text-to-speech provider returned no audio');
@@ -105,13 +122,13 @@ export class RecapAudioService {
       await writeFile(partial, audio);
       await rename(partial, file);
       this.logger.log(
-        `[recap_audio.make] [end] bookId=${bookId} userId=${user.id} durationMs=${Date.now() - started} bytes=${audio.length} - recap audio made`,
+        `[recap_audio.make] [end] ${logIds} userId=${user.id} durationMs=${Date.now() - started} bytes=${audio.length} - recap audio made`,
       );
       return audio;
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
       this.logger.warn(
-        `[recap_audio.make] [fail] bookId=${bookId} userId=${user.id} durationMs=${Date.now() - started} errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(error)}" - recap audio failed`,
+        `[recap_audio.make] [fail] ${logIds} userId=${user.id} durationMs=${Date.now() - started} errorClass=${err instanceof Error ? err.constructor.name : 'Error'} error="${sanitizeLogValue(error)}" - recap audio failed`,
       );
       throw err;
     }
@@ -119,17 +136,19 @@ export class RecapAudioService {
 
   /**
    * The reader's saved voice (already checked against the provider's list when preferences load), else
-   * the first listed voice of the provider. Always a real voice id, so the saved audio follows it.
+   * the first listed voice of the provider. Always a real voice id, so the saved audio follows it. The
+   * reader's website read-aloud speed is left out: the app has its own speed for these.
    */
   private async voiceFor(user: RequestUser): Promise<Voice | null> {
     const [prefs, providers] = await Promise.all([this.tts.getUserPreferences(user.id), this.tts.getAvailableProviderInfos()]);
     if (providers.length === 0) return null;
     const own = prefs?.providerId && providers.some((p) => p.id === prefs.providerId) ? prefs.providerId : null;
-    const providerId = own ?? providers[0]!.id;
+    const provider = providers.find((p) => p.id === own) ?? providers[0]!;
+    const providerId = provider.id;
     const saved = own ? prefs?.voiceId?.trim() : undefined;
     const voiceId = saved || (await this.tts.getVoices(providerId).catch(() => []))[0]?.id?.trim();
     if (!voiceId) return null;
-    return { providerId, voiceId, speed: Math.round((prefs?.speed ?? 1) * SPEED_STEPS_PER_UNIT) / SPEED_STEPS_PER_UNIT };
+    return { providerName: provider.name, providerId, voiceId };
   }
 
   /** Once a day: deletes audio that has not been played for a long time, and parts a crash left behind. */
@@ -158,9 +177,9 @@ export class RecapAudioService {
     return removed;
   }
 
-  private fileFor(recap: PreviouslyText, voice: Voice): string {
+  private fileFor(text: string, voice: Voice): string {
     const key = createHash('sha256')
-      .update(JSON.stringify([voice.providerId, voice.voiceId, voice.speed, recap.spoken]))
+      .update(JSON.stringify([voice.providerId, voice.voiceId, RECORDED_SPEED, text]))
       .digest('hex');
     return join(this.dir, `${key}.mp3`);
   }

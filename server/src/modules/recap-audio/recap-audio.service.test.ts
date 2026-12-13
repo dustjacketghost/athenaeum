@@ -88,7 +88,7 @@ describe('RecapAudioService', () => {
       text: 'Previously in The Saga. Ada left home.',
       providerId: '1',
       voiceId: 'af_heart',
-      speed: 1.1,
+      speed: 1,
       format: 'mp3',
     });
 
@@ -157,14 +157,39 @@ describe('RecapAudioService', () => {
     expect(synthesize).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the speed to steps of 0.05, so a nudge reuses the saved audio', async () => {
-    prefs = { providerId: '1', voiceId: 'af_heart', speed: 1.11 };
+  it("records at normal speed whatever the reader's website speed, since the app sets its own", async () => {
     await service.audio(2, user);
-    prefs = { providerId: '1', voiceId: 'af_heart', speed: 1.09 };
+    prefs = { providerId: '1', voiceId: 'af_heart', speed: 1.5 };
     await service.audio(2, user);
 
     expect(synthesize).toHaveBeenCalledTimes(1);
-    expect(synthesize).toHaveBeenCalledWith(expect.objectContaining({ speed: 1.1 }));
+    expect(synthesize).toHaveBeenCalledWith(expect.objectContaining({ speed: 1 }));
+  });
+
+  it('names the voice the app will use', async () => {
+    await expect(service.voice(user)).resolves.toEqual({ ready: true, provider: 'Kokoro', voice: 'af_heart' });
+    providers = [];
+    await expect(service.voice(user)).resolves.toEqual({ ready: false, provider: null, voice: null });
+  });
+
+  it('reads any text aloud once and keeps it, sharing the saved recap audio', async () => {
+    const recap = await service.audio(2, user);
+    const same = await service.speak('  Previously in The Saga.\nAda left home. ', user);
+    expect(same.equals(recap)).toBe(true);
+    expect(synthesize).toHaveBeenCalledTimes(1);
+
+    const answer = await service.speak('Ada is the captain.', user);
+    expect(answer.toString()).toBe('[Ada is the captain.]');
+    await service.speak('Ada is the captain.', user);
+    expect(synthesize).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads nothing aloud without a voice or with the AI allowance used up', async () => {
+    assertAvailable.mockRejectedValueOnce(new Error('used up'));
+    await expect(service.speak('Hello.', user)).rejects.toThrow('used up');
+    providers = [];
+    await expect(service.speak('Hello.', user)).rejects.toMatchObject({ response: { errorCode: 'PREVIOUSLY_NO_VOICE' } });
+    expect(synthesize).not.toHaveBeenCalled();
   });
 
   it('deletes audio nobody has played for 90 days and leftover parts, and keeps the rest', async () => {
