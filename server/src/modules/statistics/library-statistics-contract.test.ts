@@ -195,6 +195,8 @@ describe('groups and grades', () => {
       'finished',
       'finished',
       'paused',
+      // Fork: not_interested counts as not started.
+      'not-started',
     ]);
     expect(readSoFarGroupOf(null)).toBe('not-started');
   });

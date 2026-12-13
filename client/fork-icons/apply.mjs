@@ -51,9 +51,9 @@ export const IMPORT_EDITS = [
 
   ['composables/useSidebarNav.ts', 'Users', AUTHORS],
   ['features/book-metadata-fetch/components/BookMetadataFetchWidget.vue', 'Users', AUTHORS],
-  ['features/statistics/statistics-chart-meta.ts', 'Users', AUTHORS],
-  ['features/statistics/components/StatisticsSummaryCard.vue', 'Users', AUTHORS],
-  ['features/statistics/components/library/TopAuthorsChart.vue', 'Users', AUTHORS],
+  ['features/statistics/statistics-chart-meta.ts', 'UserRound', AUTHORS],
+  ['features/statistics/library/components/AuthorsCard.vue', 'UserRound', AUTHORS],
+  ['features/statistics/library/components/LibraryOverviewBand.vue', 'Users', AUTHORS],
   ['features/notifications/lib/notification-category-groups.ts', 'Users', AUTHORS],
   ['features/tools/entity-manager/components/EntityTypeSelector.vue', 'Users', AUTHORS],
   ['features/dashboard/components/widgets/LibraryOverviewWidget.vue', 'Users', AUTHORS],
@@ -63,9 +63,6 @@ export const IMPORT_EDITS = [
   ['features/email/components/EmailRecipientsTab.vue', 'UsersRound', 'Users'],
 
   // A language is not the internet.
-  ['features/statistics/statistics-chart-meta.ts', 'Globe', 'Languages'],
-  ['features/statistics/components/StatisticsSummaryCard.vue', 'Globe', 'Languages'],
-  ['features/statistics/components/library/LanguageDistributionChart.vue', 'Globe', 'Languages'],
   ['features/auth/components/AuthAppearanceToolbar.vue', 'Globe', 'Languages'],
   ['features/settings/lib/settings-nav.ts', 'Globe', 'Languages'],
 
@@ -109,7 +106,13 @@ export const TEXT_EDITS = [
   },
   {
     file: 'features/story-guide/components/StoryGuideCard.vue',
-    find: /retry: RefreshCw,/g,
+    find: /retry: RefreshCw,(?=\n {2}keepBuilding:)/g,
+    replace: 'retry: RotateCw,',
+    uses: 'RotateCw',
+  },
+  {
+    file: 'features/story-guide/components/StoryGuideCard.vue',
+    find: /(?<=resume: Play,\n {2})retry: RefreshCw,/g,
     replace: 'retry: RotateCw,',
     uses: 'RotateCw',
   },

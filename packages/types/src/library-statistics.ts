@@ -191,7 +191,8 @@ export const READ_SO_FAR_GROUP_STATUSES: Record<ReadSoFarGroup, readonly ReadSta
   finished: ["read", "skimmed"],
   reading: ["reading", "rereading"],
   paused: ["on_hold", "abandoned"],
-  "not-started": ["unread", "want_to_read"],
+  // Fork: not_interested counts as not started.
+  "not-started": ["unread", "want_to_read", "not_interested"],
 };
 
 export function readSoFarGroupOf(status: ReadStatus | null | undefined): ReadSoFarGroup {
