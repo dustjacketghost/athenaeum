@@ -1,4 +1,3 @@
-import { createHash } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { AUDIOBOOKDB_PROVIDER_KEY, type AudiobookDbProviderConfig, type MetadataCandidate, type MetadataProviderKey } from '@bookorbit/types';
 
@@ -41,8 +40,8 @@ export class AudiobookDbProvider implements IdentifiableProvider {
     authoritativeLookupStatuses: [404],
     context: async () => {
       const config = await this.config();
-      // Keyed callers see more of each record, so a key change must not serve anonymous answers.
-      return providerCacheContext(config.enabled, { keyed: config.apiKey ? createHash('sha256').update(config.apiKey).digest('hex') : null });
+      // Keyed callers see more of each record, so keyed and anonymous answers are cached apart.
+      return providerCacheContext(config.enabled, { keyed: Boolean(config.apiKey) });
     },
     describeSearch: (params) => {
       const audiobook = audiobookGate(params);
