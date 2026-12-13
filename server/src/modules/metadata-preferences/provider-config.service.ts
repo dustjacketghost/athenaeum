@@ -2,6 +2,8 @@ import { BadRequestException, Inject, Injectable, Logger, OnModuleInit, Optional
 import { eq, isNotNull, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import {
+  AUDIOBOOKDB_PROVIDER_KEY,
+  AUDIOBOOKDB_SUPPORTED_FIELDS,
   BUILT_IN_METADATA_PROVIDER_LABELS,
   MetadataProviderKey,
   MOVED_METADATA_PROVIDERS,
@@ -31,6 +33,8 @@ const HARDCOVER_GRAPHQL_URL = 'https://api.hardcover.app/v1/graphql';
 const HARDCOVER_TEST_QUERY = 'query { me { username } }';
 const AMAZON_TEST_QUERY = 'books';
 const PROVIDER_TEST_TIMEOUT_MS = 10_000;
+const AUDIOBOOKDB_API_URL = 'https://api.audiobookdb.org/api';
+const AUDIOBOOKDB_USER_AGENT = 'Athenaeum/1.0 (+https://github.com/dustjacketghost/athenaeum)';
 const DEFAULT_CONFIG: ProviderConfigurations = {
   google: { enabled: false, apiKey: '' },
   amazon: { enabled: true, domain: 'amazon.com', cookie: '' },
@@ -44,7 +48,9 @@ const DEFAULT_CONFIG: ProviderConfigurations = {
   comicvine: { enabled: false, apiKey: '' },
   ranobedb: { enabled: false },
   kobo: { enabled: false, country: 'us', language: 'en' },
+  audiobookdb: { enabled: false, apiKey: '' },
 };
+const DEFAULT_AUDIOBOOKDB_CONFIG = { enabled: false, apiKey: '' };
 
 function asObject(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -122,6 +128,15 @@ function mergeKoboConfig(base: ProviderConfigurations['kobo'], value: unknown): 
     enabled: asBoolean(next.enabled, base.enabled),
     country: asString(next.country, base.country),
     language: asString(next.language, base.language),
+  };
+}
+
+function mergeAudiobookDbConfig(base: ProviderConfigurations['audiobookdb'], value: unknown): NonNullable<ProviderConfigurations['audiobookdb']> {
+  const next = asObject(value);
+  const current = base ?? DEFAULT_AUDIOBOOKDB_CONFIG;
+  return {
+    enabled: asBoolean(next.enabled, current.enabled),
+    apiKey: asString(next.apiKey, current.apiKey),
   };
 }
 
@@ -207,6 +222,7 @@ export class ProviderConfigService implements OnModuleInit {
       comicvine: { ...DEFAULT_CONFIG.comicvine },
       ranobedb: { ...DEFAULT_CONFIG.ranobedb },
       kobo: { ...DEFAULT_CONFIG.kobo },
+      audiobookdb: { ...DEFAULT_AUDIOBOOKDB_CONFIG },
     };
   }
 
@@ -225,6 +241,7 @@ export class ProviderConfigService implements OnModuleInit {
       comicvine: mergeComicVineConfig(base.comicvine, next.comicvine),
       ranobedb: mergeSimpleConfig(base.ranobedb, next.ranobedb),
       kobo: mergeKoboConfig(base.kobo, next.kobo),
+      audiobookdb: mergeAudiobookDbConfig(base.audiobookdb, next.audiobookdb),
     };
   }
 
@@ -240,7 +257,7 @@ export class ProviderConfigService implements OnModuleInit {
 
   private validateConfig(config: ProviderConfigurations): void {
     for (const key of Object.keys(PROVIDER_ENABLE_RULES) as Array<keyof ProviderConfigurations>) {
-      if (!config[key].enabled) continue;
+      if (!config[key]?.enabled) continue;
       const blockedMessage = this.getEnableBlockedMessage(config, key);
       if (!blockedMessage) continue;
       throw new BadRequestException(blockedMessage);
@@ -294,6 +311,10 @@ export class ProviderConfigService implements OnModuleInit {
         ...config.kobo,
         country: this.normalizeKoboPathSegment(config.kobo.country, DEFAULT_CONFIG.kobo.country),
         language: this.normalizeKoboPathSegment(config.kobo.language, DEFAULT_CONFIG.kobo.language),
+      },
+      audiobookdb: {
+        ...(config.audiobookdb ?? DEFAULT_AUDIOBOOKDB_CONFIG),
+        apiKey: (config.audiobookdb?.apiKey ?? '').trim(),
       },
     };
 
@@ -466,6 +487,15 @@ export class ProviderConfigService implements OnModuleInit {
         configured: true,
         hint: 'Web scraping may be blocked by Kobo bot protection',
       },
+      {
+        key: AUDIOBOOKDB_PROVIDER_KEY,
+        label: 'AudiobookDB',
+        enabled: cfg.audiobookdb?.enabled === true,
+        configured: true,
+        hint: cfg.audiobookdb?.apiKey ? undefined : 'Works without a key; a free key raises the daily limit',
+        supportedFields: [...AUDIOBOOKDB_SUPPORTED_FIELDS],
+        color: '#c2410c',
+      },
       ...this.externalProviderStatuses(),
       ...(await this.movedProviderStatuses()),
     ];
@@ -571,6 +601,8 @@ export class ProviderConfigService implements OnModuleInit {
         return this.testAmazonProvider(config.amazon);
       case MetadataProviderKey.HARDCOVER:
         return this.testHardcoverProvider(config.hardcover.apiKey);
+      case AUDIOBOOKDB_PROVIDER_KEY:
+        return this.testAudiobookDbProvider(config.audiobookdb?.apiKey ?? '');
       default:
         throw new BadRequestException(`Provider test not supported for ${key}`);
     }
@@ -682,5 +714,39 @@ export class ProviderConfigService implements OnModuleInit {
       status: 'success',
       message: `Connected as ${username}.`,
     };
+  }
+
+  /**
+   * Fork. A keyed search is the one call that proves the key: AudiobookDB answers plain reads
+   * without one. With no key, any answer from the API shows it is reachable.
+   */
+  private async testAudiobookDbProvider(apiKey: string): Promise<ProviderConnectionTestResult> {
+    const key = AUDIOBOOKDB_PROVIDER_KEY;
+    const token = apiKey.trim();
+    const headers: Record<string, string> = { Accept: 'application/json', 'User-Agent': AUDIOBOOKDB_USER_AGENT };
+    const response = token
+      ? await fetch(`${AUDIOBOOKDB_API_URL}/search`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json', 'X-API-Key': token },
+          body: JSON.stringify({ q: 'the', type: 'books' }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(PROVIDER_TEST_TIMEOUT_MS),
+        })
+      : await fetch(`${AUDIOBOOKDB_API_URL}/stats`, { headers, redirect: 'error', signal: AbortSignal.timeout(PROVIDER_TEST_TIMEOUT_MS) });
+    await response.arrayBuffer().catch(() => undefined);
+
+    if (response.status === 429) {
+      return { key, ok: false, status: 'warning', message: 'AudiobookDB is reachable but its rate limit is used up. Try again later.' };
+    }
+    if (token && (response.status === 401 || response.status === 403)) {
+      return { key, ok: false, status: 'fail', message: 'AudiobookDB refused the API key.' };
+    }
+    if (!response.ok) {
+      return { key, ok: false, status: 'fail', message: `AudiobookDB request failed with HTTP ${response.status}.` };
+    }
+    if (!token) {
+      return { key, ok: true, status: 'warning', message: 'AudiobookDB is reachable. It works without a key; add one for a higher daily limit.' };
+    }
+    return { key, ok: true, status: 'success', message: 'AudiobookDB accepted the API key.' };
   }
 }

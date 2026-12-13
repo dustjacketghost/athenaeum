@@ -19,6 +19,7 @@ import { LibroFmProvider } from './providers/librofm/librofm.provider';
 import { HardcoverProvider } from './providers/hardcover/hardcover.provider';
 import { ComicVineProvider } from './providers/comicvine/comicvine.provider';
 import { KoboProvider } from './providers/kobo/kobo.provider';
+import { AudiobookDbProvider } from './providers/audiobookdb/audiobookdb.provider';
 import { RanobeDbProvider } from './providers/ranobedb/ranobedb.provider';
 
 describe('MetadataFetchModule', () => {
@@ -65,6 +66,7 @@ describe('MetadataFetchModule', () => {
       ComicVineProvider,
       RanobeDbProvider,
       KoboProvider,
+      AudiobookDbProvider,
     ]);
 
     const google = { key: 'google' };

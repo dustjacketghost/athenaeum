@@ -124,6 +124,33 @@ export interface ComicVineProviderConfig {
   apiKey: string;
 }
 
+/** Fork: AudiobookDB works without a key; a free key from an account raises its daily allowance. */
+export interface AudiobookDbProviderConfig {
+  enabled: boolean;
+  apiKey: string;
+}
+
+/**
+ * Fork: AudiobookDB is compiled in but has no id column, so its key is not a built-in key and its ids
+ * live with the external providers' ids. Settings and statuses still list it with the built-ins.
+ */
+export const AUDIOBOOKDB_PROVIDER_KEY = "audiobookdb";
+
+export const AUDIOBOOKDB_SUPPORTED_FIELDS: MetadataField[] = [
+  "title",
+  "subtitle",
+  "description",
+  "audioCover",
+  "authors",
+  "narrators",
+  "publisher",
+  "publishedYear",
+  "language",
+  "seriesName",
+  "seriesIndex",
+  "genres",
+];
+
 export interface KoboProviderConfig {
   enabled: boolean;
   country: string;
@@ -143,6 +170,8 @@ export interface ProviderConfigurations {
   comicvine: ComicVineProviderConfig;
   ranobedb: SimpleProviderConfig;
   kobo: KoboProviderConfig;
+  /** Fork. Absent on servers without it, so a client shows its row only when the server sends it. */
+  audiobookdb?: AudiobookDbProviderConfig;
 }
 
 export interface ProviderStatus {

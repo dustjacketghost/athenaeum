@@ -139,3 +139,16 @@ describe('ProviderConfigPanel secret fields', () => {
     expect(field.attributes('type')).toBe('text')
   })
 })
+
+describe('ProviderConfigPanel AudiobookDB row (fork)', () => {
+  it('shows the row and its optional key only when the server sends its settings', () => {
+    expect(mountPanel().find('input[name="metadata-audiobookdb-apiKey"]').exists()).toBe(false)
+
+    const wrapper = mountPanel(makeConfig({ audiobookdb: { enabled: false, apiKey: 'abdb-key' } }))
+    const field = wrapper.get('input[name="metadata-audiobookdb-apiKey"]')
+
+    expect(wrapper.text()).toContain('AudiobookDB')
+    expect((field.element as HTMLInputElement).value).toBe('abdb-key')
+    expect(field.classes()).toContain('input-secret')
+  })
+})

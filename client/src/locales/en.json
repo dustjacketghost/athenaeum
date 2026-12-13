@@ -2896,7 +2896,8 @@
           "ttbKey": "TTB Key"
         },
         "helpers": {
-          "googleApiKey": "Google Books API key from Google Cloud."
+          "googleApiKey": "Google Books API key from Google Cloud.",
+          "audiobookdbApiKey": "Optional. A free key from your audiobookdb.org account settings raises the daily limit."
         },
         "hints": {
           "google": "Broad coverage from Google's book index. Google Books now requires an API key before this provider can be enabled.",
@@ -2912,7 +2913,8 @@
           "comicvine": "Comic book metadata from ComicVine. A free API key is required from comicvine.gamespot.com.",
           "ranobedb": "Japanese light novel metadata from RanobeDB. No setup required.",
           "lubimyczytac": "Polish book catalog (lubimyczytac.pl). Scrapes public book pages. No setup required.",
-          "aladin": "Korean book metadata from Aladin (알라딘). A TTB Key from aladin.co.kr is required."
+          "aladin": "Korean book metadata from Aladin (알라딘). A TTB Key from aladin.co.kr is required.",
+          "audiobookdb": "Community audiobook catalogue with narrators, publishers and release dates for each recording. Works without a key and is disabled by default."
         },
         "blocked": {
           "google": "Google Books requires an API key before it can be enabled",

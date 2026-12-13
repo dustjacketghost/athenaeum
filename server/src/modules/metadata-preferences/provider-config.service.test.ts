@@ -82,6 +82,7 @@ describe('ProviderConfigService', () => {
       comicvine: { enabled: false, apiKey: '' },
       ranobedb: { enabled: false },
       kobo: { enabled: false, country: 'us', language: 'en' },
+      audiobookdb: { enabled: false, apiKey: '' },
     });
   });
 
@@ -390,6 +391,7 @@ describe('ProviderConfigService', () => {
       MetadataProviderKey.COMICVINE,
       MetadataProviderKey.RANOBEDB,
       MetadataProviderKey.KOBO,
+      'audiobookdb',
       MetadataProviderKey.LUBIMYCZYTAC,
       MetadataProviderKey.ALADIN,
     ]);
@@ -605,5 +607,60 @@ describe('ProviderConfigService', () => {
 
   it('rejects unsupported provider test requests', async () => {
     await expect(service.testProvider(MetadataProviderKey.GOODREADS, {})).rejects.toThrow('Provider test not supported');
+  });
+
+  describe('AudiobookDB (fork)', () => {
+    it('keeps its key with the other settings and trims it', async () => {
+      db.query.appSettings.findFirst.mockResolvedValue({ value: JSON.stringify({ audiobookdb: { enabled: true, apiKey: '  abc  ' } }) });
+
+      const config = await service.getConfig();
+
+      expect(config.audiobookdb).toEqual({ enabled: true, apiKey: 'abc' });
+    });
+
+    it('lists it with the built-in sources and its fields', async () => {
+      db.query.appSettings.findFirst.mockResolvedValue(undefined);
+
+      const statuses = await service.getProviderStatuses();
+
+      expect(statuses.find((status) => status.key === 'audiobookdb')).toMatchObject({
+        label: 'AudiobookDB',
+        enabled: false,
+        configured: true,
+        supportedFields: expect.arrayContaining(['narrators', 'audioCover']),
+      });
+    });
+
+    it('checks a key with a keyed search', async () => {
+      db.query.appSettings.findFirst.mockResolvedValue(undefined);
+      fetchMock.mockResolvedValue(new Response('[]', { status: 200 }));
+
+      const result = await service.testProvider('audiobookdb', { audiobookdb: { apiKey: 'key-1' } });
+
+      expect(result).toMatchObject({ key: 'audiobookdb', ok: true, status: 'success' });
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://api.audiobookdb.org/api/search',
+        expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ 'X-API-Key': 'key-1' }) }),
+      );
+    });
+
+    it('reports a refused key', async () => {
+      db.query.appSettings.findFirst.mockResolvedValue(undefined);
+      fetchMock.mockResolvedValue(new Response('{}', { status: 401 }));
+
+      const result = await service.testProvider('audiobookdb', { audiobookdb: { apiKey: 'bad' } });
+
+      expect(result).toMatchObject({ ok: false, status: 'fail', message: 'AudiobookDB refused the API key.' });
+    });
+
+    it('only checks that the API answers when there is no key', async () => {
+      db.query.appSettings.findFirst.mockResolvedValue(undefined);
+      fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+
+      const result = await service.testProvider('audiobookdb', {});
+
+      expect(result).toMatchObject({ ok: true, status: 'warning' });
+      expect(fetchMock).toHaveBeenCalledWith('https://api.audiobookdb.org/api/stats', expect.anything());
+    });
   });
 });
