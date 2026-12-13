@@ -16,6 +16,7 @@ import { BulkRenameRepository } from '../file-write/bulk-rename.repository';
 import { findSiblingOccupiedTarget, isSameWork, resolveBookFileTargets, type WorkIdentity } from '../file-write/book-file-targets';
 
 const CACHE_TTL_MS = 60_000;
+const UNFINISHED_IMPORT_REASON = 'Import has not finished, so the book has no title or author yet';
 
 interface CachedPreview {
   items: BulkRenamePreviewItem[];
@@ -364,6 +365,12 @@ export class BulkRenameService {
 
     if (!pattern) {
       return { ...baseItem, status: 'no_pattern', reason: 'No naming pattern configured' };
+    }
+
+    // Fork: a book whose import never finished has a blank title and no authors, so the pattern
+    // would file it under a placeholder folder such as "_/Unknown Author".
+    if (book.status === 'processing' || !book.title?.trim()) {
+      return { ...baseItem, status: 'error', reason: UNFINISHED_IMPORT_REASON };
     }
 
     try {

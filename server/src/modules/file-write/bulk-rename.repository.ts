@@ -13,6 +13,8 @@ type Db = NodePgDatabase<typeof schema>;
 
 export interface BulkRenameBookData {
   bookId: number;
+  /** Fork: a 'processing' book is an import that never finished reading its files. */
+  status: string;
   title: string | null;
   primaryFileId: number;
   absolutePath: string;
@@ -42,6 +44,7 @@ export class BulkRenameRepository {
     const rows = await this.db
       .select({
         bookId: books.id,
+        status: books.status,
         primaryFileId: bookFiles.id,
         absolutePath: bookFiles.absolutePath,
         relPath: bookFiles.relPath,
@@ -142,6 +145,7 @@ export class BulkRenameRepository {
 
     return rows.map((row) => ({
       bookId: row.bookId,
+      status: row.status,
       title: row.title,
       primaryFileId: row.primaryFileId,
       absolutePath: row.absolutePath,

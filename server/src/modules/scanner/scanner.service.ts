@@ -181,6 +181,8 @@ const TARGETED_BOOK_SCAN_MAX_CONCURRENCY = 8;
 const MAX_PENDING_FILE_REPAIRS = 256;
 // Books a full scan reads at once; each reads up to AUDIO_DURATION_PROBE_CONCURRENCY files itself.
 const FULL_SCAN_BOOK_READ_CONCURRENCY = 4;
+/** Fork: how many unfinished imports one folder scan retries, so books that never yield a title stay cheap. */
+const METADATA_RETRY_LIMIT = 200;
 const MISSING_FILE_STAT_BATCH_SIZE = 50;
 const AUDIO_DURATION_PROBE_CONCURRENCY = 4;
 const MEDIA_OVERLAY_REPAIR_CONCURRENCY = 4;
@@ -1959,6 +1961,8 @@ export class ScannerService implements OnApplicationBootstrap {
           scanStateVersion = (await this.scannerRepo.clearDirScanState(folder.id).catch(() => null)) ?? undefined;
         }
 
+        const retryMetadataBookIds = await this.prepareMetadataRetry(libraryId, jobId, folder.id, organizationMode, knownDirMtimes);
+
         try {
           const walkLogger = (msg: string) =>
             this.logger.warn(
@@ -2013,6 +2017,7 @@ export class ScannerService implements OnApplicationBootstrap {
           skippedDirs,
           unchangedDirs,
           regexContext,
+          retryMetadataBookIds,
         );
         totals.addedCount += counts.addedCount;
         totals.updatedCount += counts.updatedCount;
@@ -2092,6 +2097,39 @@ export class ScannerService implements OnApplicationBootstrap {
     }
   }
 
+  /**
+   * Fork: an import that stopped before reading its files leaves a hidden, untitled book behind,
+   * and an incremental scan never revisits it because its folder has not changed since. Forget
+   * those folders' stored times so the walk lists them again, and return the books whose
+   * metadata the scan should read even though their files look unchanged.
+   */
+  private async prepareMetadataRetry(
+    libraryId: number,
+    jobId: number,
+    libraryFolderId: number,
+    organizationMode: string,
+    knownDirMtimes: Map<string, number> | undefined,
+  ): Promise<Set<number>> {
+    const event = 'scanner.retry_unfinished_imports';
+    const startedAt = Date.now();
+    try {
+      const rows = await this.scannerRepo.findBooksAwaitingMetadata(libraryFolderId, METADATA_RETRY_LIMIT);
+      if (rows.length === 0) return new Set();
+      for (const row of rows) {
+        knownDirMtimes?.delete(organizationMode === 'book_per_file' ? dirname(row.folderPath) : row.folderPath);
+      }
+      this.logger.log(
+        `[${event}] [end] libraryId=${libraryId} jobId=${jobId} libraryFolderId=${libraryFolderId} durationMs=${Date.now() - startedAt} bookCount=${rows.length} capped=${rows.length >= METADATA_RETRY_LIMIT} - unfinished imports queued for another read`,
+      );
+      return new Set(rows.map((row) => row.id));
+    } catch (err) {
+      this.logger.warn(
+        `[${event}] [fail] libraryId=${libraryId} jobId=${jobId} libraryFolderId=${libraryFolderId} durationMs=${Date.now() - startedAt} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - unfinished import lookup failed`,
+      );
+      return new Set();
+    }
+  }
+
   private async scanFolderCandidates(
     libraryFolderId: number,
     libraryId: number,
@@ -2103,6 +2141,7 @@ export class ScannerService implements OnApplicationBootstrap {
     skippedDirs: Set<string> = new Set(),
     unchangedDirs: Set<string> = new Set(),
     regexContext?: RegexScanContext,
+    retryMetadataBookIds: ReadonlySet<number> = new Set(),
   ): Promise<ScanCounts> {
     const event = 'scanner.scan_folder_candidates';
     const startedAt = Date.now();
@@ -2132,7 +2171,7 @@ export class ScannerService implements OnApplicationBootstrap {
         (candidate) =>
           this.registerCandidate(candidate, libraryId, libraryFolderId, maps, formatPriority, addedAtSource, isFirstScan, candidateFolderPaths),
         async (registered, _candidate, index) => {
-          const result = await this.readCandidateFiles(registered, libraryId, metadataPrecedence, regexContext);
+          const result = await this.readCandidateFiles(registered, libraryId, metadataPrecedence, regexContext, retryMetadataBookIds);
           seenBookIds.add(result.bookId);
           if (result.created) {
             importedBookIdByCandidate[index] = result.bookId;
@@ -2575,11 +2614,22 @@ export class ScannerService implements OnApplicationBootstrap {
     libraryId: number,
     metadataPrecedence: string[],
     regexContext?: RegexScanContext,
+    retryMetadataBookIds?: ReadonlySet<number>,
   ): Promise<ProcessCandidateResult> {
     const { candidate, book, counts, retainedFileIds, registeredFiles, winner, formerOwnerBookIds, mediaOverlayChanged } = registered;
 
     const relativePath = winner ? candidate.files.find((file) => file.absolutePath === winner.absolutePath)?.relPath : undefined;
-    await this.readRegisteredMetadata(book, registeredFiles, winner, relativePath, libraryId, metadataPrecedence, regexContext, candidate.folderPath);
+    await this.readRegisteredMetadata(
+      book,
+      registeredFiles,
+      winner,
+      relativePath,
+      libraryId,
+      metadataPrecedence,
+      regexContext,
+      candidate.folderPath,
+      retryMetadataBookIds?.has(book.id) === true,
+    );
 
     const becameVisible = await this.scannerRepo.promoteProcessingBookToPresent(book.id);
     const fileSetChanged = mediaOverlayChanged || registeredFiles.some(hasMetadataSourceChanged);
@@ -2596,6 +2646,7 @@ export class ScannerService implements OnApplicationBootstrap {
     metadataPrecedence: string[],
     regexContext?: RegexScanContext,
     changeFolderPath?: string,
+    retryMetadata = false,
   ): Promise<void> {
     // Phase 3: Metadata extraction, source-precedence driven, triggered by new/reassigned/changed metadata sources.
     //
@@ -2616,7 +2667,8 @@ export class ScannerService implements OnApplicationBootstrap {
       (regexContext?.config != null &&
         winner !== null &&
         (hasMetadataSourceChanged(winner) || winner.wasPathChanged || winner.fileId !== book.primaryFileId)) ||
-      (book.primaryFileId === null && winner !== null);
+      (book.primaryFileId === null && winner !== null) ||
+      (retryMetadata && winner !== null);
     const audioContentFiles = registeredFiles.filter((f) => f.role === 'content' && f.format !== null && isAudioFormat(f.format!));
     const changedAudioFiles = audioContentFiles.filter(hasMetadataSourceChanged);
     const audioFilesNeedingDuration = audioContentFiles.filter(
