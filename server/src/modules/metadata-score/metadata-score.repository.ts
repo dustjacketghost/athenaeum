@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { AUDIO_FORMAT_LIST } from '@bookorbit/types';
 import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
@@ -8,6 +9,11 @@ import { bookAuthors, bookCommunityRatings, bookGenres, bookMetadata, bookTags }
 import type { ScoreData } from './metadata-score.scorer';
 
 type Db = NodePgDatabase<typeof schema>;
+
+const AUDIO_FORMATS_SQL = sql.join(
+  AUDIO_FORMAT_LIST.map((format) => sql`${format}`),
+  sql`, `,
+);
 
 export const METADATA_SCORE_BASE_SELECT = {
   title: bookMetadata.title,
@@ -40,6 +46,11 @@ export const METADATA_SCORE_BASE_SELECT = {
   // Spelled out with its table: in a one-table select Drizzle prints the column bare, and inside this subquery a bare
   // book_id is the file's own, which made every book count as having an M4B once any book did.
   hasM4b: sql<boolean>`exists (select 1 from book_files f where f.book_id = book_metadata.book_id and lower(f.format) = 'm4b')`.mapWith(Boolean),
+  // Fork: page count is not scored for a book whose content files are audio only. Mirrors pageCountApplies.
+  audioOnly:
+    sql<boolean>`(exists (select 1 from book_files f where f.book_id = book_metadata.book_id and f.role = 'content' and lower(trim(f.format)) in (${AUDIO_FORMATS_SQL})) and not exists (select 1 from book_files f where f.book_id = book_metadata.book_id and f.role = 'content' and coalesce(trim(f.format), '') <> '' and lower(trim(f.format)) not in (${AUDIO_FORMATS_SQL})))`.mapWith(
+      Boolean,
+    ),
 } as const;
 
 export type ScorePage = {

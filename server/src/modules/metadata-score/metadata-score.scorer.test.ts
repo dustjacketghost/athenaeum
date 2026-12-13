@@ -35,6 +35,7 @@ function makeData(overrides: Partial<ScoreData> = {}): ScoreData {
     numberedChapterCount: 0,
     chaptersSource: null,
     hasM4b: false,
+    audioOnly: false,
     ...overrides,
   };
 }
@@ -109,6 +110,24 @@ describe('MetadataScoreScorer', () => {
         ),
       ).toBe(50);
       expect(scorer.compute(makeData({ title: 'Dune', hasM4b: true, chapterCount: 1, chaptersSource: 'manual' }), weights(10))).toBe(50);
+    });
+  });
+
+  describe('page count', () => {
+    const weights = {
+      ...Object.fromEntries(Object.keys(DEFAULT_METADATA_SCORE_WEIGHTS).map((key) => [key, 0])),
+      title: 10,
+      pageCount: 10,
+    } as MetadataScoreWeights;
+
+    it('marks down a book with an ebook file and no page count', () => {
+      expect(scorer.compute(makeData({ title: 'Dune', audioOnly: false }), weights)).toBe(50);
+      expect(scorer.compute(makeData({ title: 'Dune', audioOnly: false, pageCount: 412 }), weights)).toBe(100);
+    });
+
+    it('leaves page count out of the score for an audiobook with no ebook file', () => {
+      expect(scorer.compute(makeData({ title: 'Dune', audioOnly: true }), weights)).toBe(100);
+      expect(scorer.compute(makeData({ title: null, audioOnly: true }), weights)).toBe(0);
     });
   });
 

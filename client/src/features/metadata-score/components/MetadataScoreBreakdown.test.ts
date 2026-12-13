@@ -23,4 +23,26 @@ describe('MetadataScoreBreakdown', () => {
       ratingRowFilled(makeBook({ communityRatings: [{ provider: 'goodreads', rating: 4.2, ratingCount: 10 }] as BookDetail['communityRatings'] })),
     ).toBe(true)
   })
+
+  it('leaves Page count out for an audiobook with no ebook file', () => {
+    const weights = { ...ONLY_RATING, rating: 0, pageCount: 2 }
+    const rows = (files: { format: string; role: string }[]) =>
+      mount(MetadataScoreBreakdown, { props: { book: makeBook({ files } as Partial<BookDetail>), weights } }).findAll('.text-sm').length
+
+    expect(rows([{ format: 'm4b', role: 'primary' }])).toBe(0)
+    expect(
+      rows([
+        { format: 'mp3', role: 'content' },
+        { format: 'pdf', role: 'supplement' },
+      ]),
+    ).toBe(0)
+    expect(
+      rows([
+        { format: 'm4b', role: 'primary' },
+        { format: 'epub', role: 'content' },
+      ]),
+    ).toBe(1)
+    expect(rows([{ format: 'epub', role: 'primary' }])).toBe(1)
+    expect(rows([])).toBe(1)
+  })
 })

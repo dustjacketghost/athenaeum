@@ -1,3 +1,5 @@
+import { getBookMediaProfile, type BookFileRef } from "./book";
+
 export type MetadataScoreField =
   | "title"
   | "subtitle"
@@ -33,7 +35,7 @@ export type MetadataScoreGroup = "core" | "publishing" | "classification" | "enr
  * How the scorer decides a field is present. The client shows this to explain a row; the server
  * keeps the matching behaviour in SCORE_RULES. The two must stay in step.
  */
-export type MetadataScoreRule = "text" | "positive" | "count" | "cover" | "providerId" | "seriesIndex" | "audiobookChapters";
+export type MetadataScoreRule = "text" | "positive" | "count" | "cover" | "providerId" | "seriesIndex" | "audiobookChapters" | "pageCount";
 
 export interface MetadataScoreFieldMeta {
   group: MetadataScoreGroup;
@@ -51,7 +53,8 @@ export const METADATA_SCORE_FIELDS: Record<MetadataScoreField, MetadataScoreFiel
   publisher: { group: "publishing", rule: "text", defaultWeight: 4 },
   publishedYear: { group: "publishing", rule: "positive", defaultWeight: 4 },
   language: { group: "publishing", rule: "text", defaultWeight: 4 },
-  pageCount: { group: "publishing", rule: "positive", defaultWeight: 2 },
+  // Fork. Not scored for an audiobook with no ebook or comic file, since an audiobook has no pages.
+  pageCount: { group: "publishing", rule: "pageCount", defaultWeight: 2 },
   // Fork. Off until given a weight, so turning them on is a choice and existing scores stay as they were.
   editionName: { group: "publishing", rule: "text", defaultWeight: 0 },
   originalPublishedYear: { group: "publishing", rule: "positive", defaultWeight: 0 },
@@ -85,6 +88,15 @@ export type MetadataScoreWeights = Record<MetadataScoreField, number>;
  */
 export function audiobookChaptersApply(fileFormats: readonly (string | null | undefined)[]): boolean {
   return fileFormats.some((format) => format?.toLowerCase() === "m4b");
+}
+
+/**
+ * Fork. Page count counts unless the book is audio only: an audio file and no ebook or comic file. For an audio-only
+ * book the field is left out of the score, denominator included. Mirrors `audioOnly` in METADATA_SCORE_BASE_SELECT.
+ */
+export function pageCountApplies(files: readonly Pick<BookFileRef, "format" | "role">[]): boolean {
+  const media = getBookMediaProfile(files);
+  return !media.hasAudio || media.hasEbook || media.hasComic;
 }
 
 /** A chapter title that is only a track number ("Track 3", "03", "Part 2 of 9"). Mirrors book_metadata.numbered_chapter_count. */
