@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import { ArrowRight, ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, Minus, Play, Plus, ShieldAlert, Undo2 } from '@lucide/vue'
 import type { BulkRenamePreviewItem } from '@bookorbit/types'
 
@@ -123,9 +124,11 @@ function handleNext(): void {
         </p>
       </div>
 
-      <Button as="router-link" :to="{ name: 'book-detail', params: { bookId: item.bookId } }" variant="outline">
-        <ExternalLink class="size-3.5" aria-hidden="true" />
-        <span class="hidden sm:inline">{{ t('tools.bulkRename.openBook') }}</span>
+      <Button as-child variant="outline">
+        <RouterLink :to="{ name: 'book-detail', params: { bookId: item.bookId } }">
+          <ExternalLink class="size-3.5" aria-hidden="true" />
+          <span class="hidden sm:inline">{{ t('tools.bulkRename.openBook') }}</span>
+        </RouterLink>
       </Button>
     </div>
 
