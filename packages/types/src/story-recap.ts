@@ -102,3 +102,12 @@ export interface PreviouslyAnswer {
   /** The audio is already made, so playing it costs nothing. */
   audioReady: boolean;
 }
+
+/** Fork: `GET recap-audio/voice`, the server voice the app's recaps and "Listen" buttons use. */
+export interface RecapVoiceAnswer {
+  /** False when no text-to-speech voice is set up, so the app uses the phone's own voice. */
+  ready: boolean;
+  /** The provider's name as the admin entered it, such as "OpenAI". */
+  provider: string | null;
+  voice: string | null;
+}
