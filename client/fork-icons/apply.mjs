@@ -25,7 +25,7 @@ const MARKER = '// fork-icons'
 /** The line weight of the chosen families. Lucide draws at 2. */
 export const WEIGHT = 1.5
 
-export const ICON_CREDIT = 'Icons: Huge Icons, IconOven, coolicons and Kubai Icons (MIT), Solar by 480 Design (CC BY 4.0), and Lucide (ISC).'
+export const ICON_CREDIT = 'Icons: Huge Icons, IconOven, Iconaut, coolicons and Kubai Icons (MIT), Solar by 480 Design (CC BY 4.0), and Lucide (ISC).'
 const CREDIT_KEY = ['components', 'legalNotices', 'contributors']
 
 /** Where the build puts the families' own license texts (NOTICES.txt), so every copy carries them. */
