@@ -173,10 +173,33 @@ const failedProviderIcons = ref(new Set<MetadataProviderKey>())
 const expandedMetadataGroups = ref(new Set<string>())
 // An audiobook request shows audiobook art, so its covers follow the Audiobook cover rule.
 const requestCoverProviderOrder = computed(() => (mediaKind.value === 'audiobook' ? audioCoverProviderOrder.value : coverProviderOrder.value))
-const { groups } = useCandidateGroups(filteredResults, mediaKind, getAvailability, requestCoverProviderOrder, language, resultProviderOrder, {
-  enabled: pairMode,
-  audioCoverProviderOrder,
+const { groups: allGroups } = useCandidateGroups(
+  filteredResults,
+  mediaKind,
+  getAvailability,
+  requestCoverProviderOrder,
+  language,
+  resultProviderOrder,
+  {
+    enabled: pairMode,
+    audioCoverProviderOrder,
+  },
+)
+// Fork: a translation is a different book to request, so works only listed in other languages wait behind a toggle.
+const showOtherLanguages = ref(false)
+const otherLanguageCount = computed(() => allGroups.value.filter((group) => group.languageMatch === 'other').length)
+const groups = computed(() =>
+  showOtherLanguages.value || language.value === null ? allGroups.value : allGroups.value.filter((group) => group.languageMatch !== 'other'),
+)
+const otherLanguagesNotice = computed(() => {
+  if (otherLanguageCount.value === 0 || language.value === null) return null
+  const params = { count: otherLanguageCount.value, language: formatLanguageName(language.value) }
+  return showOtherLanguages.value ? t('bookRequests.search.otherLanguagesShown', params) : t('bookRequests.search.otherLanguagesHidden', params)
 })
+
+function toggleOtherLanguages() {
+  showOtherLanguages.value = !showOtherLanguages.value
+}
 
 // Nobody approves these requests afterwards, so this is the only chance to say where the book goes.
 const autoApproves = computed(() => hasPermission(Permission.BookRequestAutoApprove))
@@ -293,6 +316,7 @@ watch(filteredResults, (results) => {
 async function runSearch() {
   if (!canSearch.value) return
   activeCoverUrls.value = {}
+  showOtherLanguages.value = false
   await search({
     title: title.value.trim() || undefined,
     author: author.value.trim() || undefined,
@@ -321,6 +345,7 @@ const showSearchFresh = computed(() => hasSearched.value && !isStreaming.value &
 
 function handleSearchFresh() {
   activeCoverUrls.value = {}
+  showOtherLanguages.value = false
   void searchFresh()
 }
 
@@ -1238,6 +1263,18 @@ function mediaIconFor(kind: BookRequestMediaKind) {
     <div v-else-if="showSearchFresh" class="flex justify-end">
       <SearchFreshButton @search-fresh="handleSearchFresh" />
     </div>
+
+    <p v-if="otherLanguagesNotice" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+      <span>{{ otherLanguagesNotice }}</span>
+      <button
+        type="button"
+        class="rounded-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        :aria-pressed="showOtherLanguages"
+        @click="toggleOtherLanguages"
+      >
+        {{ showOtherLanguages ? t('bookRequests.search.otherLanguagesHide') : t('bookRequests.search.otherLanguagesShow') }}
+      </button>
+    </p>
 
     <!-- One row per work. The records behind it are a footnote on the row, not rows of their own. -->
     <ul v-if="groups.length" class="space-y-2">

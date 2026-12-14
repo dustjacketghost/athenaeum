@@ -102,6 +102,82 @@ describe('useCandidateGroups', () => {
     expect(groups[0]!.recommendedIsbnChoice?.isbn).toBe('9781250827999')
   })
 
+  it('marks a work as another language only when a source says so and none says the requested one', () => {
+    const groups = groupsFor(
+      [
+        candidate({
+          provider: MetadataProviderKey.AMAZON,
+          providerId: 'de',
+          title: 'Lightning and Thunder',
+          authors: ['Sara Raasch'],
+          language: 'German',
+        }),
+        candidate({
+          provider: MetadataProviderKey.AUDIBLE,
+          providerId: 'de-audio',
+          title: 'Lightning and Thunder',
+          authors: ['Sara Raasch'],
+          language: 'german',
+        }),
+        candidate({ provider: MetadataProviderKey.ITUNES, providerId: 'de-itunes', title: 'Lightning and Thunder', authors: ['Sara Raasch'] }),
+        candidate({
+          provider: MetadataProviderKey.AUDIBLE,
+          providerId: 'en',
+          title: 'Lightning & Thunder',
+          authors: ['Sara Raasch'],
+          language: 'english',
+        }),
+        candidate({ provider: MetadataProviderKey.GOODREADS, providerId: 'mixed-en', title: 'Mixed', language: 'English' }),
+        candidate({ provider: MetadataProviderKey.AMAZON, providerId: 'mixed-fr', title: 'Mixed', language: 'fr' }),
+        candidate({ provider: MetadataProviderKey.GOODREADS, providerId: 'unknown', title: 'Unknown', language: 'und' }),
+      ],
+      {},
+      'ebook',
+      [],
+      'en',
+    )
+
+    expect(Object.fromEntries(groups.map((group) => [group.title, group.languageMatch]))).toEqual({
+      'Lightning and Thunder': 'other',
+      'Lightning & Thunder': 'match',
+      Mixed: 'match',
+      Unknown: 'unknown',
+    })
+  })
+
+  it('reads a language stated by name, not only by code', () => {
+    const groups = groupsFor(
+      [candidate({ provider: MetadataProviderKey.AMAZON, providerId: 'es', title: 'Cien años de soledad', language: 'Spanish' })],
+      {},
+      'ebook',
+      [],
+      'es',
+    )
+
+    expect(groups[0]!.languageMatch).toBe('match')
+  })
+
+  it('reads a regional code written with an underscore', () => {
+    const groups = groupsFor(
+      [
+        candidate({ provider: MetadataProviderKey.AMAZON, providerId: 'us', title: 'Dune', language: 'en_US' }),
+        candidate({ provider: MetadataProviderKey.AMAZON, providerId: 'de', title: 'Der Wüstenplanet', language: 'de_DE' }),
+      ],
+      {},
+      'ebook',
+      [],
+      'en',
+    )
+
+    expect(groups.map((group) => group.languageMatch)).toEqual(['match', 'other'])
+  })
+
+  it('treats every work as unknown when no language is requested', () => {
+    const groups = groupsFor([candidate({ provider: MetadataProviderKey.AMAZON, providerId: 'de', language: 'German' })])
+
+    expect(groups[0]!.languageMatch).toBe('unknown')
+  })
+
   it('prefers an unknown language over a known mismatch', () => {
     const groups = groupsFor(
       [
