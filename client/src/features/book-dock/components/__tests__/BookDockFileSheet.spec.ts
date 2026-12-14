@@ -273,7 +273,8 @@ describe('BookDockFileSheet', () => {
       const tags = wrapper.findAllComponents(ChipInput).find((input) => input.props('inputId') === 'book-dock-tags')!
 
       expect(tags.props('modelValue')).toEqual(['Owned'])
-      expect(tags.props('normalize')).toBeUndefined()
+      // Tags stay free text until the approved genre and tag lists are switched on.
+      expect(tags.props('normalize')?.('Book Club')).toBe('Book Club')
       expect(wrapper.text()).not.toContain('Add from genres')
 
       tags.vm.$emit('update:modelValue', ['Owned', 'Book Club'])

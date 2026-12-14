@@ -3562,6 +3562,7 @@
         "custom-fields": "Custom Fields",
         "genre-blocklist": "Genres",
         "age-groups": "Age Groups",
+        "genres-and-tags": "Genres & Tags",
         "score": "Confidence Score",
         "auto-fetch": "Books",
         "authors": "Authors",
@@ -3573,6 +3574,7 @@
         "custom-fields": "Custom Metadata",
         "genre-blocklist": "Genre Blocklist",
         "age-groups": "Age Groups",
+        "genres-and-tags": "Genres & Tags",
         "score": "Confidence Score",
         "auto-fetch": "Book Auto-Fetch",
         "authors": "Author Auto-Fetch",
@@ -3584,6 +3586,7 @@
         "custom-fields": "Define custom metadata fields and choose which libraries use them.",
         "genre-blocklist": "Limit books to an allowed set of genres, and keep unwanted provider genres out.",
         "age-groups": "Name the reader age groups (like Middle Grade or Young Adult), their ages and icons, and move age group genres into the field.",
+        "genres-and-tags": "Keep genres and tags to your own lists, translate words from metadata sources, and decide new words once.",
         "score": "How each metadata field counts towards the completeness score shown on every book.",
         "auto-fetch": "Automatically fetch covers, descriptions, and other details when new books are added to your library.",
         "authors": "Automatically fetch biographies and profile photos when new authors appear in your library.",
@@ -3607,7 +3610,9 @@
         "emptyWhileOn": "The list is empty, so no new genres can be added to any book until you add some.",
         "behaviour": "The metadata editor and Library Dock only offer genres from this list. Genres from metadata sources that are not on it are dropped, matched ignoring capitalization. Genres books already have are kept until they are next edited.",
         "saved": "Allowed genres saved",
-        "saveFailed": "Could not save allowed genres"
+        "saveFailed": "Could not save allowed genres",
+        "fromLists": "Your genre and tag lists are switched on, so they decide which genres are allowed. This list is kept for when they are off.",
+        "openLists": "Open Genres & Tags"
       }
     },
     "reader": {
@@ -9366,6 +9371,7 @@
         "fileCount": "{count, plural, =0 {no files} one {one file} other {# files}}",
         "unknownFormat": "Unknown",
         "genresRestricted": "Only genres from the allowed list in settings can be added.",
+        "tagsRestricted": "Only tags from your tag list in settings can be added.",
         "authorAliasHint": "Did you mean {name}? \"{alias}\" is an alternate name of theirs, so saving credits {name}.",
         "authorAliasUse": "Use {name}"
       },
@@ -12166,7 +12172,8 @@
       "genresCommaSeparated": "Genres (comma-separated)",
       "description": "Description",
       "tags": "Tags",
-      "genresRestricted": "Only genres from the allowed list in settings can be added."
+      "genresRestricted": "Only genres from the allowed list in settings can be added.",
+      "tagsRestricted": "Only tags from your tag list in settings can be added."
     },
     "upload": {
       "nDone": "{count} done",
@@ -20777,6 +20784,7 @@
       "custom-fields": "Custom Metadata",
       "genre-blocklist": "Genres",
       "age-groups": "Age Groups",
+      "genres-and-tags": "Genres & Tags",
       "score": "Confidence Score",
       "auto-fetch": "Book Auto-Fetch",
       "authors": "Author Auto-Fetch",
@@ -22432,6 +22440,83 @@
       "done": "{count, plural, one {{shown} book now has an age group.} other {{shown} books now have an age group.}}",
       "failed": "The move stopped part way. Some books may already have their age group. Check the counts above before trying again.",
       "loadFailed": "Could not check which books have age group genres."
+    }
+  },
+  "taxonomyLists": {
+    "heading": "Genre and tag lists",
+    "hint": "Keep every book's genres and tags to your own approved words.",
+    "toggle": "Use my genre and tag lists",
+    "onBehaviour": "On: genres and tags from book files, metadata sources and Book Dock are sorted by these lists. Words on a list go to the right field, translated words are swapped, an age group word fills an empty Age group, and anything else waits below for you.",
+    "offBehaviour": "Off: genres and tags are saved as they arrive, and the allowed genres list on the Genres page applies instead. Your lists are kept for when you switch this on.",
+    "manualEdits": "Your own edits are not changed, but while this is on the genre and tag pickers only offer words from these lists.",
+    "loadFailed": "Could not load the genre and tag lists.",
+    "retry": "Try again",
+    "saveFailed": "Could not save that change.",
+    "waiting": {
+      "title": "{count, plural, =0 {Waiting for you} one {Waiting for you ({shown} word)} other {Waiting for you ({shown} words)}}",
+      "hint": "Words from metadata that are not on a list or translated yet. Decide each word once and every book waiting on it gets the result. Until then the word is left off those books.",
+      "none": "Nothing is waiting.",
+      "noneWhileOff": "Nothing is waiting. Words start collecting here once the lists are switched on.",
+      "books": "{count, plural, one {{shown} book} other {{shown} books}}",
+      "use": "Use {name}",
+      "genre": "Make genre",
+      "tag": "Make tag",
+      "same": "Same as...",
+      "drop": "Leave out",
+      "samePlaceholder": "Which list words does \"{word}\" mean?",
+      "sameSave": "Save",
+      "loadingBooks": "Loading books...",
+      "booksFailed": "Could not load the books.",
+      "untitled": "Untitled",
+      "skip": "Not this book",
+      "skipHint": "Take this book off the waiting list without deciding the word",
+      "moreBooks": "{count, plural, one {and {shown} more book} other {and {shown} more books}}",
+      "more": "Showing the first {shown} of {total} words. Decide some to see the rest.",
+      "failed": "Could not save that decision.",
+      "done": "{count, plural, =0 {Saved. No books needed a change.} one {Saved. {shown} book updated.} other {Saved. {shown} books updated.}}"
+    },
+    "lists": {
+      "genres": "Genres ({shown})",
+      "tags": "Tags ({shown})",
+      "genresHint": "What kind of book it is. Most books get one to three.",
+      "tagsHint": "What is in it: tropes, themes, settings and representation.",
+      "filter": "Find a word",
+      "none": "No words.",
+      "rename": "Click to rename",
+      "renameLabel": "New name for {name}",
+      "moveToTags": "Move to tags",
+      "moveToGenres": "Move to genres",
+      "remove": "Remove",
+      "removeTitle": "Remove \"{name}\"?",
+      "removeBody": "Books that already have it keep it. New metadata with this word will wait for you, and translations that point to it stop adding it.",
+      "newGenre": "New genre",
+      "newTag": "New tag",
+      "add": "Add"
+    },
+    "translations": {
+      "title": "Translations ({shown})",
+      "hint": "Words from metadata sources and what they become on your books.",
+      "word": "Word from metadata",
+      "action": "What it becomes",
+      "targets": "List words or age groups",
+      "removeTarget": "Remove",
+      "actions": {
+        "same": "Same as",
+        "pick": "Pick per book",
+        "drop": "Leave out"
+      },
+      "actionHints": {
+        "same": "Every book with this word gets these words instead. Two or more words split it, like Cozy Mystery into Mystery and Cozy.",
+        "pick": "Choose from these using the book's other words, like Dragons for Fantasy. With no clue, the book waits for you.",
+        "drop": "The word is left off every book."
+      },
+      "add": "Add translation",
+      "update": "Save translation",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "remove": "Remove",
+      "filter": "Find a translation",
+      "none": "No translations."
     }
   }
 }

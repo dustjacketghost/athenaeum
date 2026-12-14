@@ -8,12 +8,18 @@ const policy = ref<GenrePolicy>({ enabled: false, genres: [] })
 const loaded = ref(false)
 let inFlight: Promise<void> | null = null
 
+function cleanList(value: unknown): string[] {
+  return Array.isArray(value) ? normalizeAllowedGenres(value.filter((entry): entry is string => typeof entry === 'string')) : []
+}
+
 function normalize(value: unknown): GenrePolicy {
   const raw = (value ?? {}) as Partial<GenrePolicy>
-  return {
-    enabled: raw.enabled === true,
-    genres: Array.isArray(raw.genres) ? normalizeAllowedGenres(raw.genres.filter((genre): genre is string => typeof genre === 'string')) : [],
+  const policy: GenrePolicy = { enabled: raw.enabled === true, genres: cleanList(raw.genres) }
+  if (raw.fromLists === true) {
+    policy.fromLists = true
+    policy.tags = cleanList(raw.tags)
   }
+  return policy
 }
 
 /**
@@ -22,6 +28,8 @@ function normalize(value: unknown): GenrePolicy {
  */
 export function useGenrePolicy() {
   const restricted = computed(() => policy.value.enabled)
+  /** Fork: tags are limited only while the approved genre and tag lists are on. */
+  const tagsRestricted = computed(() => policy.value.fromLists === true)
 
   function load(): Promise<void> {
     inFlight ??= (async () => {
@@ -66,5 +74,18 @@ export function useGenrePolicy() {
     return policy.value.genres.filter((genre) => !needle || genre.toLowerCase().includes(needle)).slice(0, 20)
   }
 
-  return { policy, loaded, restricted, load, save, acceptGenre, searchAllowed }
+  /** The list spelling of a typed tag, or null while the tag list is on and it is not on it. */
+  function acceptTag(raw: string): string | null {
+    const trimmed = raw.trim()
+    if (!trimmed) return null
+    return tagsRestricted.value ? matchAllowedGenre(trimmed, policy.value.tags ?? []) : trimmed
+  }
+
+  /** Approved tags containing the query, for a picker that may only offer those. */
+  async function searchAllowedTags(query: string): Promise<string[]> {
+    const needle = query.trim().toLowerCase()
+    return (policy.value.tags ?? []).filter((tag) => !needle || tag.toLowerCase().includes(needle)).slice(0, 20)
+  }
+
+  return { policy, loaded, restricted, tagsRestricted, load, save, acceptGenre, searchAllowed, acceptTag, searchAllowedTags }
 }

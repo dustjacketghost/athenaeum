@@ -87,6 +87,7 @@ const METADATA_ROUTES: Record<MetadataTab, string> = {
   'search-cache': 'settings-metadata-search-cache',
   'genre-blocklist': 'settings-metadata-genre-blocklist',
   'age-groups': 'settings-metadata-age-groups',
+  'genres-and-tags': 'settings-metadata-genres-and-tags',
 }
 
 const ADMIN_ROUTES: Record<AdminTab, string> = {
@@ -386,6 +387,17 @@ export const routes: RouteRecordRaw[] = [
               requiredPermission: Permission.ManageMetadataConfig,
               permissionFallback: 'settings-metadata-reminders',
               title: () => t('titles.metadata.age-groups'),
+            },
+          },
+          {
+            path: 'metadata/genres-and-tags',
+            name: 'settings-metadata-genres-and-tags',
+            component: () => import('@/features/taxonomy-lists/TaxonomyListsSettings.vue'),
+            meta: {
+              maxWidth: 'max-w-4xl',
+              requiredPermission: Permission.ManageMetadataConfig,
+              permissionFallback: 'settings-metadata-reminders',
+              title: () => t('titles.metadata.genres-and-tags'),
             },
           },
           {
