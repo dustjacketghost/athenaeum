@@ -2255,16 +2255,22 @@ export class ScannerService implements OnApplicationBootstrap {
         if (unchangedDirs.has(parentDir)) return true;
         return false;
       };
-      const missingCandidates = knownBooks
-        .filter(
-          (b) => !seenBookIds.has(b.id) && !isUnderSkippedDir(b.folderPath) && !bookIdsWithUnreadFiles.has(b.id) && !isInUnchangedDir(b.folderPath),
-        )
-        .map((b) => b.id);
-      const missingIds = await this.filterBookIdsMissingOnDisk(missingCandidates);
+      // A book already marked missing stays missing without being reported again on every scan.
+      const missingCandidates = knownBooks.filter(
+        (b) =>
+          b.status !== 'missing' &&
+          !seenBookIds.has(b.id) &&
+          !isUnderSkippedDir(b.folderPath) &&
+          !bookIdsWithUnreadFiles.has(b.id) &&
+          !isInUnchangedDir(b.folderPath),
+      );
+      const missingIds = await this.filterBookIdsMissingOnDisk(missingCandidates.map((b) => b.id));
+      const importingIds = new Set(missingCandidates.filter((b) => b.status === 'processing').map((b) => b.id));
       if (missingIds.length > 0) {
         await this.scannerRepo.markBooksAsMissing(missingIds);
         for (const missingId of missingIds) {
-          recordScanChange(missingId, 'missing', [{ field: 'Status', old: 'Present', new: 'Missing' }]);
+          const previous = importingIds.has(missingId) ? 'Processing' : 'Present';
+          recordScanChange(missingId, 'missing', [{ field: 'Status', old: previous, new: 'Missing' }]);
         }
         counts.missingCount += missingIds.length;
         this.scanJobStore.increment(libraryId, { missing: missingIds.length });
