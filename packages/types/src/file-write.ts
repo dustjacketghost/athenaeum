@@ -269,6 +269,11 @@ export interface BulkRenamePreviewItem {
   newPath: string | null;
   status: BulkRenameStatus;
   reason?: string;
+  /**
+   * The book's main file already matches the pattern, so `currentPath` and `newPath` describe
+   * another of its files (such as an EPUB beside an M4B) that the rename would change.
+   */
+  onlyOtherFiles?: boolean;
 }
 
 export interface BulkRenamePreviewPage {

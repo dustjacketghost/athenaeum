@@ -446,6 +446,82 @@ describe('BulkRenameService', () => {
       expect(result.items[0].newPath).toContain('FolderBook');
     });
 
+    describe('books whose main file already matches', () => {
+      const folder = '/library/Tess C. Foxes/All Her Demons Are Burning';
+      const m4b = `${folder}/Tess C. Foxes - All Her Demons Are Burning.m4b`;
+      const storeEpub = `${folder}/All Her Demons Are Burning_ A Survival Horror LitRPG.epub`;
+
+      function audiobookWithEbook(epubPath: string): BulkRenameBookData {
+        return makeBookData({
+          bookId: 1,
+          title: 'All Her Demons Are Burning',
+          primaryFileId: 100,
+          absolutePath: m4b,
+          format: 'm4b',
+          organizationMode: 'book_per_folder',
+          fileNamingPattern: '{authors}/{title}/{authors} - {title}',
+          bookFolderPath: folder,
+          authors: ['Tess C. Foxes'],
+          files: [
+            { id: 100, absolutePath: m4b, format: 'm4b', role: 'content', sortOrder: null },
+            { id: 101, absolutePath: epubPath, format: 'epub', role: 'content', sortOrder: null },
+          ],
+        });
+      }
+
+      beforeEach(() => {
+        bulkRenameRepo.findLibrarySettings.mockResolvedValue({
+          fileRenameEnabled: true,
+          fileNamingPattern: '{authors}/{title}/{authors} - {title}',
+          organizationMode: 'book_per_folder',
+          watch: false,
+        });
+      });
+
+      it('offers a rename when another format does not match the pattern', async () => {
+        bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([audiobookWithEbook(storeEpub)]);
+
+        const result = await service.getPreview(1, 1, 50);
+
+        expect(result.items[0]).toEqual(
+          expect.objectContaining({
+            status: 'will_rename',
+            onlyOtherFiles: true,
+            currentPath: storeEpub,
+            newPath: `${folder}/Tess C. Foxes - All Her Demons Are Burning.epub`,
+          }),
+        );
+        expect(result.totalByStatus.will_rename).toBe(1);
+      });
+
+      it('reports the book unchanged when every format already matches', async () => {
+        bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([audiobookWithEbook(`${folder}/Tess C. Foxes - All Her Demons Are Burning.epub`)]);
+
+        const result = await service.getPreview(1, 1, 50);
+
+        expect(result.items[0].status).toBe('unchanged');
+        expect(result.items[0].onlyOtherFiles).toBeUndefined();
+      });
+
+      it('holds the book back when the other format would land on a path another book owns', async () => {
+        bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([audiobookWithEbook(storeEpub)]);
+        fileRenameRepo.findExistingPaths.mockResolvedValue(new Map([[`${folder}/Tess C. Foxes - All Her Demons Are Burning.epub`, 9]]));
+
+        const result = await service.getPreview(1, 1, 50);
+
+        expect(result.items[0]).toEqual(expect.objectContaining({ status: 'collision', reason: 'Path already taken by another book' }));
+      });
+
+      it('passes the book to the rename when it is selected', async () => {
+        bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([audiobookWithEbook(storeEpub)]);
+        fileRenameService.performRename.mockResolvedValue({ status: 'success' });
+
+        await service.execute(1, 1, { onProgress: vi.fn(), isCancelled: () => false });
+
+        expect(fileRenameService.performRename).toHaveBeenCalledWith(1, 1, false, true);
+      });
+    });
+
     describe('folders held by another book', () => {
       const seriesPattern = '{authors}/<{series}/><{seriesIndex}> - {title}';
       const seriesFolder = '/library/Frank Herbert/Dune';

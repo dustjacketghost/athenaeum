@@ -19336,6 +19336,7 @@
         "removedExplainer": "The naming pattern has no folder at this level, so {folder} is dropped and its contents move up.",
         "conflictTitle": "Another file already claims this destination.",
         "conflictBody": "Renaming would overwrite it, so this book is held back until the conflict is resolved.",
+        "otherFilesOnly": "The main file already matches the naming pattern. This book is here because another of its files, shown below, does not.",
         "siblings": "{count, plural, one {# more with the same change} other {# more with the same change}}",
         "siblingsMore": "+{count} more"
       },

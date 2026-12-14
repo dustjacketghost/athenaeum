@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import type { BulkRenamePreviewItem } from '@bookorbit/types'
 
 import BulkRenameDetail from '../BulkRenameDetail.vue'
 
@@ -12,10 +13,18 @@ const router = createRouter({
   ],
 })
 
-function mountDetail() {
+const heldBackItem: BulkRenamePreviewItem = {
+  bookId: 42,
+  title: 'Untitled',
+  currentPath: 'A/Author/Book/file.m4b',
+  newPath: null,
+  status: 'collision',
+}
+
+function mountDetail(item: BulkRenamePreviewItem = heldBackItem) {
   return mount(BulkRenameDetail, {
     props: {
-      item: { bookId: 42, title: 'Untitled', currentPath: 'A/Author/Book/file.m4b', newPath: null, status: 'collision' },
+      item,
       kind: null,
       pattern: '',
       siblings: [],
@@ -42,5 +51,24 @@ describe('BulkRenameDetail', () => {
     await router.isReady()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(router.currentRoute.value.fullPath).toBe('/book/42')
+  })
+
+  it('explains when only another file of the book changes', () => {
+    const wrapper = mountDetail({
+      bookId: 7,
+      title: 'All Her Demons Are Burning',
+      currentPath: 'T/Tess C. Foxes/Book/Store Name.epub',
+      newPath: 'T/Tess C. Foxes/Book/Tess C. Foxes - All Her Demons Are Burning.epub',
+      status: 'will_rename',
+      onlyOtherFiles: true,
+    })
+
+    expect(wrapper.text()).toContain('The main file already matches the naming pattern')
+  })
+
+  it('does not show the other-file note for an ordinary rename', () => {
+    const wrapper = mountDetail({ ...heldBackItem, newPath: 'A/Author/New/file.m4b', status: 'will_rename' })
+
+    expect(wrapper.text()).not.toContain('The main file already matches the naming pattern')
   })
 })

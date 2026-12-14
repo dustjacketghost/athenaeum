@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, Minus, Play, Plus, ShieldAlert, Undo2 } from '@lucide/vue'
+import { ArrowRight, ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, Info, Minus, Play, Plus, ShieldAlert, Undo2 } from '@lucide/vue'
 import type { BulkRenamePreviewItem } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
@@ -150,6 +150,14 @@ function handleNext(): void {
       >
         <ShieldAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <p>{{ item.reason }}</p>
+      </div>
+
+      <div
+        v-if="item.onlyOtherFiles"
+        class="mb-4 flex items-start gap-2.5 rounded-md border border-border bg-muted/50 px-3.5 py-2.5 text-sm text-muted-foreground"
+      >
+        <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <p>{{ t('tools.bulkRename.detail.otherFilesOnly') }}</p>
       </div>
 
       <section>
