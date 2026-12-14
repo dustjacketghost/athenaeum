@@ -51,6 +51,15 @@ describe('AgeGroupsRepository', () => {
     repository = new AgeGroupsRepository(fake.db);
   });
 
+  it('assigns only to books without an age group, and reads current age groups and restrictions', async () => {
+    results.push([{ bookId: 5 }], [{ bookId: 5, ageGroupId: 2 }], [{ name: 'adult' }], [{ total: 3 }]);
+    await expect(repository.assignIfUnset([5, 6, 5], 2)).resolves.toEqual([5]);
+    expect(calls).toContain('onConflictDoNothing');
+    await expect(repository.currentFor([5, 6])).resolves.toEqual(new Map([[5, 2]]));
+    await expect(repository.restrictedGenreNames()).resolves.toEqual(new Set(['adult']));
+    await expect(repository.limitsHiding(2)).resolves.toBe(3);
+  });
+
   it('lists, finds and finds by name', async () => {
     results.push([group], [group], [], [group], []);
     await expect(repository.list()).resolves.toEqual([group]);

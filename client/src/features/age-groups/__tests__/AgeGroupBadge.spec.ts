@@ -38,6 +38,16 @@ describe('age group badge and picker', () => {
     expect(textOnly.find('svg').exists()).toBe(false)
   })
 
+  it('falls back to the name when the icon has no drawing, and is only focusable with a tooltip', () => {
+    useAgeGroups().setGroups([{ id: 1, name: 'Middle Grade', ages: null, icon: 'solar:does-not-exist', position: 0 }])
+    const badge = mount(AgeGroupBadge, { props: { ageGroupId: 1, mode: 'icon' }, global: { stubs } }).get('[data-testid="age-group-badge"]')
+    expect(badge.text()).toContain('Middle Grade')
+    expect(badge.attributes('tabindex')).toBe('0')
+
+    const inPicker = mount(AgeGroupBadge, { props: { ageGroupId: 1, tooltip: false }, global: { stubs } })
+    expect(inPicker.get('[data-testid="age-group-badge"]').attributes('tabindex')).toBeUndefined()
+  })
+
   it('renders nothing for an unknown age group', () => {
     const wrapper = mount(AgeGroupBadge, { props: { ageGroupId: 99 }, global: { stubs } })
     expect(wrapper.find('[data-testid="age-group-badge"]').exists()).toBe(false)

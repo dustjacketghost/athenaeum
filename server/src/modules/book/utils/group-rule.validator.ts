@@ -159,6 +159,11 @@ const ruleSchema: z.ZodType<Rule> = z
         ctx.addIssue({ code: 'custom', message: nameListMessage, path: ['value'] });
       }
     }
+    if (rule.field === 'ageGroup' && (rule.operator === 'includesAny' || rule.operator === 'excludesAll')) {
+      if (!Array.isArray(rule.value) || rule.value.some((value) => typeof value !== 'string' || !/^\d{1,9}$/.test(value))) {
+        ctx.addIssue({ code: 'custom', message: 'Age group rules require a list of age group ids', path: ['value'] });
+      }
+    }
     if (rule.field === 'authorGender' && (rule.operator === 'includesAny' || rule.operator === 'excludesAll')) {
       if (!Array.isArray(rule.value) || rule.value.some((value) => typeof value !== 'string' || !AUTHOR_GENDER_SET.has(value))) {
         ctx.addIssue({ code: 'custom', message: 'Unknown author gender', path: ['value'] });

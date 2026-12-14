@@ -21,15 +21,17 @@ export function useBookAgeGroup(book: Ref<{ id: number; ageGroupId?: number | nu
 
   async function save(): Promise<boolean> {
     if (!dirty.value) return true
+    const bookId = book.value.id
+    const submitted = draft.value
     saving.value = true
     try {
-      const res = await api(`/api/v1/books/${book.value.id}/age-group`, {
+      const res = await api(`/api/v1/books/${bookId}/age-group`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ageGroupId: draft.value }),
+        body: JSON.stringify({ ageGroupId: submitted }),
       })
       if (!res.ok) return false
-      saved.value = draft.value
+      if (book.value.id === bookId) saved.value = submitted
       return true
     } catch {
       return false
@@ -39,6 +41,7 @@ export function useBookAgeGroup(book: Ref<{ id: number; ageGroupId?: number | nu
   }
 
   function reset() {
+    if (saving.value) return
     draft.value = saved.value
   }
 

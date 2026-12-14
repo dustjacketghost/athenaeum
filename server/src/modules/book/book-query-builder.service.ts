@@ -892,7 +892,7 @@ export class BookQueryBuilder {
 
   /** Fork. Rule values are age group ids. */
   private ageGroupRuleToSql(operator: string, values?: string[]): SQL {
-    const ids = (values ?? []).map(Number).filter((id) => Number.isInteger(id));
+    const ids = (Array.isArray(values) ? values : []).map(Number).filter((id) => Number.isInteger(id));
     const inGroups = (where?: SQL) => {
       const sq = this.db
         .select({ one: sql`1` })

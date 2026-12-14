@@ -8,12 +8,17 @@ export const AGE_GROUP_TINTS = 4
 const groups = ref<AgeGroup[]>([])
 const loaded = ref(false)
 let pending: Promise<void> | null = null
+/** Bumped whenever a newer list is published, so an older request still on its way is dropped. */
+let generation = 0
 
 async function load(): Promise<void> {
+  const started = generation
   try {
     const res = await api('/api/v1/age-groups')
     if (!res.ok) return
-    groups.value = ((await res.json()) as AgeGroup[]).slice().sort((a, b) => a.position - b.position || a.id - b.id)
+    const next = ((await res.json()) as AgeGroup[]).slice().sort((a, b) => a.position - b.position || a.id - b.id)
+    if (started !== generation) return
+    groups.value = next
     loaded.value = true
   } catch {
     // The badges stay hidden until a later page loads the list.
@@ -47,6 +52,7 @@ export function useAgeGroups() {
   }
 
   function setGroups(next: AgeGroup[]) {
+    generation += 1
     groups.value = next.slice().sort((a, b) => a.position - b.position || a.id - b.id)
     loaded.value = true
   }

@@ -168,5 +168,8 @@ export function groupLabel(group: GroupRule): string {
 
 /** Fork. An age group rule stores ids; people read the names. */
 function ageGroupName(value: string): string {
-  return useAgeGroups().byId.value.get(Number(value))?.name ?? value
+  const ageGroups = useAgeGroups()
+  // A restored filter can be shown before any badge has loaded the list; the name follows once it arrives.
+  if (!ageGroups.loaded.value) void ageGroups.ensureLoaded()
+  return ageGroups.byId.value.get(Number(value))?.name ?? value
 }

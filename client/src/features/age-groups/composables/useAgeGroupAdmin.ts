@@ -37,6 +37,8 @@ export function useAgeGroupAdmin() {
   async function create(body: CreateAgeGroupRequest): Promise<boolean> {
     const res = await api('/api/v1/age-groups', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) }).catch(() => null)
     if (!res?.ok) return false
+    const created = (await res.json().catch(() => null)) as AgeGroup | null
+    if (created) apply([...rows.value.filter((row) => row.id !== created.id), { ...created, bookCount: 0 }])
     await load()
     return true
   }
@@ -49,11 +51,13 @@ export function useAgeGroupAdmin() {
     return true
   }
 
-  async function remove(id: number): Promise<boolean> {
+  /** `in-use` when a person's age group limit hides it: their limit has to change first. */
+  async function remove(id: number): Promise<'deleted' | 'in-use' | 'failed'> {
     const res = await api(`/api/v1/age-groups/${id}`, { method: 'DELETE' }).catch(() => null)
-    if (!res?.ok) return false
+    if (res?.status === 409) return 'in-use'
+    if (!res?.ok) return 'failed'
     apply(rows.value.filter((row) => row.id !== id))
-    return true
+    return 'deleted'
   }
 
   async function move(id: number, step: -1 | 1): Promise<boolean> {

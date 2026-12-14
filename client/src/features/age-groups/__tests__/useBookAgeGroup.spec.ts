@@ -28,6 +28,21 @@ describe('useBookAgeGroup', () => {
     expect(ageGroup.dirty.value).toBe(false)
   })
 
+  it('records what was sent even if the pick is reset while saving', async () => {
+    let answer: (response: Response) => void = () => {}
+    mockApi.mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)))
+    const ageGroup = useBookAgeGroup(ref({ id: 5, ageGroupId: 1 }))
+    ageGroup.draft.value = 2
+
+    const saving = ageGroup.save()
+    ageGroup.reset()
+    answer(new Response(null, { status: 200 }))
+    await saving
+
+    expect(ageGroup.saved.value).toBe(2)
+    expect(ageGroup.draft.value).toBe(2)
+  })
+
   it('does not call the server when nothing changed', async () => {
     const ageGroup = useBookAgeGroup(ref({ id: 5, ageGroupId: null }))
     await expect(ageGroup.save()).resolves.toBe(true)

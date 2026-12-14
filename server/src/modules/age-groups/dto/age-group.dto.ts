@@ -26,7 +26,7 @@ export class CreateAgeGroupDto {
 }
 
 export class UpdateAgeGroupDto {
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @MinLength(1)
   @MaxLength(64)

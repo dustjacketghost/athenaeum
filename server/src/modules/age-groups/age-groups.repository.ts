@@ -131,6 +131,53 @@ export class AgeGroupsRepository {
   }
 
   /** Every book that has a genre named like an age group (any letter case), with the age groups those genres name. */
+  /** Gives the age group only to listed books that have none, so a choice made meanwhile is kept. Returns the books that got it. */
+  async assignIfUnset(bookIds: readonly number[], ageGroupId: number): Promise<number[]> {
+    const unique = [...new Set(bookIds)];
+    const assigned: number[] = [];
+    for (let at = 0; at < unique.length; at += BATCH) {
+      const rows = await this.db
+        .insert(bookAgeGroups)
+        .values(unique.slice(at, at + BATCH).map((bookId) => ({ bookId, ageGroupId })))
+        .onConflictDoNothing({ target: bookAgeGroups.bookId })
+        .returning({ bookId: bookAgeGroups.bookId });
+      for (const row of rows) assigned.push(row.bookId);
+    }
+    return assigned;
+  }
+
+  /** Each listed book's age group as it is now. Books without one are left out. */
+  async currentFor(bookIds: readonly number[]): Promise<Map<number, number>> {
+    const unique = [...new Set(bookIds)];
+    const current = new Map<number, number>();
+    for (let at = 0; at < unique.length; at += BATCH) {
+      const rows = await this.db
+        .select({ bookId: bookAgeGroups.bookId, ageGroupId: bookAgeGroups.ageGroupId })
+        .from(bookAgeGroups)
+        .where(inArray(bookAgeGroups.bookId, unique.slice(at, at + BATCH)));
+      for (const row of rows) current.set(row.bookId, row.ageGroupId);
+    }
+    return current;
+  }
+
+  /** Lower-case names of genres that some person's genre restrictions include or exclude. */
+  async restrictedGenreNames(): Promise<Set<string>> {
+    const rows = await this.db
+      .selectDistinct({ name: sql<string>`lower(${schema.genres.name})` })
+      .from(schema.userContentFilterGenres)
+      .innerJoin(schema.genres, eq(schema.userContentFilterGenres.genreId, schema.genres.id));
+    return new Set(rows.map((row) => row.name));
+  }
+
+  /** How many people's age group limits hide this age group. */
+  async limitsHiding(ageGroupId: number): Promise<number> {
+    const [row] = await this.db
+      .select({ total: count() })
+      .from(userAgeGroupLimits)
+      .where(sql`${ageGroupId} = any(${userAgeGroupLimits.hiddenAgeGroupIds})`);
+    return Number(row?.total ?? 0);
+  }
+
   async genreMatches(): Promise<GenreAgeGroupMatch[]> {
     const rows = await this.db.execute<{ book_id: number; age_group_ids: number[]; genre_names: string[]; current_id: number | null }>(sql`
       select bg.book_id,

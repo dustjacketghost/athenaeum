@@ -67,6 +67,10 @@ export interface AgeGroupFromGenresPreview {
   conflicts: number;
   /** Books that already have a different age group. They keep it. */
   alreadySet: number;
+  /** Books whose age group genres would be taken off, including books that already have the matching age group. */
+  genreCleanup: number;
+  /** Age group genres that stay on books because a person's genre restrictions use them. */
+  keptGenres: string[];
 }
 
 export interface AgeGroupFromGenresRequest {

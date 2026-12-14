@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useAgeGroupDisplay } from '../composables/useAgeGroupDisplay'
 import { useAgeGroups } from '../composables/useAgeGroups'
+import { taxonomyIconBody } from '../lib/taxonomy-icons'
 import TaxonomyIcon from './TaxonomyIcon.vue'
 
 const props = defineProps<{ ageGroupId: number }>()
@@ -11,7 +12,7 @@ const { byId, ensureLoaded, tintOf } = useAgeGroups()
 onMounted(ensureLoaded)
 
 const group = computed(() => byId.value.get(props.ageGroupId) ?? null)
-const showIcon = computed(() => coverMode.value !== 'text' && group.value?.icon != null)
+const showIcon = computed(() => coverMode.value !== 'text' && taxonomyIconBody(group.value?.icon) !== null)
 const showName = computed(() => coverMode.value !== 'icon' || !showIcon.value)
 </script>
 

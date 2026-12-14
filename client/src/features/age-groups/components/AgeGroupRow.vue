@@ -20,12 +20,13 @@ const name = ref(props.group.name)
 const ages = ref(props.group.ages ?? '')
 const icon = ref(props.group.icon ?? '')
 
+// A refreshed list (after a move or an add) keeps whatever is being typed in this row.
 watch(
   () => props.group,
-  (group) => {
-    name.value = group.name
-    ages.value = group.ages ?? ''
-    icon.value = group.icon ?? ''
+  (group, previous) => {
+    if (name.value.trim() === previous.name) name.value = group.name
+    if (ages.value.trim() === (previous.ages ?? '')) ages.value = group.ages ?? ''
+    if (icon.value === (previous.icon ?? '')) icon.value = group.icon ?? ''
   },
 )
 

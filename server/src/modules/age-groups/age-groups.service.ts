@@ -109,6 +109,12 @@ export class AgeGroupsService implements OnApplicationBootstrap {
   }
 
   async remove(id: number): Promise<void> {
+    const hiddenFrom = await this.repository.limitsHiding(id);
+    if (hiddenFrom > 0) {
+      throw new ConflictException(
+        `This age group is hidden from ${hiddenFrom} ${hiddenFrom === 1 ? 'person' : 'people'}. Change their age group limits first.`,
+      );
+    }
     if (!(await this.repository.remove(id))) throw new NotFoundException('Age group not found');
     this.bookChanges.notify({ everyone: true });
     this.logger.log(`[age_groups.delete] [end] ageGroupId=${id} - age group deleted`);
@@ -163,12 +169,18 @@ export class AgeGroupsService implements OnApplicationBootstrap {
   /** What moving genres named like age groups into the age group field would do. */
   async previewFromGenres(user: RequestUser): Promise<AgeGroupFromGenresPreview> {
     this.assertSuperuser(user);
-    const [groups, matches] = await Promise.all([this.repository.list(), this.repository.genreMatches()]);
-    const plan = planFromGenres(matches);
+    const [groups, matches, restricted] = await Promise.all([
+      this.repository.list(),
+      this.repository.genreMatches(),
+      this.repository.restrictedGenreNames(),
+    ]);
+    const plan = planFromGenres(matches, restricted);
     return {
       groups: groups.map((group) => ({ ageGroupId: group.id, name: group.name, books: plan.assign.get(group.id)?.length ?? 0 })),
       conflicts: plan.conflicts,
       alreadySet: plan.alreadySet,
+      genreCleanup: plan.genreRemovals.reduce((total, removal) => total + removal.bookIds.length, 0),
+      keptGenres: plan.keptGenres,
     };
   }
 
@@ -182,19 +194,24 @@ export class AgeGroupsService implements OnApplicationBootstrap {
     const startedAt = Date.now();
     this.logger.log(`[age_groups.from_genres] [start] userId=${user.id} removeGenres=${removeGenres} - moving genres into age groups`);
     try {
-      const plan = planFromGenres(await this.repository.genreMatches());
+      const [matches, restricted] = await Promise.all([this.repository.genreMatches(), this.repository.restrictedGenreNames()]);
+      const plan = planFromGenres(matches, restricted);
       let assigned = 0;
       for (const [ageGroupId, bookIds] of plan.assign) {
-        const changed = await this.repository.setForBooks(bookIds, ageGroupId);
+        const changed = await this.repository.assignIfUnset(bookIds, ageGroupId);
         assigned += changed.length;
         if (changed.length > 0) this.bookChanges.notify({ bookIds: changed });
       }
       let genresRemoved = 0;
       if (removeGenres) {
-        for (const { bookIds, genreNames } of plan.genreRemovals) {
+        for (const { ageGroupId, bookIds, genreNames } of plan.genreRemovals) {
           for (let at = 0; at < bookIds.length; at += GENRE_EDIT_BATCH) {
+            const slice = bookIds.slice(at, at + GENRE_EDIT_BATCH);
+            const current = await this.repository.currentFor(slice);
+            const stillMatching = slice.filter((bookId) => current.get(bookId) === ageGroupId);
+            if (stillMatching.length === 0) continue;
             const fields = Object.assign(new BulkEditFieldsDto(), { genres: { mode: 'remove' as const, values: genreNames } });
-            const result = await this.books.bulkEditMetadata(bookIds.slice(at, at + GENRE_EDIT_BATCH), fields, user);
+            const result = await this.books.bulkEditMetadata(stillMatching, fields, user);
             genresRemoved += result.fields.genres?.updated ?? 0;
           }
         }
@@ -250,16 +267,19 @@ export class AgeGroupsService implements OnApplicationBootstrap {
 export interface FromGenresPlan {
   /** Age group id to the books that should get it. */
   assign: Map<number, number[]>;
-  /** Books to take genres off, grouped by the genre names to remove. */
-  genreRemovals: { bookIds: number[]; genreNames: string[] }[];
+  /** Books to take genres off, grouped by their age group and the genre names to remove. */
+  genreRemovals: { ageGroupId: number; bookIds: number[]; genreNames: string[] }[];
   conflicts: number;
   alreadySet: number;
+  /** Genre names left on books because a person's genre restrictions use them. */
+  keptGenres: string[];
 }
 
 /** Fork. Decides, from the books' genres, which book gets which age group. */
-export function planFromGenres(matches: readonly GenreAgeGroupMatch[]): FromGenresPlan {
+export function planFromGenres(matches: readonly GenreAgeGroupMatch[], restrictedGenres: ReadonlySet<string> = new Set()): FromGenresPlan {
   const assign = new Map<number, number[]>();
-  const removals = new Map<string, { bookIds: number[]; genreNames: string[] }>();
+  const removals = new Map<string, { ageGroupId: number; bookIds: number[]; genreNames: string[] }>();
+  const kept = new Set<string>();
   let conflicts = 0;
   let alreadySet = 0;
   for (const match of matches) {
@@ -277,11 +297,16 @@ export function planFromGenres(matches: readonly GenreAgeGroupMatch[]): FromGenr
       list.push(match.bookId);
       assign.set(ageGroupId, list);
     }
-    const names = [...match.genreNames].sort();
-    const key = names.join('\u0000');
-    const group = removals.get(key) ?? { bookIds: [], genreNames: names };
+    const names: string[] = [];
+    for (const name of [...match.genreNames].sort()) {
+      if (restrictedGenres.has(name.toLowerCase())) kept.add(name);
+      else names.push(name);
+    }
+    if (names.length === 0) continue;
+    const key = `${ageGroupId}\u0000${names.join('\u0000')}`;
+    const group = removals.get(key) ?? { ageGroupId, bookIds: [], genreNames: names };
     group.bookIds.push(match.bookId);
     removals.set(key, group);
   }
-  return { assign, genreRemovals: [...removals.values()], conflicts, alreadySet };
+  return { assign, genreRemovals: [...removals.values()], conflicts, alreadySet, keptGenres: [...kept].sort() };
 }

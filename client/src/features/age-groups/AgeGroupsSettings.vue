@@ -23,11 +23,18 @@ const preview = ref<AgeGroupFromGenresPreview | null>(null)
 const removeGenres = ref(true)
 const moving = ref(false)
 const confirmMove = ref(false)
-const movable = computed(() => preview.value?.groups.reduce((sum, group) => sum + group.books, 0) ?? 0)
+const assignable = computed(() => preview.value?.groups.reduce((sum, group) => sum + group.books, 0) ?? 0)
+const movable = computed(() => Math.max(assignable.value, removeGenres.value ? (preview.value?.genreCleanup ?? 0) : 0))
+
+async function refreshPreview() {
+  if (!isSuperuser.value) return
+  preview.value = null
+  preview.value = await admin.previewFromGenres()
+}
 
 onMounted(async () => {
   await admin.load()
-  if (isSuperuser.value) preview.value = await admin.previewFromGenres()
+  await refreshPreview()
 })
 
 async function run(work: () => Promise<boolean>, failKey: string) {
@@ -39,8 +46,13 @@ async function run(work: () => Promise<boolean>, failKey: string) {
   }
 }
 
-function handleSave(group: AgeGroup, changes: { name: string; ages: string | null; icon: string | null }) {
-  void run(() => admin.update(group.id, changes), 'ageGroups.settings.saveFailed')
+async function handleSave(group: AgeGroup, changes: { name: string; ages: string | null; icon: string | null }) {
+  let saved = false
+  await run(async () => {
+    saved = await admin.update(group.id, changes)
+    return saved
+  }, 'ageGroups.settings.saveFailed')
+  if (saved) await refreshPreview()
 }
 
 function handleMove(group: AgeGroup, step: -1 | 1) {
@@ -58,8 +70,16 @@ function cancelDelete() {
 async function confirmDelete() {
   const group = deleting.value
   if (!group) return
-  await run(() => admin.remove(group.id), 'ageGroups.settings.deleteFailed')
-  deleting.value = null
+  busy.value = true
+  try {
+    const outcome = await admin.remove(group.id)
+    if (outcome === 'in-use') toast.error(t('ageGroups.settings.deleteInUse'))
+    else if (outcome === 'failed') toast.error(t('ageGroups.settings.deleteFailed'))
+    else await refreshPreview()
+  } finally {
+    busy.value = false
+    deleting.value = null
+  }
 }
 
 async function handleAdd() {
@@ -73,6 +93,7 @@ async function handleAdd() {
     }
     return ok
   }, 'ageGroups.settings.addFailed')
+  await refreshPreview()
 }
 
 function handleRetry() {
@@ -96,7 +117,7 @@ async function handleMoveFromGenres() {
       return
     }
     toast.success(t('ageGroups.move.done', { count: result.assigned, shown: formatNumber(result.assigned) }))
-    preview.value = await admin.previewFromGenres()
+    await refreshPreview()
   } finally {
     moving.value = false
     confirmMove.value = false
@@ -166,6 +187,12 @@ async function handleMoveFromGenres() {
       </p>
       <p v-if="preview.alreadySet > 0" class="text-xs text-muted-foreground">
         {{ t('ageGroups.move.alreadySet', { count: preview.alreadySet, shown: formatNumber(preview.alreadySet) }) }}
+      </p>
+      <p v-if="removeGenres && preview.genreCleanup > 0" class="text-xs text-muted-foreground">
+        {{ t('ageGroups.move.genreCleanup', { count: preview.genreCleanup, shown: formatNumber(preview.genreCleanup) }) }}
+      </p>
+      <p v-if="preview.keptGenres.length > 0" class="text-xs text-muted-foreground" data-testid="age-group-kept-genres">
+        {{ t('ageGroups.move.keptGenres', { names: preview.keptGenres.join(', ') }) }}
       </p>
       <label class="flex items-center gap-2 text-sm">
         <input v-model="removeGenres" type="checkbox" class="size-4 rounded-xs border-input accent-primary" />

@@ -31,6 +31,10 @@ function setup() {
     setForBooks: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(ids)),
     visibleIds: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(new Set(ids))),
     genreMatches: vi.fn().mockResolvedValue([]),
+    assignIfUnset: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(ids)),
+    currentFor: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(new Map(ids.map((id) => [id, 1])))),
+    restrictedGenreNames: vi.fn().mockResolvedValue(new Set<string>()),
+    limitsHiding: vi.fn().mockResolvedValue(0),
     findUser: vi.fn().mockResolvedValue({ id: 9, isSuperuser: false }),
     findLimit: vi.fn().mockResolvedValue(null),
     saveLimit: vi
@@ -105,6 +109,12 @@ describe('AgeGroupsService', () => {
     await expect(ctx.service.remove(1)).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it('refuses to delete an age group that a person is limited from seeing', async () => {
+    ctx.repository.limitsHiding.mockResolvedValue(2);
+    await expect(ctx.service.remove(1)).rejects.toBeInstanceOf(ConflictException);
+    expect(ctx.repository.remove).not.toHaveBeenCalled();
+  });
+
   it('reorders only with every age group listed once', async () => {
     await ctx.service.reorder([2, 1]);
     expect(ctx.repository.reorder).toHaveBeenCalledWith([2, 1]);
@@ -155,9 +165,11 @@ describe('AgeGroupsService', () => {
       ],
       conflicts: 1,
       alreadySet: 1,
+      genreCleanup: 2,
+      keptGenres: [],
     });
     await expect(ctx.service.moveFromGenres(true, admin)).resolves.toEqual({ assigned: 2, genresRemoved: 2, conflicts: 1, alreadySet: 1 });
-    expect(ctx.repository.setForBooks).toHaveBeenCalledWith([5, 6], 1);
+    expect(ctx.repository.assignIfUnset).toHaveBeenCalledWith([5, 6], 1);
     expect(ctx.books.bulkEditMetadata).toHaveBeenCalledWith(
       [5, 6],
       expect.objectContaining({ genres: { mode: 'remove', values: ['Middle Grade'] } }),
@@ -165,6 +177,30 @@ describe('AgeGroupsService', () => {
     );
     await expect(ctx.service.previewFromGenres(editor)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(ctx.service.moveFromGenres(false, editor)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it("keeps a choice made meanwhile, and genres that a person's restrictions use", async () => {
+    ctx.repository.genreMatches.mockResolvedValue([
+      { bookId: 5, ageGroupIds: [1], genreNames: ['Middle Grade'], currentAgeGroupId: null },
+      { bookId: 6, ageGroupIds: [1], genreNames: ['Middle Grade'], currentAgeGroupId: null },
+      { bookId: 7, ageGroupIds: [4], genreNames: ['Adult'], currentAgeGroupId: null },
+    ]);
+    ctx.repository.restrictedGenreNames.mockResolvedValue(new Set(['adult']));
+    ctx.repository.assignIfUnset.mockImplementation((ids: number[]) => Promise.resolve(ids.filter((id) => id !== 6)));
+    ctx.repository.currentFor.mockResolvedValue(
+      new Map([
+        [5, 1],
+        [6, 2],
+      ]),
+    );
+    await expect(ctx.service.previewFromGenres(admin)).resolves.toMatchObject({ genreCleanup: 2, keptGenres: ['Adult'] });
+    await expect(ctx.service.moveFromGenres(true, admin)).resolves.toMatchObject({ assigned: 2 });
+    expect(ctx.books.bulkEditMetadata).toHaveBeenCalledTimes(1);
+    expect(ctx.books.bulkEditMetadata).toHaveBeenCalledWith(
+      [5],
+      expect.objectContaining({ genres: { mode: 'remove', values: ['Middle Grade'] } }),
+      admin,
+    );
   });
 
   it('moves without touching genres when asked, and passes on a failure', async () => {
@@ -202,8 +238,8 @@ describe('planFromGenres', () => {
     ]);
     expect([...plan.assign]).toEqual([[3, [1]]]);
     expect(plan.genreRemovals).toEqual([
-      { bookIds: [1], genreNames: ['Young Adult'] },
-      { bookIds: [2], genreNames: ['Young Adult', 'young adult'] },
+      { ageGroupId: 3, bookIds: [1], genreNames: ['Young Adult'] },
+      { ageGroupId: 3, bookIds: [2], genreNames: ['Young Adult', 'young adult'] },
     ]);
     expect(plan.conflicts).toBe(1);
     expect(plan.alreadySet).toBe(1);
