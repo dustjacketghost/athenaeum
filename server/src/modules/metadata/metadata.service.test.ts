@@ -234,6 +234,11 @@ describe('MetadataService', () => {
       embedder?: { embedBook: ReturnType<typeof vi.fn> } | null;
       seriesExpectedCount?: { record: ReturnType<typeof vi.fn> };
       genrePolicy?: { filter: ReturnType<typeof vi.fn> };
+      taxonomyLists?: {
+        resolve: ReturnType<typeof vi.fn>;
+        recordWaiting: ReturnType<typeof vi.fn>;
+        assignAgeGroupIfUnset: ReturnType<typeof vi.fn>;
+      };
       coverStore?: {
         mediaFor?: ReturnType<typeof vi.fn>;
         chooseWriteMedium?: ReturnType<typeof vi.fn>;
@@ -262,6 +267,7 @@ describe('MetadataService', () => {
       undefined,
       overrides?.seriesExpectedCount as never,
       overrides?.genrePolicy as never,
+      overrides?.taxonomyLists as never,
     );
   }
 
@@ -1662,6 +1668,97 @@ describe('MetadataService', () => {
         comicvineId: '140529',
       }),
     );
+  });
+
+  describe('incoming genres and tags with the approved lists (fork)', () => {
+    function makeLists(resolution: unknown) {
+      return {
+        resolve: vi.fn().mockResolvedValue(resolution),
+        recordWaiting: vi.fn().mockResolvedValue(undefined),
+        assignAgeGroupIfUnset: vi.fn().mockResolvedValue(undefined),
+      };
+    }
+
+    function spyWrites(service: MetadataService) {
+      const internals = service as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+      return {
+        genres: vi.spyOn(internals, 'replaceGenresInExecutor').mockResolvedValue(undefined),
+        tags: vi.spyOn(internals, 'replaceTagsInExecutor').mockResolvedValue(undefined),
+      };
+    }
+
+    it('falls back to the plain writes when the lists are off', async () => {
+      const { db } = makeDb();
+      const lists = makeLists(null);
+      const service = makeService(db, undefined, { taxonomyLists: lists });
+      const replaceGenres = vi.spyOn(service, 'replaceGenres').mockResolvedValue(undefined);
+      const replaceTags = vi.spyOn(service, 'replaceTags').mockResolvedValue(undefined);
+
+      await service.writeIncomingGenresAndTags(5, { genres: ['Fantasy'] });
+
+      expect(replaceGenres).toHaveBeenCalledWith(5, ['Fantasy'], {});
+      expect(replaceTags).not.toHaveBeenCalled();
+      expect(lists.recordWaiting).not.toHaveBeenCalled();
+    });
+
+    it('moves tag words into tags, records waiting words and fills the age group', async () => {
+      const { db, transaction } = makeDb();
+      const waiting = [{ word: 'Cottagecore', choices: null }];
+      const lists = makeLists({ genres: ['Fantasy'], tags: ['Witches'], waiting, ageGroupId: 3 });
+      const service = makeService(db, undefined, { taxonomyLists: lists });
+      const writes = spyWrites(service);
+
+      await service.writeIncomingGenresAndTags(5, { genres: ['Fantasy', 'Witches', 'Cottagecore', 'Young Adult'] });
+
+      expect(lists.resolve).toHaveBeenCalledWith(['Fantasy', 'Witches', 'Cottagecore', 'Young Adult']);
+      expect(transaction).toHaveBeenCalledTimes(1);
+      expect(writes.genres).toHaveBeenCalledWith(db, 5, ['Fantasy']);
+      // Added alongside the tags the book has, not rewritten from an earlier read.
+      expect(writes.tags).toHaveBeenCalledWith(db, 5, ['Witches'], true);
+      expect(lists.recordWaiting).toHaveBeenCalledWith(5, waiting, db);
+      expect(lists.assignAgeGroupIfUnset).toHaveBeenCalledWith(5, 3);
+    });
+
+    it('does not add moved words to a locked field', async () => {
+      const { db } = makeDb();
+      const lists = makeLists({ genres: ['Fantasy'], tags: ['Witches'], waiting: [], ageGroupId: null });
+      const filterAutomatedBookUpdate = vi.fn().mockResolvedValue({ dto: { tags: undefined }, skippedFields: ['tags'] });
+      const service = makeService(db, undefined, {
+        taxonomyLists: lists,
+        bookMetadataLockService: { isFieldLocked: vi.fn().mockResolvedValue(false), filterAutomatedBookUpdate },
+      });
+      const writes = spyWrites(service);
+
+      await service.writeIncomingGenresAndTags(5, { genres: ['Fantasy', 'Witches'] });
+
+      expect(writes.genres).toHaveBeenCalledWith(db, 5, ['Fantasy']);
+      expect(writes.tags).not.toHaveBeenCalled();
+      expect(lists.assignAgeGroupIfUnset).not.toHaveBeenCalled();
+    });
+
+    it('keeps a field as it was when every word the source sent falls away', async () => {
+      const { db } = makeDb();
+      const lists = makeLists({ genres: [], tags: [], waiting: [{ word: 'Fiction', choices: null }], ageGroupId: null });
+      const service = makeService(db, undefined, { taxonomyLists: lists });
+      const writes = spyWrites(service);
+
+      await service.writeIncomingGenresAndTags(5, { genres: ['Fiction'], tags: [] });
+
+      expect(writes.genres).not.toHaveBeenCalled();
+      expect(writes.tags).toHaveBeenCalledWith(db, 5, []);
+      expect(lists.recordWaiting).toHaveBeenCalledTimes(1);
+    });
+
+    it('still saves the words when the age group cannot be filled', async () => {
+      const { db } = makeDb();
+      const lists = makeLists({ genres: ['Fantasy'], tags: [], waiting: [], ageGroupId: 2 });
+      lists.assignAgeGroupIfUnset.mockRejectedValue(new Error('boom'));
+      const service = makeService(db, undefined, { taxonomyLists: lists });
+      const writes = spyWrites(service);
+
+      await expect(service.writeIncomingGenresAndTags(5, { genres: ['Fantasy', 'Middle Grade'] })).resolves.toBeUndefined();
+      expect(writes.genres).toHaveBeenCalledWith(db, 5, ['Fantasy']);
+    });
   });
 
   describe('extractAndSave(cbz) series length from ComicInfo Count', () => {

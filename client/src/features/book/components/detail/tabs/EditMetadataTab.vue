@@ -220,10 +220,19 @@ const { search: searchAuthors } = useAuthorSearch()
 const { hints: authorAliasHints, applyHint: applyAuthorAliasHint } = useAuthorAliasHints(toRef(form, 'authors'))
 const { search: searchNarrators } = useNarratorSearch()
 const { search: searchAnyGenre } = useGenreSearch()
-const { restricted: genresRestricted, load: loadGenrePolicy, acceptGenre, searchAllowed: searchAllowedGenres } = useGenrePolicy()
+const {
+  restricted: genresRestricted,
+  tagsRestricted,
+  load: loadGenrePolicy,
+  acceptGenre,
+  acceptTag,
+  searchAllowed: searchAllowedGenres,
+  searchAllowedTags,
+} = useGenrePolicy()
 const searchGenres = computed(() => (genresRestricted.value ? searchAllowedGenres : searchAnyGenre))
 onMounted(loadGenrePolicy)
-const { search: searchTags } = useTagSearch()
+const { search: searchAnyTag } = useTagSearch()
+const searchTags = computed(() => (tagsRestricted.value ? searchAllowedTags : searchAnyTag))
 const { search: searchPublisher } = usePublisherSearch()
 const { search: searchSeriesName } = useSeriesNameSearch()
 const { search: searchLanguage } = useLanguageSearch()
@@ -1403,7 +1412,8 @@ function handleCoverChanged(medium: CoverMedium | null) {
                 multiline
                 @toggle="handleLockToggle"
               >
-                <ChipInput v-model="form.tags" :search-fn="searchTags" :disabled="isLocked('tags')" control-class="pr-11" />
+                <ChipInput v-model="form.tags" :search-fn="searchTags" :normalize="acceptTag" :disabled="isLocked('tags')" control-class="pr-11" />
+                <p v-if="tagsRestricted" class="mt-1 text-xs text-muted-foreground">{{ t('book.detail.editMetadata.tagsRestricted') }}</p>
               </MetadataFieldLabel>
 
               <div v-if="form.customMetadata.length > 0" class="grid grid-cols-1 gap-2.5 border-t border-border pt-2.5 @sm/edit:grid-cols-2">

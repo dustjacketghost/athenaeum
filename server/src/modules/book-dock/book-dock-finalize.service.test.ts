@@ -82,6 +82,7 @@ function makeService() {
     replaceAuthors: vi.fn().mockResolvedValue(undefined),
     replaceGenres: vi.fn().mockResolvedValue(undefined),
     replaceTags: vi.fn().mockResolvedValue(undefined),
+    writeIncomingGenresAndTags: vi.fn().mockResolvedValue(undefined),
     replaceNarrators: vi.fn().mockResolvedValue(undefined),
     upsertComicMetadata: vi.fn().mockResolvedValue(undefined),
     measureMissingAudioDurations: vi.fn().mockResolvedValue({ measured: 0, failed: 0 }),
@@ -1696,7 +1697,7 @@ describe('BookDockFinalizeService', () => {
         expect(patch).not.toHaveProperty('durationSeconds');
         expect(patch).not.toHaveProperty('title');
         expect(metadataService.replaceAuthors).not.toHaveBeenCalled();
-        expect(metadataService.replaceTags).not.toHaveBeenCalled();
+        expect(metadataService.writeIncomingGenresAndTags).not.toHaveBeenCalled();
         expect(metadataService.replaceNarrators).toHaveBeenCalledWith(42, [{ name: 'Simon Vance', sortName: null }]);
       });
 
@@ -2506,8 +2507,11 @@ describe('BookDockFinalizeService', () => {
       }),
     );
     expect(metadataService.replaceAuthors).toHaveBeenCalledWith(15, [{ name: 'Author A', sortName: null }]);
-    expect(metadataService.replaceGenres).toHaveBeenCalledWith(15, ['Fantasy'], { skipGenrePolicy: false });
-    expect(metadataService.replaceTags).toHaveBeenCalledWith(15, ['Owned', 'Fantasy']);
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(
+      15,
+      { genres: ['Fantasy'], tags: ['Owned', 'Fantasy'] },
+      { skipGenrePolicy: false },
+    );
     expect(metadataScoreService.calculateAndSave).toHaveBeenCalledWith(15);
   });
 
@@ -2580,7 +2584,9 @@ describe('BookDockFinalizeService', () => {
 
     await (service as any).applyMetadata(15, makeRow({ selectedMetadata: { genres: ['Epic Fantasy'] } as BookDockMetadata, coverPath: null }));
 
-    expect(metadataService.replaceGenres).toHaveBeenCalledWith(15, ['Epic Fantasy'], { skipGenrePolicy: true });
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(15, expect.objectContaining({ genres: ['Epic Fantasy'] }), {
+      skipGenrePolicy: true,
+    });
   });
 
   it("applyMetadata files the file's own tags when nothing was edited", async () => {
@@ -2594,7 +2600,11 @@ describe('BookDockFinalizeService', () => {
       makeRow({ selectedMetadata: null, embeddedMetadata: { title: 'Dune', tags: ['Calibre Tag'] } as BookDockMetadata, coverPath: null }),
     );
 
-    expect(metadataService.replaceTags).toHaveBeenCalledWith(15, ['Calibre Tag']);
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(
+      15,
+      { genres: undefined, tags: ['Calibre Tag'] },
+      { skipGenrePolicy: false },
+    );
   });
 
   it('applyMetadata leaves tags alone when the file has none', async () => {
@@ -2605,7 +2615,7 @@ describe('BookDockFinalizeService', () => {
 
     await (service as any).applyMetadata(15, makeRow({ selectedMetadata: { title: 'Dune', tags: [] } as BookDockMetadata, coverPath: null }));
 
-    expect(metadataService.replaceTags).not.toHaveBeenCalled();
+    expect(metadataService.writeIncomingGenresAndTags).not.toHaveBeenCalled();
   });
 
   it('mergeBookDockMetadata keeps tags removed in an edit removed', () => {
