@@ -58,6 +58,7 @@ import {
   audiobookProgress,
   aiArtifacts,
   bookExplicitFlags,
+  bookAgeGroups,
   authors,
   bookAuthors,
   bookCustomMetadataValues,
@@ -298,6 +299,8 @@ export class BookQueryBuilder {
         return this.storyGuideRuleToSql(operator);
       case 'explicit':
         return this.explicitRuleToSql(operator);
+      case 'ageGroup':
+        return this.ageGroupRuleToSql(operator, value as string[]);
       case 'fileSize':
         return this.numericRuleToSql(
           sql<number>`(SELECT ${bookFiles.sizeBytes} FROM ${bookFiles} WHERE ${bookFiles.id} = ${books.primaryFileId})`,
@@ -884,6 +887,31 @@ export class BookQueryBuilder {
         return not(isExplicit);
       default:
         throw new BadRequestException(`Invalid operator '${operator}' for explicit field`);
+    }
+  }
+
+  /** Fork. Rule values are age group ids. */
+  private ageGroupRuleToSql(operator: string, values?: string[]): SQL {
+    const ids = (values ?? []).map(Number).filter((id) => Number.isInteger(id));
+    const inGroups = (where?: SQL) => {
+      const sq = this.db
+        .select({ one: sql`1` })
+        .from(bookAgeGroups)
+        .where(and(eq(bookAgeGroups.bookId, books.id), where)!);
+      return sql`exists (${sq})`;
+    };
+
+    switch (operator) {
+      case 'includesAny':
+        return ids.length ? inGroups(inArray(bookAgeGroups.ageGroupId, ids)) : sql`1 = 0`;
+      case 'excludesAll':
+        return ids.length ? not(inGroups(inArray(bookAgeGroups.ageGroupId, ids))) : sql`1 = 1`;
+      case 'isEmpty':
+        return not(inGroups());
+      case 'isNotEmpty':
+        return inGroups();
+      default:
+        throw new BadRequestException(`Invalid operator '${operator}' for ageGroup field`);
     }
   }
 

@@ -336,7 +336,13 @@ describe('UserRepository', () => {
     const filterWhere = vi.fn().mockResolvedValue([]);
     const filterFrom = vi.fn().mockReturnValue({ where: filterWhere });
 
-    select.mockReturnValueOnce({ from }).mockReturnValueOnce({ from: filterFrom }).mockReturnValueOnce({ from: filterFrom });
+    const limitFrom = vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([]) }) });
+
+    select
+      .mockReturnValueOnce({ from })
+      .mockReturnValueOnce({ from: filterFrom })
+      .mockReturnValueOnce({ from: filterFrom })
+      .mockReturnValueOnce({ from: limitFrom });
 
     await expect(repo.findByIdWithPermissions(99)).resolves.toBeNull();
   });
@@ -392,7 +398,13 @@ describe('UserRepository', () => {
     const filterWhere = vi.fn().mockResolvedValue([]);
     const filterFrom = vi.fn().mockReturnValue({ where: filterWhere });
 
-    select.mockReturnValueOnce({ from }).mockReturnValueOnce({ from: filterFrom }).mockReturnValueOnce({ from: filterFrom });
+    const limitFrom = vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([]) }) });
+
+    select
+      .mockReturnValueOnce({ from })
+      .mockReturnValueOnce({ from: filterFrom })
+      .mockReturnValueOnce({ from: filterFrom })
+      .mockReturnValueOnce({ from: limitFrom });
 
     const user = await repo.findByIdWithPermissions(3);
 

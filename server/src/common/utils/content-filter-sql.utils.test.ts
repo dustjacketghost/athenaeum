@@ -134,4 +134,25 @@ describe('buildContentFilterClauses', () => {
     expect(clauses[0]).toMatchObject({ type: 'or' });
     expect(clauses[1]).toMatchObject({ type: 'notExists' });
   });
+
+  it('hides limited age groups, and books with none when asked, with clauses of their own', () => {
+    const { db } = makeDb();
+
+    const clauses = buildContentFilterClauses({ ...EMPTY_CONTENT_FILTER_RULES, hiddenAgeGroupIds: [2, 4], hideUnassignedAgeGroup: true }, db as any);
+
+    expect(clauses).toEqual([expect.objectContaining({ type: 'notExists' }), expect.objectContaining({ type: 'exists' })]);
+  });
+
+  it('keeps hidden age groups hidden outside the request exemption', () => {
+    const { db } = makeDb();
+
+    const clauses = buildContentFilterClauses(
+      { ...EMPTY_CONTENT_FILTER_RULES, excludeTagIds: [3], exemptRequestsFromUserId: 9, hiddenAgeGroupIds: [1] },
+      db as any,
+    );
+
+    expect(clauses).toHaveLength(2);
+    expect(clauses[0]).toMatchObject({ type: 'or' });
+    expect(clauses[1]).toMatchObject({ type: 'notExists' });
+  });
 });

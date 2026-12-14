@@ -17,6 +17,7 @@ import { formatBytes } from '@/lib/formatting'
 import { formatKeyName } from './book-formats'
 import { formatCawpileScore } from './cawpile'
 import { readStatusLabel } from './read-status-label'
+import { useAgeGroups } from '@/features/age-groups/composables/useAgeGroups'
 
 // Resolved through the global composer rather than useI18n() because these helpers also run
 // outside a component setup (useViewSort, plain computeds). Composer.t tracks the active locale,
@@ -101,7 +102,11 @@ export function ruleToParts(rule: Rule): { field: string; operator: string; valu
   }
   const values = Array.isArray(rule.value) ? (rule.value as string[]) : null
   const val = values
-    ? values.map((value) => (rule.field === 'authorGender' || rule.field === 'readStatus' ? filterValueLabel(rule.field, value) : value)).join(', ')
+    ? values
+        .map((value) =>
+          rule.field === 'authorGender' || rule.field === 'readStatus' || rule.field === 'ageGroup' ? filterValueLabel(rule.field, value) : value,
+        )
+        .join(', ')
     : String(rule.value ?? '')
   return { field, operator, value: rule.valueTo !== undefined ? `${val} - ${rule.valueTo}` : val }
 }
@@ -112,6 +117,7 @@ export function filterValueLabel(field: Rule['field'], value: string): string {
   if (field === 'readStatus') return readStatusLabel(value) ?? value
   if (field === 'format') return formatFilterValueLabel(value)
   if (field === 'cawpileKind' && isCawpileVariant(value)) return t(`cawpile.kind.${value}`)
+  if (field === 'ageGroup') return ageGroupName(value)
   return value
 }
 
@@ -158,4 +164,9 @@ export function groupLabel(group: GroupRule): string {
   return group.join === 'OR'
     ? t('components.browseHeader.tokens.anyOf', { count: group.rules.length })
     : t('components.browseHeader.tokens.allOf', { count: group.rules.length })
+}
+
+/** Fork. An age group rule stores ids; people read the names. */
+function ageGroupName(value: string): string {
+  return useAgeGroups().byId.value.get(Number(value))?.name ?? value
 }

@@ -96,6 +96,8 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'story_so_far.through_book_id': 'drop',
   // Fork: the kept book's explicit flag stands; with none, the merged-away book's comes along.
   'book_explicit_flags.book_id': 'fill',
+  // Fork: the kept book's age group stands; with none, the merged-away book's comes along.
+  'book_age_groups.book_id': 'fill',
 };
 
 /** Columns whose foreign key is ON DELETE SET NULL. Deleting the source would orphan them, so none may be left to the delete. */

@@ -34,6 +34,7 @@
     "sync:crowdin": "node ./scripts/sync-crowdin-translations.mjs",
     "validate:locales": "node ./scripts/validate-locales.mjs",
     "validate:styles": "node ./scripts/validate-styles.mjs",
+    "colors:age-groups": "node ./scripts/age-group-colors.mjs",
     "format": "prettier --write --experimental-cli src/",
     "format:check": "prettier --check src/",
     "generate-pwa-icons": "pwa-assets-generator --config pwa-assets.config.ts"

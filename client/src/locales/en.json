@@ -3561,6 +3561,7 @@
         "field-rules": "Field Rules",
         "custom-fields": "Custom Fields",
         "genre-blocklist": "Genres",
+        "age-groups": "Age Groups",
         "score": "Confidence Score",
         "auto-fetch": "Books",
         "authors": "Authors",
@@ -3571,6 +3572,7 @@
         "field-rules": "Field-Level Rules",
         "custom-fields": "Custom Metadata",
         "genre-blocklist": "Genre Blocklist",
+        "age-groups": "Age Groups",
         "score": "Confidence Score",
         "auto-fetch": "Book Auto-Fetch",
         "authors": "Author Auto-Fetch",
@@ -3581,6 +3583,7 @@
         "field-rules": "Control which provider supplies each metadata field and how values are merged across your libraries.",
         "custom-fields": "Define custom metadata fields and choose which libraries use them.",
         "genre-blocklist": "Limit books to an allowed set of genres, and keep unwanted provider genres out.",
+        "age-groups": "Name the reader age groups (like Middle Grade or Young Adult), their ages and icons, and move age group genres into the field.",
         "score": "How each metadata field counts towards the completeness score shown on every book.",
         "auto-fetch": "Automatically fetch covers, descriptions, and other details when new books are added to your library.",
         "authors": "Automatically fetch biographies and profile photos when new authors appear in your library.",
@@ -6028,6 +6031,17 @@
         "hint": "Turned off, books marked Explicit are hidden from this person everywhere: the library, search, series, the app and their devices.",
         "superuserHint": "Superusers always see explicit books."
       },
+      "ageGroups": {
+        "title": "Age groups they can see",
+        "hint": "Untick an age group to hide its books from this person everywhere: library, search, shelves, home and the app.",
+        "superuserHint": "Superusers always see every book, so this limit does not apply.",
+        "unassigned": "Books with no age group yet",
+        "save": "Save age groups",
+        "saving": "Saving...",
+        "unsaved": "Not saved yet",
+        "loadFailed": "Could not load this person's age groups.",
+        "saveFailed": "Could not save the age groups. Try again."
+      },
       "aiAllowance": {
         "title": "Monthly AI limit",
         "hint": "A monthly limit on this person's AI use: reading help, series recaps, photo scans, scene scans, and story guide builds they start. New AI requests stop once it is reached, though requests already running can finish past it. Everyone starts at $0, so AI stays off for this person until you set an amount.",
@@ -8130,6 +8144,7 @@
         "narrator": "Narrator",
         "storyArc": "Story Arc",
         "genre": "Genre",
+        "ageGroup": "Age group",
         "tag": "Tag",
         "collection": "Collection",
         "library": "Library",
@@ -8270,6 +8285,7 @@
         "series": "Search series",
         "storyArc": "Search story arcs",
         "genre": "Search genres",
+        "ageGroup": "Search age groups",
         "tag": "Search tags",
         "publisher": "Search publishers",
         "language": "Search languages",
@@ -20789,6 +20805,7 @@
       "field-rules": "Field-Level Rules",
       "custom-fields": "Custom Metadata",
       "genre-blocklist": "Genres",
+      "age-groups": "Age Groups",
       "score": "Confidence Score",
       "auto-fetch": "Book Auto-Fetch",
       "authors": "Author Auto-Fetch",
@@ -22378,6 +22395,69 @@
     },
     "errors": {
       "load": "Could not load your Year in Review."
+    }
+  },
+  "ageGroups": {
+    "label": "Age group",
+    "none": "None",
+    "clear": "Clear age group",
+    "saveFailed": "Could not save the age group.",
+    "bulkFailed": "Could not change the age group.",
+    "bulkSet": "{count, plural, one {Age group set on # book} other {Age group set on # books}}",
+    "bulkCleared": "{count, plural, one {Age group cleared from # book} other {Age group cleared from # books}}",
+    "display": {
+      "section": "Age groups",
+      "badge": {
+        "title": "Age group badge on book pages",
+        "hint": "The coloured badge beside the formats. Hover it to see the ages."
+      },
+      "cover": {
+        "title": "Age group badge on covers",
+        "hint": "A small badge in the top corner of each cover in the library."
+      },
+      "mode": {
+        "text": "Text",
+        "both": "Icon and text",
+        "icon": "Icon",
+        "off": "Off"
+      }
+    },
+    "settings": {
+      "title": "Age groups",
+      "hint": "Each book can have one age group. The order here sets the badge colours, which follow your theme.",
+      "name": "Name",
+      "ages": "Ages",
+      "agesPlaceholder": "Ages 12 to 18",
+      "icon": "Icon",
+      "noIcon": "No icon",
+      "books": "{count, plural, one {{shown} book} other {{shown} books}}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "delete": "Delete",
+      "deleteTitle": "Delete this age group?",
+      "deleteBody": "Books in this age group will have no age group. Their genres and tags stay as they are.",
+      "newName": "New age group",
+      "add": "Add",
+      "addFailed": "Could not add the age group. Is the name already used?",
+      "deleteFailed": "Could not delete the age group.",
+      "saveFailed": "Could not save the age group. Is the name already used?",
+      "loadFailed": "Could not load the age groups.",
+      "retry": "Try again",
+      "colourHint": "Colours: the first four age groups each get their own colour from your theme, in this order."
+    },
+    "move": {
+      "title": "Move age group genres into the field",
+      "hint": "Books with a genre named like an age group (for example \"Young Adult\") get that age group. Books that already have one are left alone. Nothing changes until you press the button.",
+      "conflicts": "{count, plural, one {{shown} book has genres for two age groups and is skipped. Pick its age group by hand.} other {{shown} books have genres for two age groups and are skipped. Pick their age groups by hand.}}",
+      "alreadySet": "{count, plural, one {{shown} book already has a different age group and is left alone.} other {{shown} books already have a different age group and are left alone.}}",
+      "removeGenres": "Also remove those genres from the books afterwards",
+      "button": "Move into age groups",
+      "confirmTitle": "Move genres into age groups?",
+      "confirmBodyRemove": "Each book gets the age group its genre names, and that genre is removed from the book. Locked genres are left as they are.",
+      "confirmBodyKeep": "Each book gets the age group its genre names. The genres stay on the books.",
+      "confirm": "Move",
+      "done": "{count, plural, one {{shown} book now has an age group.} other {{shown} books now have an age group.}}",
+      "failed": "Could not move the genres. Nothing was changed for the books not yet done."
     }
   }
 }

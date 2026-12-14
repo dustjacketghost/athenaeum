@@ -1,0 +1,89 @@
+import { ref } from 'vue'
+import type { AgeGroup, AgeGroupFromGenresPreview, AgeGroupFromGenresResult, CreateAgeGroupRequest, UpdateAgeGroupRequest } from '@bookorbit/types'
+import { api } from '@/lib/api'
+import { useAgeGroups } from './useAgeGroups'
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' }
+
+/** Fork. Changing the age group list, for the settings page. Every change refreshes the shared list. */
+export function useAgeGroupAdmin() {
+  const { setGroups } = useAgeGroups()
+  const rows = ref<AgeGroup[]>([])
+  const loading = ref(false)
+  const loadFailed = ref(false)
+
+  async function load(): Promise<void> {
+    loading.value = true
+    loadFailed.value = false
+    try {
+      const res = await api('/api/v1/age-groups?counts=true')
+      if (!res.ok) {
+        loadFailed.value = true
+        return
+      }
+      apply((await res.json()) as AgeGroup[])
+    } catch {
+      loadFailed.value = true
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function apply(next: AgeGroup[]) {
+    rows.value = next.slice().sort((a, b) => a.position - b.position || a.id - b.id)
+    setGroups(rows.value)
+  }
+
+  async function create(body: CreateAgeGroupRequest): Promise<boolean> {
+    const res = await api('/api/v1/age-groups', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) }).catch(() => null)
+    if (!res?.ok) return false
+    await load()
+    return true
+  }
+
+  async function update(id: number, body: UpdateAgeGroupRequest): Promise<boolean> {
+    const res = await api(`/api/v1/age-groups/${id}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(body) }).catch(() => null)
+    if (!res?.ok) return false
+    const saved = (await res.json()) as AgeGroup
+    apply(rows.value.map((row) => (row.id === id ? { ...row, ...saved, bookCount: row.bookCount } : row)))
+    return true
+  }
+
+  async function remove(id: number): Promise<boolean> {
+    const res = await api(`/api/v1/age-groups/${id}`, { method: 'DELETE' }).catch(() => null)
+    if (!res?.ok) return false
+    apply(rows.value.filter((row) => row.id !== id))
+    return true
+  }
+
+  async function move(id: number, step: -1 | 1): Promise<boolean> {
+    const ids = rows.value.map((row) => row.id)
+    const at = ids.indexOf(id)
+    const to = at + step
+    if (at < 0 || to < 0 || to >= ids.length) return true
+    ids.splice(to, 0, ...ids.splice(at, 1))
+    const res = await api('/api/v1/age-groups/order', { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ ids }) }).catch(() => null)
+    if (!res?.ok) return false
+    apply((await res.json()) as AgeGroup[])
+    return true
+  }
+
+  async function previewFromGenres(): Promise<AgeGroupFromGenresPreview | null> {
+    const res = await api('/api/v1/age-groups/from-genres').catch(() => null)
+    return res?.ok ? ((await res.json()) as AgeGroupFromGenresPreview) : null
+  }
+
+  async function moveFromGenres(removeGenres: boolean): Promise<AgeGroupFromGenresResult | null> {
+    const res = await api('/api/v1/age-groups/from-genres', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ removeGenres }),
+    }).catch(() => null)
+    if (!res?.ok) return null
+    const result = (await res.json()) as AgeGroupFromGenresResult
+    await load()
+    return result
+  }
+
+  return { rows, loading, loadFailed, load, create, update, remove, move, previewFromGenres, moveFromGenres }
+}

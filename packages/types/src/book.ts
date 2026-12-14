@@ -301,6 +301,8 @@ export type BookCard = {
   hasStoryGuide?: true;
   /** Fork: `true` when the book is marked explicit. Absent, never `false`, otherwise. */
   explicit?: true;
+  /** Fork: the book's age group. Absent when it has none. */
+  ageGroupId?: number;
 };
 
 export type BookDetailFile = {
@@ -460,6 +462,8 @@ export type BookDetail = {
   originalPublishedYear?: number | null;
   /** Fork: whether the book is marked explicit. */
   explicit?: boolean;
+  /** Fork: the book's age group, or null when it has none. */
+  ageGroupId?: number | null;
 };
 
 export type BookCoverSlot = {

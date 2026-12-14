@@ -20,6 +20,7 @@ import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { AuthenticationPolicyService } from '../../common/services/authentication-policy.service';
+import { ageGroupRulesOf } from './content-filter.repository';
 
 type Db = NodePgDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -322,7 +323,7 @@ export class UserRepository {
   }
 
   async findByIdWithPermissions(id: number): Promise<RequestUser | null> {
-    const [rows, tagFilterRows, genreFilterRows] = await Promise.all([
+    const [rows, tagFilterRows, genreFilterRows, ageGroupLimitRows] = await Promise.all([
       this.db
         .select({
           id: schema.users.id,
@@ -352,6 +353,11 @@ export class UserRepository {
         .select({ filterType: schema.userContentFilterGenres.filterType, genreId: schema.userContentFilterGenres.genreId })
         .from(schema.userContentFilterGenres)
         .where(eq(schema.userContentFilterGenres.userId, id)),
+      this.db
+        .select({ hidden: schema.userAgeGroupLimits.hiddenAgeGroupIds, hideUnassigned: schema.userAgeGroupLimits.hideUnassigned })
+        .from(schema.userAgeGroupLimits)
+        .where(eq(schema.userAgeGroupLimits.userId, id))
+        .limit(1),
     ]);
 
     if (rows.length === 0) return null;
@@ -387,6 +393,7 @@ export class UserRepository {
         excludeGenreIds: genreFilterRows.filter((r) => r.filterType === 'exclude').map((r) => r.genreId),
         ...(first.seeOwnRequestedBooks ? { exemptRequestsFromUserId: first.id } : {}),
         ...(permissions.includes(Permission.ExplicitContentBlocked) ? { hideExplicit: true } : {}),
+        ...ageGroupRulesOf(ageGroupLimitRows[0]),
       },
     };
   }
