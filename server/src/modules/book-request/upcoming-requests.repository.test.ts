@@ -35,4 +35,17 @@ describe('UpcomingRequestsRepository.findOutOn', () => {
     expect(statements[0]!.sql).toContain('limit $');
     expect(statements[1]!.sql).toContain('count(distinct least(');
   });
+
+  it('looks up named halves under the same rules, and skips the query for none', async () => {
+    const { repo, statements } = makeRepo();
+
+    await expect(repo.findOutOnByIds(7, '2026-12-15', [])).resolves.toEqual([]);
+    expect(statements).toHaveLength(0);
+
+    await repo.findOutOnByIds(7, '2026-12-15', [4]);
+    expect(statements).toHaveLength(1);
+    expect(statements[0]!.sql).toContain('not in (select "request_id" from "book_request_dismissals"');
+    expect(statements[0]!.sql).toContain('"book_requests"."id" in ($');
+    expect(statements[0]!.params).toEqual(expect.arrayContaining(['2026-12-15', 7, 4]));
+  });
 });

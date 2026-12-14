@@ -16,6 +16,18 @@ export type UpcomingRequestRow = Pick<
   'id' | 'companionRequestId' | 'mediaKind' | 'status' | 'title' | 'authors' | 'seriesName' | 'seriesIndex' | 'coverUrl'
 >;
 
+const UPCOMING_COLUMNS = {
+  id: bookRequests.id,
+  companionRequestId: bookRequests.companionRequestId,
+  mediaKind: bookRequests.mediaKind,
+  status: bookRequests.status,
+  title: bookRequests.title,
+  authors: bookRequests.authors,
+  seriesName: bookRequests.seriesName,
+  seriesIndex: bookRequests.seriesIndex,
+  coverUrl: bookRequests.coverUrl,
+};
+
 /** Fork: the requests behind the dashboard's "Out Tuesday" widget. */
 @Injectable()
 export class UpcomingRequestsRepository {
@@ -30,17 +42,7 @@ export class UpcomingRequestsRepository {
     const where = this.outOnWhere(userId, date);
     const [rows, totals] = await Promise.all([
       this.db
-        .select({
-          id: bookRequests.id,
-          companionRequestId: bookRequests.companionRequestId,
-          mediaKind: bookRequests.mediaKind,
-          status: bookRequests.status,
-          title: bookRequests.title,
-          authors: bookRequests.authors,
-          seriesName: bookRequests.seriesName,
-          seriesIndex: bookRequests.seriesIndex,
-          coverUrl: bookRequests.coverUrl,
-        })
+        .select(UPCOMING_COLUMNS)
         .from(bookRequests)
         .where(where)
         .orderBy(asc(sql`lower(${bookRequests.title})`), asc(bookRequests.id))
@@ -55,6 +57,18 @@ export class UpcomingRequestsRepository {
         .where(where),
     ]);
     return { rows, total: totals[0]?.total ?? 0 };
+  }
+
+  /**
+   * The given requests, where they would be listed by `findOutOn` too. A pair's halves can carry
+   * different titles, so the limit there can keep one half and cut the other.
+   */
+  async findOutOnByIds(userId: number, date: string, ids: number[]): Promise<UpcomingRequestRow[]> {
+    if (ids.length === 0) return [];
+    return this.db
+      .select(UPCOMING_COLUMNS)
+      .from(bookRequests)
+      .where(and(this.outOnWhere(userId, date), inArray(bookRequests.id, ids)));
   }
 
   private outOnWhere(userId: number, date: string): SQL {

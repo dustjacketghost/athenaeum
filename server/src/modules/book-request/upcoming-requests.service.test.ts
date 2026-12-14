@@ -18,8 +18,11 @@ function row(overrides: Partial<UpcomingRequestRow>): UpcomingRequestRow {
   };
 }
 
-function makeService(rows: UpcomingRequestRow[] = [], total = rows.length) {
-  const repo = { findOutOn: vi.fn().mockResolvedValue({ rows, total }) };
+function makeService(rows: UpcomingRequestRow[] = [], total = rows.length, otherHalves: UpcomingRequestRow[] = []) {
+  const repo = {
+    findOutOn: vi.fn().mockResolvedValue({ rows, total }),
+    findOutOnByIds: vi.fn().mockResolvedValue(otherHalves),
+  };
   return { service: new UpcomingRequestsService(repo as never), repo };
 }
 
@@ -37,6 +40,22 @@ describe('UpcomingRequestsService.outTuesday', () => {
       total: 1,
       items: [expect.objectContaining({ id: 8, title: 'Out Soon', formats: ['ebook'], available: false })],
     });
+  });
+
+  it('fetches the other half of a pair the row limit cut off', async () => {
+    const { service, repo } = makeService(
+      [row({ id: 5, mediaKind: 'audiobook', companionRequestId: 4, title: 'Alpha' }), row({ id: 9, title: 'Beta' })],
+      2,
+      [row({ id: 4, mediaKind: 'ebook', companionRequestId: 5, title: 'Zulu' })],
+    );
+
+    const result = await service.outTuesday(reader, '2026-11-13');
+
+    expect(repo.findOutOnByIds).toHaveBeenCalledWith(3, '2026-11-17', [4]);
+    expect(result?.items.map((item) => [item.id, item.formats])).toEqual([
+      [4, ['ebook', 'audiobook']],
+      [9, ['ebook']],
+    ]);
   });
 
   it('gives no widget data to someone who cannot request books', async () => {

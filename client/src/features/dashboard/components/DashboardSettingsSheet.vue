@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { useSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import { DEFAULT_SCROLLERS, SCROLLER_LABELS, SHELF_LAYOUT, useDashboardConfig, type DashboardShelfLayout } from '../composables/useDashboardConfig'
 import { SHELF_ROW_OPTIONS } from '../lib/shelf-rows'
 import { useDashboardLabels } from '../composables/useDashboardLabels'
@@ -20,6 +21,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [] }>()
 
 const { t } = useI18n()
 const { isDemoRestrictedAccount, hasPermission } = usePermissions()
+const { showBookRequests } = useBookRequestVisibility()
 
 const { scrollers, shelfLayout, syncAcrossSessions, saveShelfSettings, MAX_SCROLLERS } = useDashboardConfig()
 const { widgets, libraryIds, saveWidgets, saveLibraryScope, DEFAULT_WIDGETS } = useDashboardWidgets()
@@ -61,7 +63,7 @@ watch(
       shelfLayoutDraft.value = shelfLayout.value
       syncShelvesDraft.value = syncAcrossSessions.value
       saveError.value = false
-      widgetDraft.value = widgets.value.filter((w) => widgetAllowed(w.type, hasPermission)).map((w) => ({ ...w }))
+      widgetDraft.value = widgets.value.filter((w) => widgetAllowed(w.type, hasPermission, showBookRequests.value)).map((w) => ({ ...w }))
       libraryIdsDraft.value = libraryIds.value ? [...libraryIds.value] : null
       libraryScopeOpen.value = false
       fetchSmartScopes()
@@ -200,7 +202,7 @@ async function handleSave() {
 
 function resetToDefault() {
   if (activeTab.value === 'widgets') {
-    widgetDraft.value = DEFAULT_WIDGETS.filter((w) => widgetAllowed(w.type, hasPermission)).map((w) => ({ ...w }))
+    widgetDraft.value = DEFAULT_WIDGETS.filter((w) => widgetAllowed(w.type, hasPermission, showBookRequests.value)).map((w) => ({ ...w }))
   } else {
     draft.value = DEFAULT_SCROLLERS.map((s) => ({ ...s }))
     shelfLayoutDraft.value = SHELF_LAYOUT.WIDE

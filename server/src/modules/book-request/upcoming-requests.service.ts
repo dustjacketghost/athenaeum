@@ -52,6 +52,9 @@ export class UpcomingRequestsService {
     const date = comingTuesday(today);
     // Both formats of a book can be two rows, so ask for enough rows to fill the widget with books.
     const { rows, total } = await this.repo.findOutOn(user.id, date, WIDGET_LIMIT * 2);
-    return { date, total, items: groupUpcomingRequests(rows).slice(0, WIDGET_LIMIT) };
+    const listed = new Set(rows.map((row) => row.id));
+    const missingHalves = [...new Set(rows.map((row) => row.companionRequestId).filter((id): id is number => id !== null && !listed.has(id)))];
+    const halves = await this.repo.findOutOnByIds(user.id, date, missingHalves);
+    return { date, total, items: groupUpcomingRequests([...rows, ...halves]).slice(0, WIDGET_LIMIT) };
   }
 }
