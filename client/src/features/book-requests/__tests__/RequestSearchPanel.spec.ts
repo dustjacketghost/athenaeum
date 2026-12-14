@@ -271,8 +271,36 @@ describe('RequestSearchPanel provider sources', () => {
         availability: null,
         pairAvailability: null,
         audioCoverUrls: [],
+        languageMatch: 'match',
       },
     ]
+  })
+
+  it('hides works only listed in another language until asked, and says how many', async () => {
+    const english = state.groups.value[0]!
+    const german = { ...english, key: 'lightning-and-thunder', title: 'Blitz und Donner', languageMatch: 'other' as const }
+    state.groups.value = [german, english]
+    state.hasSearched.value = true
+
+    const wrapper = await render()
+    expect(wrapper.text()).toContain('Blitz und Donner')
+    expect(wrapper.text()).not.toContain('not in English')
+
+    await wrapper.find('#request-language').setValue('en')
+    expect(wrapper.text()).not.toContain('Blitz und Donner')
+    expect(wrapper.text()).toContain('One Dark Window')
+    expect(wrapper.text()).toContain('1 result not in English hidden.')
+
+    await wrapper
+      .findAll('button')
+      .find((candidate) => candidate.text() === 'Show')!
+      .trigger('click')
+    expect(wrapper.text()).toContain('Blitz und Donner')
+    expect(wrapper.text()).toContain('Including 1 result not in English.')
+
+    await wrapper.find('#request-title').setValue('Lightning')
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.text()).not.toContain('Blitz und Donner')
   })
 
   it('asks every provider for a browsing page of results', async () => {
@@ -771,6 +799,7 @@ describe('RequestSearchPanel destination', () => {
           availability: null,
           pairAvailability: null,
           audioCoverUrls: [],
+          languageMatch: 'match',
         },
       ]
     })
@@ -1250,6 +1279,7 @@ describe('RequestSearchPanel pair mode', () => {
       availability: null,
       pairAvailability,
       audioCoverUrls: ['https://covers.test/square.jpg'],
+      languageMatch: 'match',
     }
   }
 

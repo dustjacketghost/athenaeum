@@ -1,5 +1,5 @@
 import { computed, type ComputedRef, type Ref } from 'vue'
-import { BOOK_REQUEST_MEDIA_KINDS, bookRequestWorkKey, canonicalizeBookRequestIsbn, languagesAgree } from '@bookorbit/types'
+import { BOOK_REQUEST_MEDIA_KINDS, bookRequestWorkKey, canonicalizeBookRequestIsbn, languageSubtagOf, languagesAgree } from '@bookorbit/types'
 import type { BookRequestAvailability, BookRequestMediaKind, MetadataCandidate, MetadataProviderKey } from '@bookorbit/types'
 import { candidateTitle } from './useRequestSubmission'
 
@@ -33,7 +33,14 @@ export interface CandidateGroup {
   pairAvailability: Record<BookRequestMediaKind, BookRequestAvailability | null> | null
   /** Covers ordered by the Audiobook cover rule, so the audiobook half of a pair shows square art. */
   audioCoverUrls: string[]
+  /**
+   * Fork: whether the work is in the requested language. `other` only when a source states a
+   * language and none of them states the requested one, so a work no source describes stays visible.
+   */
+  languageMatch: CandidateLanguageMatch
 }
+
+export type CandidateLanguageMatch = 'match' | 'unknown' | 'other'
 
 /** Asking for both media at once, and which providers' art the audiobook half prefers. */
 export interface CandidatePairOptions {
@@ -57,10 +64,25 @@ function completeness(candidate: MetadataCandidate): number {
   return (candidate.coverUrl ? 4 : 0) + (candidate.isbn13 ? 2 : 0) + (candidate.publishedYear ? 1 : 0)
 }
 
+/**
+ * Providers state a language as a code or as a name ("German", "english"), and a name is not a code:
+ * comparing "Spanish" as if it were one reads it as "sp", which agrees with nothing.
+ */
+function candidateLanguageAgrees(requestedLanguage: string | null | undefined, candidate: MetadataCandidate): boolean | null {
+  if (!requestedLanguage) return null
+  const stated = languageSubtagOf(candidate.language)
+  return stated ? languagesAgree(requestedLanguage, stated) : null
+}
+
 function candidateLanguageRank(requestedLanguage: string | null | undefined, candidate: MetadataCandidate): number {
-  if (!requestedLanguage) return 1
-  if (!candidate.language) return 1
-  return languagesAgree(requestedLanguage, candidate.language) ? 2 : 0
+  const agrees = candidateLanguageAgrees(requestedLanguage, candidate)
+  return agrees === null ? 1 : agrees ? 2 : 0
+}
+
+function groupLanguageMatch(requestedLanguage: string | null | undefined, members: MetadataCandidate[]): CandidateLanguageMatch {
+  const answers = members.map((member) => candidateLanguageAgrees(requestedLanguage, member))
+  if (answers.includes(true)) return 'match'
+  return answers.includes(false) ? 'other' : 'unknown'
 }
 
 function candidateYearDistance(workYear: number | null, candidate: MetadataCandidate): number {
@@ -221,6 +243,7 @@ export function useCandidateGroups(
             ) as Record<BookRequestMediaKind, BookRequestAvailability | null>)
           : null,
         audioCoverUrls: pairing ? orderedCoverUrls(members, pair.audioCoverProviderOrder.value) : [],
+        languageMatch: groupLanguageMatch(requestedLanguage?.value, members),
       }
     })
   })
