@@ -101,6 +101,7 @@ export class ReadingSessionService {
             occurredAt: endedAt,
             timeZone: this.resolveUserTimeZone(user),
             meaningfulActivity: true,
+            sessionStartedAt: startedAt,
           });
         }
         this.achievementEvents.emit(ACHIEVEMENT_EVENT_READING_SESSION_SAVED, {

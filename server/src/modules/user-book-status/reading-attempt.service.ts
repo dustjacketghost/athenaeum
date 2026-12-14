@@ -9,11 +9,12 @@ import type {
   UserBookStatus,
 } from '@bookorbit/types';
 
-import { ReadingAttemptRepository, type AttemptProjection } from './reading-attempt.repository';
+import { ReadingAttemptRepository, type AttemptProjection, type AttemptTransaction } from './reading-attempt.repository';
 import { ReadingAttemptEventsService } from './reading-attempt-events.service';
 import { READING_DATE_ERROR_CODES } from './user-book-status.constants';
 import { hasReachedProgressThreshold } from '../../common/utils/progress-threshold.utils';
 import { cawpileFromColumns, withoutCawpileColumns, type CawpileColumnValues } from '../../common/utils/cawpile.utils';
+import { toDateKeyInTimeZone } from '../../common/utils/timezone.utils';
 
 function dateToUtcDate(value: string | null): Date | null {
   return value ? new Date(`${value}T00:00:00.000Z`) : null;
@@ -24,6 +25,13 @@ function outcomeForStatus(status: ReadStatus): ReadingAttemptOutcome | null {
   if (status === 'skimmed') return 'skimmed';
   if (status === 'abandoned') return 'abandoned';
   return null;
+}
+
+function dayAfter(value: string | null): string | null {
+  if (!value) return null;
+  const next = new Date(`${value}T00:00:00.000Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
 }
 
 /**
@@ -49,6 +57,8 @@ function projectionDatesFor(
 
 type ManualStatusOptions = {
   statusWasExplicit?: boolean;
+  /** The reader's timezone, which dates an abandoned read by its last session. */
+  timeZone?: string;
 };
 
 @Injectable()
@@ -188,7 +198,9 @@ export class ReadingAttemptService {
           if (outcome) {
             if (active) {
               const resolvedStartedOn = hasStartedOn ? (startedOn ?? null) : active.startedOn;
-              const resolvedEndedOn = hasEndedOn ? (endedOn ?? null) : notBeforeStart(today, resolvedStartedOn);
+              const impliedEndedOn =
+                outcome === 'abandoned' ? await this.lastReadOn(tx, userId, bookId, resolvedStartedOn, today, options.timeZone) : null;
+              const resolvedEndedOn = hasEndedOn ? (endedOn ?? null) : (impliedEndedOn ?? notBeforeStart(today, resolvedStartedOn));
               this.validateDates(resolvedStartedOn, resolvedEndedOn);
               latest = await requireUpdatedAttempt(active.id, {
                 ...(hasStartedOn ? { startedOn: startedOn ?? null } : {}),
@@ -198,7 +210,11 @@ export class ReadingAttemptService {
               active = null;
             } else if (latest?.outcome !== outcome) {
               const resolvedStartedOn = startedOn ?? null;
-              const resolvedEndedOn = hasEndedOn ? (endedOn ?? null) : notBeforeStart(today, resolvedStartedOn);
+              const impliedEndedOn =
+                outcome === 'abandoned'
+                  ? await this.lastReadOn(tx, userId, bookId, resolvedStartedOn ?? dayAfter(latest?.endedOn ?? null), today, options.timeZone)
+                  : null;
+              const resolvedEndedOn = hasEndedOn ? (endedOn ?? null) : (impliedEndedOn ?? notBeforeStart(today, resolvedStartedOn));
               this.validateDates(resolvedStartedOn, resolvedEndedOn);
               changed = true;
               latest = await this.repo.create(tx, {
@@ -280,6 +296,8 @@ export class ReadingAttemptService {
     meaningfulActivity: boolean;
     /** The reader's timezone, which files late sessions into the read they belong to. */
     timeZone?: string;
+    /** When the reading session behind this activity began, if it came from one. */
+    sessionStartedAt?: Date;
   }): Promise<UserBookStatus | null> {
     let changed = false;
     const result = await this.repo.bookTransaction<UserBookStatus | null>(input.userId, input.bookId, async (tx) => {
@@ -287,6 +305,11 @@ export class ReadingAttemptService {
       let latest = active ?? (await this.repo.findLatest(tx, input.userId, input.bookId));
       const hasCompleted = await this.repo.hasCompleted(tx, input.userId, input.bookId);
       const isFinished = hasReachedProgressThreshold(input.progress, input.finishThreshold);
+      const current = await this.repo.findStatus(tx, input.userId, input.bookId);
+
+      // Stopping playback right after abandoning still saves the position and the session that was
+      // running, and those must not reopen the book. Only a session begun after the abandon does.
+      if (!active && current?.status === 'abandoned' && !this.resumesAbandonedBook(current.updatedAt, input)) return null;
 
       // A device that went without syncing delivers the sessions of a read only after its finished state
       // has closed the attempt. Activity dated no later than that close is backlog, not a new read: it
@@ -362,7 +385,6 @@ export class ReadingAttemptService {
         return null;
       }
 
-      const current = await this.repo.findStatus(tx, input.userId, input.bookId);
       const projection: AttemptProjection = {
         status,
         source: 'auto',
@@ -509,6 +531,31 @@ export class ReadingAttemptService {
       // The history mutation already committed even if rebuilding its projection fails.
       if (changed) this.events.notifyChanged(userId);
     }
+  }
+
+  /**
+   * The day of the book's last reading session, when it falls within the read being closed (on or
+   * after `since`) and not after today. A read is abandoned when the reading stopped, not when the
+   * reader got round to saying so.
+   */
+  private async lastReadOn(
+    tx: AttemptTransaction,
+    userId: number,
+    bookId: number,
+    since: string | null,
+    today: string,
+    timeZone: string | undefined,
+  ): Promise<string | null> {
+    if (!timeZone) return null;
+    const endedAt = await this.repo.lastSessionEndedAt(tx, userId, bookId);
+    if (!endedAt) return null;
+    const day = toDateKeyInTimeZone(endedAt, timeZone);
+    if ((since !== null && day < since) || day > today) return null;
+    return day;
+  }
+
+  private resumesAbandonedBook(abandonedAt: Date, input: { meaningfulActivity: boolean; sessionStartedAt?: Date }): boolean {
+    return input.meaningfulActivity && input.sessionStartedAt !== undefined && input.sessionStartedAt > abandonedAt;
   }
 
   private hasProjectionChanged(current: Awaited<ReturnType<ReadingAttemptRepository['findStatus']>>, projection: AttemptProjection): boolean {

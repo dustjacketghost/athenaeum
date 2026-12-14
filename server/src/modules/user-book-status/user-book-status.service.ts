@@ -29,6 +29,8 @@ export type AutoReadingActivity = {
   origin?: 'bookorbit' | 'kobo' | 'koreader';
   strongRereadEvidence?: boolean;
   meaningfulActivity?: boolean;
+  /** When the session behind this activity began, so an abandoned book only reopens for a later one. */
+  sessionStartedAt?: Date;
 };
 
 @Injectable()
@@ -84,7 +86,7 @@ export class UserBookStatusService {
         hasStartedAt ? (dateKeys?.startedOn ?? (patch.startedAt ? toDateKeyInTimeZone(patch.startedAt, timeZone) : null)) : undefined,
         hasFinishedAt ? (dateKeys?.endedOn ?? (patch.finishedAt ? toDateKeyInTimeZone(patch.finishedAt, timeZone) : null)) : undefined,
         today,
-        { statusWasExplicit: hasStatus },
+        { statusWasExplicit: hasStatus, timeZone },
       );
       const previousStatus = existing?.status ?? null;
       const statusChanged = updated.status !== (previousStatus ?? 'unread');
@@ -286,6 +288,7 @@ export class UserBookStatusService {
         strongRereadEvidence: activity.strongRereadEvidence === true,
         meaningfulActivity: activity.meaningfulActivity === true,
         timeZone,
+        sessionStartedAt: activity.sessionStartedAt,
       });
       if (updated && updated.status !== (existing?.status ?? null)) {
         this.achievementEvents.emit(ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, {

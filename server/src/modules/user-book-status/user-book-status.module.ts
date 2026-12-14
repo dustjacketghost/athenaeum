@@ -9,6 +9,7 @@ import { ReadingAttemptRepository } from './reading-attempt.repository';
 import { ReadingAttemptService } from './reading-attempt.service';
 import { ReadingAttemptBackfillService } from './reading-attempt-backfill.service';
 import { ReadingAttemptEventsModule } from './reading-attempt-events.module';
+import { AbandonedReopenRepairService } from './abandoned-reopen-repair.service';
 
 @Module({
   imports: [AchievementModule, ReadingAttemptEventsModule],
@@ -20,6 +21,7 @@ import { ReadingAttemptEventsModule } from './reading-attempt-events.module';
     KoreaderReadingAttemptService,
     ReadingAttemptRepository,
     ReadingAttemptBackfillService,
+    AbandonedReopenRepairService,
   ],
   exports: [KoreaderReadingAttemptService, UserBookStatusService, ReadingAttemptService, ReadingAttemptEventsModule],
 })

@@ -135,6 +135,81 @@ export class ReadingAttemptRepository {
       );
   }
 
+  /**
+   * Open reads that only exist because a position or session saved right after the book was
+   * abandoned reopened it: opened automatically after the abandon was recorded, still projected
+   * as an automatic status, and with no reading session begun after the abandon.
+   */
+  async findReopenedAbandoned(limit: number): Promise<Array<{ userId: number; bookId: number; attemptId: number; abandonedId: number }>> {
+    const result = await this.db.execute<{ user_id: number; book_id: number; attempt_id: number; abandoned_id: number }>(sql`
+      select a.user_id, a.book_id, a.id as attempt_id, b.id as abandoned_id
+      from reading_attempts a
+      join user_book_status s on s.user_id = a.user_id and s.book_id = a.book_id
+      join lateral (
+        select p.id, p.outcome, p.updated_at from reading_attempts p
+        where p.user_id = a.user_id and p.book_id = a.book_id and p.deleted_at is null and p.outcome is not null and p.id < a.id
+        order by p.id desc
+        limit 1
+      ) b on true
+      where a.outcome is null
+        and a.deleted_at is null
+        and a.origin in ('bookorbit', 'kobo', 'koreader')
+        and s.source = 'auto'
+        and s.status in ('reading', 'rereading')
+        and b.outcome = 'abandoned'
+        and a.created_at >= b.updated_at
+        and not exists (
+          select 1 from reading_sessions r
+          where r.user_id = a.user_id and r.book_id = a.book_id and r.started_at > b.updated_at
+        )
+      order by a.id
+      limit ${limit}
+    `);
+    return result.rows.map((row) => ({
+      userId: Number(row.user_id),
+      bookId: Number(row.book_id),
+      attemptId: Number(row.attempt_id),
+      abandonedId: Number(row.abandoned_id),
+    }));
+  }
+
+  /** Drops a reopened read and files its sessions under the abandoned read they came from. */
+  async undoReopen(tx: Tx, userId: number, bookId: number, attemptId: number, abandonedId: number) {
+    const [dropped] = await tx
+      .update(readingAttempts)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(
+        and(
+          eq(readingAttempts.id, attemptId),
+          eq(readingAttempts.userId, userId),
+          eq(readingAttempts.bookId, bookId),
+          isNull(readingAttempts.outcome),
+          isNull(readingAttempts.deletedAt),
+        ),
+      )
+      .returning({ id: readingAttempts.id });
+    if (!dropped) return null;
+    await tx
+      .update(readingSessions)
+      .set({ attemptId: abandonedId })
+      .where(and(eq(readingSessions.userId, userId), eq(readingSessions.bookId, bookId), eq(readingSessions.attemptId, attemptId)));
+    const [abandoned] = await tx
+      .select({ startedOn: readingAttempts.startedOn })
+      .from(readingAttempts)
+      .where(and(eq(readingAttempts.id, abandonedId), eq(readingAttempts.userId, userId), eq(readingAttempts.bookId, bookId)));
+    return abandoned ?? null;
+  }
+
+  async lastSessionEndedAt(tx: Tx, userId: number, bookId: number): Promise<Date | null> {
+    const [last] = await tx
+      .select({ endedAt: readingSessions.endedAt })
+      .from(readingSessions)
+      .where(and(eq(readingSessions.userId, userId), eq(readingSessions.bookId, bookId)))
+      .orderBy(desc(readingSessions.startedAt), desc(readingSessions.id))
+      .limit(1);
+    return last?.endedAt ?? null;
+  }
+
   async firstAttemptSession(tx: Tx, userId: number, bookId: number, attemptId: number) {
     const [first] = await tx
       .select({

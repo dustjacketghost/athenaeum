@@ -623,4 +623,144 @@ describe('ReadingAttemptService', () => {
       expect(fake.repo.update).not.toHaveBeenCalled();
     });
   });
+
+  describe('after the book is abandoned', () => {
+    const abandonedAt = new Date('2026-07-12T20:15:00.000Z');
+
+    const abandon = async () => {
+      await fake.repo.createActive({}, { userId: 1, bookId: 10, startedOn: '2026-07-12', origin: 'bookorbit' });
+      await service.applyManualStatus(1, 10, 'abandoned', undefined, undefined, '2026-07-12');
+      fake.statuses.get('1:10')!.updatedAt = abandonedAt;
+    };
+
+    const activity = (overrides: Partial<Parameters<ReadingAttemptService['recordActivity']>[0]> = {}) =>
+      service.recordActivity({
+        userId: 1,
+        bookId: 10,
+        occurredOn: '2026-07-12',
+        origin: 'bookorbit',
+        progress: 4.3,
+        readingThreshold: 0.25,
+        finishThreshold: 98,
+        strongRereadEvidence: false,
+        meaningfulActivity: false,
+        ...overrides,
+      });
+
+    it('stays abandoned when the player saves its position', async () => {
+      await abandon();
+
+      expect(await activity()).toBeNull();
+      expect(fake.rows).toHaveLength(1);
+      expect(fake.rows[0]).toMatchObject({ outcome: 'abandoned', endedOn: '2026-07-12' });
+      expect(fake.statuses.get('1:10')?.status).toBe('abandoned');
+    });
+
+    it('stays abandoned when a session that began before the abandon is saved', async () => {
+      await abandon();
+
+      const result = await activity({ meaningfulActivity: true, sessionStartedAt: new Date('2026-07-12T19:57:00.000Z') });
+
+      expect(result).toBeNull();
+      expect(fake.rows).toHaveLength(1);
+      expect(fake.statuses.get('1:10')?.status).toBe('abandoned');
+    });
+
+    it('stays abandoned for meaningful activity with no session start', async () => {
+      await abandon();
+
+      expect(await activity({ meaningfulActivity: true, occurredOn: '2026-07-20' })).toBeNull();
+      expect(fake.rows).toHaveLength(1);
+    });
+
+    it('opens a new attempt for a session begun after the abandon', async () => {
+      await abandon();
+
+      const result = await activity({
+        occurredOn: '2026-07-20',
+        meaningfulActivity: true,
+        sessionStartedAt: new Date('2026-07-20T09:00:00.000Z'),
+      });
+
+      expect(result?.status).toBe('reading');
+      expect(fake.rows).toHaveLength(2);
+      expect(fake.rows[1]).toMatchObject({ startedOn: '2026-07-20', outcome: null });
+    });
+
+    it('starts reading from a position save once the book is moved off Abandoned', async () => {
+      await abandon();
+      await service.applyManualStatus(1, 10, 'want_to_read', undefined, undefined, '2026-07-13');
+
+      const result = await activity({ occurredOn: '2026-07-14' });
+
+      expect(result?.status).toBe('reading');
+      expect(fake.rows).toHaveLength(2);
+    });
+  });
+
+  describe('the date a book is abandoned on', () => {
+    const abandon = () => service.applyManualStatus(1, 10, 'abandoned', undefined, undefined, '2026-12-13', { timeZone: 'America/New_York' });
+
+    it('is the day of the last reading session, not the day it was marked', async () => {
+      await fake.repo.createActive({}, { userId: 1, bookId: 10, startedOn: '2026-12-01', origin: 'bookorbit' });
+      fake.sessionEnds.push(new Date('2026-12-05T15:00:00.000Z'), new Date('2026-12-11T18:00:00.000Z'));
+
+      await abandon();
+
+      expect(fake.rows[0]).toMatchObject({ outcome: 'abandoned', endedOn: '2026-12-11' });
+    });
+
+    it("uses the reader's own calendar day for a late-night session", async () => {
+      await fake.repo.createActive({}, { userId: 1, bookId: 10, startedOn: '2026-12-01', origin: 'bookorbit' });
+      fake.sessionEnds.push(new Date('2026-12-12T03:30:00.000Z'));
+
+      await abandon();
+
+      expect(fake.rows[0]?.endedOn).toBe('2026-12-11');
+    });
+
+    it('is today when no session falls within the read', async () => {
+      await fake.repo.createActive({}, { userId: 1, bookId: 10, startedOn: '2026-12-12', origin: 'manual' });
+      fake.sessionEnds.push(new Date('2026-11-20T18:00:00.000Z'));
+
+      await abandon();
+
+      expect(fake.rows[0]?.endedOn).toBe('2026-12-13');
+    });
+
+    it('keeps an end date the reader gave', async () => {
+      await fake.repo.createActive({}, { userId: 1, bookId: 10, startedOn: '2026-12-01', origin: 'bookorbit' });
+      fake.sessionEnds.push(new Date('2026-12-11T18:00:00.000Z'));
+
+      await service.applyManualStatus(1, 10, 'abandoned', undefined, '2026-12-12', '2026-12-13', { timeZone: 'UTC' });
+
+      expect(fake.rows[0]?.endedOn).toBe('2026-12-12');
+    });
+
+    it('does not reach back into an earlier finished read', async () => {
+      await fake.repo.create({}, { userId: 1, bookId: 10, startedOn: '2026-12-01', endedOn: '2026-12-11', outcome: 'completed', origin: 'manual' });
+      fake.sessionEnds.push(new Date('2026-12-11T18:00:00.000Z'));
+
+      await abandon();
+
+      expect(fake.rows[1]).toMatchObject({ outcome: 'abandoned', endedOn: '2026-12-13' });
+    });
+
+    it('dates an abandon without an open read by its sessions', async () => {
+      fake.sessionEnds.push(new Date('2026-12-11T18:00:00.000Z'));
+
+      await abandon();
+
+      expect(fake.rows[0]).toMatchObject({ outcome: 'abandoned', startedOn: null, endedOn: '2026-12-11' });
+    });
+
+    it('is today when the timezone is not known', async () => {
+      await fake.repo.createActive({}, { userId: 1, bookId: 10, startedOn: '2026-12-01', origin: 'bookorbit' });
+      fake.sessionEnds.push(new Date('2026-12-11T18:00:00.000Z'));
+
+      await service.applyManualStatus(1, 10, 'abandoned', undefined, undefined, '2026-12-13');
+
+      expect(fake.rows[0]?.endedOn).toBe('2026-12-13');
+    });
+  });
 });

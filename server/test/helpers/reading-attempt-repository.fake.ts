@@ -8,7 +8,7 @@ export function makeFakeRepo() {
   const rows: Row[] = [];
   let nextId = 1;
   const transactionContext = {};
-  const statuses = new Map<string, { status: ReadStatus; source: string; startedAt: Date | null; finishedAt: Date | null }>();
+  const statuses = new Map<string, { status: ReadStatus; source: string; startedAt: Date | null; finishedAt: Date | null; updatedAt: Date }>();
   const projections: Array<{
     status: ReadStatus;
     source: 'manual' | 'auto';
@@ -36,6 +36,7 @@ export function makeFakeRepo() {
     }
   }
 
+  const sessionEnds: Date[] = [];
   const transaction = vi.fn((callback: (tx: object) => Promise<unknown>) => callback(transactionContext));
   const repo = {
     bookTransaction: vi.fn((_userId: number, _bookId: number, callback: (tx: object) => Promise<unknown>) => transaction(callback)),
@@ -47,6 +48,9 @@ export function makeFakeRepo() {
       Promise.resolve([...rows].reverse().find((row) => row.userId === userId && row.bookId === bookId && row.deletedAt === null)),
     ),
     attachBackfilledSessions: vi.fn(() => Promise.resolve()),
+    lastSessionEndedAt: vi.fn(() =>
+      Promise.resolve(sessionEnds.length === 0 ? null : new Date(Math.max(...sessionEnds.map((endedAt) => endedAt.getTime())))),
+    ),
     hasCompleted: vi.fn((_tx: object, userId: number, bookId: number) =>
       Promise.resolve(rows.some((row) => row.userId === userId && row.bookId === bookId && row.outcome === 'completed' && row.deletedAt === null)),
     ),
@@ -97,7 +101,7 @@ export function makeFakeRepo() {
     }),
     project: vi.fn((_tx: object, userId: number, bookId: number, projection: (typeof projections)[number]) => {
       projections.push(projection);
-      statuses.set(`${userId}:${bookId}`, projection);
+      statuses.set(`${userId}:${bookId}`, { ...projection, updatedAt: new Date() });
       return Promise.resolve();
     }),
     findStatus: vi.fn((_tx: object, userId: number, bookId: number) => Promise.resolve(statuses.get(`${userId}:${bookId}`) ?? null)),
@@ -115,5 +119,5 @@ export function makeFakeRepo() {
     }),
     list: vi.fn(() => Promise.resolve({ items: [], total: 0 })),
   };
-  return { repo, rows, projections, transactionContext };
+  return { repo, rows, projections, statuses, sessionEnds, transactionContext };
 }
