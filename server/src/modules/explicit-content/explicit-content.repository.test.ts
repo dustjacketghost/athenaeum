@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 
 import { ExplicitContentRepository } from './explicit-content.repository';
 
@@ -11,6 +12,12 @@ function fakeDb(results: unknown[][]) {
     {},
     {
       get(_target, key: string) {
+        if (key === 'transaction') {
+          return (work: (tx: unknown) => unknown) => {
+            calls.push('transaction');
+            return work(chain);
+          };
+        }
         if (key === 'then') {
           const rows = results.shift() ?? [];
           return (resolve: (value: unknown) => void) => resolve(rows);
@@ -75,5 +82,36 @@ describe('ExplicitContentRepository', () => {
   it('lists reviewer ids', async () => {
     results.push([{ id: 1 }, { id: 2 }]);
     await expect(repository.reviewers(7)).resolves.toEqual([1, 2]);
+  });
+  it('saves one manual decision on many books once each, in batches, and returns the changed ones', async () => {
+    const ids = Array.from({ length: 1500 }, (_, i) => i + 1);
+    ids.push(1);
+    results.push([{ bookId: 1 }], [{ bookId: 1200 }]);
+    await expect(repository.setManualMany(ids, true)).resolves.toEqual([1, 1200]);
+    expect(calls.filter((call) => call.startsWith('rows:'))).toEqual(['rows:1000', 'rows:500']);
+    expect(calls).toContain('onConflictDoUpdate');
+    expect(calls.filter((call) => call === 'transaction')).toHaveLength(1);
+    await expect(repository.setManualMany([], true)).resolves.toEqual([]);
+  });
+
+  it('finds which listed books content filters let a person see, in batches', async () => {
+    await expect(repository.visibleIds([3, 4, 3], null)).resolves.toEqual(new Set([3, 4]));
+    expect(calls).toEqual([]);
+    const ids = Array.from({ length: 1200 }, (_, i) => i + 1);
+    results.push([{ id: 1 }], [{ id: 1100 }]);
+    await expect(repository.visibleIds(ids, EMPTY_CONTENT_FILTER_RULES)).resolves.toEqual(new Set([1, 1100]));
+    expect(calls.filter((call) => call === 'select')).toHaveLength(2);
+  });
+
+  it('lists the books of a list that exist, treating unmarked ones as not explicit', async () => {
+    await expect(repository.listMatches([], null)).resolves.toEqual([]);
+    results.push([
+      { bookId: 5, libraryId: 1, title: 'Dune', explicit: null },
+      { bookId: 6, libraryId: 1, title: null, explicit: true },
+    ]);
+    await expect(repository.listMatches([5, 6, 5], EMPTY_CONTENT_FILTER_RULES)).resolves.toEqual([
+      { bookId: 5, libraryId: 1, title: 'Dune', explicit: false },
+      { bookId: 6, libraryId: 1, title: null, explicit: true },
+    ]);
   });
 });

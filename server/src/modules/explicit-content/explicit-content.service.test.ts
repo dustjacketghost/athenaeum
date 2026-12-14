@@ -1,8 +1,10 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
+import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { BookFolderFilesService } from '../file-write/folder-files/book-folder-files.service';
@@ -15,15 +17,27 @@ const updatedAt = new Date('2026-12-11T12:00:00Z');
 
 describe('ExplicitContentService', () => {
   let service: ExplicitContentService;
-  const repository = { find: vi.fn(), setManual: vi.fn(), markScanned: vi.fn(), titles: vi.fn(), flaggedFile: vi.fn(), reviewers: vi.fn() };
+  const repository = {
+    find: vi.fn(),
+    setManual: vi.fn(),
+    setManualMany: vi.fn(),
+    visibleIds: vi.fn(),
+    listMatches: vi.fn(),
+    markScanned: vi.fn(),
+    titles: vi.fn(),
+    flaggedFile: vi.fn(),
+    reviewers: vi.fn(),
+  };
   const notifications = { notify: vi.fn() };
-  const books = { verifyBookAccess: vi.fn() };
+  const books = { verifyBookAccess: vi.fn(), resolveSelectionToIds: vi.fn() };
+  const libraryScope = { editableIds: vi.fn() };
   const folderFiles = { schedule: vi.fn() };
   const bookChanges = { notify: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
     repository.reviewers.mockResolvedValue([1]);
+    repository.visibleIds.mockImplementation((ids: number[]) => Promise.resolve(new Set(ids)));
     const moduleRef = await Test.createTestingModule({
       providers: [
         ExplicitContentService,
@@ -32,6 +46,7 @@ describe('ExplicitContentService', () => {
         { provide: BookFolderFilesService, useValue: folderFiles },
         { provide: NotificationService, useValue: notifications },
         { provide: BookChangesService, useValue: bookChanges },
+        { provide: LibraryScopeService, useValue: libraryScope },
       ],
     }).compile();
     service = moduleRef.get(ExplicitContentService);
@@ -133,5 +148,70 @@ describe('ExplicitContentService', () => {
     await service.markScanned([{ bookId: 5, fileId: 8 }]);
     expect(repository.reviewers).toHaveBeenCalledWith(5);
     expect(notifications.notify).not.toHaveBeenCalled();
+  });
+  it('marks every selected book the person can edit, and rewrites metadata.json only for the ones that changed', async () => {
+    books.resolveSelectionToIds.mockResolvedValue([5, 6, 7]);
+    repository.setManualMany.mockResolvedValue([5, 7]);
+    await expect(service.setMany({ bookIds: [5, 6, 7] }, true, user)).resolves.toEqual({ changed: 2 });
+    expect(books.resolveSelectionToIds).toHaveBeenCalledWith({ bookIds: [5, 6, 7] }, user, 'editor');
+    expect(repository.setManualMany).toHaveBeenCalledWith([5, 6, 7], true);
+    expect(folderFiles.schedule.mock.calls).toEqual([[5], [7]]);
+    expect(bookChanges.notify).toHaveBeenCalledExactlyOnceWith({ bookIds: [5, 7] });
+  });
+
+  it('sends no change notice when every selected book was already set that way', async () => {
+    books.resolveSelectionToIds.mockResolvedValue([5]);
+    repository.setManualMany.mockResolvedValue([]);
+    await expect(service.setMany({ bookIds: [5] }, false, user)).resolves.toEqual({ changed: 0 });
+    expect(bookChanges.notify).not.toHaveBeenCalled();
+    expect(folderFiles.schedule).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when the selection holds a book the person's content filters hide", async () => {
+    const blocked = { ...user, contentFilters: { ...EMPTY_CONTENT_FILTER_RULES, hideExplicit: true } } as RequestUser;
+    books.resolveSelectionToIds.mockResolvedValue([5, 6]);
+    repository.visibleIds.mockResolvedValue(new Set([5]));
+    await expect(service.setMany({ bookIds: [5, 6] }, false, blocked)).rejects.toThrow(NotFoundException);
+    expect(repository.visibleIds).toHaveBeenCalledWith([5, 6], blocked.contentFilters);
+    expect(repository.setManualMany).not.toHaveBeenCalled();
+  });
+
+  it('lets a superuser change books whatever their content filters say', async () => {
+    const superuser = { ...user, isSuperuser: true, contentFilters: { ...EMPTY_CONTENT_FILTER_RULES, hideExplicit: true } } as RequestUser;
+    books.resolveSelectionToIds.mockResolvedValue([5]);
+    repository.setManualMany.mockResolvedValue([5]);
+    await service.setMany({ bookIds: [5] }, false, superuser);
+    expect(repository.visibleIds).toHaveBeenCalledWith([5], null);
+  });
+
+  it('changes nothing when the selection holds a book the person cannot edit', async () => {
+    books.resolveSelectionToIds.mockRejectedValue(new ForbiddenException());
+    await expect(service.setMany({ bookIds: [5] }, true, user)).rejects.toThrow(ForbiddenException);
+    expect(repository.setManualMany).not.toHaveBeenCalled();
+  });
+
+  it('passes on a failed save', async () => {
+    books.resolveSelectionToIds.mockResolvedValue([5]);
+    repository.setManualMany.mockRejectedValue(new Error('db down'));
+    await expect(service.setMany({ bookIds: [5] }, true, user)).rejects.toThrow('db down');
+    expect(bookChanges.notify).not.toHaveBeenCalled();
+  });
+
+  it('checks a list in its own order, once per id, keeping out books in libraries the person cannot edit', async () => {
+    libraryScope.editableIds.mockResolvedValue([1]);
+    repository.listMatches.mockResolvedValue([
+      { bookId: 5, libraryId: 1, title: 'Midnight Contract', explicit: false },
+      { bookId: 9, libraryId: 1, title: null, explicit: true },
+      { bookId: 6, libraryId: 2, title: 'Elsewhere', explicit: false },
+    ]);
+    await expect(service.checkList([9, 5, 6, 404, 5], user)).resolves.toEqual({
+      found: [
+        { bookId: 9, title: null, explicit: true },
+        { bookId: 5, title: 'Midnight Contract', explicit: false },
+      ],
+      missing: [6, 404],
+    });
+    expect(libraryScope.editableIds).toHaveBeenCalledWith(user);
+    expect(repository.listMatches).toHaveBeenCalledWith([9, 5, 6, 404, 5], null);
   });
 });

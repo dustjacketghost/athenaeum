@@ -95,6 +95,8 @@ describe('SelectionActionBar demo restriction', () => {
     expect(wrapper.find('[data-testid="action-bulk-embed-audio-cover"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="action-bulk-lock-metadata"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="action-bulk-unlock-metadata"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="action-bulk-mark-explicit"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="action-bulk-mark-not-explicit"]').exists()).toBe(true)
   })
 
   it('names every icon-only control for assistive technology', async () => {
@@ -191,6 +193,15 @@ describe('SelectionActionBar demo restriction', () => {
 
     expect(wrapper.emitted('re-extract-cover')).toHaveLength(1)
     expect(wrapper.emitted('lock-metadata')?.map((args) => args[0])).toEqual([true, false])
+  })
+
+  it('marks the selection explicit or not explicit', async () => {
+    const wrapper = mountBar()
+
+    await wrapper.find('[data-testid="action-bulk-mark-explicit"]').trigger('click')
+    await wrapper.find('[data-testid="action-bulk-mark-not-explicit"]').trigger('click')
+
+    expect(wrapper.emitted('set-explicit')?.map((args) => args[0])).toEqual([true, false])
   })
 
   it('confirms a bulk metadata refresh and keeps the cache unless asked to ignore it', async () => {

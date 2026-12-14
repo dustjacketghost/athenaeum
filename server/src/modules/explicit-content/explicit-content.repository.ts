@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, exists, inArray, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, ne, notExists, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
+import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { Permission } from '@bookorbit/types';
+import { Permission, type ContentFilterRules } from '@bookorbit/types';
 import { bookExplicitFlags, books, userLibraryAccess, userPermissions, users, type BookExplicitFlagRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -36,6 +37,70 @@ export class ExplicitContentRepository {
       })
       .returning();
     return row;
+  }
+
+  /**
+   * Saves the same manual decision on many books, as if each was ticked by hand, all or nothing. A book
+   * already holding that manual decision is left alone. Returns the books that changed.
+   */
+  async setManualMany(bookIds: readonly number[], explicit: boolean): Promise<number[]> {
+    const unique = [...new Set(bookIds)];
+    if (unique.length === 0) return [];
+    return this.db.transaction(async (tx) => {
+      const changed: number[] = [];
+      for (let at = 0; at < unique.length; at += BATCH) {
+        const rows = await tx
+          .insert(bookExplicitFlags)
+          .values(unique.slice(at, at + BATCH).map((bookId) => ({ bookId, explicit, source: 'manual' as const, fileId: null })))
+          .onConflictDoUpdate({
+            target: bookExplicitFlags.bookId,
+            set: { explicit, source: 'manual', fileId: null, updatedAt: sql`now()` },
+            setWhere: or(ne(bookExplicitFlags.explicit, explicit), ne(bookExplicitFlags.source, 'manual')),
+          })
+          .returning({ bookId: bookExplicitFlags.bookId });
+        for (const row of rows) changed.push(row.bookId);
+      }
+      return changed;
+    });
+  }
+
+  /** The listed books a person's content filters let them see. Null filters see every book. */
+  async visibleIds(bookIds: readonly number[], contentFilters: ContentFilterRules | null): Promise<Set<number>> {
+    const unique = [...new Set(bookIds)];
+    if (contentFilters === null) return new Set(unique);
+    const visible = new Set<number>();
+    for (let at = 0; at < unique.length; at += BATCH) {
+      const rows = await this.db
+        .select({ id: books.id })
+        .from(books)
+        .where(and(inArray(books.id, unique.slice(at, at + BATCH)), ...buildContentFilterClauses(contentFilters, this.db)));
+      for (const row of rows) visible.add(row.id);
+    }
+    return visible;
+  }
+
+  /**
+   * The listed books that exist and pass the person's content filters (null: no filters), with their
+   * library, title and flag, for a list someone wants to mark.
+   */
+  async listMatches(
+    bookIds: readonly number[],
+    contentFilters: ContentFilterRules | null,
+  ): Promise<{ bookId: number; libraryId: number; title: string | null; explicit: boolean }[]> {
+    if (bookIds.length === 0) return [];
+    const filters = contentFilters === null ? [] : buildContentFilterClauses(contentFilters, this.db);
+    const rows = await this.db
+      .select({
+        bookId: books.id,
+        libraryId: books.libraryId,
+        title: schema.bookMetadata.title,
+        explicit: bookExplicitFlags.explicit,
+      })
+      .from(books)
+      .leftJoin(schema.bookMetadata, eq(schema.bookMetadata.bookId, books.id))
+      .leftJoin(bookExplicitFlags, eq(bookExplicitFlags.bookId, books.id))
+      .where(and(inArray(books.id, [...new Set(bookIds)]), ...filters));
+    return rows.map((row) => ({ ...row, explicit: row.explicit ?? false }));
   }
 
   /** Marks books the scan found scenes in. A book that already has a decision keeps it. Returns the books newly marked. */
