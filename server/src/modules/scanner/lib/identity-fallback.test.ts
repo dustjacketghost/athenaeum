@@ -52,6 +52,13 @@ describe('readIdentityFallback (fork)', () => {
     await expect(readIdentityFallback(folder)).resolves.toMatchObject({ source: 'folder_name' });
   });
 
+  it('skips a kept title PostgreSQL cannot store and drops such an author', async () => {
+    await writeFile(join(folder, 'metadata.json.bak'), JSON.stringify({ title: 'Bad\u0000Title' }));
+    await writeFile(join(folder, 'metadata.json'), JSON.stringify({ title: 'After We Burned', authors: ['Marieke\u0000', 'Marieke Nijkamp'] }));
+
+    await expect(readIdentityFallback(folder)).resolves.toMatchObject({ title: 'After We Burned', authors: ['Marieke Nijkamp'] });
+  });
+
   it('skips a metadata file over the size limit', async () => {
     await writeFile(join(folder, 'metadata.json.bak'), JSON.stringify({ title: 'After We Burned', description: 'x'.repeat(2 * 1024 * 1024) }));
 

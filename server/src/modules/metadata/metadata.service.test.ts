@@ -323,15 +323,11 @@ describe('MetadataService', () => {
       const { db, selectLimit, updateWhere } = makeDb();
       fillsRow(updateWhere);
       selectLimit.mockResolvedValueOnce([{ title: null, subtitle: null, description: null }]).mockResolvedValueOnce([]);
-      db.transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) => {
-        await callback(db);
-        throw new Error('rolled back');
-      });
       const scoreService = { calculateAndSave: vi.fn().mockResolvedValue(undefined) };
       const service = makeService(db, undefined, { scoreService });
       vi.spyOn(service, 'replaceAuthors').mockRejectedValue(new Error('value too long'));
 
-      await expect(service.fillMissingIdentity(7, fallback)).rejects.toThrow();
+      await expect(service.fillMissingIdentity(7, fallback)).rejects.toThrow('value too long');
 
       expect(db.transaction).toHaveBeenCalledTimes(1);
       expect(scoreService.calculateAndSave).not.toHaveBeenCalled();

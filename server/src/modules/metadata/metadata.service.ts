@@ -105,9 +105,14 @@ export interface MissingIdentityFallback {
 }
 
 /** Rules lead when nothing was read from the files or the library ranks regex above the source that was. */
+/** Blank the way JavaScript's trim() sees it: tabs and newlines count as space too. */
+function isBlank(column: Column): SQL {
+  return sql`coalesce(${column}, '') !~ '[^[:space:]]'`;
+}
+
 /** Read inside the update, so a value saved after recovery looked at the book is kept. */
 function fillIfBlank(column: Column, value: string): SQL {
-  return sql`CASE WHEN ${column} IS NULL OR btrim(${column}) = '' THEN ${value} ELSE ${column} END`;
+  return sql`CASE WHEN ${isBlank(column)} THEN ${value} ELSE ${column} END`;
 }
 
 function regexLeads(precedence: string[], selectedKey: string | undefined): boolean {
@@ -223,7 +228,7 @@ export class MetadataService {
           ...(allowed.description ? { description: fillIfBlank(bookMetadata.description, allowed.description) } : {}),
           updatedAt: new Date(),
         })
-        .where(and(eq(bookMetadata.bookId, bookId), or(isNull(bookMetadata.title), sql`btrim(${bookMetadata.title}) = ''`)))
+        .where(and(eq(bookMetadata.bookId, bookId), isBlank(bookMetadata.title)))
         .returning({ bookId: bookMetadata.bookId });
       if (filled.length === 0) return null;
       if (authorsToAdd.length === 0) return [];

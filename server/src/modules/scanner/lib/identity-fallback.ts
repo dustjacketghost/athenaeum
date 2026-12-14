@@ -81,8 +81,9 @@ function fitting(value: string | null, maxLength: number): string | null {
   return value !== null && value.length <= maxLength ? value : null;
 }
 
+/** PostgreSQL text cannot hold a NUL character, so such a value is treated as missing. */
 function text(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
+  return typeof value === 'string' && value.trim() && !value.includes('\0') ? value.trim() : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
