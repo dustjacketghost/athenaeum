@@ -7,7 +7,7 @@ import { ReadingAttemptService } from '../src/modules/user-book-status/reading-a
 import { ReadingAttemptRepository } from '../src/modules/user-book-status/reading-attempt.repository';
 import { READING_ATTEMPT_CHANGED, ReadingAttemptEventsService } from '../src/modules/user-book-status/reading-attempt-events.service';
 import { DashboardWidgetService } from '../src/modules/dashboard/dashboard-widget.service';
-import { NewReleasesService } from '../src/modules/new-releases/new-releases.service';
+import { UpcomingRequestsService } from '../src/modules/book-request/upcoming-requests.service';
 import { DashboardWidgetRepository } from '../src/modules/dashboard/dashboard-widget.repository';
 import { BookCoverStore } from '../src/modules/book-cover-store/book-cover-store.service';
 import { LibraryService } from '../src/modules/library/library.service';
@@ -65,7 +65,7 @@ describe('Reading attempt cache integration', () => {
         { provide: KoboStatusProjectionRepository, useValue: { isEnabled: vi.fn().mockResolvedValue(false) } },
         ReadingAttemptEventsService,
         DashboardWidgetService,
-        { provide: NewReleasesService, useValue: {} },
+        { provide: UpcomingRequestsService, useValue: {} },
         UserStatisticsService,
         {
           provide: UserStatisticsRepository,
