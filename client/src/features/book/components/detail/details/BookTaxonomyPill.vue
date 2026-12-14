@@ -1,22 +1,38 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Shapes } from '@lucide/vue'
 import type { TaxonomyKind } from '@bookorbit/types'
+import TaxonomyIcon from '@/features/age-groups/components/TaxonomyIcon.vue'
+import type { AgeGroupBadgeMode } from '@/features/age-groups/composables/useAgeGroupDisplay'
+import { genreIconFor } from '@/features/age-groups/lib/genre-icons'
 
 /**
  * A genre or tag on the book page. It links to that name's page when the server sent its id; a
  * name without one, or a copy only used to measure the row, stays plain text.
+ * Fork: a genre can wear its icon (`mode`), and the Genres & tags card shows larger pills with
+ * tags unprefixed, since the card labels them.
  */
-const props = defineProps<{
-  kind: TaxonomyKind
-  name: string
-  id?: number | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    kind: TaxonomyKind
+    name: string
+    id?: number | null
+    mode?: AgeGroupBadgeMode
+    large?: boolean
+  }>(),
+  { id: null, mode: 'text', large: false },
+)
 
 const emit = defineEmits<{ navigate: [] }>()
 
 const to = computed(() => (props.id ? { name: props.kind === 'tag' ? 'tag-detail' : 'genre-detail', params: { id: props.id } } : null))
-const label = computed(() => (props.kind === 'tag' ? `#${props.name}` : props.name))
-const chipClass = computed(() => (props.kind === 'tag' ? 'chip-tag border' : 'chip-genre'))
+const label = computed(() => (props.kind === 'tag' && !props.large ? `#${props.name}` : props.name))
+const chipClass = computed(() => [props.kind === 'tag' ? 'chip-tag border' : 'chip-genre', { 'is-large': props.large }])
+const showIcon = computed(() => props.kind === 'genre' && props.mode !== 'text')
+const showLabel = computed(() => !showIcon.value || props.mode === 'both')
+const icon = computed(() => (showIcon.value ? genreIconFor(props.name) : null))
+const iconSize = computed(() => (props.large ? 14 : 12))
+const iconOnlyLabel = computed(() => (showLabel.value ? undefined : props.name))
 
 function handleClick() {
   emit('navigate')
@@ -24,8 +40,35 @@ function handleClick() {
 </script>
 
 <template>
-  <RouterLink v-if="to" :to="to" class="book-taxonomy-pill is-link" :class="chipClass" @click="handleClick">{{ label }}</RouterLink>
-  <span v-else class="book-taxonomy-pill" :class="chipClass">{{ label }}</span>
+  <RouterLink
+    v-if="to"
+    :to="to"
+    class="book-taxonomy-pill is-link"
+    :class="chipClass"
+    :aria-label="iconOnlyLabel"
+    :title="iconOnlyLabel"
+    @click="handleClick"
+  >
+    <template v-if="showIcon">
+      <TaxonomyIcon v-if="icon" :icon="icon" :size="iconSize" />
+      <Shapes v-else :size="iconSize" aria-hidden="true" class="shrink-0" />
+    </template>
+    <span v-if="showLabel">{{ label }}</span>
+  </RouterLink>
+  <span
+    v-else
+    class="book-taxonomy-pill"
+    :class="chipClass"
+    :role="iconOnlyLabel ? 'img' : undefined"
+    :aria-label="iconOnlyLabel"
+    :title="iconOnlyLabel"
+  >
+    <template v-if="showIcon">
+      <TaxonomyIcon v-if="icon" :icon="icon" :size="iconSize" />
+      <Shapes v-else :size="iconSize" aria-hidden="true" class="shrink-0" />
+    </template>
+    <span v-if="showLabel">{{ label }}</span>
+  </span>
 </template>
 
 <style scoped>
@@ -33,11 +76,21 @@ function handleClick() {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
+  gap: 4px;
   border-radius: var(--radius-md);
   padding: 2px 8px;
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.book-taxonomy-pill.is-large {
+  flex-shrink: 1;
+  max-width: 100%;
+  padding: 3px 10px;
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .is-link {

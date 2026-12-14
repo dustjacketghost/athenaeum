@@ -150,6 +150,7 @@ function mountDetails(book: BookDetail & BookDetailReadAloudSyncDeferral) {
         BookCoverSurface: false,
         BookReadingActivityCard: false,
         BookTaxonomyPill: false,
+        BookGenresTagsCard: false,
         RouterLink: RouterLinkStub,
         Popover: { template: '<div><slot /><slot name="content" /></div>' },
         PopoverTrigger: { template: '<div><slot /></div>' },
@@ -439,33 +440,20 @@ describe('DetailsTab cover surface', () => {
     expect(wrapper.text()).toContain('Author One, Author Two')
   })
 
-  it('keeps genres on one line and moves genres that do not fit into the overflow popover', async () => {
+  it('shows every genre and tag in the labelled Genres & tags card', async () => {
     const wrapper = mountDetails(
       makeBook({
         genres: ['Fantasy', 'Adventure', 'Romance', 'Mystery'],
+        tags: ['Found Family', 'Witches'],
       }),
     )
     await flushPromises()
 
-    const measureButton = wrapper.get<HTMLElement>('[data-genre-more-measure="true"]')
-    const measureContainer = measureButton.element.parentElement as HTMLElement
-    Object.defineProperty(measureContainer, 'clientWidth', { configurable: true, value: 300 })
-
-    for (const pill of wrapper.findAll<HTMLElement>('[data-genre-pill="true"]')) {
-      vi.spyOn(pill.element, 'getBoundingClientRect').mockReturnValue({ width: 80 } as DOMRect)
-    }
-    vi.spyOn(measureButton.element, 'getBoundingClientRect').mockReturnValue({ width: 40 } as DOMRect)
-
-    window.dispatchEvent(new Event('resize'))
-    await flushPromises()
-
-    const row = wrapper.get('[data-test="genre-row"]')
-    expect(row.classes()).toContain('whitespace-nowrap')
-    expect(row.classes()).not.toContain('flex-wrap')
-    expect(wrapper.findAll('[data-test="visible-genre"]').map((pill) => pill.text())).toEqual(['Fantasy', 'Adventure', 'Romance'])
-    expect(wrapper.get('[data-test="genre-overflow-trigger"]').text()).toBe('+1')
-    expect(wrapper.get('[data-test="genre-overflow-trigger"]').attributes('aria-label')).toBe('+1 more')
-    expect(wrapper.get('[data-test="hidden-genres"]').text()).toContain('Mystery')
+    const card = wrapper.get('[data-test="genres-tags-card"]')
+    expect(card.text()).toContain('Genres & tags')
+    expect(wrapper.findAll('[data-test="visible-genre"]').map((pill) => pill.text())).toEqual(['Fantasy', 'Adventure', 'Romance', 'Mystery'])
+    expect(wrapper.findAll('[data-test="visible-tag"]').map((pill) => pill.text())).toEqual(['Found Family', 'Witches'])
+    expect(wrapper.find('[data-test="genre-overflow-trigger"]').exists()).toBe(false)
   })
 
   it('links genres and tags to their pages and leaves a name without an id as text', async () => {
@@ -479,24 +467,23 @@ describe('DetailsTab cover surface', () => {
     )
     await flushPromises()
 
-    const links = wrapper.findAllComponents(RouterLinkStub).filter((link) => ['Fantasy', '#favorites', 'Unlisted'].includes(link.text()))
+    const links = wrapper.findAllComponents(RouterLinkStub).filter((link) => ['Fantasy', 'favorites', 'Unlisted'].includes(link.text()))
     expect(links.map((link) => [link.text(), link.props('to')])).toEqual([
       ['Fantasy', { name: 'genre-detail', params: { id: 31 } }],
-      ['#favorites', { name: 'tag-detail', params: { id: 4 } }],
+      ['favorites', { name: 'tag-detail', params: { id: 4 } }],
     ])
     expect(wrapper.findAll('[data-test="visible-genre"]').map((pill) => [pill.element.tagName, pill.text()])).toEqual([
       ['A', 'Fantasy'],
       ['SPAN', 'Unlisted'],
     ])
-    expect(wrapper.findAll('[data-genre-pill="true"]').every((pill) => pill.element.tagName === 'SPAN')).toBe(true)
   })
 
   it('keeps genres and tags as text for a server that sends no ids', async () => {
     const wrapper = mountDetails(makeBook({ genres: ['Fantasy'], tags: ['favorites'] }))
     await flushPromises()
 
-    expect(wrapper.findAllComponents(RouterLinkStub).filter((link) => ['Fantasy', '#favorites'].includes(link.text()))).toHaveLength(0)
-    expect(wrapper.text()).toContain('#favorites')
+    expect(wrapper.findAllComponents(RouterLinkStub).filter((link) => ['Fantasy', 'favorites'].includes(link.text()))).toHaveLength(0)
+    expect(wrapper.get('[data-test="visible-tag"]').text()).toBe('favorites')
   })
 
   it('fully expands the synopsis without creating a nested scroll area', async () => {
