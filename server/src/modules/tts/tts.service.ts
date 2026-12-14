@@ -118,6 +118,14 @@ export class TtsService {
     return enabledProviders.map((provider) => ({ id: String(provider.id), name: provider.name, type: provider.type }));
   }
 
+  /**
+   * Fork. Whether a saved voice can still be played: curation can withdraw a voice after it was
+   * picked. Only curated providers are checked, which keeps this off the network.
+   */
+  async offersVoice(providerId: string, voiceId: string): Promise<boolean> {
+    return (await this.normalizePreferenceVoiceForProvider(providerId, voiceId)).voiceId !== null;
+  }
+
   // ---- User preferences ----
 
   async getUserPreferences(userId: number): Promise<TtsUserPreferences | null> {

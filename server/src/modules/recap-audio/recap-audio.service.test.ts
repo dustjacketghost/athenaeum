@@ -9,6 +9,7 @@ import type { AiUserAllowanceService } from '../ai/ai-user-allowance.service';
 import type { StoryRecapService } from '../story-recap/story-recap.service';
 import type { TtsService } from '../tts/tts.service';
 import { RecapAudioService } from './recap-audio.service';
+import type { RecapVoiceRepository } from './recap-voice.repository';
 
 const user = { id: 5 } as RequestUser;
 
@@ -44,6 +45,9 @@ describe('RecapAudioService', () => {
   let prefs: { providerId: string | null; voiceId: string | null; speed: number } | null;
   let voices: Record<string, { id: string }[]>;
   let assertAvailable: ReturnType<typeof vi.fn>;
+  let recapPick: { providerId: number | null; voiceId: string | null } | null;
+  let offered: Set<string> | null;
+  let recapVoices: { find: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn>; clear: ReturnType<typeof vi.fn> };
   let service: RecapAudioService;
 
   beforeEach(async () => {
@@ -54,6 +58,19 @@ describe('RecapAudioService', () => {
     prefs = { providerId: '1', voiceId: 'af_heart', speed: 1.1 };
     voices = { '1': [{ id: 'af_bella' }, { id: 'af_heart' }] };
     assertAvailable = vi.fn().mockResolvedValue(undefined);
+    recapPick = null;
+    offered = null;
+    recapVoices = {
+      find: vi.fn(() => Promise.resolve(recapPick)),
+      save: vi.fn((_userId: number, providerId: number, voiceId: string) => {
+        recapPick = { providerId, voiceId };
+        return Promise.resolve();
+      }),
+      clear: vi.fn(() => {
+        recapPick = null;
+        return Promise.resolve();
+      }),
+    };
     service = new RecapAudioService(
       { seriesRecap } as unknown as StoryRecapService,
       {
@@ -61,8 +78,10 @@ describe('RecapAudioService', () => {
         getUserPreferences: vi.fn(() => Promise.resolve(prefs)),
         getAvailableProviderInfos: vi.fn(() => Promise.resolve(providers)),
         getVoices: vi.fn((id: string) => Promise.resolve(voices[id] ?? [])),
+        offersVoice: vi.fn((_providerId: string, voiceId: string) => Promise.resolve(offered === null || offered.has(voiceId))),
       } as unknown as TtsService,
       { assertAvailable } as unknown as AiUserAllowanceService,
+      recapVoices as unknown as RecapVoiceRepository,
       { appDataPath: dir, bookDockPath: dir, libraryBrowseRoot: '/' },
     );
   });
@@ -167,9 +186,45 @@ describe('RecapAudioService', () => {
   });
 
   it('names the voice the app will use', async () => {
-    await expect(service.voice(user)).resolves.toEqual({ ready: true, provider: 'Kokoro', voice: 'af_heart' });
+    await expect(service.voice(user)).resolves.toEqual({ ready: true, provider: 'Kokoro', providerId: '1', voice: 'af_heart', own: false });
     providers = [];
-    await expect(service.voice(user)).resolves.toEqual({ ready: false, provider: null, voice: null });
+    await expect(service.voice(user)).resolves.toEqual({ ready: false, provider: null, providerId: null, voice: null, own: false });
+  });
+
+  it('uses the voice picked for recaps over the read-aloud voice, and leaves the read-aloud voice alone', async () => {
+    providers.push({ id: '2', name: 'OpenAI', type: 'openai' });
+    voices['2'] = [{ id: 'alloy' }, { id: 'nova' }];
+    await expect(service.setVoice(user, '2', ' nova ')).resolves.toEqual({
+      ready: true,
+      provider: 'OpenAI',
+      providerId: '2',
+      voice: 'nova',
+      own: true,
+    });
+    expect(recapVoices.save).toHaveBeenCalledWith(5, 2, 'nova');
+    await service.speak('Hello there', user);
+    expect(synthesize).toHaveBeenLastCalledWith(expect.objectContaining({ providerId: '2', voiceId: 'nova' }));
+    expect(prefs).toEqual({ providerId: '1', voiceId: 'af_heart', speed: 1.1 });
+
+    await expect(service.clearVoice(user)).resolves.toMatchObject({ providerId: '1', voice: 'af_heart', own: false });
+  });
+
+  it('refuses a voice the provider does not offer', async () => {
+    await expect(service.setVoice(user, '1', 'nope')).rejects.toMatchObject({ status: 400 });
+    await expect(service.setVoice(user, '7', 'alloy')).rejects.toMatchObject({ status: 400 });
+    expect(recapVoices.save).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the read-aloud voice when the picked provider is off or the voice was withdrawn', async () => {
+    recapPick = { providerId: 9, voiceId: 'alloy' };
+    await expect(service.voice(user)).resolves.toMatchObject({ provider: 'Kokoro', voice: 'af_heart', own: false });
+    recapPick = { providerId: 1, voiceId: 'af_bella' };
+    offered = new Set(['af_heart']);
+    await expect(service.voice(user)).resolves.toMatchObject({ voice: 'af_heart', own: false });
+    offered = null;
+    await expect(service.voice(user)).resolves.toMatchObject({ voice: 'af_bella', own: true });
+    recapPick = { providerId: null, voiceId: 'af_bella' };
+    await expect(service.voice(user)).resolves.toMatchObject({ voice: 'af_heart', own: false });
   });
 
   it('reads any text aloud once and keeps it, sharing the saved recap audio', async () => {

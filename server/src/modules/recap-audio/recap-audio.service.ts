@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, opendir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { BadGatewayException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import type { PreviouslyAnswer, RecapVoiceAnswer } from '@bookorbit/types';
@@ -14,11 +14,14 @@ import { AiUserAllowanceService } from '../ai/ai-user-allowance.service';
 import { StoryRecapService } from '../story-recap/story-recap.service';
 import { TtsService } from '../tts/tts.service';
 import { previouslyText, recapChunks, writableEarlierBook } from './recap-audio-text';
+import { RecapVoiceRepository } from './recap-voice.repository';
 
 interface Voice {
   providerName: string;
   providerId: string;
   voiceId: string;
+  /** Picked for recaps, rather than the reader's read-aloud voice. */
+  own: boolean;
 }
 
 /** Audio nobody has played for this long is deleted; it is made again the next time it is asked for. */
@@ -46,6 +49,7 @@ export class RecapAudioService {
     private readonly recaps: StoryRecapService,
     private readonly tts: TtsService,
     private readonly allowances: AiUserAllowanceService,
+    private readonly recapVoices: RecapVoiceRepository,
     @Inject(storageConfig.KEY) storage: ConfigType<typeof storageConfig>,
   ) {
     this.dir = join(storage.appDataPath, 'recap-audio');
@@ -77,7 +81,31 @@ export class RecapAudioService {
   /** Which voice the app's recaps and "Listen" buttons use, so the app can say so. */
   async voice(user: RequestUser): Promise<RecapVoiceAnswer> {
     const voice = await this.voiceFor(user);
-    return { ready: voice !== null, provider: voice?.providerName ?? null, voice: voice?.voiceId ?? null };
+    return {
+      ready: voice !== null,
+      provider: voice?.providerName ?? null,
+      providerId: voice?.providerId ?? null,
+      voice: voice?.voiceId ?? null,
+      own: voice?.own ?? false,
+    };
+  }
+
+  /** Picks a voice for recaps and "Listen" buttons only; the read-aloud voice stays as it is. */
+  async setVoice(user: RequestUser, providerId: string, voiceId: string): Promise<RecapVoiceAnswer> {
+    const wanted = voiceId.trim();
+    const providerOn = (await this.tts.getAvailableProviderInfos()).some((p) => p.id === providerId);
+    const voices = providerOn ? await this.tts.getVoices(providerId) : [];
+    if (!voices.some((v) => v.id === wanted)) {
+      throw new BadRequestException(coded('RECAP_VOICE_UNAVAILABLE', `Voice ${wanted} is not available for provider ${providerId}`));
+    }
+    await this.recapVoices.save(user.id, Number(providerId), wanted);
+    return this.voice(user);
+  }
+
+  /** Goes back to reading recaps with the reader's read-aloud voice. */
+  async clearVoice(user: RequestUser): Promise<RecapVoiceAnswer> {
+    await this.recapVoices.clear(user.id);
+    return this.voice(user);
   }
 
   private async spoken(text: string, user: RequestUser, logIds: string): Promise<Buffer> {
@@ -135,20 +163,30 @@ export class RecapAudioService {
   }
 
   /**
-   * The reader's saved voice (already checked against the provider's list when preferences load), else
-   * the first listed voice of the provider. Always a real voice id, so the saved audio follows it. The
+   * The voice the reader picked for recaps while its provider is on and still offers it; else their
+   * read-aloud voice (already checked against the provider's list when preferences load); else the
+   * first listed voice of the provider. Always a real voice id, so the saved audio follows it. The
    * reader's website read-aloud speed is left out: the app has its own speed for these.
    */
   private async voiceFor(user: RequestUser): Promise<Voice | null> {
-    const [prefs, providers] = await Promise.all([this.tts.getUserPreferences(user.id), this.tts.getAvailableProviderInfos()]);
+    const [recapPick, prefs, providers] = await Promise.all([
+      this.recapVoices.find(user.id),
+      this.tts.getUserPreferences(user.id),
+      this.tts.getAvailableProviderInfos(),
+    ]);
     if (providers.length === 0) return null;
+    const pickedVoiceId = recapPick?.voiceId?.trim();
+    const pickedProvider = pickedVoiceId ? providers.find((p) => p.id === String(recapPick?.providerId)) : undefined;
+    if (pickedVoiceId && pickedProvider && (await this.tts.offersVoice(pickedProvider.id, pickedVoiceId))) {
+      return { providerName: pickedProvider.name, providerId: pickedProvider.id, voiceId: pickedVoiceId, own: true };
+    }
     const own = prefs?.providerId && providers.some((p) => p.id === prefs.providerId) ? prefs.providerId : null;
     const provider = providers.find((p) => p.id === own) ?? providers[0]!;
     const providerId = provider.id;
     const saved = own ? prefs?.voiceId?.trim() : undefined;
     const voiceId = saved || (await this.tts.getVoices(providerId).catch(() => []))[0]?.id?.trim();
     if (!voiceId) return null;
-    return { providerName: provider.name, providerId, voiceId };
+    return { providerName: provider.name, providerId, voiceId, own: false };
   }
 
   /** Once a day: deletes audio that has not been played for a long time, and parts a crash left behind. */
