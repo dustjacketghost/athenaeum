@@ -623,6 +623,15 @@ function resolveLabelLocation(field: GridCardLabelField): RouteLocationRaw | nul
   return null
 }
 
+const explicitBesideTitle = computed<'primary' | 'secondary' | null>(() => {
+  if (!props.book.explicit || !showBelowCoverLabelArea.value) return null
+  if (gridCardPrimaryLabel.value === 'book-title' && primaryLabelText.value) return 'primary'
+  if (gridCardSecondaryLabel.value === 'book-title' && secondaryLabelText.value) return 'secondary'
+  return null
+})
+// Cards that show no title under the cover keep the badge on the cover so explicit books stay visible.
+const showExplicitOnCover = computed(() => !!props.book.explicit && explicitBesideTitle.value === null)
+
 const primaryLabelLocation = computed(() => (props.selectionMode ? null : resolveLabelLocation(gridCardPrimaryLabel.value)))
 const secondaryLabelLocation = computed(() => (props.selectionMode ? null : resolveLabelLocation(gridCardSecondaryLabel.value)))
 </script>
@@ -730,7 +739,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               <span class="text-[9px] font-bold text-white leading-none" aria-hidden="true">{{ formatNumber(editionCount) }}</span>
             </div>
 
-            <ExplicitCoverBadge v-if="book.explicit" />
+            <ExplicitCoverBadge v-if="showExplicitOnCover" />
           </div>
 
           <!-- Bottom-left overlay: rating, and the story guide mark beside it -->
@@ -994,6 +1003,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
     <!-- Below-cover label row (below-cover mode only) -->
     <div v-if="showBelowCoverLabelArea" class="grid-card-label" data-testid="grid-card-label">
       <div class="grid-card-label__primary-row">
+        <ExplicitCoverBadge v-if="explicitBesideTitle === 'primary'" inline class="mr-1" data-testid="grid-card-explicit-title" />
         <BookCardLabel
           v-if="primaryLabelText"
           :text="primaryLabelText"
@@ -1143,8 +1153,18 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <div v-if="explicitBesideTitle === 'secondary'" class="mt-0.5 flex min-w-0 items-center gap-1">
+        <ExplicitCoverBadge inline data-testid="grid-card-explicit-title" />
+        <BookCardLabel
+          :text="secondaryLabelText ?? ''"
+          :to="secondaryLabelLocation"
+          class="min-w-0 flex-1 text-[0.675rem]/3.5 text-muted-foreground hover:text-foreground focus-visible:text-foreground"
+          data-testid="grid-card-label-secondary"
+          @activate="handleSecondaryLabelClick"
+        />
+      </div>
       <BookCardLabel
-        v-if="secondaryLabelText"
+        v-else-if="secondaryLabelText"
         :text="secondaryLabelText"
         :to="secondaryLabelLocation"
         class="mt-0.5 w-full text-[0.675rem]/3.5 text-muted-foreground hover:text-foreground focus-visible:text-foreground"

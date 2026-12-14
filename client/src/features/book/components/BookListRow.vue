@@ -3,6 +3,7 @@ import type { BookCard, BookFileRef } from '@bookorbit/types'
 import { getBookMediaProfile, getPrimaryBookFile, READER_OPENABLE_FORMATS } from '@bookorbit/types'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverSurface from './BookCoverSurface.vue'
+import ExplicitCoverBadge from './ExplicitCoverBadge.vue'
 import { computed, inject, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
@@ -428,18 +429,21 @@ function handleRowAuxClick(event: MouseEvent) {
 
     <!-- Main info -->
     <div class="flex flex-col min-w-0 flex-1 gap-0.5">
-      <ActivateLink
-        v-if="rowLocation"
-        :to="rowLocation"
-        class="w-fit max-w-full text-sm font-medium text-foreground truncate leading-snug hover:underline"
-        :class="isMissing ? 'opacity-60' : ''"
-        @activate="handleRowClick"
-      >
-        {{ book.title ?? '-' }}
-      </ActivateLink>
-      <span v-else class="text-sm font-medium text-foreground truncate leading-snug" :class="isMissing ? 'opacity-60' : ''">{{
-        book.title ?? '-'
-      }}</span>
+      <div class="flex min-w-0 items-center gap-1.5">
+        <ExplicitCoverBadge v-if="book.explicit" inline data-testid="list-row-explicit-badge" />
+        <ActivateLink
+          v-if="rowLocation"
+          :to="rowLocation"
+          class="w-fit max-w-full text-sm font-medium text-foreground truncate leading-snug hover:underline"
+          :class="isMissing ? 'opacity-60' : ''"
+          @activate="handleRowClick"
+        >
+          {{ book.title ?? '-' }}
+        </ActivateLink>
+        <span v-else class="min-w-0 text-sm font-medium text-foreground truncate leading-snug" :class="isMissing ? 'opacity-60' : ''">{{
+          book.title ?? '-'
+        }}</span>
+      </div>
       <button v-if="authorLine" class="w-fit max-w-full text-xs text-muted-foreground truncate hover:underline" @click.stop="openAuthorBrowse">
         {{ authorLine }}
       </button>
