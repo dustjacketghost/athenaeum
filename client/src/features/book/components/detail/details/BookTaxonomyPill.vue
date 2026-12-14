@@ -85,8 +85,12 @@ function handleClick() {
 }
 
 .book-taxonomy-pill.is-large {
+  flex-shrink: 1;
+  max-width: 100%;
   padding: 3px 10px;
   font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .is-link {
