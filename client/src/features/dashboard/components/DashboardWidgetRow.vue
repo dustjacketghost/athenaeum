@@ -41,10 +41,12 @@ function scrollBy(delta: number) {
 
 function handleReorder(newEnabled: WidgetConfig[]) {
   localWidgets.value = newEnabled
-  const disabledWidgets = widgets.value.filter((w) => !w.enabled)
+  const shown = new Set(newEnabled.map((w) => w.type))
+  // Disabled widgets, and enabled ones this reader cannot see, keep their saved state after the shown ones.
+  const rest = widgets.value.filter((w) => !shown.has(w.type))
   const reordered = newEnabled.map((w, i) => ({ ...w, order: i + 1 }))
-  const disabledReordered = disabledWidgets.map((w, i) => ({ ...w, order: newEnabled.length + i + 1 }))
-  saveWidgets([...reordered, ...disabledReordered])
+  const restReordered = rest.map((w, i) => ({ ...w, order: newEnabled.length + i + 1 }))
+  saveWidgets([...reordered, ...restReordered])
 }
 
 const widgetComponents: Record<WidgetType, Component> = {

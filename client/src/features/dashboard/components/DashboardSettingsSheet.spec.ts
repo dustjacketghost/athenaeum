@@ -37,6 +37,7 @@ const saveWidgetsMock = vi.fn<(widgets: WidgetConfig[], libraryIds?: readonly nu
 const saveLibraryScopeMock = vi.fn<(libraryIds: readonly number[] | null) => Promise<void>>()
 const shelfUser = ref({ id: 1, settings: {}, permissions: [] as Permission[], isSuperuser: false })
 const saveShelfApi = vi.fn<typeof api>()
+const withheldWidgetTypes = new Set<string>()
 
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: shelfUser }) }))
 vi.mock('@/lib/api', () => ({ api: (...args: Parameters<typeof api>) => saveShelfApi(...args) }))
@@ -73,7 +74,7 @@ vi.mock('../composables/useDashboardWidgets', () => ({
     saveLibraryScope: saveLibraryScopeMock,
     DEFAULT_WIDGETS: [],
   })),
-  widgetAllowed: () => true,
+  widgetAllowed: (type: string) => !withheldWidgetTypes.has(type),
 }))
 
 import DashboardSettingsSheet from './DashboardSettingsSheet.vue'
@@ -122,6 +123,7 @@ function shelfOptionLabels(wrapper: VueWrapper): string[] {
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  withheldWidgetTypes.clear()
   localStorage.clear()
   shelfUser.value = { id: 1, settings: {}, permissions: [], isSuperuser: false }
   saveShelfApi.mockResolvedValue(new Response(null, { status: 200 }))
@@ -209,6 +211,30 @@ describe('DashboardSettingsSheet', () => {
     const config = JSON.parse(String(saveShelfApi.mock.calls[0]![1]?.body)).settings.dashboardShelfConfig
     expect(config.syncAcrossSessions).toBe(true)
     expect(config.scrollers[0].rows).toBe(1)
+  })
+
+  it('keeps a widget the reader cannot see as it was saved', async () => {
+    withheldWidgetTypes.add('upcoming-releases')
+    widgetsRef.value = [
+      { id: '1', type: 'reading-streak', enabled: true, order: 1 },
+      { id: '13', type: 'upcoming-releases', enabled: false, order: 2 },
+    ]
+    const wrapper = await openSheet()
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === en.dashboard.settings.tabs.widgets)
+      ?.trigger('click')
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === en.common.save)
+      ?.trigger('click')
+    await flushPromises()
+
+    expect(saveWidgetsMock.mock.calls[0]![0]).toEqual([
+      { id: '1', type: 'reading-streak', enabled: true, order: 1 },
+      { id: '13', type: 'upcoming-releases', enabled: false, order: 2 },
+    ])
   })
 
   it('discards a sync change when cancelled and reopened', async () => {

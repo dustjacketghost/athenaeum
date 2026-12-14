@@ -174,8 +174,15 @@ function selectTwoColumnShelfLayout() {
   shelfLayoutDraft.value = SHELF_LAYOUT.TWO_COLUMNS
 }
 
+/** Widgets kept out of the editor are saved as they were, so hiding Book Requests does not reset Out Tuesday. */
+function withWithheldWidgets(draftWidgets: WidgetConfig[]): WidgetConfig[] {
+  const listed = new Set(draftWidgets.map((w) => w.type))
+  const withheld = widgets.value.filter((w) => !listed.has(w.type))
+  return [...draftWidgets, ...withheld.map((w, i) => ({ ...w, order: draftWidgets.length + i + 1 }))]
+}
+
 async function saveWidgetSettings() {
-  await saveWidgets(widgetDraft.value, selectedAccessibleLibraryIds.value)
+  await saveWidgets(withWithheldWidgets(widgetDraft.value), selectedAccessibleLibraryIds.value)
   if (syncShelvesDraft.value !== syncAcrossSessions.value) {
     await saveShelfSettings(scrollers.value, shelfLayout.value, syncShelvesDraft.value)
   }
