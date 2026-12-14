@@ -126,6 +126,17 @@ describe('BookFolderFilesService', () => {
     await expect(stat(join(folder, 'metadata.json.bak'))).rejects.toThrow();
   });
 
+  it('still takes over the folder file explicit flag while the book has no title (fork)', async () => {
+    await writeFile(join(folder, 'metadata.json'), '{"title":"After We Burned","explicit":true}');
+    const { service, fileWriteRepo, repo } = makeService();
+    const payload = await fileWriteRepo.loadPayload();
+    fileWriteRepo.loadPayload.mockResolvedValue({ ...payload, title: null });
+
+    await service.writeForBook(7);
+
+    expect(repo.adoptFileExplicit).toHaveBeenCalledWith(7);
+  });
+
   it('reports a book with no title as skipped when only metadata.json is written (fork)', async () => {
     const { service, fileWriteRepo } = makeService({ folderCovers: 'off' });
     const payload = await fileWriteRepo.loadPayload();

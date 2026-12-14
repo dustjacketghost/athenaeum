@@ -169,10 +169,12 @@ export class BookFolderFilesService implements OnModuleDestroy {
     if (target.metadataJson) {
       const payload = await this.fileWriteRepo.loadPayload(bookId);
       untitled = !!payload && !payload.title?.trim();
-      // Fork: a book with no title yet would replace the folder's metadata with a blank one.
+      const metadataPath = join(target.folderPath, METADATA_JSON_NAME);
+      // Fork: a book with no title yet would replace the folder's metadata with a blank one, but the
+      // folder file's explicit flag is still taken over.
+      if (untitled) await this.explicitFor(bookId, metadataPath);
       if (payload?.title?.trim()) {
         const chapterSource = await this.repo.findChapterSource(bookId);
-        const metadataPath = join(target.folderPath, METADATA_JSON_NAME);
         const explicit = await this.explicitFor(bookId, metadataPath);
         const authorsAlsoKnownAs = await this.repo.findAuthorOtherNames(bookId);
         const extras = await this.repo.findFolderExtras(bookId);
