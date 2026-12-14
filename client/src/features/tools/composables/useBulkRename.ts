@@ -76,6 +76,8 @@ export function useBulkRename() {
   const totalByStatus = ref<Record<BulkRenameStatus, number>>({ ...EMPTY_COUNTS })
 
   const loading = ref(false)
+  /** True once the library's first page has arrived; a later search or scope reload keeps the rail on screen. */
+  const hasLoaded = ref(false)
   const loadingMore = ref(false)
   const previewError = ref<BulkRenameFailure | null>(null)
 
@@ -115,6 +117,7 @@ export function useBulkRename() {
       if (token !== loadToken) return
 
       items.value = page === 1 ? result.items : [...items.value, ...result.items]
+      hasLoaded.value = true
       total.value = result.total
       totalByStatus.value = result.totalByStatus
       pattern.value = result.pattern
@@ -146,6 +149,7 @@ export function useBulkRename() {
     selectedLibraryId.value = libraryId
     scope.value = 'changes'
     search.value = ''
+    hasLoaded.value = false
     items.value = []
     total.value = 0
     pattern.value = ''
@@ -260,6 +264,7 @@ export function useBulkRename() {
     hasMore,
 
     loading,
+    hasLoaded,
     loadingMore,
     previewError,
 

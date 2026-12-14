@@ -25,6 +25,7 @@ const props = defineProps<{
   selectedCount: number
   selectionState: TriState
   hasMore: boolean
+  loading: boolean
   loadingMore: boolean
   kindOf: (item: BulkRenamePreviewItem) => ChangeKind | null
   isSelected: (item: BulkRenamePreviewItem) => boolean
@@ -347,6 +348,10 @@ defineExpose({
         <Button variant="outline" size="sm" class="w-full" :disabled="loadingMore" @click="emit('load-more')">
           {{ loadingMore ? t('common.loading') : t('tools.bulkRename.review.loadMore') }}
         </Button>
+      </div>
+
+      <div v-else-if="groups.length === 0 && loading" class="flex justify-center px-3 py-8">
+        <Loader2 class="size-5 animate-spin text-muted-foreground" :aria-label="t('common.loading')" />
       </div>
 
       <p v-else-if="groups.length === 0" class="px-3 py-8 text-center text-sm text-muted-foreground">
