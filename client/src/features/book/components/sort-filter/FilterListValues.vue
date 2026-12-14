@@ -19,6 +19,7 @@ import { useLibraries } from '@/features/library/composables/useLibraries'
 import { fieldLabel, filterValueLabel } from '@/features/book/lib/filter-labels'
 import { pickableReadStatuses } from '@/features/book/lib/read-status-options'
 import { normalizeSearch } from './field-listbox'
+import { useAgeGroups } from '@/features/age-groups/composables/useAgeGroups'
 
 /**
  * A field's values as a checklist. Short, known lists (read status, format, library, collection)
@@ -60,6 +61,7 @@ const SEARCH_DEBOUNCE_MS = 200
 const { t } = useI18n()
 const { libraries, fetchLibraries } = useLibraries()
 const { collections, fetchCollections } = useCollections()
+const { ageGroups, ensureLoaded: ensureAgeGroups } = useAgeGroups()
 
 const FILTER_FORMATS = withReadAlongFormatPriority(BOOK_FORMATS).flatMap((format) =>
   format === READ_ALONG_FORMAT_PRIORITY ? [format, PLAIN_EPUB_FILTER_FORMAT] : [format],
@@ -72,6 +74,8 @@ const endpoint = computed(() => ENDPOINTS[props.field] ?? null)
 
 const fixedOptions = computed<ValueOption[] | null>(() => {
   switch (props.field) {
+    case 'ageGroup':
+      return ageGroups.value.map((group) => ({ value: String(group.id), label: group.name }))
     case 'authorGender':
       return AUTHOR_GENDERS.map((gender) => ({ value: gender, label: filterValueLabel('authorGender', gender) }))
     case 'readStatus':
@@ -149,6 +153,7 @@ watch(query, (value) => {
 })
 
 onMounted(() => {
+  if (props.field === 'ageGroup') void ensureAgeGroups()
   if (props.field === 'library') void fetchLibraries()
   if (props.field === 'collection') void fetchCollections()
   if (LISTS_ON_BLANK.includes(props.field)) void search('')

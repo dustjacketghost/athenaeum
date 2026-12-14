@@ -70,6 +70,7 @@ function validRuleValue(operator: RuleOperator, field: RuleField): { value?: unk
     case 'includesAny':
     case 'includesAll':
     case 'excludesAll':
+      if (field === 'ageGroup') return { value: ['4'] };
       return { value: field === 'authorGender' ? ['female'] : ['test'] };
     default: {
       const _exhaustive: never = operator;
@@ -534,6 +535,17 @@ describe('groupRuleSchema depth enforcement', () => {
 });
 
 describe('author gender rules', () => {
+  it('accepts age group id lists and rejects anything else', () => {
+    const rule = (value: unknown) => ({
+      type: 'group',
+      join: 'AND',
+      rules: [{ type: 'rule', field: 'ageGroup', operator: 'includesAny', value }],
+    });
+    expect(validateGroupRule(rule(['1', '4']))).toBeDefined();
+    expect(() => validateGroupRule(rule('4'))).toThrow(BadRequestException);
+    expect(() => validateGroupRule(rule(['young adult']))).toThrow(BadRequestException);
+  });
+
   it('accepts controlled gender values and rejects unknown values', () => {
     const rule = (value: unknown) => ({
       type: 'group',

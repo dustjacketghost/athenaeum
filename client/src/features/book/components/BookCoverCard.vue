@@ -4,6 +4,7 @@ import { pickableReadStatuses } from '@/features/book/lib/read-status-options'
 import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS } from '@bookorbit/types'
 import BookCardFormatBadges from './BookCardFormatBadges.vue'
 import ExplicitCoverBadge from './ExplicitCoverBadge.vue'
+import AgeGroupCoverBadge from '@/features/age-groups/components/AgeGroupCoverBadge.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardClassicHoverPanel from './BookCardClassicHoverPanel.vue'
 import { currentCardHoverStyle } from '../lib/card-hover-style'
@@ -687,6 +688,15 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             :class="restFadeClass"
           >
             <component :is="STATUS_ICONS[localReadStatus!]" :size="12" :class="STATUS_COLORS[localReadStatus!]" />
+          </div>
+
+          <!-- Fork: the age group, under the read status when that shows -->
+          <div
+            v-if="book.ageGroupId && !isMissing && !selectionMode"
+            class="absolute left-1.5 z-10 pointer-events-none transition-opacity duration-150"
+            :class="[showReadBadge ? 'top-8' : 'top-1.5', restFadeClass]"
+          >
+            <AgeGroupCoverBadge :age-group-id="book.ageGroupId" />
           </div>
 
           <!-- Top-right overlay container: lock status (above) + series position (below) -->

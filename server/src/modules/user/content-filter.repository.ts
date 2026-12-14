@@ -24,7 +24,7 @@ export class ContentFilterRepository {
         .where(eq(schema.userContentFilterGenres.userId, userId)),
       this.db.select({ seeOwnRequestedBooks: schema.users.seeOwnRequestedBooks }).from(schema.users).where(eq(schema.users.id, userId)).limit(1),
     ]);
-    const hideExplicit = await this.hidesExplicit(userId);
+    const [hideExplicit, ageGroupRules] = await Promise.all([this.hidesExplicit(userId), this.ageGroupRules(userId)]);
 
     return {
       includeTagIds: tagRows.filter((r) => r.filterType === 'include').map((r) => r.tagId),
@@ -33,7 +33,18 @@ export class ContentFilterRepository {
       excludeGenreIds: genreRows.filter((r) => r.filterType === 'exclude').map((r) => r.genreId),
       ...(exemptRows[0]?.seeOwnRequestedBooks ? { exemptRequestsFromUserId: userId } : {}),
       ...(hideExplicit ? { hideExplicit: true } : {}),
+      ...ageGroupRules,
     };
+  }
+
+  /** Fork. The age groups an administrator hid from this user. */
+  private async ageGroupRules(userId: number): Promise<Pick<ContentFilterRules, 'hiddenAgeGroupIds' | 'hideUnassignedAgeGroup'>> {
+    const [row] = await this.db
+      .select({ hidden: schema.userAgeGroupLimits.hiddenAgeGroupIds, hideUnassigned: schema.userAgeGroupLimits.hideUnassigned })
+      .from(schema.userAgeGroupLimits)
+      .where(eq(schema.userAgeGroupLimits.userId, userId))
+      .limit(1);
+    return ageGroupRulesOf(row);
   }
 
   /** Fork. Whether an administrator turned explicit content off for this user. */
@@ -173,4 +184,14 @@ export class ContentFilterRepository {
       }
     }
   }
+}
+
+/** Fork. Only the rules that hide something, so an unlimited person's rules stay empty. */
+export function ageGroupRulesOf(
+  row: { hidden: number[]; hideUnassigned: boolean } | undefined,
+): Pick<ContentFilterRules, 'hiddenAgeGroupIds' | 'hideUnassignedAgeGroup'> {
+  return {
+    ...(row && row.hidden.length > 0 ? { hiddenAgeGroupIds: [...row.hidden] } : {}),
+    ...(row?.hideUnassigned ? { hideUnassignedAgeGroup: true } : {}),
+  };
 }

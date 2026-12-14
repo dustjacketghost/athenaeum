@@ -60,6 +60,7 @@ import {
   bookFiles,
   bookFileTexts,
   bookExplicitFlags,
+  bookAgeGroups,
   bookGenres,
   bookLinks,
   bookMetadata,
@@ -753,6 +754,16 @@ export class BookRepository {
       .from(bookExplicitFlags)
       .where(and(inArray(bookExplicitFlags.bookId, bookIds), eq(bookExplicitFlags.explicit, true)));
     return new Set(rows.map((row) => row.bookId));
+  }
+
+  /** Fork. Each of these books' age group, for those that have one. */
+  async findAgeGroupIds(bookIds: number[]): Promise<Map<number, number>> {
+    if (bookIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ bookId: bookAgeGroups.bookId, ageGroupId: bookAgeGroups.ageGroupId })
+      .from(bookAgeGroups)
+      .where(inArray(bookAgeGroups.bookId, bookIds));
+    return new Map(rows.map((row) => [row.bookId, row.ageGroupId]));
   }
 
   /**

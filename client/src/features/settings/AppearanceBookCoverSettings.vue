@@ -18,6 +18,7 @@ import {
 import BookCardFormatBadges from '@/features/book/components/BookCardFormatBadges.vue'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
 import { useCoverSearchPreferences } from '@/features/book/composables/useCoverSearchPreferences'
+import AppearanceAgeGroupSettings from '@/features/age-groups/components/AppearanceAgeGroupSettings.vue'
 
 const { t } = useI18n()
 
@@ -585,5 +586,10 @@ onMounted(async () => {
         </div>
       </template>
     </div>
+
+    <section class="mt-6 space-y-2" :aria-label="t('ageGroups.display.section')">
+      <h2 class="settings-label">{{ t('ageGroups.display.section') }}</h2>
+      <AppearanceAgeGroupSettings />
+    </section>
   </div>
 </template>

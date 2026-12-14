@@ -4222,6 +4222,7 @@ export class BookService {
       linkIsLead: linked.isLead,
       linkSelf: linked.self,
       explicit: (await this.bookRepo.findExplicitBookIds([id])).has(id),
+      ageGroupId: (await this.bookRepo.findAgeGroupIds([id])).get(id) ?? null,
     };
   }
 

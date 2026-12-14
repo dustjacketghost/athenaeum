@@ -24,6 +24,7 @@ import { formatDate, formatDateTime, formatList, formatNumber } from '@/i18n/for
 import StatusPill from './components/StatusPill.vue'
 import UserAiAllowanceCard from './components/UserAiAllowanceCard.vue'
 import UserExplicitContentCard from './components/UserExplicitContentCard.vue'
+import UserAgeGroupLimitCard from './components/UserAgeGroupLimitCard.vue'
 import UserKindleRecipients from './components/UserKindleRecipients.vue'
 import UserPermissionsSection from './components/UserPermissionsSection.vue'
 import UserRestrictionsSection from './components/UserRestrictionsSection.vue'
@@ -618,6 +619,7 @@ async function handleSubmit() {
               :may-toggle="viewerMayToggle"
               @toggle="togglePermission"
             />
+            <UserAgeGroupLimitCard v-if="isEdit && user?.id !== undefined" :user-id="user.id" :is-superuser-target="isSuperuserTarget" />
             <UserAiAllowanceCard
               v-if="isEdit && user?.id !== undefined"
               :user-id="user.id"

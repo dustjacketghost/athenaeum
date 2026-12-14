@@ -86,6 +86,7 @@ const METADATA_ROUTES: Record<MetadataTab, string> = {
   authors: 'settings-metadata-authors',
   'search-cache': 'settings-metadata-search-cache',
   'genre-blocklist': 'settings-metadata-genre-blocklist',
+  'age-groups': 'settings-metadata-age-groups',
 }
 
 const ADMIN_ROUTES: Record<AdminTab, string> = {
@@ -375,6 +376,17 @@ export const routes: RouteRecordRaw[] = [
             name: 'settings-metadata-genre-blocklist',
             component: () => import('@/features/settings/metadata-preferences/MetadataGenreSettings.vue'),
             meta: { maxWidth: 'max-w-3xl', title: () => t('titles.metadata.genre-blocklist') },
+          },
+          {
+            path: 'metadata/age-groups',
+            name: 'settings-metadata-age-groups',
+            component: () => import('@/features/age-groups/AgeGroupsSettings.vue'),
+            meta: {
+              maxWidth: 'max-w-4xl',
+              requiredPermission: Permission.ManageMetadataConfig,
+              permissionFallback: 'settings-metadata-reminders',
+              title: () => t('titles.metadata.age-groups'),
+            },
           },
           {
             path: 'library/file-naming',

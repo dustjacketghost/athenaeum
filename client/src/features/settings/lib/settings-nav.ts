@@ -49,6 +49,7 @@ import {
   Zap,
 } from '@lucide/vue'
 import { Permission } from '@bookorbit/types'
+import AgeGroupFieldIcon from '@/features/age-groups/components/AgeGroupFieldIcon.vue'
 
 export interface SettingsNavContext {
   isSuperuser: boolean
@@ -364,6 +365,15 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
             icon: Filter,
             keywords: 'genre tag blocklist exclude ignore allowed allow list restrict',
             isVisible: anyPermission('manage_metadata_config'),
+          },
+          {
+            id: 'metadata-age-groups',
+            routeName: 'settings-metadata-age-groups',
+            labelKey: 'settings.metadata.tabs.age-groups',
+            descriptionKey: 'settings.metadata.tabSubtitles.age-groups',
+            icon: AgeGroupFieldIcon,
+            keywords: 'age group middle grade young adult new adult audience reader age',
+            isVisible: anyPermission(Permission.ManageMetadataConfig),
           },
           {
             id: 'metadata-reminders',

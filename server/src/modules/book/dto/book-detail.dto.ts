@@ -113,4 +113,6 @@ export class BookDetailDto {
   linkSelf: LinkedBookSummary | null;
   /** Fork. */
   explicit?: boolean;
+  /** Fork. */
+  ageGroupId?: number | null;
 }

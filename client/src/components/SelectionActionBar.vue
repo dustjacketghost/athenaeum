@@ -62,6 +62,9 @@ import { formatNumber } from '@/i18n/formatters'
 import type { MergeSelectionState } from '@/features/book/lib/book-merge'
 import type { LinkSelectionState } from '@/features/book/lib/book-link'
 import { BOOK_LINK_MAX_MEMBERS, BOOK_MERGE_MAX_BOOKS, Permission, type BookGenerationKind } from '@bookorbit/types'
+import AgeGroupFieldIcon from '@/features/age-groups/components/AgeGroupFieldIcon.vue'
+import TaxonomyIcon from '@/features/age-groups/components/TaxonomyIcon.vue'
+import { useAgeGroups } from '@/features/age-groups/composables/useAgeGroups'
 
 export type ExportScope = 'primary' | 'all' | 'audio'
 
@@ -122,6 +125,8 @@ const emit = defineEmits<{
   'lock-metadata': [locked: boolean]
   /** Fork: mark the selection explicit, or not explicit. */
   'set-explicit': [explicit: boolean]
+  /** Fork: give the selection one age group, or clear it with null. */
+  'set-age-group': [ageGroupId: number | null]
   'move-to-library': []
   merge: []
   link: []
@@ -316,6 +321,16 @@ function markExplicit() {
 
 function markNotExplicit() {
   emit('set-explicit', false)
+}
+
+const { ageGroups: bulkAgeGroups, ensureLoaded: ensureAgeGroups } = useAgeGroups()
+
+function setAgeGroup(id: number) {
+  emit('set-age-group', id)
+}
+
+function clearAgeGroup() {
+  emit('set-age-group', null)
 }
 
 function openFieldEditor() {
@@ -701,6 +716,27 @@ watch(
                             <DropdownMenuItem data-testid="action-bulk-mark-not-explicit" @click="markNotExplicit">
                               <Eye :size="14" />
                               <span>{{ t('components.selectionActionBar.markNotExplicit') }}</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                        <DropdownMenuSub @update:open="ensureAgeGroups">
+                          <DropdownMenuSubTrigger data-testid="action-bulk-age-group">
+                            <AgeGroupFieldIcon :size="14" />
+                            <span>{{ t('ageGroups.label') }}</span>
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuItem
+                              v-for="group in bulkAgeGroups"
+                              :key="group.id"
+                              :data-testid="`action-bulk-age-group-${group.id}`"
+                              @click="setAgeGroup(group.id)"
+                            >
+                              <TaxonomyIcon :icon="group.icon" :size="14" />
+                              <span>{{ group.name }}</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator v-if="bulkAgeGroups.length > 0" />
+                            <DropdownMenuItem data-testid="action-bulk-age-group-clear" @click="clearAgeGroup">
+                              <span>{{ t('ageGroups.clear') }}</span>
                             </DropdownMenuItem>
                           </DropdownMenuSubContent>
                         </DropdownMenuSub>

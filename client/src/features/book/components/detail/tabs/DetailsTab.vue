@@ -33,6 +33,8 @@ import { useCawpileSetting } from '@/features/book/composables/useCawpileSetting
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
 import ExplicitChip from '@/features/book/components/ExplicitChip.vue'
+import AgeGroupBadge from '@/features/age-groups/components/AgeGroupBadge.vue'
+import { useAgeGroupDisplay } from '@/features/age-groups/composables/useAgeGroupDisplay'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '@/features/book/lib/book-formats'
 import { providerIconPathSafe } from '@/features/book/lib/provider-icons'
 import { createBookProviderLinks, createExternalProviderLinks } from '@/features/book/lib/provider-links'
@@ -414,6 +416,7 @@ const isFaceAudio = computed(() => {
 })
 const isPrimaryComic = computed(() => primaryFile.value?.format != null && isComicFormat(primaryFile.value.format))
 const formatEntries = computed(() => bookFormatEntries(props.book.files, props.book.formatPriority))
+const { badgeMode: ageGroupBadgeMode } = useAgeGroupDisplay()
 const isMultiTrackAudio = computed(() => formatEntries.value.some((entry) => entry.audio && entry.files.length > 1))
 // A multi-file audiobook opens from its first track, so it is one entry in the menu.
 const openableFiles = computed(() =>
@@ -1856,7 +1859,7 @@ watch(
 
       <!-- Format badges + provider links -->
       <div
-        v-if="formatEntries.length || providerLinks.length || unlinkedCommunityBadges.length || book.explicit"
+        v-if="formatEntries.length || providerLinks.length || unlinkedCommunityBadges.length || book.explicit || book.ageGroupId"
         class="flex flex-wrap items-center gap-2"
       >
         <BookFormatChip
@@ -1867,6 +1870,7 @@ watch(
           class="rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
         />
         <ExplicitChip v-if="book.explicit" />
+        <AgeGroupBadge v-if="book.ageGroupId" :age-group-id="book.ageGroupId" :mode="ageGroupBadgeMode" class="ms-1" />
         <ReadAloudInviteChip v-if="readAloudInvite" @create="handleCreateReadAloud" />
         <Popover v-if="showReadAloudSync">
           <PopoverTrigger as-child>

@@ -348,6 +348,38 @@ describe('useBookBulkActions', () => {
     expect(mocks.toastError).toHaveBeenCalledWith('Could not change the explicit flag')
   })
 
+  it('sets and clears the age group on the selected books', async () => {
+    mocks.api.mockResolvedValue({ ok: true })
+    const books = ref([makeBook({ id: 1 }), makeBook({ id: 2 }), makeBook({ id: 3, ageGroupId: 4 })])
+
+    const { handleBulkSetAgeGroup } = useBookBulkActions(ref(new Set([1, 3])), vi.fn(), books)
+
+    await handleBulkSetAgeGroup(2)
+
+    expect(mocks.api).toHaveBeenCalledWith(
+      '/api/v1/age-groups/bulk',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ bookIds: [1, 3], ageGroupId: 2 }) }),
+    )
+    expect(books.value.map((book) => book.ageGroupId)).toEqual([2, undefined, 2])
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Age group set on 2 books')
+
+    await handleBulkSetAgeGroup(null)
+    expect(books.value.map((book) => 'ageGroupId' in book)).toEqual([false, false, false])
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Age group cleared from 2 books')
+  })
+
+  it('keeps the cards as they were when the age group change fails', async () => {
+    mocks.api.mockResolvedValue({ ok: false })
+    const books = ref([makeBook({ id: 1 })])
+
+    const { handleBulkSetAgeGroup } = useBookBulkActions(ref(new Set([1])), vi.fn(), books)
+
+    await handleBulkSetAgeGroup(2)
+
+    expect(books.value[0]?.ageGroupId).toBeUndefined()
+    expect(mocks.toastError).toHaveBeenCalledWith('Could not change the age group.')
+  })
+
   it('skips local field updates for selected books where that field is locked', async () => {
     mocks.api.mockResolvedValue({ ok: true })
     const selectedIds = ref(new Set([1, 2, 3]))

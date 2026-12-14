@@ -5,9 +5,10 @@ import type { BookCard } from '@bookorbit/types';
 import { attachCardGuides } from './book-card-guides';
 
 const card = (id: number, extra: Partial<BookCard> = {}): BookCard => ({ id, ...extra }) as BookCard;
-const repo = (ids: number[], explicitIds: number[] = []) => ({
+const repo = (ids: number[], explicitIds: number[] = [], ageGroups: [number, number][] = []) => ({
   findBookIdsWithStoryGuide: vi.fn((asked: number[]) => Promise.resolve(new Set(asked.filter((id) => ids.includes(id))))),
   findExplicitBookIds: vi.fn((asked: number[]) => Promise.resolve(new Set(asked.filter((id) => explicitIds.includes(id))))),
+  findAgeGroupIds: vi.fn((asked: number[]) => Promise.resolve(new Map(ageGroups.filter(([id]) => asked.includes(id))))),
 });
 
 describe('attachCardGuides', () => {
@@ -37,5 +38,22 @@ describe('attachCardGuides', () => {
     await attachCardGuides(repo([], [2, 3]), cards);
     expect(cards.map((c) => c.explicit)).toEqual([undefined, true, undefined]);
     expect(cards[0]).not.toHaveProperty('explicit');
+  });
+
+  it('gives each card its age group, but not a stack of several books', async () => {
+    const cards = [card(1), card(2), card(3, { collapsedSeries: { bookCount: 2 } as BookCard['collapsedSeries'] })];
+    await attachCardGuides(
+      repo(
+        [],
+        [],
+        [
+          [2, 5],
+          [3, 6],
+        ],
+      ),
+      cards,
+    );
+    expect(cards.map((c) => c.ageGroupId)).toEqual([undefined, 5, undefined]);
+    expect(cards[0]).not.toHaveProperty('ageGroupId');
   });
 });

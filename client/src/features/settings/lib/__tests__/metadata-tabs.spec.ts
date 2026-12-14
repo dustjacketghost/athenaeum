@@ -12,6 +12,7 @@ describe('metadata tabs', () => {
       'authors',
       'search-cache',
       'genre-blocklist',
+      'age-groups',
       'reminders',
     ])
   })
@@ -20,6 +21,7 @@ describe('metadata tabs', () => {
     expect(normalizeMetadataTab('custom-fields')).toBe('custom-fields')
     expect(normalizeMetadataTab('genre-blocklist')).toBe('genre-blocklist')
     expect(normalizeMetadataTab('search-cache')).toBe('search-cache')
+    expect(normalizeMetadataTab('age-groups')).toBe('age-groups')
     expect(normalizeMetadataTab('reminders')).toBe('reminders')
     expect(normalizeMetadataTab('unknown')).toBe('providers')
   })

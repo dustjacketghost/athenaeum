@@ -75,8 +75,8 @@ export function buildContentFilterClauses(contentFilters: ContentFilterRules, db
     clauses.push(notExists(sq));
   }
 
-  // Fork: explicit books stay hidden even from a request the user made.
-  const explicitClauses = contentFilters.hideExplicit ? [hiddenExplicitClause(db)] : [];
+  // Fork: explicit books and hidden age groups stay hidden even from a request the user made.
+  const explicitClauses = [...(contentFilters.hideExplicit ? [hiddenExplicitClause(db)] : []), ...ageGroupClauses(contentFilters, db)];
   if (clauses.length === 0) return explicitClauses;
 
   // Exemption wraps the whole rule set rather than joining the include side, because a book the
@@ -130,4 +130,31 @@ function hiddenExplicitClause(db: Db): SQL {
       .from(schema.bookExplicitFlags)
       .where(and(sql`${schema.bookExplicitFlags.bookId} = ${schema.books.id}`, eq(schema.bookExplicitFlags.explicit, true))),
   );
+}
+
+/** Fork. Leaves out books in the age groups hidden from the person, and those with none if asked. */
+function ageGroupClauses(contentFilters: ContentFilterRules, db: Db): SQL[] {
+  const clauses: SQL[] = [];
+  const hidden = contentFilters.hiddenAgeGroupIds ?? [];
+  if (hidden.length > 0) {
+    clauses.push(
+      notExists(
+        db
+          .select({ one: sql`1` })
+          .from(schema.bookAgeGroups)
+          .where(and(sql`${schema.bookAgeGroups.bookId} = ${schema.books.id}`, inArray(schema.bookAgeGroups.ageGroupId, hidden))),
+      ),
+    );
+  }
+  if (contentFilters.hideUnassignedAgeGroup) {
+    clauses.push(
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(schema.bookAgeGroups)
+          .where(sql`${schema.bookAgeGroups.bookId} = ${schema.books.id}`),
+      ),
+    );
+  }
+  return clauses;
 }

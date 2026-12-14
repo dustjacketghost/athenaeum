@@ -724,6 +724,10 @@ export class BookConsolidationRepository {
       update book_explicit_flags set book_id = ${k}
       where book_id = ${s} and not exists (select 1 from book_explicit_flags where book_id = ${k})
     `);
+    await tx.execute(sql`
+      update book_age_groups set book_id = ${k}
+      where book_id = ${s} and not exists (select 1 from book_age_groups where book_id = ${k})
+    `);
     // The same guide file open on both books is one import.
     await tx.execute(sql`
       delete from story_guide_imports x using story_guide_imports y

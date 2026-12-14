@@ -46,6 +46,7 @@ import {
   Users,
 } from '@lucide/vue'
 import type { CustomMetadataFieldType, GroupRule, Rule, RuleField, RuleOperator, StaticRuleField } from '@bookorbit/types'
+import AgeGroupFieldIcon from '@/features/age-groups/components/AgeGroupFieldIcon.vue'
 import {
   CAWPILE_RULE_FIELDS,
   CAWPILE_VARIANTS,
@@ -77,6 +78,7 @@ export const FILTER_FIELD_KINDS: Record<StaticRuleField, FilterKind> = {
   seriesIndex: 'number',
   storyArc: 'list',
   genre: 'list',
+  ageGroup: 'list',
   tag: 'list',
   publisher: 'list',
   language: 'list',
@@ -126,6 +128,7 @@ export const FILTER_FIELD_ICONS: Record<StaticRuleField, Component> = {
   seriesIndex: ListOrdered,
   storyArc: BookMarked,
   genre: Shapes,
+  ageGroup: AgeGroupFieldIcon,
   tag: Tag,
   publisher: Building,
   language: Languages,
@@ -178,6 +181,7 @@ export const FILTER_FIELD_GROUPS: { key: Exclude<FilterGroupKey, 'custom'>; fiel
       'seriesIndex',
       'storyArc',
       'genre',
+      'ageGroup',
       'tag',
       'publisher',
       'language',

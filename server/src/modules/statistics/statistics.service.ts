@@ -112,6 +112,8 @@ export class StatisticsService {
       includeGenreIds: [...new Set(contentFilters.includeGenreIds)].sort((a, b) => a - b),
       excludeGenreIds: [...new Set(contentFilters.excludeGenreIds)].sort((a, b) => a - b),
       hideExplicit: contentFilters.hideExplicit === true,
+      hiddenAgeGroupIds: [...new Set(contentFilters.hiddenAgeGroupIds ?? [])].sort((a, b) => a - b),
+      hideUnassignedAgeGroup: contentFilters.hideUnassignedAgeGroup === true,
     };
   }
 }

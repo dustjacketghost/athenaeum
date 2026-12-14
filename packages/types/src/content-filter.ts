@@ -12,6 +12,10 @@ export interface ContentFilterRules {
   exemptRequestsFromUserId?: number;
   /** Fork: hides books marked explicit. Not lifted by the request exemption above. */
   hideExplicit?: boolean;
+  /** Fork: hides books in these age groups. Not lifted by the request exemption above. */
+  hiddenAgeGroupIds?: number[];
+  /** Fork: hides books with no age group. Not lifted by the request exemption above. */
+  hideUnassignedAgeGroup?: boolean;
 }
 
 export interface ContentFilterNamedItem {
@@ -40,6 +44,8 @@ export function isContentFilterEmpty(filters: ContentFilterRules): boolean {
     filters.excludeTagIds.length === 0 &&
     filters.includeGenreIds.length === 0 &&
     filters.excludeGenreIds.length === 0 &&
-    filters.hideExplicit !== true
+    filters.hideExplicit !== true &&
+    (filters.hiddenAgeGroupIds?.length ?? 0) === 0 &&
+    filters.hideUnassignedAgeGroup !== true
   );
 }

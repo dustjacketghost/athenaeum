@@ -79,6 +79,8 @@ import MetadataSourceCard from './MetadataSourceCard.vue'
 import CustomMetadataValueInput from '../../CustomMetadataValueInput.vue'
 import ExplicitReviewPanel from './ExplicitReviewPanel.vue'
 import { useBookExplicit } from '@/features/book/composables/useBookExplicit'
+import AgeGroupPicker from '@/features/age-groups/components/AgeGroupPicker.vue'
+import { useBookAgeGroup } from '@/features/age-groups/composables/useBookAgeGroup'
 
 const AUTO_FILL_EMPTY_TOAST_DURATION_MS = 10_000
 
@@ -185,6 +187,8 @@ const NUMBER_CONTROL_CLASS = '[appearance:textfield] [&::-webkit-inner-spin-butt
 
 const { form, saving, error, isDirty, includeAudioMetadata, includeNarrators, syncFromBook, reset, save } = useMetadataEditor()
 const explicit = useBookExplicit(computed(() => props.book.id))
+const ageGroup = useBookAgeGroup(computed(() => props.book))
+const { draft: ageGroupDraft, saving: ageGroupSaving } = ageGroup
 const {
   info: explicitInfo,
   draft: explicitDraft,
@@ -394,7 +398,9 @@ const comicWideFields = computed(
 )
 
 const hasLockedFields = computed(() => lockedFields.value.length > 0)
-const hasPendingChanges = computed(() => isDirty.value || locksDirty.value || Boolean(coverPanel.value?.hasPending) || explicit.dirty.value)
+const hasPendingChanges = computed(
+  () => isDirty.value || locksDirty.value || Boolean(coverPanel.value?.hasPending) || explicit.dirty.value || ageGroup.dirty.value,
+)
 const hasInvalidSeriesIndex = computed(() =>
   form.seriesMemberships.some(
     (membership) =>
@@ -415,6 +421,7 @@ let heldCoverChanges: (CoverMedium | null)[] | null = null
 async function submit() {
   if (submitDisabled.value) return
   if (explicit.dirty.value) await saveExplicit(explicit.saveDraft())
+  if (ageGroup.dirty.value) await saveAgeGroup()
   if (!(isDirty.value || locksDirty.value || coverPanel.value?.hasPending)) return
   heldCoverChanges = []
   try {
@@ -463,6 +470,7 @@ async function saveFormAndCovers() {
 
 function handleReset() {
   explicit.resetDraft()
+  ageGroup.reset()
   reset()
   resetLocks()
   coverPanel.value?.reset()
@@ -474,6 +482,14 @@ async function saveExplicit(saving: Promise<boolean>) {
     return
   }
   if (explicitInfo.value) emit('saved', { ...props.book, explicit: explicitInfo.value.explicit })
+}
+
+async function saveAgeGroup() {
+  if (!(await ageGroup.save())) {
+    toast.error(t('ageGroups.saveFailed'))
+    return
+  }
+  emit('saved', { ...props.book, ageGroupId: ageGroup.saved.value })
 }
 
 async function handleExplicitKeep() {
@@ -788,7 +804,7 @@ const {
 const coverMutationPending = computed(() => Boolean(coverPanel.value?.busy))
 const formMutationPending = computed(() => autoFilling.value || loadingFromFile.value || coverMutationPending.value)
 const formDisabled = computed(() => saving.value || writingAndRenaming.value || formMutationPending.value)
-const submitDisabled = computed(() => formDisabled.value || !hasPendingChanges.value || hasInvalidSeriesIndex.value)
+const submitDisabled = computed(() => formDisabled.value || ageGroupSaving.value || !hasPendingChanges.value || hasInvalidSeriesIndex.value)
 let dismissTimer: ReturnType<typeof setTimeout> | null = null
 
 function pluralizeField(count: number): string {
@@ -1450,6 +1466,11 @@ function handleCoverChanged(medium: CoverMedium | null) {
                       {{ t('book.detail.editMetadata.explicitReview.retry') }}
                     </button>
                   </p>
+                </div>
+
+                <div class="col-span-2 space-y-1">
+                  <span class="text-[10px] font-bold tracking-[0.1em] text-muted-foreground uppercase">{{ t('ageGroups.label') }}</span>
+                  <AgeGroupPicker v-model="ageGroupDraft" :disabled="ageGroupSaving" />
                 </div>
 
                 <MetadataFieldLabel

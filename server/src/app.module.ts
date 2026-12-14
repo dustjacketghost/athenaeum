@@ -130,6 +130,7 @@ import { StoryEditsModule } from './modules/story-edits/story-edits.module';
 import { StoryGuidesModule } from './modules/story-guides/story-guides.module';
 import { SceneSkipModule } from './modules/scene-skip/scene-skip.module';
 import { ExplicitContentModule } from './modules/explicit-content/explicit-content.module';
+import { AgeGroupsModule } from './modules/age-groups/age-groups.module';
 import { StoryRecapModule } from './modules/story-recap/story-recap.module';
 import { StoryGuideReportModule } from './modules/story-guide-report/story-guide-report.module';
 import { ReadingHelpAppModule } from './modules/reading-help-app/reading-help-app.module';
@@ -277,6 +278,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     StoryRecapModule,
     SceneSkipModule,
     ExplicitContentModule,
+    AgeGroupsModule,
     StoryGuideReportModule,
     ReadingHelpAppModule,
     YearReviewAppModule,

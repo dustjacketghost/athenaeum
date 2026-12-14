@@ -1,0 +1,419 @@
+/* Fork. Made by scripts/age-group-colors.mjs from color-themes.css: do not edit by hand. */
+
+/* Without a colour theme: four steady colours. Lightness steps down as the reader gets older. */
+:root {
+  --age-c: 0.14;
+  --age-h0: 150;
+  --age-h0b: 150;
+  --age-h1: 235;
+  --age-h1b: 235;
+  --age-h2: 300;
+  --age-h2b: 300;
+  --age-h3: 25;
+  --age-h3b: 25;
+  --age-l0: 0.56;
+  --age-l1: 0.51;
+  --age-l2: 0.46;
+  --age-l3: 0.41;
+  --age-ink: oklch(1 0 0);
+}
+.dark {
+  --age-l0: 0.88;
+  --age-l1: 0.82;
+  --age-l2: 0.76;
+  --age-l3: 0.7;
+  --age-ink: oklch(0.2 0.02 300);
+}
+
+[data-color-theme='velvet-night'] {
+  --age-c: 0.16;
+  --age-h0: 350;
+  --age-h0b: 350;
+  --age-h1: 165;
+  --age-h1b: 165;
+  --age-h2: 300;
+  --age-h2b: 300;
+  --age-h3: 60;
+  --age-h3b: 60;
+}
+[data-color-theme='neon-city'] {
+  --age-c: 0.14;
+  --age-h0: 255;
+  --age-h0b: 255;
+  --age-h1: 95;
+  --age-h1b: 95;
+  --age-h2: 320;
+  --age-h2b: 320;
+  --age-h3: 195;
+  --age-h3b: 195;
+}
+[data-color-theme='graphite-citrus'] {
+  --age-c: 0.17;
+  --age-h0: 125;
+  --age-h0b: 125;
+  --age-h1: 60;
+  --age-h1b: 60;
+  --age-h2: 100;
+  --age-h2b: 100;
+  --age-h3: 135;
+  --age-h3b: 135;
+}
+[data-color-theme='cotton-candy'] {
+  --age-c: 0.16;
+  --age-h0: 350;
+  --age-h0b: 350;
+  --age-h1: 230;
+  --age-h1b: 230;
+  --age-h2: 300;
+  --age-h2b: 300;
+  --age-h3: 170;
+  --age-h3b: 170;
+}
+[data-color-theme='tropical-punch'] {
+  --age-c: 0.17;
+  --age-h0: 65;
+  --age-h0b: 65;
+  --age-h1: 205;
+  --age-h1b: 205;
+  --age-h2: 130;
+  --age-h2b: 130;
+  --age-h3: 340;
+  --age-h3b: 340;
+}
+[data-color-theme='synthwave'] {
+  --age-c: 0.2;
+  --age-h0: 345;
+  --age-h0b: 345;
+  --age-h1: 210;
+  --age-h1b: 210;
+  --age-h2: 50;
+  --age-h2b: 50;
+  --age-h3: 140;
+  --age-h3b: 140;
+}
+[data-color-theme='ocean-sunset'] {
+  --age-c: 0.17;
+  --age-h0: 30;
+  --age-h0b: 30;
+  --age-h1: 225;
+  --age-h1b: 225;
+  --age-h2: 60;
+  --age-h2b: 60;
+  --age-h3: 175;
+  --age-h3b: 175;
+}
+[data-color-theme='blueberry-lemon'] {
+  --age-c: 0.17;
+  --age-h0: 100;
+  --age-h0b: 100;
+  --age-h1: 280;
+  --age-h1b: 280;
+  --age-h2: 255;
+  --age-h2b: 255;
+  --age-h3: 140;
+  --age-h3b: 140;
+}
+[data-color-theme='arctic-aurora'] {
+  --age-c: 0.16;
+  --age-h0: 155;
+  --age-h0b: 155;
+  --age-h1: 300;
+  --age-h1b: 300;
+  --age-h2: 195;
+  --age-h2b: 195;
+  --age-h3: 95;
+  --age-h3b: 95;
+}
+[data-color-theme='peach-fuzz'] {
+  --age-c: 0.14;
+  --age-h0: 40;
+  --age-h0b: 40;
+  --age-h1: 200;
+  --age-h1b: 200;
+  --age-h2: 270;
+  --age-h2b: 270;
+  --age-h3: 145;
+  --age-h3b: 145;
+}
+[data-color-theme='royal-jewel'] {
+  --age-c: 0.14;
+  --age-h0: 160;
+  --age-h0b: 160;
+  --age-h1: 10;
+  --age-h1b: 10;
+  --age-h2: 305;
+  --age-h2b: 305;
+  --age-h3: 245;
+  --age-h3b: 245;
+}
+[data-color-theme='bubblegum-pop'] {
+  --age-c: 0.18;
+  --age-h0: 350;
+  --age-h0b: 350;
+  --age-h1: 190;
+  --age-h1b: 190;
+  --age-h2: 95;
+  --age-h2b: 95;
+  --age-h3: 145;
+  --age-h3b: 145;
+}
+[data-color-theme='noir-red'] {
+  --age-c: 0.2;
+  --age-h0: 25;
+  --age-h0b: 25;
+  --age-h1: 150;
+  --age-h1b: 150;
+  --age-h2: 250;
+  --age-h2b: 250;
+  --age-h3: 70;
+  --age-h3b: 70;
+}
+[data-color-theme='ombre-sunset-strip'] {
+  --age-c: 0.18;
+  --age-h0: 300;
+  --age-h0b: 314;
+  --age-h1: 340;
+  --age-h1b: 354;
+  --age-h2: 20;
+  --age-h2b: 32;
+  --age-h3: 55;
+  --age-h3b: 55;
+}
+[data-color-theme='ombre-miami-vice'] {
+  --age-c: 0.18;
+  --age-h0: 195;
+  --age-h0b: 220;
+  --age-h1: 268;
+  --age-h1b: 293;
+  --age-h2: 340;
+  --age-h2b: 330;
+  --age-h3: 310;
+  --age-h3b: 310;
+}
+[data-color-theme='ombre-tropical-sorbet'] {
+  --age-c: 0.18;
+  --age-h0: 30;
+  --age-h0b: 51;
+  --age-h1: 90;
+  --age-h1b: 111;
+  --age-h2: 150;
+  --age-h2b: 140;
+  --age-h3: 120;
+  --age-h3b: 120;
+}
+[data-color-theme='ombre-galaxy-grape'] {
+  --age-c: 0.18;
+  --age-h0: 220;
+  --age-h0b: 234;
+  --age-h1: 260;
+  --age-h1b: 274;
+  --age-h2: 300;
+  --age-h2b: 255;
+  --age-h3: 170;
+  --age-h3b: 170;
+}
+[data-color-theme='ombre-midnight-blaze'] {
+  --age-c: 0.18;
+  --age-h0: 45;
+  --age-h0b: 35;
+  --age-h1: 18;
+  --age-h1b: 8;
+  --age-h2: 350;
+  --age-h2b: 333;
+  --age-h3: 300;
+  --age-h3b: 300;
+}
+[data-color-theme='ombre-mermaid-lagoon'] {
+  --age-c: 0.18;
+  --age-h0: 280;
+  --age-h0b: 265;
+  --age-h1: 238;
+  --age-h1b: 223;
+  --age-h2: 195;
+  --age-h2b: 185;
+  --age-h3: 165;
+  --age-h3b: 165;
+}
+[data-color-theme='ombre-electric-lime'] {
+  --age-c: 0.18;
+  --age-h0: 220;
+  --age-h0b: 204;
+  --age-h1: 175;
+  --age-h1b: 159;
+  --age-h2: 130;
+  --age-h2b: 190;
+  --age-h3: 300;
+  --age-h3b: 300;
+}
+[data-color-theme='ombre-peach-melba'] {
+  --age-c: 0.18;
+  --age-h0: 340;
+  --age-h0b: 351;
+  --age-h1: 13;
+  --age-h1b: 24;
+  --age-h2: 45;
+  --age-h2b: 1;
+  --age-h3: 280;
+  --age-h3b: 280;
+}
+[data-color-theme='ombre-northern-lights'] {
+  --age-c: 0.18;
+  --age-h0: 300;
+  --age-h0b: 276;
+  --age-h1: 230;
+  --age-h1b: 206;
+  --age-h2: 160;
+  --age-h2b: 172;
+  --age-h3: 195;
+  --age-h3b: 195;
+}
+[data-color-theme='ombre-dragonfruit'] {
+  --age-c: 0.18;
+  --age-h0: 140;
+  --age-h0b: 114;
+  --age-h1: 65;
+  --age-h1b: 39;
+  --age-h2: 350;
+  --age-h2b: 340;
+  --age-h3: 320;
+  --age-h3b: 320;
+}
+[data-color-theme='ombre-blue-raspberry'] {
+  --age-c: 0.18;
+  --age-h0: 330;
+  --age-h0b: 314;
+  --age-h1: 285;
+  --age-h1b: 269;
+  --age-h2: 240;
+  --age-h2b: 230;
+  --age-h3: 210;
+  --age-h3b: 210;
+}
+[data-color-theme='ombre-mango-tango'] {
+  --age-c: 0.18;
+  --age-h0: 15;
+  --age-h0b: 25;
+  --age-h1: 43;
+  --age-h1b: 52;
+  --age-h2: 70;
+  --age-h2b: 25;
+  --age-h3: 300;
+  --age-h3b: 300;
+}
+[data-color-theme='ombre-unicorn'] {
+  --age-c: 0.18;
+  --age-h0: 180;
+  --age-h0b: 205;
+  --age-h1: 250;
+  --age-h1b: 275;
+  --age-h2: 320;
+  --age-h2b: 310;
+  --age-h3: 290;
+  --age-h3b: 290;
+}
+[data-color-theme='ombre-neon-tokyo'] {
+  --age-c: 0.18;
+  --age-h0: 250;
+  --age-h0b: 264;
+  --age-h1: 290;
+  --age-h1b: 304;
+  --age-h2: 330;
+  --age-h2b: 281;
+  --age-h3: 190;
+  --age-h3b: 190;
+}
+[data-color-theme='ombre-citrus-splash'] {
+  --age-c: 0.18;
+  --age-h0: 180;
+  --age-h0b: 165;
+  --age-h1: 138;
+  --age-h1b: 123;
+  --age-h2: 95;
+  --age-h2b: 83;
+  --age-h3: 60;
+  --age-h3b: 60;
+}
+[data-color-theme='ombre-flamingo-bay'] {
+  --age-c: 0.18;
+  --age-h0: 215;
+  --age-h0b: 241;
+  --age-h1: 290;
+  --age-h1b: 316;
+  --age-h2: 5;
+  --age-h2b: 63;
+  --age-h3: 170;
+  --age-h3b: 170;
+}
+[data-color-theme='ombre-cosmic-candy'] {
+  --age-c: 0.18;
+  --age-h0: 40;
+  --age-h0b: 20;
+  --age-h1: 343;
+  --age-h1b: 322;
+  --age-h2: 285;
+  --age-h2b: 255;
+  --age-h3: 200;
+  --age-h3b: 200;
+}
+[data-color-theme='ombre-kiwi-berry'] {
+  --age-c: 0.18;
+  --age-h0: 300;
+  --age-h0b: 272;
+  --age-h1: 220;
+  --age-h1b: 192;
+  --age-h2: 140;
+  --age-h2b: 81;
+  --age-h3: 330;
+  --age-h3b: 330;
+}
+[data-color-theme='ombre-solar-flare'] {
+  --age-c: 0.18;
+  --age-h0: 5;
+  --age-h0b: 15;
+  --age-h1: 33;
+  --age-h1b: 42;
+  --age-h2: 60;
+  --age-h2b: 1;
+  --age-h3: 250;
+  --age-h3b: 250;
+}
+[data-color-theme='ombre-ocean-ombre'] {
+  --age-c: 0.18;
+  --age-h0: 180;
+  --age-h0b: 192;
+  --age-h1: 215;
+  --age-h1b: 227;
+  --age-h2: 250;
+  --age-h2b: 278;
+  --age-h3: 330;
+  --age-h3b: 330;
+}
+
+.age-tint-0 {
+  background-image: linear-gradient(
+    90deg,
+    oklch(var(--age-l0) var(--age-c) var(--age-h0)),
+    oklch(calc(var(--age-l0) - 0.04) var(--age-c) var(--age-h0b))
+  );
+}
+.age-tint-1 {
+  background-image: linear-gradient(
+    90deg,
+    oklch(var(--age-l1) var(--age-c) var(--age-h1)),
+    oklch(calc(var(--age-l1) - 0.04) var(--age-c) var(--age-h1b))
+  );
+}
+.age-tint-2 {
+  background-image: linear-gradient(
+    90deg,
+    oklch(var(--age-l2) var(--age-c) var(--age-h2)),
+    oklch(calc(var(--age-l2) - 0.04) var(--age-c) var(--age-h2b))
+  );
+}
+.age-tint-3 {
+  background-image: linear-gradient(
+    90deg,
+    oklch(var(--age-l3) var(--age-c) var(--age-h3)),
+    oklch(calc(var(--age-l3) - 0.04) var(--age-c) var(--age-h3b))
+  );
+}
