@@ -92,8 +92,9 @@ export class RecapAudioService {
 
   /** Picks a voice for recaps and "Listen" buttons only; the read-aloud voice stays as it is. */
   async setVoice(user: RequestUser, providerId: string, voiceId: string): Promise<RecapVoiceAnswer> {
-    const voices = await this.tts.getVoices(providerId);
     const wanted = voiceId.trim();
+    const providerOn = (await this.tts.getAvailableProviderInfos()).some((p) => p.id === providerId);
+    const voices = providerOn ? await this.tts.getVoices(providerId) : [];
     if (!voices.some((v) => v.id === wanted)) {
       throw new BadRequestException(coded('RECAP_VOICE_UNAVAILABLE', `Voice ${wanted} is not available for provider ${providerId}`));
     }

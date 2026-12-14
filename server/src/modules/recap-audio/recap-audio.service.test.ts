@@ -211,6 +211,7 @@ describe('RecapAudioService', () => {
 
   it('refuses a voice the provider does not offer', async () => {
     await expect(service.setVoice(user, '1', 'nope')).rejects.toMatchObject({ status: 400 });
+    await expect(service.setVoice(user, '7', 'alloy')).rejects.toMatchObject({ status: 400 });
     expect(recapVoices.save).not.toHaveBeenCalled();
   });
 
