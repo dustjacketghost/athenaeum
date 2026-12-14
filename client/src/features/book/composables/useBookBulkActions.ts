@@ -467,6 +467,29 @@ export function useBookBulkActions(
     toast.success(t(locked ? 'book.bulkActions.locked' : 'book.bulkActions.unlocked', { count }))
   }
 
+  /** Fork: the Explicit tick for every selected book, saved as if each was ticked by hand. */
+  async function handleBulkSetExplicit(explicit: boolean) {
+    if (!hasSelection()) return
+    const ids = querySelection?.value ? [] : [...selectedIds.value]
+    const res = await api('/api/v1/explicit-content/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...getSelectionPayload(), explicit }),
+    })
+    if (!res.ok) {
+      toast.error(t('book.bulkActions.explicitFailed'))
+      return
+    }
+    updateSelectedBooks(ids, (book) => {
+      const next = { ...book }
+      if (explicit) next.explicit = true
+      else delete next.explicit
+      return next
+    })
+    const count = querySelection?.value ? querySelection.value.total : ids.length
+    toast.success(t(explicit ? 'book.bulkActions.markedExplicit' : 'book.bulkActions.markedNotExplicit', { count }))
+  }
+
   async function handleDeleteSelected(includeOtherEditions = false, canDelete: (libraryId: number) => boolean = () => true) {
     if (!hasSelection()) return
     const payload = includeOtherEditions ? getAllEditionsPayload(canDelete) : getSelectionPayload()
@@ -502,6 +525,7 @@ export function useBookBulkActions(
     handleBulkSetRating,
     handleBulkSetField,
     handleBulkSetMetadataLock,
+    handleBulkSetExplicit,
     handleDeleteSelected,
     getSelectionPayload,
   }

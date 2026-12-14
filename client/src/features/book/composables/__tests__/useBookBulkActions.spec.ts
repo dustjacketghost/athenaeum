@@ -275,6 +275,39 @@ describe('useBookBulkActions', () => {
     expect(books.value[0]?.lockedFields).toEqual(expect.arrayContaining(['cover', 'audioCover']))
   })
 
+  it('marks the selected books explicit and updates their cards', async () => {
+    mocks.api.mockResolvedValue({ ok: true })
+    const selectedIds = ref(new Set([1, 3]))
+    const books = ref([makeBook({ id: 1 }), makeBook({ id: 2 }), makeBook({ id: 3, explicit: true })])
+
+    const { handleBulkSetExplicit } = useBookBulkActions(selectedIds, vi.fn(), books)
+
+    await handleBulkSetExplicit(true)
+
+    expect(mocks.api).toHaveBeenCalledWith(
+      '/api/v1/explicit-content/bulk',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ bookIds: [1, 3], explicit: true }) }),
+    )
+    expect(books.value.map((book) => book.explicit)).toEqual([true, undefined, true])
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Marked 2 books explicit')
+
+    await handleBulkSetExplicit(false)
+    expect(books.value.map((book) => 'explicit' in book)).toEqual([false, false, false])
+  })
+
+  it('keeps the cards as they were when the explicit change fails', async () => {
+    mocks.api.mockResolvedValue({ ok: false })
+    const selectedIds = ref(new Set([1]))
+    const books = ref([makeBook({ id: 1 })])
+
+    const { handleBulkSetExplicit } = useBookBulkActions(selectedIds, vi.fn(), books)
+
+    await handleBulkSetExplicit(true)
+
+    expect(books.value[0]?.explicit).toBeUndefined()
+    expect(mocks.toastError).toHaveBeenCalledWith('Could not change the explicit flag')
+  })
+
   it('skips local field updates for selected books where that field is locked', async () => {
     mocks.api.mockResolvedValue({ ok: true })
     const selectedIds = ref(new Set([1, 2, 3]))

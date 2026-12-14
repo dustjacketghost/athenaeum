@@ -67,6 +67,7 @@ function handleRemoveFromCollection() {
     @set-rating="page.handleBulkSetRating"
     @set-field="page.handleBulkSetField"
     @lock-metadata="page.handleBulkSetMetadataLock"
+    @set-explicit="page.handleBulkSetExplicit"
     @delete="page.handleDeleteSelected"
     @move-to-library="page.openMoveForSelection"
     @merge="page.openMergeForSelection"

@@ -43,6 +43,7 @@ defineProps<{
     @set-rating="selection.handleBulkSetRating"
     @set-field="selection.handleBulkSetField"
     @lock-metadata="selection.handleBulkSetMetadataLock"
+    @set-explicit="selection.handleBulkSetExplicit"
     @delete="selection.handleDeleteSelected"
     @move-to-library="selection.openMoveForSelection"
     @merge="selection.openMergeForSelection"

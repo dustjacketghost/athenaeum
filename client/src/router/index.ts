@@ -838,6 +838,12 @@ export const routes: RouteRecordRaw[] = [
             meta: { title: () => t('titles.seriesCheck') },
           },
           {
+            path: 'explicit-list',
+            name: 'tools-explicit-list',
+            component: () => import('@/features/tools/explicit-list/views/ExplicitListView.vue'),
+            meta: { title: () => t('titles.explicitList') },
+          },
+          {
             path: 'recycle-bin',
             name: 'tools-recycle-bin',
             component: () => import('@/features/tools/recycle-bin/views/RecycleBinView.vue'),

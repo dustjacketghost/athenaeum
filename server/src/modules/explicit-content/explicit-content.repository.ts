@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, exists, inArray, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, ne, notExists, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -36,6 +36,45 @@ export class ExplicitContentRepository {
       })
       .returning();
     return row;
+  }
+
+  /**
+   * Saves the same manual decision on many books, as if each was ticked by hand. A book already holding
+   * that manual decision is left alone. Returns the books that changed.
+   */
+  async setManualMany(bookIds: readonly number[], explicit: boolean): Promise<number[]> {
+    const unique = [...new Set(bookIds)];
+    const changed: number[] = [];
+    for (let at = 0; at < unique.length; at += BATCH) {
+      const rows = await this.db
+        .insert(bookExplicitFlags)
+        .values(unique.slice(at, at + BATCH).map((bookId) => ({ bookId, explicit, source: 'manual' as const, fileId: null })))
+        .onConflictDoUpdate({
+          target: bookExplicitFlags.bookId,
+          set: { explicit, source: 'manual', fileId: null, updatedAt: sql`now()` },
+          setWhere: or(ne(bookExplicitFlags.explicit, explicit), ne(bookExplicitFlags.source, 'manual')),
+        })
+        .returning({ bookId: bookExplicitFlags.bookId });
+      for (const row of rows) changed.push(row.bookId);
+    }
+    return changed;
+  }
+
+  /** The listed books that exist, with their library, title and flag, for a list someone wants to mark. */
+  async listMatches(bookIds: readonly number[]): Promise<{ bookId: number; libraryId: number; title: string | null; explicit: boolean }[]> {
+    if (bookIds.length === 0) return [];
+    const rows = await this.db
+      .select({
+        bookId: books.id,
+        libraryId: books.libraryId,
+        title: schema.bookMetadata.title,
+        explicit: bookExplicitFlags.explicit,
+      })
+      .from(books)
+      .leftJoin(schema.bookMetadata, eq(schema.bookMetadata.bookId, books.id))
+      .leftJoin(bookExplicitFlags, eq(bookExplicitFlags.bookId, books.id))
+      .where(inArray(books.id, [...new Set(bookIds)]));
+    return rows.map((row) => ({ ...row, explicit: row.explicit ?? false }));
   }
 
   /** Marks books the scan found scenes in. A book that already has a decision keeps it. Returns the books newly marked. */

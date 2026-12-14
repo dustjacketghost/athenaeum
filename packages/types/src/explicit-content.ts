@@ -31,3 +31,28 @@ export interface SceneSkipPassages {
   scannedAt: string | null;
   passages: ExplicitScenePassage[];
 }
+
+/** Fork: the most book ids one list check or bulk change takes; the website sends longer lists in parts. */
+export const EXPLICIT_LIST_MAX_IDS = 1000;
+
+/** A book from a pasted or uploaded list that the person may mark. */
+export interface ExplicitListMatch {
+  bookId: number;
+  title: string | null;
+  explicit: boolean;
+}
+
+export interface ExplicitListCheckRequest {
+  bookIds: number[];
+}
+
+/** `missing` holds the ids that are not books, or not books in a library the person can edit. */
+export interface ExplicitListCheckResult {
+  found: ExplicitListMatch[];
+  missing: number[];
+}
+
+/** How many books the bulk change actually changed; books already set that way are left alone. */
+export interface BulkSetExplicitResult {
+  changed: number;
+}

@@ -8,6 +8,8 @@ import {
   Galaxy,
   Combine,
   Download,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   FolderInput,
   Link2,
@@ -118,6 +120,8 @@ const emit = defineEmits<{
   'set-rating': [rating: number | null]
   'set-field': [field: BulkEditableField, value: BulkEditableValue]
   'lock-metadata': [locked: boolean]
+  /** Fork: mark the selection explicit, or not explicit. */
+  'set-explicit': [explicit: boolean]
   'move-to-library': []
   merge: []
   link: []
@@ -304,6 +308,14 @@ function lockAll() {
 
 function unlockAll() {
   emit('lock-metadata', false)
+}
+
+function markExplicit() {
+  emit('set-explicit', true)
+}
+
+function markNotExplicit() {
+  emit('set-explicit', false)
 }
 
 function openFieldEditor() {
@@ -673,6 +685,22 @@ watch(
                             <DropdownMenuItem data-testid="action-bulk-unlock-metadata" @click="unlockAll">
                               <Unlock :size="14" />
                               <span>{{ t('components.selectionActionBar.unlockAll') }}</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger data-testid="action-bulk-explicit">
+                            <EyeOff :size="14" />
+                            <span>{{ t('components.selectionActionBar.explicit') }}</span>
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuItem data-testid="action-bulk-mark-explicit" @click="markExplicit">
+                              <EyeOff :size="14" />
+                              <span>{{ t('components.selectionActionBar.markExplicit') }}</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem data-testid="action-bulk-mark-not-explicit" @click="markNotExplicit">
+                              <Eye :size="14" />
+                              <span>{{ t('components.selectionActionBar.markNotExplicit') }}</span>
                             </DropdownMenuItem>
                           </DropdownMenuSubContent>
                         </DropdownMenuSub>

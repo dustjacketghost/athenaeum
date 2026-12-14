@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { NotificationType, type BookExplicitInfo } from '@bookorbit/types';
+import { NotificationType, type BookExplicitInfo, type BulkSetExplicitResult, type ExplicitListCheckResult } from '@bookorbit/types';
 
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
+import type { BulkSelectionDto } from '../../common/dto/bulk-selection.dto';
+import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { BookExplicitFlagRow } from '../../db/schema';
@@ -36,6 +38,7 @@ export class ExplicitContentService {
     private readonly folderFiles: BookFolderFilesService,
     private readonly notifications: NotificationService,
     private readonly bookChanges: BookChangesService,
+    private readonly libraryScope: LibraryScopeService,
   ) {}
 
   async info(bookId: number, user: RequestUser): Promise<BookExplicitInfo> {
@@ -56,6 +59,42 @@ export class ExplicitContentService {
     this.folderFiles.schedule(bookId);
     this.logger.log(`[explicit.set] [end] bookId=${bookId} userId=${user.id} explicit=${explicit} - explicit flag set`);
     return toInfo(row);
+  }
+
+  /** The same choice for every selected book the person can edit, as if each was ticked by hand. */
+  async setMany(selection: BulkSelectionDto, explicit: boolean, user: RequestUser): Promise<BulkSetExplicitResult> {
+    const startedAt = Date.now();
+    const bookIds = await this.books.resolveSelectionToIds(selection, user, 'editor');
+    this.logger.log(`[explicit.bulk_set] [start] userId=${user.id} books=${bookIds.length} explicit=${explicit} - bulk explicit change started`);
+    try {
+      const changed = await this.repository.setManualMany(bookIds, explicit);
+      for (const bookId of changed) this.folderFiles.schedule(bookId);
+      if (changed.length > 0) this.bookChanges.notify({ bookIds: changed });
+      this.logger.log(
+        `[explicit.bulk_set] [end] userId=${user.id} books=${bookIds.length} explicit=${explicit} durationMs=${Date.now() - startedAt} changed=${changed.length} - bulk explicit change completed`,
+      );
+      return { changed: changed.length };
+    } catch (error) {
+      this.logger.error(
+        `[explicit.bulk_set] [fail] userId=${user.id} books=${bookIds.length} explicit=${explicit} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - bulk explicit change failed`,
+      );
+      throw error;
+    }
+  }
+
+  /** Which listed ids are books the person can edit, in the list's order, and which are not. */
+  async checkList(bookIds: readonly number[], user: RequestUser): Promise<ExplicitListCheckResult> {
+    const editable = new Set(await this.libraryScope.editableIds(user));
+    const rows = await this.repository.listMatches(bookIds);
+    const byId = new Map(rows.filter((row) => editable.has(row.libraryId)).map((row) => [row.bookId, row]));
+    const found: ExplicitListCheckResult['found'] = [];
+    const missing: number[] = [];
+    for (const bookId of new Set(bookIds)) {
+      const row = byId.get(bookId);
+      if (row) found.push({ bookId, title: row.title, explicit: row.explicit });
+      else missing.push(bookId);
+    }
+    return { found, missing };
   }
 
   /** Marks the books whose files a scan found scenes in, unless someone already decided. */
