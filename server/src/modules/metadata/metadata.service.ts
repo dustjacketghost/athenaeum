@@ -4,7 +4,7 @@ import type { FiledSeriesVolume } from './regex/regex-metadata.service';
 import { stat } from 'fs/promises';
 import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, type Column, eq, inArray, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { GenrePolicyService } from '../genre-policy/genre-policy.service';
@@ -105,6 +105,11 @@ export interface MissingIdentityFallback {
 }
 
 /** Rules lead when nothing was read from the files or the library ranks regex above the source that was. */
+/** Read inside the update, so a value saved after recovery looked at the book is kept. */
+function fillIfBlank(column: Column, value: string): SQL {
+  return sql`CASE WHEN ${column} IS NULL OR btrim(${column}) = '' THEN ${value} ELSE ${column} END`;
+}
+
 function regexLeads(precedence: string[], selectedKey: string | undefined): boolean {
   const regexIndex = precedence.indexOf('regex');
   const baseIndex = selectedKey ? precedence.indexOf(selectedKey) : -1;
@@ -214,8 +219,8 @@ export class MetadataService {
         .update(bookMetadata)
         .set({
           title: allowed.title,
-          ...(allowed.subtitle ? { subtitle: allowed.subtitle } : {}),
-          ...(allowed.description ? { description: allowed.description } : {}),
+          ...(allowed.subtitle ? { subtitle: fillIfBlank(bookMetadata.subtitle, allowed.subtitle) } : {}),
+          ...(allowed.description ? { description: fillIfBlank(bookMetadata.description, allowed.description) } : {}),
           updatedAt: new Date(),
         })
         .where(and(eq(bookMetadata.bookId, bookId), or(isNull(bookMetadata.title), sql`btrim(${bookMetadata.title}) = ''`)))

@@ -312,7 +312,9 @@ describe('MetadataService', () => {
 
       await expect(service.fillMissingIdentity(7, fallback)).resolves.toBe(true);
 
-      expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({ title: 'After We Burned', subtitle: 'A Novel', description: 'Blurb' }));
+      expect(updateSet).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'After We Burned', subtitle: expect.anything(), description: expect.anything() }),
+      );
       expect(replaceAuthors).toHaveBeenCalledWith(7, [{ name: 'Marieke Nijkamp', sortName: null }], { executor: db, emitEvent: false });
       expect(scoreService.calculateAndSave).toHaveBeenCalledWith(7);
     });

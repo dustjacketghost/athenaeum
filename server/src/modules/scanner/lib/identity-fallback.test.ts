@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -43,6 +44,12 @@ describe('readIdentityFallback (fork)', () => {
     await symlink(elsewhere, join(folder, 'metadata.json.bak'));
 
     await expect(readIdentityFallback(folder)).resolves.toMatchObject({ source: 'folder_name', title: 'After We Burned' });
+  });
+
+  it.skipIf(process.platform === 'win32')('skips a pipe instead of waiting on it', async () => {
+    execFileSync('mkfifo', [join(folder, 'metadata.json.bak')]);
+
+    await expect(readIdentityFallback(folder)).resolves.toMatchObject({ source: 'folder_name' });
   });
 
   it('skips a metadata file over the size limit', async () => {

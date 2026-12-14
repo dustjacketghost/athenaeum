@@ -55,14 +55,22 @@ async function readFolderMetadata(path: string): Promise<IdentityFallback | null
   }
 }
 
-/** A link is not followed, and no more than the size limit is ever read, even if the file grows meanwhile. */
+/**
+ * A link is not followed, a pipe is not waited on, and no more than the size limit is ever read,
+ * even if the file grows meanwhile.
+ */
 async function readSmallFile(path: string): Promise<string | null> {
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     if (!(await handle.stat()).isFile()) return null;
     const buffer = Buffer.alloc(FOLDER_METADATA_MAX_BYTES + 1);
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    return bytesRead > FOLDER_METADATA_MAX_BYTES ? null : buffer.toString('utf8', 0, bytesRead);
+    let total = 0;
+    while (total < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, total, buffer.length - total, total);
+      if (bytesRead === 0) break;
+      total += bytesRead;
+    }
+    return total > FOLDER_METADATA_MAX_BYTES ? null : buffer.toString('utf8', 0, total);
   } finally {
     await handle.close();
   }
