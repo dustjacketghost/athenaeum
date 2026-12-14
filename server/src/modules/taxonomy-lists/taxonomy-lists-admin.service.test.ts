@@ -1,8 +1,9 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import { TaxonomyListsAdminService } from './taxonomy-lists-admin.service';
 
 const user = { id: 1, isSuperuser: true } as never;
+const metadataAdmin = { id: 2, isSuperuser: false } as never;
 
 function makeService() {
   const snapshot = {
@@ -118,5 +119,22 @@ describe('TaxonomyListsAdminService', () => {
     const { service, repository } = makeService();
     repository.waitingBookIds.mockResolvedValue([]);
     await expect(service.decide('cottagecore', { action: 'tag' }, user)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('keeps the waiting words to superusers, since they span every library', async () => {
+    const { service, repository, books } = makeService();
+    await expect(service.waiting(metadataAdmin)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.waitingBooks('cottagecore', metadataAdmin)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.decide('cottagecore', { action: 'tag' }, metadataAdmin)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(repository.addWord).not.toHaveBeenCalled();
+    expect(books.bulkEditMetadata).not.toHaveBeenCalled();
+  });
+
+  it('refuses a decision that would file a word already on the other list', async () => {
+    const { service, repository, books } = makeService();
+    repository.waitingWord.mockResolvedValue('Witches');
+    await expect(service.decide('witches', { action: 'genre' }, user)).rejects.toBeInstanceOf(ConflictException);
+    expect(books.bulkEditMetadata).not.toHaveBeenCalled();
+    expect(repository.clearWaiting).not.toHaveBeenCalled();
   });
 });

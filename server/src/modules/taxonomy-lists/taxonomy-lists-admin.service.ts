@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type {
   TaxonomyDecisionResult,
   TaxonomyListKind,
@@ -115,11 +115,13 @@ export class TaxonomyListsAdminService {
     this.lists.invalidate();
   }
 
-  async waiting(): Promise<TaxonomyWaitingList> {
+  async waiting(user: RequestUser): Promise<TaxonomyWaitingList> {
+    assertSuperuser(user);
     return this.repository.waitingSummary(WAITING_PAGE);
   }
 
-  async waitingBooks(wordKey: string): Promise<TaxonomyWaitingBook[]> {
+  async waitingBooks(wordKey: string, user: RequestUser): Promise<TaxonomyWaitingBook[]> {
+    assertSuperuser(user);
     return this.repository.waitingBooks(taxonomyKey(wordKey), WAITING_BOOKS_PAGE);
   }
 
@@ -128,6 +130,7 @@ export class TaxonomyListsAdminService {
    * were waiting on it get the result. "skip" only takes the named books off the waiting list.
    */
   async decide(rawWordKey: string, decision: TaxonomyWaitingDecision, user: RequestUser): Promise<TaxonomyDecisionResult> {
+    assertSuperuser(user);
     const wordKey = taxonomyKey(rawWordKey);
     const startedAt = Date.now();
     this.logger.log(`[taxonomy_lists.decide] [start] userId=${user.id} action=${decision.action} - deciding a waiting word`);
@@ -143,7 +146,10 @@ export class TaxonomyListsAdminService {
 
       let targets: string[] = [];
       if (decision.action === 'genre' || decision.action === 'tag') {
-        if (!(await this.isListWord(word))) await this.repository.addWord(word, decision.action);
+        const listed = await this.listKindOf(word);
+        if (listed === null) await this.repository.addWord(word, decision.action);
+        else if (listed !== decision.action)
+          throw new ConflictException(`That word is already on the ${listed === 'age' ? 'age group' : listed} list`);
         targets = [word];
       } else if (decision.action === 'same') {
         targets = await this.checkedTargets(decision.targets);
@@ -200,6 +206,14 @@ export class TaxonomyListsAdminService {
     return snapshot.genres.has(key) || snapshot.tags.has(key) || snapshot.ageGroups.has(key);
   }
 
+  private async listKindOf(name: string): Promise<'genre' | 'tag' | 'age' | null> {
+    const snapshot = await this.lists.snapshot();
+    const key = taxonomyKey(name);
+    if (snapshot.genres.has(key)) return 'genre';
+    if (snapshot.tags.has(key)) return 'tag';
+    return snapshot.ageGroups.has(key) ? 'age' : null;
+  }
+
   private async assertNewListWord(name: string, exceptId?: number): Promise<void> {
     if (await this.repository.findWordByName(name, exceptId)) throw new ConflictException('That word is already on a list');
     const snapshot = await this.lists.snapshot();
@@ -220,4 +234,9 @@ export class TaxonomyListsAdminService {
     if (targets.length === 0) throw new BadRequestException('Choose at least one word');
     return targets;
   }
+}
+
+/** The waiting queue spans every library, so only a superuser, who can see and edit them all, works it. */
+function assertSuperuser(user: RequestUser): void {
+  if (!user.isSuperuser) throw new ForbiddenException('Only a superuser can work through the waiting words');
 }

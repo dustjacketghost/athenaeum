@@ -14,7 +14,7 @@ import { useTaxonomyLists, type TaxonomyResult } from './composables/useTaxonomy
 
 const { t } = useI18n()
 const lists = useTaxonomyLists()
-const { enabled, genres, tags, translations, targetNames, waiting, loaded, loadFailed } = lists
+const { enabled, genres, tags, translations, targetNames, waiting, canDecide, loaded, loadFailed } = lists
 
 const busy = ref(false)
 const deleting = ref<TaxonomyListWord | null>(null)
@@ -143,6 +143,7 @@ async function handleDecide(wordKey: string, decision: TaxonomyWaitingDecision, 
 
     <template v-else-if="loaded">
       <TaxonomyWaitingWords
+        v-if="canDecide"
         :waiting="waiting"
         :target-names="targetNames"
         :busy="busy"

@@ -68,13 +68,13 @@ export class TaxonomyListsController {
   }
 
   @Get('waiting')
-  waiting(): Promise<TaxonomyWaitingList> {
-    return this.service.waiting();
+  waiting(@CurrentUser() user: RequestUser): Promise<TaxonomyWaitingList> {
+    return this.service.waiting(user);
   }
 
   @Get('waiting/:wordKey/books')
-  waitingBooks(@Param('wordKey') wordKey: string): Promise<TaxonomyWaitingBook[]> {
-    return this.service.waitingBooks(wordKey);
+  waitingBooks(@Param('wordKey') wordKey: string, @CurrentUser() user: RequestUser): Promise<TaxonomyWaitingBook[]> {
+    return this.service.waitingBooks(wordKey, user);
   }
 
   @Post('waiting/:wordKey/decision')

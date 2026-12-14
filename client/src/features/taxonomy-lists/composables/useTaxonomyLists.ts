@@ -11,6 +11,7 @@ import type {
   TaxonomyWaitingList,
 } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useGenrePolicy } from '@/features/book/composables/useGenrePolicy'
 
 const BASE = '/api/v1/taxonomy-lists'
@@ -40,6 +41,8 @@ function byName(a: { name: string }, b: { name: string }) {
 /** Fork. The approved genre and tag lists, their translations and the words waiting for a decision. */
 export function useTaxonomyLists() {
   const { load: reloadPolicy } = useGenrePolicy()
+  // The waiting words span every library, so the server shows them to superusers only.
+  const { isSuperuser: canDecide } = usePermissions()
   const enabled = ref(false)
   const words = ref<TaxonomyListWord[]>([])
   const translations = ref<TaxonomyTranslation[]>([])
@@ -57,7 +60,11 @@ export function useTaxonomyLists() {
   async function load(): Promise<void> {
     const started = ++generation
     loadFailed.value = false
-    const [overview, queue] = await Promise.all([send<TaxonomyListsOverview>(''), send<TaxonomyWaitingList>('/waiting')])
+    const emptyQueue: TaxonomyResult<TaxonomyWaitingList> = { ok: true, value: { words: [], total: 0 } }
+    const [overview, queue] = await Promise.all([
+      send<TaxonomyListsOverview>(''),
+      canDecide.value ? send<TaxonomyWaitingList>('/waiting') : Promise.resolve(emptyQueue),
+    ])
     if (started !== generation) return
     if (!overview.ok || !queue.ok) {
       loadFailed.value = true
@@ -73,6 +80,7 @@ export function useTaxonomyLists() {
   }
 
   async function loadWaiting(): Promise<void> {
+    if (!canDecide.value) return
     const queue = await send<TaxonomyWaitingList>('/waiting')
     if (queue.ok) waiting.value = queue.value
   }
@@ -173,6 +181,7 @@ export function useTaxonomyLists() {
     ageGroups,
     targetNames,
     waiting,
+    canDecide,
     loaded,
     loadFailed,
     load,

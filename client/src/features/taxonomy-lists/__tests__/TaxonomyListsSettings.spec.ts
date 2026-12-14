@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 vi.mock('@/lib/api', () => ({ api: vi.fn<() => unknown>() }))
+const superuser = { value: true }
+vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ isSuperuser: superuser }) }))
 vi.mock('vue-sonner', () => ({ toast: { error: vi.fn<(message: string) => void>(), success: vi.fn<(message: string) => void>() } }))
 
 import { toast } from 'vue-sonner'
@@ -60,6 +62,7 @@ async function mountPage(extra: Record<string, Handler> = {}) {
 describe('TaxonomyListsSettings', () => {
   beforeEach(() => {
     mockApi.mockReset()
+    superuser.value = true
     vi.mocked(toast.error).mockReset()
     vi.mocked(toast.success).mockReset()
   })
@@ -71,6 +74,13 @@ describe('TaxonomyListsSettings', () => {
     expect(wrapper.get('[data-testid="taxonomy-list-genre"]').text()).toContain('Fantasy')
     expect(wrapper.get('[data-testid="taxonomy-list-tag"]').text()).toContain('Witches')
     expect(wrapper.get('[data-testid="taxonomy-translation-row"]').text()).toContain('Mystery + Cozy')
+  })
+
+  it('leaves the waiting words out for an admin who is not a superuser', async () => {
+    superuser.value = false
+    const { wrapper } = await mountPage()
+    expect(wrapper.findAll('[data-testid="taxonomy-waiting-row"]')).toHaveLength(0)
+    expect(mockApi.mock.calls.some(([url]) => String(url).includes('/waiting'))).toBe(false)
   })
 
   it('makes a waiting word a tag and reports the books updated', async () => {

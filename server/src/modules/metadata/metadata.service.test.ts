@@ -1684,7 +1684,6 @@ describe('MetadataService', () => {
       return {
         genres: vi.spyOn(internals, 'replaceGenresInExecutor').mockResolvedValue(undefined),
         tags: vi.spyOn(internals, 'replaceTagsInExecutor').mockResolvedValue(undefined),
-        current: vi.spyOn(internals, 'currentGenreAndTagNames').mockResolvedValue({ genres: ['Romance'], tags: ['Dragons'] }),
       };
     }
 
@@ -1714,7 +1713,8 @@ describe('MetadataService', () => {
       expect(lists.resolve).toHaveBeenCalledWith(['Fantasy', 'Witches', 'Cottagecore', 'Young Adult']);
       expect(transaction).toHaveBeenCalledTimes(1);
       expect(writes.genres).toHaveBeenCalledWith(db, 5, ['Fantasy']);
-      expect(writes.tags).toHaveBeenCalledWith(db, 5, ['Dragons', 'Witches']);
+      // Added alongside the tags the book has, not rewritten from an earlier read.
+      expect(writes.tags).toHaveBeenCalledWith(db, 5, ['Witches'], true);
       expect(lists.recordWaiting).toHaveBeenCalledWith(5, waiting, db);
       expect(lists.assignAgeGroupIfUnset).toHaveBeenCalledWith(5, 3);
     });

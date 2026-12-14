@@ -1018,22 +1018,22 @@ export class MetadataService {
     }
 
     const write = async (executor: RelationMutationExecutor) => {
-      let nextGenres =
+      const nextGenres =
         requestedGenres !== undefined && (resolution.genres.length > 0 || requestedGenres.length === 0) ? resolution.genres : undefined;
-      let nextTags = requestedTags !== undefined && (resolution.tags.length > 0 || requestedTags.length === 0) ? resolution.tags : undefined;
+      const nextTags = requestedTags !== undefined && (resolution.tags.length > 0 || requestedTags.length === 0) ? resolution.tags : undefined;
       const addGenres = requestedGenres === undefined && resolution.genres.length > 0;
       const addTags = requestedTags === undefined && resolution.tags.length > 0;
+      if (nextGenres !== undefined) await this.replaceGenresInExecutor(executor, bookId, nextGenres);
+      if (nextTags !== undefined) await this.replaceTagsInExecutor(executor, bookId, nextTags);
       if (addGenres || addTags) {
         const { dto } = await this.bookMetadataLockService.filterAutomatedBookUpdate(bookId, {
           genres: addGenres ? resolution.genres : undefined,
           tags: addTags ? resolution.tags : undefined,
         });
-        const current = await this.currentGenreAndTagNames(executor, bookId);
-        if (dto.genres) nextGenres = this.normalizeUniqueRelationNames([...current.genres, ...dto.genres]);
-        if (dto.tags) nextTags = this.normalizeUniqueRelationNames([...current.tags, ...dto.tags]);
+        // Added to what the book has, never a rewrite from an earlier read that a manual edit may have overtaken.
+        if (dto.genres) await this.replaceGenresInExecutor(executor, bookId, this.normalizeUniqueRelationNames(dto.genres), true);
+        if (dto.tags) await this.replaceTagsInExecutor(executor, bookId, this.normalizeUniqueRelationNames(dto.tags), true);
       }
-      if (nextGenres !== undefined) await this.replaceGenresInExecutor(executor, bookId, nextGenres);
-      if (nextTags !== undefined) await this.replaceTagsInExecutor(executor, bookId, nextTags);
       await this.taxonomyLists!.recordWaiting(bookId, resolution.waiting, executor);
     };
 
@@ -1049,18 +1049,6 @@ export class MetadataService {
         );
       }
     }
-  }
-
-  private async currentGenreAndTagNames(executor: RelationMutationExecutor, bookId: number): Promise<{ genres: string[]; tags: string[] }> {
-    const [genreRows, tagRows] = await Promise.all([
-      executor
-        .select({ name: genres.name })
-        .from(bookGenres)
-        .innerJoin(genres, eq(genres.id, bookGenres.genreId))
-        .where(eq(bookGenres.bookId, bookId)),
-      executor.select({ name: tags.name }).from(bookTags).innerJoin(tags, eq(tags.id, bookTags.tagId)).where(eq(bookTags.bookId, bookId)),
-    ]);
-    return { genres: genreRows.map((row) => row.name), tags: tagRows.map((row) => row.name) };
   }
 
   /**
@@ -1235,8 +1223,13 @@ export class MetadataService {
     }
   }
 
-  private async replaceGenresInExecutor(executor: RelationMutationExecutor, bookId: number, uniqueGenres: string[]): Promise<void> {
-    await executor.delete(bookGenres).where(eq(bookGenres.bookId, bookId));
+  private async replaceGenresInExecutor(
+    executor: RelationMutationExecutor,
+    bookId: number,
+    uniqueGenres: string[],
+    keepExisting = false,
+  ): Promise<void> {
+    if (!keepExisting) await executor.delete(bookGenres).where(eq(bookGenres.bookId, bookId));
     if (uniqueGenres.length === 0) return;
 
     const genreByName = new Map<string, { id: number }>();
@@ -1268,8 +1261,8 @@ export class MetadataService {
     }
   }
 
-  private async replaceTagsInExecutor(executor: RelationMutationExecutor, bookId: number, uniqueTags: string[]): Promise<void> {
-    await executor.delete(bookTags).where(eq(bookTags.bookId, bookId));
+  private async replaceTagsInExecutor(executor: RelationMutationExecutor, bookId: number, uniqueTags: string[], keepExisting = false): Promise<void> {
+    if (!keepExisting) await executor.delete(bookTags).where(eq(bookTags.bookId, bookId));
     if (uniqueTags.length === 0) return;
 
     const tagByName = new Map<string, { id: number }>();
