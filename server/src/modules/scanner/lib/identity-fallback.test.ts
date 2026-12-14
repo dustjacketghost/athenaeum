@@ -56,6 +56,21 @@ describe('readIdentityFallback (fork)', () => {
     });
   });
 
+  it('skips saved metadata whose title the database cannot hold, and drops overlong subtitles and authors', async () => {
+    await writeFile(join(folder, 'metadata.json.bak'), JSON.stringify({ title: 'x'.repeat(1001), authors: ['Marieke Nijkamp'] }));
+    await writeFile(
+      join(folder, 'metadata.json'),
+      JSON.stringify({ title: 'After We Burned', subtitle: 's'.repeat(1001), authors: ['a'.repeat(501), 'Marieke Nijkamp'] }),
+    );
+
+    await expect(readIdentityFallback(folder)).resolves.toMatchObject({
+      source: 'folder_metadata',
+      title: 'After We Burned',
+      subtitle: null,
+      authors: ['Marieke Nijkamp'],
+    });
+  });
+
   it('keeps a title that only starts with a number', async () => {
     for (const name of ['1984', '1984 Revisited']) {
       const numbered = join(root, name);

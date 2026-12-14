@@ -3,7 +3,7 @@ import { useUiTextScale } from '@/lib/ui-text-scale'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual'
-import { ChevronDown, Library as LibraryIcon, Minus, Search, ShieldAlert, X } from '@lucide/vue'
+import { ChevronDown, Library as LibraryIcon, Loader2, Minus, Search, ShieldAlert, X } from '@lucide/vue'
 import type { BulkRenamePreviewItem, BulkRenameStatus, Library } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'

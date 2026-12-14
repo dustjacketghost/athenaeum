@@ -3156,6 +3156,33 @@ describe('incremental scan — no re-extraction on unchanged winner', () => {
     expect(mockMetadata.fillMissingIdentity).toHaveBeenCalledWith(1, fallback);
   });
 
+  it('reads the book folder for a retried import whose audio sits in disc subfolders (fork)', async () => {
+    const mp3 = makeFileStat({ absolutePath: '/library/Book/CD1/track.mp3', relPath: 'Book/CD1/track.mp3', ino: 8131n });
+
+    const repo = makeRepo({
+      findBooksByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([{ id: 1, libraryId: 1, libraryFolderId: 1, folderPath: '/library/Book', status: 'present', primaryFileId: 10 }]),
+      findBookFilesByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([makeBookFile({ id: 10, bookId: 1, absolutePath: mp3.absolutePath, ino: mp3.ino, format: 'mp3' })]),
+      findBooksAwaitingMetadata: vi.fn().mockResolvedValue([{ id: 1, folderPath: '/library/Book' }]),
+    });
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate('/library/Book', [mp3])],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+
+    const done = awaitScan(repo);
+    const { service } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(readIdentityFallback).toHaveBeenCalledWith('/library/Book');
+  });
+
   it('never reads a shared folder for a retried import filed as one of several books in it (fork)', async () => {
     const epub = makeFileStat({ absolutePath: '/library/Series/one.epub', relPath: 'Series/one.epub', ino: 8121n });
 

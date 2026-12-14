@@ -2737,8 +2737,9 @@ export class ScannerService implements OnApplicationBootstrap {
     }
 
     // Fork: a book written back with a blank title has lost it from its files as well, so a retry
-    // falls back to what its own folder still says. Only a folder that is the book's own is read.
-    if (retryMetadata && winner !== null && !selfWriteInProgress && changeFolderPath === dirname(winner.absolutePath)) {
+    // falls back to what its own folder still says. Only a folder that is the book's own is read:
+    // one its files sit in (disc subfolders included), never a shared folder a stem-named book lives in.
+    if (retryMetadata && winner !== null && !selfWriteInProgress && changeFolderPath && winner.absolutePath.startsWith(changeFolderPath + sep)) {
       await this.restoreMissingIdentity(book.id, changeFolderPath);
     }
 

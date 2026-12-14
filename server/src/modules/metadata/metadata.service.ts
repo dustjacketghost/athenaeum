@@ -206,21 +206,21 @@ export class MetadataService {
     });
     if (allowed.title === undefined) return false;
 
-    await this.db
-      .update(bookMetadata)
-      .set({
-        title: allowed.title,
-        ...(allowed.subtitle ? { subtitle: allowed.subtitle } : {}),
-        ...(allowed.description ? { description: allowed.description } : {}),
-        updatedAt: new Date(),
-      })
-      .where(eq(bookMetadata.bookId, bookId));
-    if (allowed.authors && allowed.authors.length > 0) {
-      await this.replaceAuthors(
-        bookId,
-        allowed.authors.map((name) => ({ name, sortName: null })),
-      );
-    }
+    const authorsToAdd = (allowed.authors ?? []).map((name) => ({ name, sortName: null }));
+    // One transaction, so a failed author write leaves the title blank and the next scan retries both.
+    const linkedAuthorIds = await this.db.transaction(async (tx) => {
+      await tx
+        .update(bookMetadata)
+        .set({
+          title: allowed.title,
+          ...(allowed.subtitle ? { subtitle: allowed.subtitle } : {}),
+          ...(allowed.description ? { description: allowed.description } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(bookMetadata.bookId, bookId));
+      return authorsToAdd.length > 0 ? this.replaceAuthors(bookId, authorsToAdd, { executor: tx, emitEvent: false }) : [];
+    });
+    this.emitAuthorsReplaced(bookId, linkedAuthorIds);
     await this.scoreService.calculateAndSave(bookId);
     return true;
   }

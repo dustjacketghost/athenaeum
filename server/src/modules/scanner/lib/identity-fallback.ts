@@ -6,6 +6,9 @@ const FOLDER_METADATA_FILES = ['metadata.json.bak', 'metadata.json'] as const;
 const FOLDER_METADATA_MAX_BYTES = 2 * 1024 * 1024;
 /** "03. Title", "1.5 - Title": the series position a folder name leads with. */
 const LEADING_POSITION = /^\d+(?:\.\d+)?\s*[.\-_]\s+/;
+/** The longest title and subtitle (book_metadata) and author name (authors) the database holds. */
+const MAX_TITLE_LENGTH = 1000;
+const MAX_AUTHOR_LENGTH = 500;
 
 export interface IdentityFallback {
   source: 'folder_metadata' | 'folder_name';
@@ -25,7 +28,7 @@ export async function readIdentityFallback(bookFolder: string): Promise<Identity
     const fromFile = await readFolderMetadata(join(bookFolder, name));
     if (fromFile) return fromFile;
   }
-  const title = basename(bookFolder).replace(LEADING_POSITION, '').trim();
+  const title = fitting(basename(bookFolder).replace(LEADING_POSITION, '').trim(), MAX_TITLE_LENGTH);
   return title ? { source: 'folder_name', title, subtitle: null, description: null, authors: [] } : null;
 }
 
@@ -35,18 +38,25 @@ async function readFolderMetadata(path: string): Promise<IdentityFallback | null
     if (!info.isFile() || info.size > FOLDER_METADATA_MAX_BYTES) return null;
     const raw: unknown = JSON.parse(await readFile(path, 'utf8'));
     if (!isRecord(raw)) return null;
-    const title = text(raw.title);
+    const title = fitting(text(raw.title), MAX_TITLE_LENGTH);
     if (!title) return null;
     return {
       source: 'folder_metadata',
       title,
-      subtitle: text(raw.subtitle),
+      subtitle: fitting(text(raw.subtitle), MAX_TITLE_LENGTH),
       description: text(raw.description),
-      authors: Array.isArray(raw.authors) ? raw.authors.map(text).filter((name): name is string => name !== null) : [],
+      authors: Array.isArray(raw.authors)
+        ? raw.authors.map((name) => fitting(text(name), MAX_AUTHOR_LENGTH)).filter((name): name is string => name !== null)
+        : [],
     };
   } catch {
     return null;
   }
+}
+
+/** A value the database cannot hold is left out, so the next source can still be used. */
+function fitting(value: string | null, maxLength: number): string | null {
+  return value !== null && value.length <= maxLength ? value : null;
 }
 
 function text(value: unknown): string | null {

@@ -309,8 +309,25 @@ describe('MetadataService', () => {
       await expect(service.fillMissingIdentity(7, fallback)).resolves.toBe(true);
 
       expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({ title: 'After We Burned', subtitle: 'A Novel', description: 'Blurb' }));
-      expect(replaceAuthors).toHaveBeenCalledWith(7, [{ name: 'Marieke Nijkamp', sortName: null }]);
+      expect(replaceAuthors).toHaveBeenCalledWith(7, [{ name: 'Marieke Nijkamp', sortName: null }], { executor: db, emitEvent: false });
       expect(scoreService.calculateAndSave).toHaveBeenCalledWith(7);
+    });
+
+    it('leaves the title blank when the author write fails, so the next scan retries both', async () => {
+      const { db, selectLimit } = makeDb();
+      selectLimit.mockResolvedValueOnce([{ title: null, subtitle: null, description: null }]).mockResolvedValueOnce([]);
+      db.transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) => {
+        await callback(db);
+        throw new Error('rolled back');
+      });
+      const scoreService = { calculateAndSave: vi.fn().mockResolvedValue(undefined) };
+      const service = makeService(db, undefined, { scoreService });
+      vi.spyOn(service, 'replaceAuthors').mockRejectedValue(new Error('value too long'));
+
+      await expect(service.fillMissingIdentity(7, fallback)).rejects.toThrow();
+
+      expect(db.transaction).toHaveBeenCalledTimes(1);
+      expect(scoreService.calculateAndSave).not.toHaveBeenCalled();
     });
 
     it('leaves a description and authors the book already has', async () => {

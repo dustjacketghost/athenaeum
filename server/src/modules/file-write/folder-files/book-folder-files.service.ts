@@ -165,8 +165,10 @@ export class BookFolderFilesService implements OnModuleDestroy {
       }
     }
 
+    let untitled = false;
     if (target.metadataJson) {
       const payload = await this.fileWriteRepo.loadPayload(bookId);
+      untitled = !!payload && !payload.title?.trim();
       // Fork: a book with no title yet would replace the folder's metadata with a blank one.
       if (payload?.title?.trim()) {
         const chapterSource = await this.repo.findChapterSource(bookId);
@@ -191,6 +193,8 @@ export class BookFolderFilesService implements OnModuleDestroy {
         files.push({ path: metadataPath, bytes: Buffer.from(`${JSON.stringify(json, null, 2)}\n`) });
       }
     }
+
+    if (files.length === 0 && untitled) return { status: 'skipped', reason: 'book has no title' };
 
     // Belt and braces: the names above can never be a book format, but nothing is written over a
     // path BookOrbit knows as a book's own file, whatever changes later.
