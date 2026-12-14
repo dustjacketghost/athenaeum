@@ -19201,6 +19201,7 @@
       "done": "{count, plural, =0 {Done. No books needed changing.} one {Done. Marked # book explicit.} other {Done. Marked # books explicit.}}",
       "errors": {
         "tooLarge": "That file is too large. Use a CSV under 20 MB.",
+        "read": "That file could not be read.",
         "noIdColumn": "That file has no BookId column.",
         "empty": "No book IDs were found in that file.",
         "check": "The books could not be checked.",

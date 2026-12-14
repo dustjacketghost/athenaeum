@@ -79,6 +79,31 @@ describe('ExplicitListView', () => {
     expect(wrapper.get('[data-testid="explicit-list-preview"]').text()).toContain('tools.explicitList.untitled')
   })
 
+  it('keeps the controls locked while a file is being read', async () => {
+    let finish: (text: string) => void = () => undefined
+    const wrapper = mountView()
+    const input = wrapper.get<HTMLInputElement>('[data-testid="explicit-list-file"]')
+    const file = new File([''], 'slow.csv', { type: 'text/csv' })
+    Object.defineProperty(file, 'text', { value: () => new Promise<string>((resolve) => (finish = resolve)) })
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    expect(wrapper.get('[data-testid="explicit-list-check"]').attributes('disabled')).toBeDefined()
+    finish(REVIEW)
+    await flushPromises()
+    expect(wrapper.get('[data-testid="explicit-list-check"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('says when a file cannot be read', async () => {
+    const wrapper = mountView()
+    const input = wrapper.get<HTMLInputElement>('[data-testid="explicit-list-file"]')
+    const file = new File([''], 'broken.csv', { type: 'text/csv' })
+    Object.defineProperty(file, 'text', { value: () => Promise.reject(new Error('gone')) })
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="explicit-list-error"]').text()).toBe('tools.explicitList.errors.read')
+  })
+
   it('says why a file cannot be used', async () => {
     const wrapper = mountView()
     await chooseFile(wrapper, 'Title\nDune', 'books.csv')

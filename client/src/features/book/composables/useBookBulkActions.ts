@@ -470,23 +470,30 @@ export function useBookBulkActions(
   /** Fork: the Explicit tick for every selected book, saved as if each was ticked by hand. */
   async function handleBulkSetExplicit(explicit: boolean) {
     if (!hasSelection()) return
-    const ids = querySelection?.value ? [] : [...selectedIds.value]
-    const res = await api('/api/v1/explicit-content/bulk', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...getSelectionPayload(), explicit }),
-    })
-    if (!res.ok) {
+    // An all-matching selection covers every loaded card, since the listing shows that same query.
+    const cardIds = querySelection?.value ? (books?.value ?? []).map((book) => book.id) : [...selectedIds.value]
+    let ok = false
+    try {
+      const res = await api('/api/v1/explicit-content/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...getSelectionPayload(), explicit }),
+      })
+      ok = res.ok
+    } catch {
+      ok = false
+    }
+    if (!ok) {
       toast.error(t('book.bulkActions.explicitFailed'))
       return
     }
-    updateSelectedBooks(ids, (book) => {
+    updateSelectedBooks(cardIds, (book) => {
       const next = { ...book }
       if (explicit) next.explicit = true
       else delete next.explicit
       return next
     })
-    const count = querySelection?.value ? querySelection.value.total : ids.length
+    const count = querySelection?.value ? querySelection.value.total : cardIds.length
     toast.success(t(explicit ? 'book.bulkActions.markedExplicit' : 'book.bulkActions.markedNotExplicit', { count }))
   }
 

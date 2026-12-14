@@ -36,7 +36,10 @@ export function useExplicitList() {
   const chosenIds = computed<number[]>(() => {
     if (groups.value.length > 0) {
       const ids: number[] = []
-      for (const group of groups.value) if (selectedGroups.value.has(group.key)) ids.push(...group.bookIds)
+      for (const group of groups.value) {
+        if (!selectedGroups.value.has(group.key)) continue
+        for (const id of group.bookIds) ids.push(id)
+      }
       return ids
     }
     return fileIds.value ?? pastedIds.value
@@ -44,7 +47,8 @@ export function useExplicitList() {
   const toMark = computed(() => found.value.filter((book) => !book.explicit))
   const alreadyExplicit = computed(() => found.value.length - toMark.value.length)
   const progressPercent = computed(() => (total.value > 0 ? Math.min(100, Math.round((processed.value / total.value) * 100)) : 0))
-  const busy = computed(() => step.value === 'checking' || step.value === 'marking')
+  const reading = ref(false)
+  const busy = computed(() => reading.value || step.value === 'checking' || step.value === 'marking')
 
   function clearResults() {
     found.value = []
@@ -70,7 +74,17 @@ export function useExplicitList() {
       error.value = t('tools.explicitList.errors.tooLarge')
       return
     }
-    const parsed = parseExplicitCsv(await file.text())
+    reading.value = true
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      error.value = t('tools.explicitList.errors.read')
+      return
+    } finally {
+      reading.value = false
+    }
+    const parsed = parseExplicitCsv(text)
     if (parsed.kind === 'error') {
       error.value = t(parsed.reason === 'noIdColumn' ? 'tools.explicitList.errors.noIdColumn' : 'tools.explicitList.errors.empty')
       return

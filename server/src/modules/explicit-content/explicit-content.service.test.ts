@@ -1,4 +1,5 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,6 +21,7 @@ describe('ExplicitContentService', () => {
     find: vi.fn(),
     setManual: vi.fn(),
     setManualMany: vi.fn(),
+    visibleIds: vi.fn(),
     listMatches: vi.fn(),
     markScanned: vi.fn(),
     titles: vi.fn(),
@@ -35,6 +37,7 @@ describe('ExplicitContentService', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     repository.reviewers.mockResolvedValue([1]);
+    repository.visibleIds.mockImplementation((ids: number[]) => Promise.resolve(new Set(ids)));
     const moduleRef = await Test.createTestingModule({
       providers: [
         ExplicitContentService,
@@ -164,6 +167,23 @@ describe('ExplicitContentService', () => {
     expect(folderFiles.schedule).not.toHaveBeenCalled();
   });
 
+  it("changes nothing when the selection holds a book the person's content filters hide", async () => {
+    const blocked = { ...user, contentFilters: { ...EMPTY_CONTENT_FILTER_RULES, hideExplicit: true } } as RequestUser;
+    books.resolveSelectionToIds.mockResolvedValue([5, 6]);
+    repository.visibleIds.mockResolvedValue(new Set([5]));
+    await expect(service.setMany({ bookIds: [5, 6] }, false, blocked)).rejects.toThrow(NotFoundException);
+    expect(repository.visibleIds).toHaveBeenCalledWith([5, 6], blocked.contentFilters);
+    expect(repository.setManualMany).not.toHaveBeenCalled();
+  });
+
+  it('lets a superuser change books whatever their content filters say', async () => {
+    const superuser = { ...user, isSuperuser: true, contentFilters: { ...EMPTY_CONTENT_FILTER_RULES, hideExplicit: true } } as RequestUser;
+    books.resolveSelectionToIds.mockResolvedValue([5]);
+    repository.setManualMany.mockResolvedValue([5]);
+    await service.setMany({ bookIds: [5] }, false, superuser);
+    expect(repository.visibleIds).toHaveBeenCalledWith([5], null);
+  });
+
   it('changes nothing when the selection holds a book the person cannot edit', async () => {
     books.resolveSelectionToIds.mockRejectedValue(new ForbiddenException());
     await expect(service.setMany({ bookIds: [5] }, true, user)).rejects.toThrow(ForbiddenException);
@@ -192,5 +212,6 @@ describe('ExplicitContentService', () => {
       missing: [6, 404],
     });
     expect(libraryScope.editableIds).toHaveBeenCalledWith(user);
+    expect(repository.listMatches).toHaveBeenCalledWith([9, 5, 6, 404, 5], null);
   });
 });

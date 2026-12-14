@@ -1,5 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { NotificationType, type BookExplicitInfo, type BulkSetExplicitResult, type ExplicitListCheckResult } from '@bookorbit/types';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  NotificationType,
+  type BookExplicitInfo,
+  type BulkSetExplicitResult,
+  type ContentFilterRules,
+  type ExplicitListCheckResult,
+} from '@bookorbit/types';
 
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import type { BulkSelectionDto } from '../../common/dto/bulk-selection.dto';
@@ -65,6 +71,8 @@ export class ExplicitContentService {
   async setMany(selection: BulkSelectionDto, explicit: boolean, user: RequestUser): Promise<BulkSetExplicitResult> {
     const startedAt = Date.now();
     const bookIds = await this.books.resolveSelectionToIds(selection, user, 'editor');
+    const visible = await this.repository.visibleIds(bookIds, contentFiltersOf(user));
+    if (bookIds.some((bookId) => !visible.has(bookId))) throw new NotFoundException('One or more books were not found');
     this.logger.log(`[explicit.bulk_set] [start] userId=${user.id} books=${bookIds.length} explicit=${explicit} - bulk explicit change started`);
     try {
       const changed = await this.repository.setManualMany(bookIds, explicit);
@@ -85,7 +93,7 @@ export class ExplicitContentService {
   /** Which listed ids are books the person can edit, in the list's order, and which are not. */
   async checkList(bookIds: readonly number[], user: RequestUser): Promise<ExplicitListCheckResult> {
     const editable = new Set(await this.libraryScope.editableIds(user));
-    const rows = await this.repository.listMatches(bookIds);
+    const rows = await this.repository.listMatches(bookIds, contentFiltersOf(user));
     const byId = new Map(rows.filter((row) => editable.has(row.libraryId)).map((row) => [row.bookId, row]));
     const found: ExplicitListCheckResult['found'] = [];
     const missing: number[] = [];
@@ -144,6 +152,11 @@ export class ExplicitContentService {
       `[explicit.review_notice] [fail] ${bookId === undefined ? '' : `bookId=${bookId} `}books=${books} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - review notice not sent`,
     );
   }
+}
+
+/** Superusers see every book; everyone else only what their content filters allow. */
+function contentFiltersOf(user: RequestUser): ContentFilterRules | null {
+  return user.isSuperuser ? null : (user.contentFilters ?? null);
 }
 
 function shorten(text: string, max: number): string {
