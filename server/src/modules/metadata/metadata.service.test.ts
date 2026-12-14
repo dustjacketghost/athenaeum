@@ -296,6 +296,107 @@ describe('MetadataService', () => {
     mockExtractEpubCover.mockResolvedValueOnce(cover);
   }
 
+  describe('filling a blank title from the book folder (fork)', () => {
+    const fallback = { title: 'After We Burned', subtitle: 'A Novel', description: 'Blurb', authors: ['Marieke Nijkamp'] };
+
+    const fillsRow = (updateWhere: ReturnType<typeof vi.fn>, rows: unknown[] = [{ bookId: 7 }]) =>
+      updateWhere.mockReturnValue({ returning: vi.fn().mockResolvedValue(rows) });
+
+    it('fills the title, and the subtitle, description and authors the book lacks', async () => {
+      const { db, selectLimit, updateSet, updateWhere } = makeDb();
+      fillsRow(updateWhere);
+      selectLimit.mockResolvedValueOnce([{ title: null, subtitle: null, description: '  ' }]).mockResolvedValueOnce([]);
+      const scoreService = { calculateAndSave: vi.fn().mockResolvedValue(undefined) };
+      const service = makeService(db, undefined, { scoreService });
+      const replaceAuthors = vi.spyOn(service, 'replaceAuthors').mockResolvedValue([]);
+
+      await expect(service.fillMissingIdentity(7, fallback)).resolves.toBe(true);
+
+      expect(updateSet).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'After We Burned', subtitle: expect.anything(), description: expect.anything() }),
+      );
+      expect(replaceAuthors).toHaveBeenCalledWith(7, [{ name: 'Marieke Nijkamp', sortName: null }], { executor: db, emitEvent: false });
+      expect(scoreService.calculateAndSave).toHaveBeenCalledWith(7);
+    });
+
+    it('leaves the title blank when the author write fails, so the next scan retries both', async () => {
+      const { db, selectLimit, updateWhere } = makeDb();
+      fillsRow(updateWhere);
+      selectLimit.mockResolvedValueOnce([{ title: null, subtitle: null, description: null }]).mockResolvedValueOnce([]);
+      const scoreService = { calculateAndSave: vi.fn().mockResolvedValue(undefined) };
+      const service = makeService(db, undefined, { scoreService });
+      vi.spyOn(service, 'replaceAuthors').mockRejectedValue(new Error('value too long'));
+
+      await expect(service.fillMissingIdentity(7, fallback)).rejects.toThrow('value too long');
+
+      expect(db.transaction).toHaveBeenCalledTimes(1);
+      expect(scoreService.calculateAndSave).not.toHaveBeenCalled();
+    });
+
+    it('leaves a description and authors the book already has', async () => {
+      const { db, selectLimit, updateSet, updateWhere } = makeDb();
+      fillsRow(updateWhere);
+      selectLimit.mockResolvedValueOnce([{ title: '', subtitle: null, description: 'Kept' }]).mockResolvedValueOnce([{ bookId: 7 }]);
+      const service = makeService(db);
+      const replaceAuthors = vi.spyOn(service, 'replaceAuthors').mockResolvedValue([]);
+
+      await expect(service.fillMissingIdentity(7, fallback)).resolves.toBe(true);
+
+      expect(updateSet).toHaveBeenCalledWith(expect.not.objectContaining({ description: expect.anything() }));
+      expect(replaceAuthors).not.toHaveBeenCalled();
+    });
+
+    it('keeps a title saved while the folder was being read', async () => {
+      const { db, selectLimit, updateWhere } = makeDb();
+      fillsRow(updateWhere, []);
+      selectLimit.mockResolvedValueOnce([{ title: null, subtitle: null, description: null }]).mockResolvedValueOnce([]);
+      const scoreService = { calculateAndSave: vi.fn().mockResolvedValue(undefined) };
+      const service = makeService(db, undefined, { scoreService });
+      const replaceAuthors = vi.spyOn(service, 'replaceAuthors').mockResolvedValue([]);
+
+      await expect(service.fillMissingIdentity(7, fallback)).resolves.toBe(false);
+
+      expect(replaceAuthors).not.toHaveBeenCalled();
+      expect(scoreService.calculateAndSave).not.toHaveBeenCalled();
+    });
+
+    it('keeps authors linked while the folder was being read', async () => {
+      const { db, selectLimit, updateWhere } = makeDb();
+      fillsRow(updateWhere);
+      selectLimit
+        .mockResolvedValueOnce([{ title: null, subtitle: null, description: null }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ bookId: 7 }]);
+      const service = makeService(db);
+      const replaceAuthors = vi.spyOn(service, 'replaceAuthors').mockResolvedValue([]);
+
+      await expect(service.fillMissingIdentity(7, fallback)).resolves.toBe(true);
+
+      expect(replaceAuthors).not.toHaveBeenCalled();
+    });
+
+    it('changes nothing when the book already has a title', async () => {
+      const { db, selectLimit, updateSet } = makeDb();
+      selectLimit.mockResolvedValueOnce([{ title: 'Its own title', subtitle: null, description: null }]);
+      const service = makeService(db);
+
+      await expect(service.fillMissingIdentity(7, fallback)).resolves.toBe(false);
+
+      expect(updateSet).not.toHaveBeenCalled();
+    });
+
+    it('changes nothing when the title is locked', async () => {
+      const { db, selectLimit, updateSet } = makeDb();
+      selectLimit.mockResolvedValueOnce([{ title: null, subtitle: null, description: null }]).mockResolvedValueOnce([]);
+      const filterAutomatedBookUpdate = vi.fn().mockResolvedValue({ dto: { authors: ['Marieke Nijkamp'] }, skippedFields: ['title'] });
+      const service = makeService(db, undefined, { bookMetadataLockService: { isFieldLocked: vi.fn(), filterAutomatedBookUpdate } });
+
+      await expect(service.fillMissingIdentity(7, fallback)).resolves.toBe(false);
+
+      expect(updateSet).not.toHaveBeenCalled();
+    });
+  });
+
   describe('regex extraction persistence', () => {
     describe.each(['epub', 'm4b'])('%s relations', (format) => {
       afterEach(() => vi.restoreAllMocks());

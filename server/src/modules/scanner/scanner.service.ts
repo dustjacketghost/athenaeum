@@ -60,6 +60,7 @@ import {
   isDiscDirectory,
   type WalkResult,
 } from './lib/walk';
+import { readIdentityFallback } from './lib/identity-fallback';
 import { directoriesOwnedElsewhere, foldersYieldingTo, owningRoot, type LibraryRoot } from './lib/library-roots';
 import { ScannerRepository } from './scanner.repository';
 import { assembleBookCards } from '../book/utils/assemble-book-cards';
@@ -2131,6 +2132,22 @@ export class ScannerService implements OnApplicationBootstrap {
     }
   }
 
+  private async restoreMissingIdentity(bookId: number, bookFolder: string): Promise<void> {
+    const event = 'scanner.restore_missing_title';
+    const startedAt = Date.now();
+    try {
+      const fallback = await readIdentityFallback(bookFolder);
+      if (!fallback || !(await this.metadataService.fillMissingIdentity(bookId, fallback))) return;
+      this.logger.log(
+        `[${event}] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} source=${fallback.source} authorCount=${fallback.authors.length} - blank title filled from the book folder`,
+      );
+    } catch (err) {
+      this.logger.warn(
+        `[${event}] [fail] bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - blank title could not be filled from the book folder`,
+      );
+    }
+  }
+
   private async scanFolderCandidates(
     libraryFolderId: number,
     libraryId: number,
@@ -2717,6 +2734,13 @@ export class ScannerService implements OnApplicationBootstrap {
           `[scanner.extract_metadata] [fail] libraryId=${libraryId} bookId=${book.id} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - metadata extraction failed; continuing scan without retry`,
         );
       }
+    }
+
+    // Fork: a book written back with a blank title has lost it from its files as well, so a retry
+    // falls back to what its own folder still says. Only a folder that is the book's own is read:
+    // one its files sit in (disc subfolders included), never a shared folder a stem-named book lives in.
+    if (retryMetadata && winner !== null && !selfWriteInProgress && changeFolderPath && winner.absolutePath.startsWith(changeFolderPath + sep)) {
+      await this.restoreMissingIdentity(book.id, changeFolderPath);
     }
 
     // 3c: Write per-file duration for new, changed, or historically unprobed audio files.

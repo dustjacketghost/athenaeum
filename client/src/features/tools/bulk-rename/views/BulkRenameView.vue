@@ -273,7 +273,7 @@ function handleRetryPreview(): void {
       <Button variant="outline" @click="handleRetryPreview">{{ t('tools.bulkRename.refresh') }}</Button>
     </div>
 
-    <div v-else-if="bulk.loading.value && bulk.items.value.length === 0" class="flex flex-1 items-center justify-center">
+    <div v-else-if="!bulk.hasLoaded.value" class="flex flex-1 items-center justify-center">
       <Loader2 class="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
     </div>
 
@@ -292,6 +292,7 @@ function handleRetryPreview(): void {
         :selected-count="runnableCount"
         :selection-state="review.selectionState.value"
         :has-more="bulk.hasMore.value"
+        :loading="bulk.loading.value"
         :loading-more="bulk.loadingMore.value"
         :kind-of="review.kindOf"
         :is-selected="review.isSelected"

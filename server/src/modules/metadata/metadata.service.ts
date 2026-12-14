@@ -4,7 +4,7 @@ import type { FiledSeriesVolume } from './regex/regex-metadata.service';
 import { stat } from 'fs/promises';
 import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, type Column, eq, inArray, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { GenrePolicyService } from '../genre-policy/genre-policy.service';
@@ -97,7 +97,24 @@ export interface MetadataSourceFile {
 /** What applying path rules did to a book; `unreadable` means its files could not be read, so nothing was written. */
 export type RegexRulesWriteResult = 'updated' | 'unchanged' | 'unreadable';
 
+export interface MissingIdentityFallback {
+  title: string | null;
+  subtitle?: string | null;
+  description?: string | null;
+  authors: string[];
+}
+
 /** Rules lead when nothing was read from the files or the library ranks regex above the source that was. */
+/** Blank the way JavaScript's trim() sees it: tabs and newlines count as space too. */
+function isBlank(column: Column): SQL {
+  return sql`coalesce(${column}, '') !~ '[^[:space:]]'`;
+}
+
+/** Read inside the update, so a value saved after recovery looked at the book is kept. */
+function fillIfBlank(column: Column, value: string): SQL {
+  return sql`CASE WHEN ${isBlank(column)} THEN ${value} ELSE ${column} END`;
+}
+
 function regexLeads(precedence: string[], selectedKey: string | undefined): boolean {
   const regexIndex = precedence.indexOf('regex');
   const baseIndex = selectedKey ? precedence.indexOf(selectedKey) : -1;
@@ -173,6 +190,55 @@ export class MetadataService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Fork: fills a book's blank title, and its subtitle, description and authors while those are empty
+   * too, from a source outside its files (the folder's saved metadata, or the folder name). A value the
+   * book already holds or a locked field is never touched. Resolves whether the title was filled.
+   */
+  async fillMissingIdentity(bookId: number, fallback: MissingIdentityFallback): Promise<boolean> {
+    const title = normalizeMetadataText(fallback.title);
+    if (!title) return false;
+    const [current] = await this.db
+      .select({ title: bookMetadata.title, subtitle: bookMetadata.subtitle, description: bookMetadata.description })
+      .from(bookMetadata)
+      .where(eq(bookMetadata.bookId, bookId))
+      .limit(1);
+    if (!current || current.title?.trim()) return false;
+    const [authorRow] = await this.db.select({ bookId: bookAuthors.bookId }).from(bookAuthors).where(eq(bookAuthors.bookId, bookId)).limit(1);
+
+    const { dto: allowed } = await this.bookMetadataLockService.filterAutomatedBookUpdate(bookId, {
+      title,
+      subtitle: current.subtitle?.trim() ? undefined : (normalizeMetadataText(fallback.subtitle) ?? undefined),
+      description: current.description?.trim() ? undefined : (fallback.description?.trim() ?? undefined),
+      authors: authorRow ? undefined : fallback.authors,
+    });
+    if (allowed.title === undefined) return false;
+
+    const authorsToAdd = (allowed.authors ?? []).map((name) => ({ name, sortName: null }));
+    // One transaction, so a failed author write leaves the title blank and the next scan retries both.
+    // The blank title and missing authors are checked again inside it: an edit saved since the reads above wins.
+    const linkedAuthorIds = await this.db.transaction(async (tx) => {
+      const filled = await tx
+        .update(bookMetadata)
+        .set({
+          title: allowed.title,
+          ...(allowed.subtitle ? { subtitle: fillIfBlank(bookMetadata.subtitle, allowed.subtitle) } : {}),
+          ...(allowed.description ? { description: fillIfBlank(bookMetadata.description, allowed.description) } : {}),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(bookMetadata.bookId, bookId), isBlank(bookMetadata.title)))
+        .returning({ bookId: bookMetadata.bookId });
+      if (filled.length === 0) return null;
+      if (authorsToAdd.length === 0) return [];
+      const [linked] = await tx.select({ bookId: bookAuthors.bookId }).from(bookAuthors).where(eq(bookAuthors.bookId, bookId)).limit(1);
+      return linked ? [] : this.replaceAuthors(bookId, authorsToAdd, { executor: tx, emitEvent: false });
+    });
+    if (linkedAuthorIds === null) return false;
+    this.emitAuthorsReplaced(bookId, linkedAuthorIds);
+    await this.scoreService.calculateAndSave(bookId);
+    return true;
   }
 
   async extractAndSaveWithRegex(

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useBulkRename } from '../useBulkRename'
 
@@ -167,5 +167,57 @@ describe('useBulkRename execute stream', () => {
 
     expect(apiMock).not.toHaveBeenCalled()
     expect(bulk.executing.value).toBe(false)
+  })
+})
+
+describe('useBulkRename preview loading (fork)', () => {
+  beforeEach(() => {
+    apiMock.mockReset()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function previewResponse() {
+    return {
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          items: [],
+          total: 0,
+          pattern: '{title}',
+          totalByStatus: { will_rename: 0, unchanged: 0, collision: 0, no_pattern: 0, error: 0 },
+        }),
+    }
+  }
+
+  it('stays loaded while a search reloads, so the list and its search box stay on screen', async () => {
+    apiMock.mockImplementation(() => Promise.resolve(previewResponse()))
+    const bulk = useBulkRename()
+    bulk.selectLibrary(1)
+    expect(bulk.hasLoaded.value).toBe(false)
+
+    await bulk.loadPreview()
+    expect(bulk.hasLoaded.value).toBe(true)
+
+    bulk.setSearch('mona')
+    await vi.runAllTimersAsync()
+    expect(bulk.loading.value).toBe(false)
+    expect(bulk.hasLoaded.value).toBe(true)
+    expect(apiMock).toHaveBeenLastCalledWith(expect.stringContaining('search=mona'))
+  })
+
+  it('starts over when another library is picked', async () => {
+    apiMock.mockImplementation(() => Promise.resolve(previewResponse()))
+    const bulk = useBulkRename()
+    bulk.selectLibrary(1)
+    await bulk.loadPreview()
+
+    bulk.selectLibrary(2)
+
+    expect(bulk.hasLoaded.value).toBe(false)
   })
 })

@@ -31,7 +31,7 @@ vi.mock('./formats/audio/audio-metadata-embedder', async (importOriginal) => ({
   probeAudioDurationMs: probeAudioDurationMsMock,
 }));
 
-import { ChapterWriteUnavailableError, FileWriteService } from './file-write.service';
+import { ChapterWriteUnavailableError, FileWriteService, NO_TITLE_REASON } from './file-write.service';
 import { bookOperationLockKey } from './file-lock.service';
 
 vi.mock('fs/promises', async () => {
@@ -698,6 +698,23 @@ describe('FileWriteService', () => {
     const result = await service.writeToFile(5, 'auto');
 
     expect(result).toEqual({ status: 'skipped', fieldsWritten: [], durationMs: 0, reason: 'no metadata' });
+    expect(writer.write).not.toHaveBeenCalled();
+  });
+
+  it.each([null, '', '   '])('never writes a book whose title is %j into its files (fork)', async (title) => {
+    const { service, fileWriteRepo, writer } = makeService();
+    fileWriteRepo.findPrimaryFileForBook.mockResolvedValue({
+      id: 1,
+      absolutePath: '/books/x.epub',
+      format: 'epub',
+      sizeBytes: 10,
+      libraryId: 2,
+    });
+    fileWriteRepo.loadPayload.mockResolvedValue({ title, authors: [] });
+
+    const result = await service.writeToFile(5, 'auto');
+
+    expect(result).toEqual({ status: 'skipped', fieldsWritten: [], durationMs: 0, reason: NO_TITLE_REASON });
     expect(writer.write).not.toHaveBeenCalled();
   });
 
