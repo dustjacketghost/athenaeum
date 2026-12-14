@@ -25,7 +25,7 @@ function data(overrides: Partial<UpcomingReleasesWidgetData> = {}): UpcomingRele
         seriesIndex: 4,
         coverUrl: null,
         formats: ['ebook', 'audiobook'],
-        state: 'requested',
+        available: true,
       },
     ],
     ...overrides,
@@ -39,21 +39,41 @@ describe('UpcomingReleasesWidget', () => {
     push.mockReset()
   })
 
-  it('lists the books out that day and counts the rest', async () => {
+  it('lists the requested books out that day and counts the rest', async () => {
     fetchUpcomingReleases.mockResolvedValue(data())
     const wrapper = mount(UpcomingReleasesWidget)
     await flushPromises()
 
     expect(wrapper.get('[data-testid="upcoming-list"]').text()).toContain('Next')
     expect(wrapper.text()).toContain('Jane Writer · The Saga #4')
-    expect(wrapper.text()).toContain('Requested')
-    expect(wrapper.get('[data-testid="upcoming-open"]').text()).toContain('2 more')
+    expect(wrapper.text()).toContain('In library')
+    expect(wrapper.get('[data-testid="upcoming-open"]').text()).toContain('2 more on Book Requests')
 
     await wrapper.get('[data-testid="upcoming-open"]').trigger('click')
-    expect(push).toHaveBeenCalledWith({ name: 'new-releases' })
+    expect(push).toHaveBeenCalledWith({
+      name: 'book-requests',
+      query: { tab: 'mine', tracking: 'not_yet_released', sort: 'publishedDate', dir: 'asc' },
+    })
   })
 
-  it('says so when nothing followed comes out that day', async () => {
+  it('opens the request a book came from', async () => {
+    fetchUpcomingReleases.mockResolvedValue(data())
+    const wrapper = mount(UpcomingReleasesWidget)
+    await flushPromises()
+
+    await wrapper.get('[data-testid="upcoming-list"] button').trigger('click')
+    expect(push).toHaveBeenCalledWith({ name: 'book-request-detail', params: { id: 8 }, query: { tab: 'mine' } })
+  })
+
+  it('leaves the library tag off a book still on its way', async () => {
+    fetchUpcomingReleases.mockResolvedValue(data({ items: [{ ...data().items[0]!, available: false }] }))
+    const wrapper = mount(UpcomingReleasesWidget)
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('In library')
+  })
+
+  it('says so when no request comes out that day', async () => {
     fetchUpcomingReleases.mockResolvedValue(data({ items: [], total: 0 }))
     const wrapper = mount(UpcomingReleasesWidget)
     await flushPromises()

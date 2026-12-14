@@ -5,6 +5,7 @@ import { VueDraggable } from 'vue-draggable-plus'
 
 import type { WidgetConfig, WidgetType } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import { useDashboardWidgets, widgetAllowed } from '../composables/useDashboardWidgets'
 import ReadingGoalWidget from './widgets/ReadingGoalWidget.vue'
 import CurrentlyReadingWidget from './widgets/CurrentlyReadingWidget.vue'
@@ -22,7 +23,8 @@ import UpcomingReleasesWidget from './widgets/UpcomingReleasesWidget.vue'
 
 const { widgets, enabledWidgets: allEnabledWidgets, saveWidgets } = useDashboardWidgets()
 const { hasPermission } = usePermissions()
-const enabledWidgets = computed(() => allEnabledWidgets.value.filter((widget) => widgetAllowed(widget.type, hasPermission)))
+const { showBookRequests } = useBookRequestVisibility()
+const enabledWidgets = computed(() => allEnabledWidgets.value.filter((widget) => widgetAllowed(widget.type, hasPermission, showBookRequests.value)))
 
 // Local copy for optimistic drag updates — prevents flash on drop caused by
 // the async me() refresh briefly reverting the computed enabledWidgets.
@@ -39,10 +41,12 @@ function scrollBy(delta: number) {
 
 function handleReorder(newEnabled: WidgetConfig[]) {
   localWidgets.value = newEnabled
-  const disabledWidgets = widgets.value.filter((w) => !w.enabled)
+  const shown = new Set(newEnabled.map((w) => w.type))
+  // Disabled widgets, and enabled ones this reader cannot see, keep their saved state after the shown ones.
+  const rest = widgets.value.filter((w) => !shown.has(w.type))
   const reordered = newEnabled.map((w, i) => ({ ...w, order: i + 1 }))
-  const disabledReordered = disabledWidgets.map((w, i) => ({ ...w, order: newEnabled.length + i + 1 }))
-  saveWidgets([...reordered, ...disabledReordered])
+  const restReordered = rest.map((w, i) => ({ ...w, order: newEnabled.length + i + 1 }))
+  saveWidgets([...reordered, ...restReordered])
 }
 
 const widgetComponents: Record<WidgetType, Component> = {

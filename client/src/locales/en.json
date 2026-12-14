@@ -14682,13 +14682,13 @@
       "upcomingReleases": {
         "title": "Out Tuesday",
         "today": "Today",
-        "empty": "Nothing you follow comes out this Tuesday.",
-        "noAccess": "New Releases is not turned on for your account.",
+        "empty": "None of your requests come out this Tuesday.",
+        "noAccess": "Book requests are not turned on for your account.",
         "ebook": "Ebook",
         "audiobook": "Audiobook",
-        "requested": "Requested",
-        "open": "Open New Releases",
-        "more": "{count, plural, one {# more on New Releases} other {# more on New Releases}}"
+        "inLibrary": "In library",
+        "open": "Open Book Requests",
+        "more": "{count, plural, one {# more on Book Requests} other {# more on Book Requests}}"
       }
     }
   },

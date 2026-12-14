@@ -82,11 +82,15 @@ function withLibraryIds(config: DashboardConfig, libraryIds: readonly number[] |
 
 /** Widgets that need a permission to show; others are for everyone. */
 const WIDGET_PERMISSIONS: Partial<Record<WidgetType, string>> = {
-  'upcoming-releases': Permission.NewReleasesAccess,
+  'upcoming-releases': Permission.BookRequestAccess,
 }
 
+/** Widgets made of Book Requests, which a reader who hid Book Requests should not see. */
+const BOOK_REQUEST_WIDGETS: ReadonlySet<WidgetType> = new Set<WidgetType>(['upcoming-releases'])
+
 /** Whether a widget is one this user may have on the dashboard. */
-export function widgetAllowed(type: WidgetType, hasPermission: (name: string) => boolean): boolean {
+export function widgetAllowed(type: WidgetType, hasPermission: (name: string) => boolean, showBookRequests = true): boolean {
+  if (!showBookRequests && BOOK_REQUEST_WIDGETS.has(type)) return false
   const permission = WIDGET_PERMISSIONS[type]
   return permission === undefined || hasPermission(permission)
 }

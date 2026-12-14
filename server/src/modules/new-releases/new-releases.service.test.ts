@@ -9,7 +9,7 @@ import type { LibraryService } from '../library/library.service';
 import type { NewReleasesRepository } from './new-releases.repository';
 import type { SourceRelease } from './release-merge';
 import type { ReleaseSourcesService, ReleaseTarget } from './release-sources.service';
-import { comingTuesday, NewReleasesService } from './new-releases.service';
+import { NewReleasesService } from './new-releases.service';
 
 const TODAY = '2026-11-13';
 const user = { id: 3 } as RequestUser;
@@ -329,17 +329,6 @@ describe('NewReleasesService', () => {
     expect(submitPair).not.toHaveBeenCalled();
   });
 
-  it('lists followed books out on the coming Tuesday, with the formats out that day', async () => {
-    repository.listForUser.mockResolvedValue([
-      { ...listed, ebookDate: '2026-11-17', audiobookDate: '2026-12-01', matchedFollows: [], state: null, totalCount: 14 } as never,
-    ]);
-
-    const result = await service.upcomingTuesday({ ...user, isSuperuser: false, permissions: ['new_releases_access'] } as never, '2026-11-13');
-
-    expect(repository.listForUser).toHaveBeenCalledWith(3, { onDate: '2026-11-17' }, 12, { language: 'en', strictLanguage: false });
-    expect(result).toEqual({ date: '2026-11-17', total: 14, items: [expect.objectContaining({ id: 8, formats: ['ebook'] })] });
-  });
-
   it('applies the strict language setting to the list and to automatic requests', async () => {
     appValues.set('new_releases_language', 'en');
     appValues.set('new_releases_language_strict', 'true');
@@ -349,11 +338,6 @@ describe('NewReleasesService', () => {
     appValues.set('new_releases_language', 'any');
     await service.autoRequest(2_000);
     expect(repository.findPendingAutoRequests).toHaveBeenLastCalledWith('request', 100, { language: null, strict: false }, 0);
-  });
-
-  it('gives no widget data to someone without New Releases access', async () => {
-    await expect(service.upcomingTuesday({ ...user, isSuperuser: false, permissions: [] } as never, '2026-11-13')).resolves.toBeNull();
-    expect(repository.listForUser).not.toHaveBeenCalled();
   });
 
   it('follows the other names of a followed author', async () => {
@@ -519,14 +503,5 @@ describe('NewReleasesService lists, follows and states (fork)', () => {
       expect.any(Number),
       expect.objectContaining({ includeHidden: true }),
     );
-  });
-});
-
-describe('comingTuesday', () => {
-  it('is today on a Tuesday and the next Tuesday otherwise', () => {
-    expect(comingTuesday('2026-11-17')).toBe('2026-11-17');
-    expect(comingTuesday('2026-11-18')).toBe('2026-11-24');
-    expect(comingTuesday('2026-11-16')).toBe('2026-11-17');
-    expect(comingTuesday('2026-12-30')).toBe('2027-01-05');
   });
 });
