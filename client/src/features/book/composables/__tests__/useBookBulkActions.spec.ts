@@ -308,6 +308,21 @@ describe('useBookBulkActions', () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Marked 500 books explicit')
   })
 
+  it('reports the submitted count even if the selection clears while marking', async () => {
+    const querySelection = ref<QuerySelectionState | null>(makeQuerySelection())
+    mocks.api.mockImplementation(async () => {
+      querySelection.value = null
+      return { ok: true }
+    })
+    const books = ref([makeBook({ id: 1 }), makeBook({ id: 2 })])
+
+    const { handleBulkSetExplicit } = useBookBulkActions(ref(new Set<number>()), vi.fn(), books, undefined, querySelection)
+
+    await handleBulkSetExplicit(true)
+
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('Marked 500 books explicit')
+  })
+
   it('says the explicit change failed when the request cannot be sent', async () => {
     mocks.api.mockRejectedValue(new Error('offline'))
     const books = ref([makeBook({ id: 1 })])

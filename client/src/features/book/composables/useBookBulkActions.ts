@@ -472,6 +472,7 @@ export function useBookBulkActions(
     if (!hasSelection()) return
     // An all-matching selection covers every loaded card, since the listing shows that same query.
     const cardIds = querySelection?.value ? (books?.value ?? []).map((book) => book.id) : [...selectedIds.value]
+    const count = querySelection?.value ? querySelection.value.total : cardIds.length
     let ok = false
     try {
       const res = await api('/api/v1/explicit-content/bulk', {
@@ -493,7 +494,6 @@ export function useBookBulkActions(
       else delete next.explicit
       return next
     })
-    const count = querySelection?.value ? querySelection.value.total : cardIds.length
     toast.success(t(explicit ? 'book.bulkActions.markedExplicit' : 'book.bulkActions.markedNotExplicit', { count }))
   }
 
