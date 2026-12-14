@@ -100,6 +100,9 @@ export class ChapterWriteUnavailableError extends Error {
   }
 }
 
+/** Fork: why a book without a title is never written into its files. */
+export const NO_TITLE_REASON = 'book has no title';
+
 @Injectable()
 export class FileWriteService implements OnModuleDestroy {
   private readonly logger = new Logger(FileWriteService.name);
@@ -286,8 +289,10 @@ export class FileWriteService implements OnModuleDestroy {
       }
 
       const rawPayload = await this.fileWriteRepo.loadPayload(bookId);
-      if (!rawPayload) {
-        const result: WriteResult = { status: 'skipped', fieldsWritten: [], durationMs: 0, reason: 'no metadata' };
+      // Fork: a book with no title yet (an import that never finished) would strip the title and
+      // authors the files still carry, leaving nothing for a later scan to recover them from.
+      if (!rawPayload || !rawPayload.title?.trim()) {
+        const result: WriteResult = { status: 'skipped', fieldsWritten: [], durationMs: 0, reason: rawPayload ? NO_TITLE_REASON : 'no metadata' };
         this.logWriteEnd(bookId, primaryFormat, triggeredBy, userId, dryRun, startedAt, result);
         return result;
       }

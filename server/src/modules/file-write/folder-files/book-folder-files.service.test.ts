@@ -113,6 +113,19 @@ describe('BookFolderFilesService', () => {
     expect(json.chapters).toEqual([{ id: 0, start: 0, end: 90, title: 'One' }]);
   });
 
+  it('keeps the folder metadata.json while the book has no title (fork)', async () => {
+    const original = '{"title":"After We Burned","authors":["Marieke Nijkamp"]}';
+    await writeFile(join(folder, 'metadata.json'), original);
+    const { service, fileWriteRepo } = makeService();
+    const payload = await fileWriteRepo.loadPayload();
+    fileWriteRepo.loadPayload.mockResolvedValue({ ...payload, title: null });
+
+    await service.writeForBook(7);
+
+    expect(await readFile(join(folder, 'metadata.json'), 'utf8')).toBe(original);
+    await expect(stat(join(folder, 'metadata.json.bak'))).rejects.toThrow();
+  });
+
   it('writes nothing into a read-only library', async () => {
     const { service } = makeService({ readOnly: true });
 

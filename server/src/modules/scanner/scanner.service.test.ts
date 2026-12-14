@@ -1,5 +1,6 @@
 vi.mock('./lib/walk');
 vi.mock('./lib/hash');
+vi.mock('./lib/identity-fallback', () => ({ readIdentityFallback: vi.fn().mockResolvedValue(null) }));
 vi.mock('../../common/utils/fs-stability.utils', () => ({ waitForStability: vi.fn().mockResolvedValue(true) }));
 vi.mock('../../common/utils/path-identity.utils', () => ({ pathsReferToSameEntry: vi.fn() }));
 vi.mock('../reader/epub/epub-media-overlay-capability', async (importOriginal) => {
@@ -28,6 +29,7 @@ import { ScannerService } from './scanner.service';
 import { ScanJobStore } from './scan-job-store.service';
 import { DEFAULT_FORMAT_PRIORITY } from './lib/classify';
 import type { BookCandidate, FileStat } from './lib/walk';
+import { readIdentityFallback } from './lib/identity-fallback';
 import { findBookCandidates, findLooseFileCandidates, buildSingleBookCandidate } from './lib/walk';
 import { computeFileHash } from './lib/hash';
 import { pathsReferToSameEntry } from '../../common/utils/path-identity.utils';
@@ -164,6 +166,7 @@ const mockGateway = {
 
 const mockMetadata = {
   extractAndSave: vi.fn().mockResolvedValue(undefined),
+  fillMissingIdentity: vi.fn().mockResolvedValue(false),
   extractAndSaveWithRegex: vi.fn().mockResolvedValue(undefined),
   applyRegexMetadataRules: vi.fn().mockResolvedValue('unchanged'),
   refreshCoverForBook: vi.fn().mockResolvedValue(false),
@@ -3123,6 +3126,61 @@ describe('incremental scan — no re-extraction on unchanged winner', () => {
 
     expect(repo.findBooksAwaitingMetadata).toHaveBeenCalledWith(1, expect.any(Number));
     expect(mockMetadata.extractAndSave).toHaveBeenCalledWith(1, m4b.absolutePath, 'm4b');
+  });
+
+  it('fills a blank title from the book folder when a retried import still has none (fork)', async () => {
+    const m4b = makeFileStat({ absolutePath: '/library/Book/book.m4b', relPath: 'Book/book.m4b', ino: 8111n });
+    const fallback = { source: 'folder_metadata', title: 'After We Burned', subtitle: null, description: null, authors: ['Marieke Nijkamp'] };
+    vi.mocked(readIdentityFallback).mockResolvedValueOnce(fallback as never);
+
+    const repo = makeRepo({
+      findBooksByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([{ id: 1, libraryId: 1, libraryFolderId: 1, folderPath: '/library/Book', status: 'present', primaryFileId: 10 }]),
+      findBookFilesByLibraryFolder: vi.fn().mockResolvedValue([makeBookFile({ id: 10, bookId: 1, absolutePath: m4b.absolutePath, ino: m4b.ino })]),
+      findBooksAwaitingMetadata: vi.fn().mockResolvedValue([{ id: 1, folderPath: '/library/Book' }]),
+    });
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate('/library/Book', [m4b])],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+
+    const done = awaitScan(repo);
+    const { service } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(readIdentityFallback).toHaveBeenCalledWith('/library/Book');
+    expect(mockMetadata.fillMissingIdentity).toHaveBeenCalledWith(1, fallback);
+  });
+
+  it('never reads a shared folder for a retried import filed as one of several books in it (fork)', async () => {
+    const epub = makeFileStat({ absolutePath: '/library/Series/one.epub', relPath: 'Series/one.epub', ino: 8121n });
+
+    const repo = makeRepo({
+      findBooksByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([{ id: 1, libraryId: 1, libraryFolderId: 1, folderPath: '/library/Series/one', status: 'processing', primaryFileId: 10 }]),
+      findBookFilesByLibraryFolder: vi.fn().mockResolvedValue([makeBookFile({ id: 10, bookId: 1, absolutePath: epub.absolutePath, ino: epub.ino })]),
+      findBooksAwaitingMetadata: vi.fn().mockResolvedValue([{ id: 1, folderPath: '/library/Series/one' }]),
+    });
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate('/library/Series/one', [epub])],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+
+    const done = awaitScan(repo);
+    const { service } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(mockMetadata.extractAndSave).toHaveBeenCalled();
+    expect(readIdentityFallback).not.toHaveBeenCalled();
+    expect(mockMetadata.fillMissingIdentity).not.toHaveBeenCalled();
   });
 
   it('reads audio chapters and narrators again for an unfinished import with an ebook primary', async () => {

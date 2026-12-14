@@ -97,6 +97,13 @@ export interface MetadataSourceFile {
 /** What applying path rules did to a book; `unreadable` means its files could not be read, so nothing was written. */
 export type RegexRulesWriteResult = 'updated' | 'unchanged' | 'unreadable';
 
+export interface MissingIdentityFallback {
+  title: string | null;
+  subtitle?: string | null;
+  description?: string | null;
+  authors: string[];
+}
+
 /** Rules lead when nothing was read from the files or the library ranks regex above the source that was. */
 function regexLeads(precedence: string[], selectedKey: string | undefined): boolean {
   const regexIndex = precedence.indexOf('regex');
@@ -173,6 +180,49 @@ export class MetadataService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Fork: fills a book's blank title, and its subtitle, description and authors while those are empty
+   * too, from a source outside its files (the folder's saved metadata, or the folder name). A value the
+   * book already holds or a locked field is never touched. Resolves whether the title was filled.
+   */
+  async fillMissingIdentity(bookId: number, fallback: MissingIdentityFallback): Promise<boolean> {
+    const title = normalizeMetadataText(fallback.title);
+    if (!title) return false;
+    const [current] = await this.db
+      .select({ title: bookMetadata.title, subtitle: bookMetadata.subtitle, description: bookMetadata.description })
+      .from(bookMetadata)
+      .where(eq(bookMetadata.bookId, bookId))
+      .limit(1);
+    if (!current || current.title?.trim()) return false;
+    const [authorRow] = await this.db.select({ bookId: bookAuthors.bookId }).from(bookAuthors).where(eq(bookAuthors.bookId, bookId)).limit(1);
+
+    const { dto: allowed } = await this.bookMetadataLockService.filterAutomatedBookUpdate(bookId, {
+      title,
+      subtitle: current.subtitle?.trim() ? undefined : (normalizeMetadataText(fallback.subtitle) ?? undefined),
+      description: current.description?.trim() ? undefined : (fallback.description?.trim() ?? undefined),
+      authors: authorRow ? undefined : fallback.authors,
+    });
+    if (allowed.title === undefined) return false;
+
+    await this.db
+      .update(bookMetadata)
+      .set({
+        title: allowed.title,
+        ...(allowed.subtitle ? { subtitle: allowed.subtitle } : {}),
+        ...(allowed.description ? { description: allowed.description } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(bookMetadata.bookId, bookId));
+    if (allowed.authors && allowed.authors.length > 0) {
+      await this.replaceAuthors(
+        bookId,
+        allowed.authors.map((name) => ({ name, sortName: null })),
+      );
+    }
+    await this.scoreService.calculateAndSave(bookId);
+    return true;
   }
 
   async extractAndSaveWithRegex(

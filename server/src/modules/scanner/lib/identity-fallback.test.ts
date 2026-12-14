@@ -1,0 +1,66 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { readIdentityFallback } from './identity-fallback';
+
+describe('readIdentityFallback (fork)', () => {
+  let root: string;
+  let folder: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'identity-fallback-'));
+    folder = join(root, 'Marieke Nijkamp', '1.5 - After We Burned');
+    await mkdir(folder, { recursive: true });
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  const blankJson = JSON.stringify({ title: null, subtitle: null, authors: [], description: null });
+
+  it('takes the kept original over the blank metadata.json written after it', async () => {
+    await writeFile(join(folder, 'metadata.json'), blankJson);
+    await writeFile(
+      join(folder, 'metadata.json.bak'),
+      JSON.stringify({ title: 'After We Burned', subtitle: ' A Novel ', authors: ['Marieke Nijkamp', '', 3], description: 'Blurb' }),
+    );
+
+    await expect(readIdentityFallback(folder)).resolves.toEqual({
+      source: 'folder_metadata',
+      title: 'After We Burned',
+      subtitle: 'A Novel',
+      description: 'Blurb',
+      authors: ['Marieke Nijkamp'],
+    });
+  });
+
+  it('reads metadata.json when there is no kept original', async () => {
+    await writeFile(join(folder, 'metadata.json'), JSON.stringify({ title: 'After We Burned', authors: ['Marieke Nijkamp'] }));
+
+    await expect(readIdentityFallback(folder)).resolves.toMatchObject({ source: 'folder_metadata', title: 'After We Burned' });
+  });
+
+  it('falls back to the folder name, without its series position, when no saved metadata has a title', async () => {
+    await writeFile(join(folder, 'metadata.json'), blankJson);
+    await writeFile(join(folder, 'metadata.json.bak'), '{ not json');
+
+    await expect(readIdentityFallback(folder)).resolves.toEqual({
+      source: 'folder_name',
+      title: 'After We Burned',
+      subtitle: null,
+      description: null,
+      authors: [],
+    });
+  });
+
+  it('keeps a title that only starts with a number', async () => {
+    for (const name of ['1984', '1984 Revisited']) {
+      const numbered = join(root, name);
+      await mkdir(numbered);
+      await expect(readIdentityFallback(numbered)).resolves.toMatchObject({ source: 'folder_name', title: name });
+    }
+  });
+});
