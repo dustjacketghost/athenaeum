@@ -61,6 +61,7 @@ export * from './story-recaps';
 export * from './scene-skip';
 export * from './explicit-content';
 export * from './age-groups';
+export * from './taxonomy-lists';
 export * from './new-releases';
 export * from './user-ai-allowances';
 export * from './recap-voices';

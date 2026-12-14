@@ -2272,14 +2272,17 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       await this.seriesMemberships?.syncPrimaryFromMetadata(bookId);
     }
 
-    if (meta.genres.length > 0) {
+    if (meta.genres.length > 0 || meta.tags.length > 0) {
       // Genres from an Audiobookshelf metadata.json arrive whole, to be tidied after filing.
-      const skipGenrePolicy = (await this.repo.findUnitFiles(row.id)).some((file) => file.role === 'metadata' && isAbsMetadataFile(file.fileName));
-      await this.metadataService.replaceGenres(bookId, meta.genres, { skipGenrePolicy });
-    }
-
-    if (meta.tags.length > 0) {
-      await this.metadataService.replaceTags(bookId, meta.tags);
+      const skipGenrePolicy =
+        meta.genres.length > 0 &&
+        (await this.repo.findUnitFiles(row.id)).some((file) => file.role === 'metadata' && isAbsMetadataFile(file.fileName));
+      // Fork: through the genre and tag lists when they are on.
+      await this.metadataService.writeIncomingGenresAndTags(
+        bookId,
+        { genres: meta.genres.length > 0 ? meta.genres : undefined, tags: meta.tags.length > 0 ? meta.tags : undefined },
+        { skipGenrePolicy },
+      );
     }
 
     if (audio.narrators.length > 0) {

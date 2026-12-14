@@ -4,7 +4,7 @@ import { GenrePolicyService } from './genre-policy.service';
 
 const KEYS = GENRE_POLICY_SETTING_KEYS;
 
-function makeService(stored: Record<string, string> = {}) {
+function makeService(stored: Record<string, string> = {}, taxonomyLists?: unknown) {
   const values = new Map(Object.entries(stored));
   const appSettings = {
     getValues: vi.fn((keys: string[]) => Promise.resolve(new Map(keys.filter((key) => values.has(key)).map((key) => [key, values.get(key)!])))),
@@ -13,7 +13,7 @@ function makeService(stored: Record<string, string> = {}) {
       return Promise.resolve();
     }),
   };
-  return { service: new GenrePolicyService(appSettings as never), appSettings };
+  return { service: new GenrePolicyService(appSettings as never, taxonomyLists as never), appSettings };
 }
 
 describe('GenrePolicyService', () => {
@@ -42,5 +42,25 @@ describe('GenrePolicyService', () => {
   it('treats a damaged stored list as empty', async () => {
     const { service } = makeService({ [KEYS.GENRES]: '{not json' });
     await expect(service.get()).resolves.toEqual({ enabled: false, genres: [] });
+  });
+
+  it('serves the approved genre and tag lists while they are on', async () => {
+    const lists = {
+      isEnabled: vi.fn().mockResolvedValue(true),
+      snapshot: vi.fn().mockResolvedValue({
+        genres: new Map([['fantasy', 'Fantasy']]),
+        tags: new Map([['witches', 'Witches']]),
+      }),
+    };
+    const { service } = makeService({ [KEYS.GENRES]: JSON.stringify(['Horror']) }, lists);
+    await expect(service.get()).resolves.toEqual({ enabled: true, genres: ['Fantasy'], tags: ['Witches'], fromLists: true });
+    await expect(service.filter(['fantasy', 'Horror'])).resolves.toEqual(['Fantasy']);
+  });
+
+  it('uses its own allowed list while the approved lists are off', async () => {
+    const lists = { isEnabled: vi.fn().mockResolvedValue(false), snapshot: vi.fn() };
+    const { service } = makeService({ [KEYS.ENABLED]: 'true', [KEYS.GENRES]: JSON.stringify(['Horror']) }, lists);
+    await expect(service.get()).resolves.toEqual({ enabled: true, genres: ['Horror'] });
+    expect(lists.snapshot).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,215 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, count, desc, eq, inArray, max, ne, sql } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+
+import { DB } from '../../db';
+import * as schema from '../../db/schema';
+import {
+  bookMetadata,
+  taxonomyListWords,
+  taxonomyTranslations,
+  taxonomyWaitingBooks,
+  type TaxonomyListWordRow,
+  type TaxonomyTranslationRow,
+} from '../../db/schema';
+import type { WaitingWord } from './taxonomy-resolver';
+import { taxonomyKey } from './taxonomy-resolver';
+
+type Db = NodePgDatabase<typeof schema>;
+type Executor = Pick<Db, 'insert'>;
+
+/** Rows per statement, well under Postgres's bound parameter limit. */
+const BATCH = 1000;
+
+export interface WaitingWordSummary {
+  wordKey: string;
+  word: string;
+  books: number;
+  choices: string[] | null;
+}
+
+@Injectable()
+export class TaxonomyListsRepository {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  async words(): Promise<TaxonomyListWordRow[]> {
+    return this.db
+      .select()
+      .from(taxonomyListWords)
+      .orderBy(asc(sql`lower(${taxonomyListWords.name})`));
+  }
+
+  async translations(): Promise<TaxonomyTranslationRow[]> {
+    return this.db
+      .select()
+      .from(taxonomyTranslations)
+      .orderBy(asc(sql`lower(${taxonomyTranslations.word})`));
+  }
+
+  async isEmpty(): Promise<boolean> {
+    const [words] = await this.db.select({ n: count() }).from(taxonomyListWords);
+    const [translations] = await this.db.select({ n: count() }).from(taxonomyTranslations);
+    return Number(words?.n ?? 0) === 0 && Number(translations?.n ?? 0) === 0;
+  }
+
+  async seed(words: { name: string; kind: string }[], translations: { word: string; action: string; targets: string[] }[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      for (let at = 0; at < words.length; at += BATCH) {
+        await tx
+          .insert(taxonomyListWords)
+          .values(words.slice(at, at + BATCH))
+          .onConflictDoNothing();
+      }
+      for (let at = 0; at < translations.length; at += BATCH) {
+        await tx
+          .insert(taxonomyTranslations)
+          .values(translations.slice(at, at + BATCH))
+          .onConflictDoNothing();
+      }
+    });
+  }
+
+  async findWordByName(name: string, exceptId?: number): Promise<TaxonomyListWordRow | null> {
+    const sameName = eq(sql`lower(${taxonomyListWords.name})`, name.toLowerCase());
+    const [row] = await this.db
+      .select()
+      .from(taxonomyListWords)
+      .where(exceptId === undefined ? sameName : and(sameName, ne(taxonomyListWords.id, exceptId)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async findWord(id: number): Promise<TaxonomyListWordRow | null> {
+    const [row] = await this.db.select().from(taxonomyListWords).where(eq(taxonomyListWords.id, id)).limit(1);
+    return row ?? null;
+  }
+
+  async addWord(name: string, kind: string): Promise<TaxonomyListWordRow> {
+    const [row] = await this.db.insert(taxonomyListWords).values({ name, kind }).returning();
+    return row!;
+  }
+
+  /** Renames a list word and every translation that points at it, together. */
+  async updateWord(id: number, values: { name?: string; kind?: string }, previousName: string): Promise<TaxonomyListWordRow | null> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.update(taxonomyListWords).set(values).where(eq(taxonomyListWords.id, id)).returning();
+      if (row && values.name && values.name !== previousName) {
+        await tx
+          .update(taxonomyTranslations)
+          .set({
+            targets: sql`array(select case when lower(t) = lower(${previousName}) then ${values.name} else t end from unnest(${taxonomyTranslations.targets}) as t)`,
+          })
+          .where(sql`exists (select 1 from unnest(${taxonomyTranslations.targets}) as t where lower(t) = lower(${previousName}))`);
+      }
+      return row ?? null;
+    });
+  }
+
+  async deleteWord(id: number): Promise<boolean> {
+    const rows = await this.db.delete(taxonomyListWords).where(eq(taxonomyListWords.id, id)).returning({ id: taxonomyListWords.id });
+    return rows.length > 0;
+  }
+
+  async findTranslationByWord(word: string): Promise<TaxonomyTranslationRow | null> {
+    const [row] = await this.db
+      .select()
+      .from(taxonomyTranslations)
+      .where(eq(sql`lower(${taxonomyTranslations.word})`, word.toLowerCase()))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async saveTranslation(word: string, action: string, targets: string[]): Promise<TaxonomyTranslationRow> {
+    const existing = await this.findTranslationByWord(word);
+    if (existing) {
+      const [row] = await this.db
+        .update(taxonomyTranslations)
+        .set({ word, action, targets })
+        .where(eq(taxonomyTranslations.id, existing.id))
+        .returning();
+      return row!;
+    }
+    const [row] = await this.db.insert(taxonomyTranslations).values({ word, action, targets }).returning();
+    return row!;
+  }
+
+  async deleteTranslation(id: number): Promise<boolean> {
+    const rows = await this.db.delete(taxonomyTranslations).where(eq(taxonomyTranslations.id, id)).returning({ id: taxonomyTranslations.id });
+    return rows.length > 0;
+  }
+
+  async recordWaiting(bookId: number, words: readonly WaitingWord[], executor: Executor = this.db): Promise<void> {
+    if (words.length === 0) return;
+    await executor
+      .insert(taxonomyWaitingBooks)
+      .values(words.map((entry) => ({ wordKey: taxonomyKey(entry.word), word: entry.word, bookId, choices: entry.choices })))
+      .onConflictDoNothing();
+  }
+
+  async waitingSummary(limit: number): Promise<{ words: WaitingWordSummary[]; total: number }> {
+    const rows = await this.db
+      .select({
+        wordKey: taxonomyWaitingBooks.wordKey,
+        word: max(taxonomyWaitingBooks.word),
+        books: count(),
+        choices: sql<string[] | null>`(array_agg(${taxonomyWaitingBooks.choices}) filter (where ${taxonomyWaitingBooks.choices} is not null))[1]`,
+      })
+      .from(taxonomyWaitingBooks)
+      .groupBy(taxonomyWaitingBooks.wordKey)
+      .orderBy(desc(count()), asc(taxonomyWaitingBooks.wordKey))
+      .limit(limit);
+    const [total] = await this.db.select({ n: sql<number>`count(distinct ${taxonomyWaitingBooks.wordKey})` }).from(taxonomyWaitingBooks);
+    return {
+      words: rows.map((row) => ({ wordKey: row.wordKey, word: row.word ?? row.wordKey, books: Number(row.books), choices: row.choices ?? null })),
+      total: Number(total?.n ?? 0),
+    };
+  }
+
+  async waitingBooks(wordKey: string, limit: number): Promise<{ bookId: number; title: string | null }[]> {
+    return this.db
+      .select({ bookId: taxonomyWaitingBooks.bookId, title: bookMetadata.title })
+      .from(taxonomyWaitingBooks)
+      .leftJoin(bookMetadata, eq(bookMetadata.bookId, taxonomyWaitingBooks.bookId))
+      .where(eq(taxonomyWaitingBooks.wordKey, wordKey))
+      .orderBy(asc(bookMetadata.title), asc(taxonomyWaitingBooks.bookId))
+      .limit(limit);
+  }
+
+  async waitingWord(wordKey: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ word: taxonomyWaitingBooks.word })
+      .from(taxonomyWaitingBooks)
+      .where(eq(taxonomyWaitingBooks.wordKey, wordKey))
+      .limit(1);
+    return row?.word ?? null;
+  }
+
+  async waitingBookIds(wordKey: string): Promise<number[]> {
+    const rows = await this.db
+      .select({ bookId: taxonomyWaitingBooks.bookId })
+      .from(taxonomyWaitingBooks)
+      .where(eq(taxonomyWaitingBooks.wordKey, wordKey))
+      .orderBy(asc(taxonomyWaitingBooks.bookId));
+    return rows.map((row) => row.bookId);
+  }
+
+  async clearWaiting(wordKey: string, bookIds?: readonly number[]): Promise<number> {
+    if (bookIds && bookIds.length === 0) return 0;
+    let cleared = 0;
+    if (!bookIds) {
+      const rows = await this.db
+        .delete(taxonomyWaitingBooks)
+        .where(eq(taxonomyWaitingBooks.wordKey, wordKey))
+        .returning({ id: taxonomyWaitingBooks.bookId });
+      return rows.length;
+    }
+    for (let at = 0; at < bookIds.length; at += BATCH) {
+      const rows = await this.db
+        .delete(taxonomyWaitingBooks)
+        .where(and(eq(taxonomyWaitingBooks.wordKey, wordKey), inArray(taxonomyWaitingBooks.bookId, bookIds.slice(at, at + BATCH))))
+        .returning({ id: taxonomyWaitingBooks.bookId });
+      cleared += rows.length;
+    }
+    return cleared;
+  }
+}

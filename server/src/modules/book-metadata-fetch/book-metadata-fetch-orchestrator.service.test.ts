@@ -52,6 +52,7 @@ function makeService(withGateway = true, withJobChanges = false) {
   const metadataService = {
     replaceAuthors: vi.fn().mockResolvedValue(undefined),
     replaceGenres: vi.fn().mockResolvedValue(undefined),
+    writeIncomingGenresAndTags: vi.fn().mockResolvedValue(undefined),
     replaceNarrators: vi.fn().mockResolvedValue(undefined),
     upsertComicMetadata: vi.fn().mockResolvedValue(undefined),
     downloadAndSaveCover: vi.fn().mockResolvedValue(true),
@@ -367,7 +368,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       { provider: MetadataProviderKey.HARDCOVER, rating: 4.25, ratingCount: 12345 },
     ]);
     expect(metadataService.replaceAuthors).toHaveBeenCalledWith(88, [{ name: 'Author A', sortName: null }]);
-    expect(metadataService.replaceGenres).toHaveBeenCalledWith(88, ['Genre A']);
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(88, { genres: ['Genre A'] });
     expect(metadataService.replaceNarrators).toHaveBeenCalledWith(88, [{ name: 'Narrator A', sortName: null }]);
     expect(metadataService.upsertComicMetadata).toHaveBeenCalledWith(88, { issueNumber: '12' });
     expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://cover' }], 88, 'ebook');
@@ -987,7 +988,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       updatedAt: expect.any(Date),
     });
     expect(metadataService.replaceAuthors).not.toHaveBeenCalled();
-    expect(metadataService.replaceGenres).not.toHaveBeenCalled();
+    expect(metadataService.writeIncomingGenresAndTags).not.toHaveBeenCalled();
     expect(metadataService.replaceNarrators).not.toHaveBeenCalled();
     expect(metadataService.upsertComicMetadata).not.toHaveBeenCalled();
     expect(metadataService.downloadAndSaveCover).not.toHaveBeenCalled();
@@ -1008,7 +1009,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
     await (service as any).persistResolved(94, {}, {}, [{ name: 'Old A' }], [{ name: 'Old G' }], [{ name: 'Old N' }]);
 
     expect(metadataService.replaceAuthors).toHaveBeenCalledWith(94, []);
-    expect(metadataService.replaceGenres).toHaveBeenCalledWith(94, []);
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(94, { genres: [] });
     expect(metadataService.replaceNarrators).toHaveBeenCalledWith(94, []);
   });
 
