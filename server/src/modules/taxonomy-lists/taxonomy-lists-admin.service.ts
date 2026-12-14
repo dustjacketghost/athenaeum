@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type {
+  TaxonomyTidyPage,
   TaxonomyDecisionResult,
   TaxonomyListKind,
   TaxonomyListsOverview,
@@ -15,14 +16,12 @@ import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { TaxonomyListWordRow, TaxonomyTranslationRow } from '../../db/schema';
 import { AgeGroupsRepository } from '../age-groups/age-groups.repository';
-import { BookService } from '../book/book.service';
-import { BulkEditFieldsDto } from '../book/dto/bulk-edit-metadata.dto';
 import { TaxonomyListsRepository } from './taxonomy-lists.repository';
 import { TaxonomyListsService } from './taxonomy-lists.service';
+import { TaxonomyTidyService } from './taxonomy-tidy.service';
 import { taxonomyKey } from './taxonomy-resolver';
 
 /** Books per bulk edit when a decision is applied to the books waiting on a word. */
-const APPLY_BATCH = 500;
 const WAITING_PAGE = 300;
 const WAITING_BOOKS_PAGE = 100;
 
@@ -53,7 +52,7 @@ export class TaxonomyListsAdminService {
     private readonly repository: TaxonomyListsRepository,
     private readonly lists: TaxonomyListsService,
     private readonly ageGroups: AgeGroupsRepository,
-    private readonly books: BookService,
+    private readonly tidy: TaxonomyTidyService,
   ) {}
 
   async overview(): Promise<TaxonomyListsOverview> {
@@ -159,7 +158,7 @@ export class TaxonomyListsAdminService {
       }
       this.lists.invalidate();
 
-      const booksUpdated = targets.length > 0 ? await this.applyToBooks(bookIds, targets, user) : 0;
+      const booksUpdated = await this.tidy.applyDecision(bookIds, wordKey, targets);
       const cleared = await this.repository.clearWaiting(wordKey, bookIds);
       this.logger.log(
         `[taxonomy_lists.decide] [end] userId=${user.id} action=${decision.action} durationMs=${Date.now() - startedAt} books=${bookIds.length} updated=${booksUpdated} cleared=${cleared} - waiting word decided`,
@@ -173,31 +172,9 @@ export class TaxonomyListsAdminService {
     }
   }
 
-  /** Adds the decided words to the waiting books: genres and tags through the bulk editor, so locks hold. */
-  private async applyToBooks(bookIds: number[], targets: string[], user: RequestUser): Promise<number> {
-    const snapshot = await this.lists.snapshot();
-    const genres: string[] = [];
-    const tags: string[] = [];
-    let ageGroupId: number | null = null;
-    for (const target of targets) {
-      const key = taxonomyKey(target);
-      if (snapshot.ageGroups.has(key)) ageGroupId = snapshot.ageGroups.get(key)!;
-      else if (snapshot.genres.has(key)) genres.push(snapshot.genres.get(key)!);
-      else if (snapshot.tags.has(key)) tags.push(snapshot.tags.get(key)!);
-    }
-    let updated = 0;
-    if (genres.length > 0 || tags.length > 0) {
-      for (let at = 0; at < bookIds.length; at += APPLY_BATCH) {
-        const fields = Object.assign(new BulkEditFieldsDto(), {
-          ...(genres.length > 0 ? { genres: { mode: 'add' as const, values: genres } } : {}),
-          ...(tags.length > 0 ? { tags: { mode: 'add' as const, values: tags } } : {}),
-        });
-        const result = await this.books.bulkEditMetadata(bookIds.slice(at, at + APPLY_BATCH), fields, user);
-        updated += result.updatedBooks;
-      }
-    }
-    if (ageGroupId !== null) updated = Math.max(updated, (await this.ageGroups.assignIfUnset(bookIds, ageGroupId)).length);
-    return updated;
+  async tidyPage(afterId: number, apply: boolean, user: RequestUser): Promise<TaxonomyTidyPage> {
+    assertSuperuser(user);
+    return this.tidy.tidyPage(afterId, apply, user.id);
   }
 
   private async isListWord(name: string): Promise<boolean> {
@@ -236,7 +213,7 @@ export class TaxonomyListsAdminService {
   }
 }
 
-/** The waiting queue spans every library, so only a superuser, who can see and edit them all, works it. */
+/** The waiting queue and the tidy span every library, so only a superuser, who can see and edit them all, runs them. */
 function assertSuperuser(user: RequestUser): void {
-  if (!user.isSuperuser) throw new ForbiddenException('Only a superuser can work through the waiting words');
+  if (!user.isSuperuser) throw new ForbiddenException('Only a superuser can work through the waiting words or tidy the library');
 }

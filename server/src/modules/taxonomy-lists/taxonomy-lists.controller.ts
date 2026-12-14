@@ -4,6 +4,7 @@ import {
   type TaxonomyDecisionResult,
   type TaxonomyListWord,
   type TaxonomyListsOverview,
+  type TaxonomyTidyPage,
   type TaxonomyTranslation,
   type TaxonomyWaitingBook,
   type TaxonomyWaitingDecision,
@@ -17,6 +18,7 @@ import {
   CreateTaxonomyWordDto,
   SaveTaxonomyTranslationDto,
   SetTaxonomyListsEnabledDto,
+  TaxonomyTidyPageDto,
   TaxonomyWaitingDecisionDto,
   UpdateTaxonomyWordDto,
 } from './dto/taxonomy-lists.dto';
@@ -85,5 +87,11 @@ export class TaxonomyListsController {
     @CurrentUser() user: RequestUser,
   ): Promise<TaxonomyDecisionResult> {
     return this.service.decide(wordKey, dto as TaxonomyWaitingDecision, user);
+  }
+
+  @Post('tidy')
+  @HttpCode(HttpStatus.OK)
+  tidy(@Body() dto: TaxonomyTidyPageDto, @CurrentUser() user: RequestUser): Promise<TaxonomyTidyPage> {
+    return this.service.tidyPage(dto.afterId, dto.apply, user);
   }
 }

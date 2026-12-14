@@ -7,6 +7,7 @@ import type { TaxonomyListKind, TaxonomyListWord, TaxonomyTranslation, TaxonomyT
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { formatNumber } from '@/i18n/formatters'
+import TaxonomyTidyCard from './components/TaxonomyTidyCard.vue'
 import TaxonomyTranslations from './components/TaxonomyTranslations.vue'
 import TaxonomyWaitingWords from './components/TaxonomyWaitingWords.vue'
 import TaxonomyWordList from './components/TaxonomyWordList.vue'
@@ -20,6 +21,10 @@ const busy = ref(false)
 const deleting = ref<TaxonomyListWord | null>(null)
 
 onMounted(lists.load)
+
+function handleTidied() {
+  void lists.loadWaiting()
+}
 
 function handleRetry() {
   void lists.load()
@@ -151,6 +156,8 @@ async function handleDecide(wordKey: string, decision: TaxonomyWaitingDecision, 
         :load-books="lists.waitingBooks"
         @decide="handleDecide"
       />
+
+      <TaxonomyTidyCard v-if="canDecide" :enabled="enabled" @tidied="handleTidied" />
 
       <div class="grid gap-4 md:grid-cols-2">
         <TaxonomyWordList

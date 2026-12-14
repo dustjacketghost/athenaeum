@@ -37,9 +37,9 @@ function makeService() {
     list: vi.fn().mockResolvedValue([{ id: 3, name: 'Young Adult' }]),
     assignIfUnset: vi.fn().mockResolvedValue([11]),
   };
-  const books = { bulkEditMetadata: vi.fn().mockResolvedValue({ updatedBooks: 2 }) };
-  const service = new TaxonomyListsAdminService(repository as never, lists as never, ageGroups as never, books as never);
-  return { service, repository, lists, ageGroups, books };
+  const tidy = { applyDecision: vi.fn().mockResolvedValue(2), tidyPage: vi.fn().mockResolvedValue({ scanned: 0 }) };
+  const service = new TaxonomyListsAdminService(repository as never, lists as never, ageGroups as never, tidy as never);
+  return { service, repository, lists, ageGroups, tidy };
 }
 
 describe('TaxonomyListsAdminService', () => {
@@ -64,7 +64,7 @@ describe('TaxonomyListsAdminService', () => {
   });
 
   it('adds a decided tag to the list and to every waiting book, then clears them', async () => {
-    const { service, repository, lists, books } = makeService();
+    const { service, repository, lists, tidy } = makeService();
     const before = (await lists.snapshot()) as { tags: Map<string, string> };
     lists.snapshot.mockResolvedValueOnce(before).mockResolvedValue({
       ...before,
@@ -78,31 +78,30 @@ describe('TaxonomyListsAdminService', () => {
 
     expect(repository.addWord).toHaveBeenCalledWith('Cottagecore', 'tag');
     expect(lists.invalidate).toHaveBeenCalled();
-    expect(books.bulkEditMetadata).toHaveBeenCalledWith([11, 12], expect.objectContaining({ tags: { mode: 'add', values: ['Cottagecore'] } }), user);
+    expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'cottagecore', ['Cottagecore']);
     expect(repository.clearWaiting).toHaveBeenCalledWith('cottagecore', [11, 12]);
     expect(result).toEqual({ booksUpdated: 2, cleared: 2 });
   });
 
-  it('turns a word that means an age group into that age group on waiting books', async () => {
-    const { service, repository, ageGroups, books } = makeService();
+  it('passes an age group target on to the waiting books', async () => {
+    const { service, repository, tidy } = makeService();
     repository.waitingWord.mockResolvedValue('Teen Fiction');
 
-    const result = await service.decide('teen fiction', { action: 'same', targets: ['Young Adult'] }, user);
+    await service.decide('teen fiction', { action: 'same', targets: ['Young Adult'] }, user);
 
     expect(repository.saveTranslation).toHaveBeenCalledWith('Teen Fiction', 'same', ['Young Adult']);
-    expect(books.bulkEditMetadata).not.toHaveBeenCalled();
-    expect(ageGroups.assignIfUnset).toHaveBeenCalledWith([11, 12], 3);
-    expect(result.booksUpdated).toBe(1);
+    expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'teen fiction', ['Young Adult']);
   });
 
   it('keeps a pick-per-book rule when a word is dropped from the waiting list', async () => {
-    const { service, repository, books } = makeService();
+    const { service, repository, tidy } = makeService();
     repository.findTranslationByWord.mockResolvedValue({ id: 2, word: 'Cottagecore', action: 'pick', targets: ['Fantasy', 'Romance'] });
 
     await service.decide('cottagecore', { action: 'drop' }, user);
 
     expect(repository.saveTranslation).not.toHaveBeenCalled();
-    expect(books.bulkEditMetadata).not.toHaveBeenCalled();
+    // The word comes off the books that still carry it.
+    expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'cottagecore', []);
     expect(repository.clearWaiting).toHaveBeenCalledWith('cottagecore', [11, 12]);
   });
 
@@ -122,19 +121,21 @@ describe('TaxonomyListsAdminService', () => {
   });
 
   it('keeps the waiting words to superusers, since they span every library', async () => {
-    const { service, repository, books } = makeService();
+    const { service, repository, tidy } = makeService();
+    await expect(service.tidyPage(0, true, metadataAdmin)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.waiting(metadataAdmin)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.waitingBooks('cottagecore', metadataAdmin)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.decide('cottagecore', { action: 'tag' }, metadataAdmin)).rejects.toBeInstanceOf(ForbiddenException);
     expect(repository.addWord).not.toHaveBeenCalled();
-    expect(books.bulkEditMetadata).not.toHaveBeenCalled();
+    expect(tidy.applyDecision).not.toHaveBeenCalled();
+    expect(tidy.tidyPage).not.toHaveBeenCalled();
   });
 
   it('refuses a decision that would file a word already on the other list', async () => {
-    const { service, repository, books } = makeService();
+    const { service, repository, tidy } = makeService();
     repository.waitingWord.mockResolvedValue('Witches');
     await expect(service.decide('witches', { action: 'genre' }, user)).rejects.toBeInstanceOf(ConflictException);
-    expect(books.bulkEditMetadata).not.toHaveBeenCalled();
+    expect(tidy.applyDecision).not.toHaveBeenCalled();
     expect(repository.clearWaiting).not.toHaveBeenCalled();
   });
 });

@@ -1,17 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray, max, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, max, ne, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import {
+  bookGenres,
   bookMetadata,
+  bookTags,
+  books,
+  genres,
+  tags,
   taxonomyListWords,
   taxonomyTranslations,
   taxonomyWaitingBooks,
   type TaxonomyListWordRow,
   type TaxonomyTranslationRow,
 } from '../../db/schema';
+import type { BookWords } from './taxonomy-tidy';
 import type { WaitingWord } from './taxonomy-resolver';
 import { taxonomyKey } from './taxonomy-resolver';
 
@@ -211,5 +217,59 @@ export class TaxonomyListsRepository {
       cleared += rows.length;
     }
     return cleared;
+  }
+
+  async countBooks(): Promise<number> {
+    const [row] = await this.db.select({ n: count() }).from(books);
+    return Number(row?.n ?? 0);
+  }
+
+  /** The next page of book ids, in id order, for a pass that can stop and pick up again. */
+  async bookIdsAfter(afterId: number, limit: number): Promise<number[]> {
+    const rows = await this.db.select({ id: books.id }).from(books).where(gt(books.id, afterId)).orderBy(asc(books.id)).limit(limit);
+    return rows.map((row) => row.id);
+  }
+
+  /** Each book's genre and tag names. Books with neither are left out. */
+  async bookWords(bookIds: readonly number[]): Promise<Map<number, BookWords>> {
+    const out = new Map<number, BookWords>();
+    if (bookIds.length === 0) return out;
+    const entry = (bookId: number) => {
+      let words = out.get(bookId);
+      if (!words) {
+        words = { genres: [], tags: [] };
+        out.set(bookId, words);
+      }
+      return words;
+    };
+    for (let at = 0; at < bookIds.length; at += BATCH) {
+      const slice = bookIds.slice(at, at + BATCH);
+      const [genreRows, tagRows] = await Promise.all([
+        this.db
+          .select({ bookId: bookGenres.bookId, name: genres.name })
+          .from(bookGenres)
+          .innerJoin(genres, eq(genres.id, bookGenres.genreId))
+          .where(inArray(bookGenres.bookId, slice)),
+        this.db
+          .select({ bookId: bookTags.bookId, name: tags.name })
+          .from(bookTags)
+          .innerJoin(tags, eq(tags.id, bookTags.tagId))
+          .where(inArray(bookTags.bookId, slice)),
+      ]);
+      for (const row of genreRows) entry(row.bookId).genres.push(row.name);
+      for (const row of tagRows) entry(row.bookId).tags.push(row.name);
+    }
+    return out;
+  }
+
+  async touchBooks(bookIds: readonly number[]): Promise<void> {
+    const unique = [...new Set(bookIds)];
+    const updatedAt = new Date();
+    for (let at = 0; at < unique.length; at += BATCH) {
+      await this.db
+        .update(books)
+        .set({ updatedAt })
+        .where(inArray(books.id, unique.slice(at, at + BATCH)));
+    }
   }
 }

@@ -83,6 +83,53 @@ describe('TaxonomyListsSettings', () => {
     expect(mockApi.mock.calls.some(([url]) => String(url).includes('/waiting'))).toBe(false)
   })
 
+  it('checks the library a page at a time, then tidies it after confirming', async () => {
+    const pages = [
+      { totalBooks: 300, scanned: 200, lastId: 200, done: false, booksChanged: 5, ageGroupsFilled: 2, booksLocked: 0, waitingWords: ['Cottagecore'] },
+      {
+        totalBooks: 300,
+        scanned: 100,
+        lastId: 310,
+        done: true,
+        booksChanged: 3,
+        ageGroupsFilled: 0,
+        booksLocked: 1,
+        waitingWords: ['cottagecore', 'Slow Burn'],
+      },
+    ]
+    let call = 0
+    const tidy = () => json(pages[call++ % 2])
+    const { wrapper, calls } = await mountPage({ 'POST /api/v1/taxonomy-lists/tidy': tidy })
+    const card = wrapper.get('[data-testid="taxonomy-tidy"]')
+    expect(card.get('[data-testid="taxonomy-tidy-apply"]').attributes('disabled')).toBeDefined()
+
+    await card.get('[data-testid="taxonomy-tidy-check"]').trigger('click')
+    await flushPromises()
+
+    const tidyCalls = calls.filter((entry) => entry.key === 'POST /api/v1/taxonomy-lists/tidy')
+    expect(tidyCalls.map((entry) => entry.body)).toEqual([
+      { afterId: 0, apply: false },
+      { afterId: 200, apply: false },
+    ])
+    const summary = card.get('[data-testid="taxonomy-tidy-summary"]').text()
+    expect(summary).toContain('8 books would change.')
+    expect(summary).toContain('2 books get an age group.')
+    expect(summary).toContain('2 words wait for you.')
+    expect(summary).toContain('1 book has a locked genre or tag field')
+
+    await card.get('[data-testid="taxonomy-tidy-apply"]').trigger('click')
+    card.findComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm')
+    await flushPromises()
+
+    const applied = calls.filter((entry) => entry.key === 'POST /api/v1/taxonomy-lists/tidy').slice(2)
+    expect(applied.map((entry) => entry.body)).toEqual([
+      { afterId: 0, apply: true },
+      { afterId: 200, apply: true },
+    ])
+    expect(toast.success).toHaveBeenCalledWith('Done. 8 books tidied.')
+    expect(calls.filter((entry) => entry.key === 'GET /api/v1/taxonomy-lists/waiting')).toHaveLength(2)
+  })
+
   it('makes a waiting word a tag and reports the books updated', async () => {
     const { wrapper, calls } = await mountPage({
       'POST /api/v1/taxonomy-lists/waiting/cottagecore/decision': () => json({ booksUpdated: 4, cleared: 4 }, 201),

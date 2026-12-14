@@ -57,3 +57,22 @@ export interface TaxonomyDecisionResult {
   /** Books taken off the waiting list. */
   cleared: number;
 }
+
+/** One page of the "Tidy my library" pass, which runs every book's genres and tags through the lists. */
+export interface TaxonomyTidyPage {
+  /** Books in the library, for the progress bar. */
+  totalBooks: number;
+  /** Books looked at on this page. */
+  scanned: number;
+  /** The last book id on this page: send it back as `afterId` for the next one. */
+  lastId: number;
+  done: boolean;
+  /** Books whose genres or tags change (or would, on a check). */
+  booksChanged: number;
+  /** Empty age groups filled from a genre or tag word. */
+  ageGroupsFilled: number;
+  /** Books with a locked genre or tag field that would have changed. */
+  booksLocked: number;
+  /** Words the lists do not cover. They stay on the books and wait for a decision. */
+  waitingWords: string[];
+}

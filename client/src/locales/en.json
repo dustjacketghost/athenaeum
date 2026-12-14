@@ -22454,7 +22454,7 @@
     "saveFailed": "Could not save that change.",
     "waiting": {
       "title": "{count, plural, =0 {Waiting for you} one {Waiting for you ({shown} word)} other {Waiting for you ({shown} words)}}",
-      "hint": "Words from metadata that are not on a list or translated yet. Decide each word once and every book waiting on it gets the result. Until then the word is left off those books.",
+      "hint": "Words that are not on a list or translated yet. Decide each word once and every book waiting on it gets the result. Until then, new metadata leaves the word off, and books tidied from your library keep it.",
       "none": "Nothing is waiting.",
       "noneWhileOff": "Nothing is waiting. Words start collecting here once the lists are switched on.",
       "books": "{count, plural, one {{shown} book} other {{shown} books}}",
@@ -22474,6 +22474,23 @@
       "more": "Showing the first {shown} of {total} words. Decide some to see the rest.",
       "failed": "Could not save that decision.",
       "done": "{count, plural, =0 {Saved. No books needed a change.} one {Saved. {shown} book updated.} other {Saved. {shown} books updated.}}"
+    },
+    "tidy": {
+      "title": "Tidy my library",
+      "hint": "Runs every book's genres and tags through your lists once: translations are applied, removed words are dropped, genre and tag words move to the right field, and an age group word fills an empty Age group. Words the lists do not know stay on the book and wait for you. Locked fields are left alone.",
+      "needsLists": "Switch the lists on to tidy your library.",
+      "check": "Check",
+      "apply": "Tidy",
+      "progress": "{done} of {total} books",
+      "wouldChange": "{count, plural, =0 {No books need a change.} one {{shown} book would change.} other {{shown} books would change.}}",
+      "changed": "{count, plural, =0 {No books needed a change.} one {{shown} book changed.} other {{shown} books changed.}}",
+      "ageGroups": "{count, plural, one {{shown} book gets an age group.} other {{shown} books get an age group.}}",
+      "waiting": "{count, plural, one {{shown} word waits for you.} other {{shown} words wait for you.}}",
+      "locked": "{count, plural, one {{shown} book has a locked genre or tag field, left as it is.} other {{shown} books have a locked genre or tag field, left as they are.}}",
+      "confirmTitle": "Tidy your library?",
+      "confirmBody": "{count, plural, one {Genres and tags on {shown} book will change. There is no undo, but you can edit any book afterwards.} other {Genres and tags on {shown} books will change. There is no undo, but you can edit any book afterwards.}}",
+      "failed": "Could not tidy the library. Press Tidy again to pick up where it stopped.",
+      "done": "{count, plural, =0 {Done. No books needed a change.} one {Done. {shown} book tidied.} other {Done. {shown} books tidied.}}"
     },
     "lists": {
       "genres": "Genres ({shown})",

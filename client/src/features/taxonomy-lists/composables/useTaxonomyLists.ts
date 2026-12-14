@@ -185,6 +185,7 @@ export function useTaxonomyLists() {
     loaded,
     loadFailed,
     load,
+    loadWaiting,
     setEnabled,
     addWord,
     updateWord,

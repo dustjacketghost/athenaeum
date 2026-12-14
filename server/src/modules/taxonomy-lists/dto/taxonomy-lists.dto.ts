@@ -87,3 +87,12 @@ export class TaxonomyWaitingDecisionDto {
   @Min(1, { each: true })
   bookIds?: number[];
 }
+
+export class TaxonomyTidyPageDto {
+  @IsInt()
+  @Min(0)
+  afterId!: number;
+
+  @IsBoolean()
+  apply!: boolean;
+}
