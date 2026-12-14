@@ -4,7 +4,6 @@ import {
   DEFAULT_NEW_RELEASE_RETENTION_DAYS,
   NEW_RELEASE_DELIVERIES,
   NEW_RELEASE_FORMATS,
-  NEW_RELEASE_REQUEST_FORMATS,
   type NewReleaseDelivery,
   type NewReleaseFormat,
   type NewReleaseItem,
@@ -21,7 +20,6 @@ import {
   type ReleaseFollowPage,
   Permission,
   toRequestLanguage,
-  type UpcomingReleasesWidgetData,
   type UpdateNewReleasesUserSettingsPayload,
 } from '@bookorbit/types';
 
@@ -34,7 +32,7 @@ import { BookRequestService } from '../book-request/book-request.service';
 import { LibraryService } from '../library/library.service';
 import { NewReleasesRepository, type FollowInput, type ReleaseFollowRow } from './new-releases.repository';
 import { mergeReleases, nameKey, type SourceRelease } from './release-merge';
-import { formatDate, formatsToRequest, pairRequestFor, requestFor, type RequestableRelease } from './release-request';
+import { formatsToRequest, pairRequestFor, requestFor, type RequestableRelease } from './release-request';
 import { ReleaseSourcesService, type ReleaseTarget } from './release-sources.service';
 
 const EVENT = 'new_releases.check';
@@ -48,8 +46,6 @@ const RECHECK_DAYS = 7;
 /** Names looked up per hourly run: about ten minutes of paced calls to the book sites. */
 const TARGETS_PER_RUN = 60;
 const LIST_LIMIT = 500;
-/** Books the dashboard widget shows; the rest are counted. */
-const WIDGET_LIMIT = 12;
 const FOLLOW_ALL_PAGE = 1_000;
 /** Fork: how many skipped names Follow all sends back to list; the rest are counted. */
 const FOLLOW_ALL_SKIPPED_NAMES = 20;
@@ -64,13 +60,6 @@ const AUTO_REQUEST_MAX_PAGES = 5;
 const AUTO_REQUEST_RETRY_MS = 24 * 60 * 60 * 1000;
 /** Lets a new follow get its first look soon, without starting a run per click. */
 const KICK_DELAY_MS = 10_000;
-
-/** The Tuesday on or after a YYYY-MM-DD day. */
-export function comingTuesday(today: string): string {
-  const day = new Date(`${today}T00:00:00Z`);
-  day.setUTCDate(day.getUTCDate() + ((2 - day.getUTCDay() + 7) % 7));
-  return day.toISOString().slice(0, 10);
-}
 
 function todayIso(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
@@ -362,31 +351,6 @@ export class NewReleasesService implements OnApplicationBootstrap {
       lastCheckedAt: lastCheckedAt?.toISOString() ?? null,
       checking: this.running !== null,
       pendingChecks,
-    };
-  }
-
-  /**
-   * For the dashboard: followed books out on the coming Tuesday, today when it is Tuesday, as the
-   * reader's calendar has it. Null for someone without New Releases access.
-   */
-  async upcomingTuesday(user: RequestUser, today: string): Promise<UpcomingReleasesWidgetData | null> {
-    if (!user.isSuperuser && !user.permissions.includes(Permission.NewReleasesAccess)) return null;
-    const date = comingTuesday(today);
-    const server = await this.serverSettings();
-    const rows = await this.repository.listForUser(user.id, { onDate: date }, WIDGET_LIMIT, languageFilterOf(server));
-    return {
-      date,
-      total: rows[0]?.totalCount ?? 0,
-      items: rows.map((row) => ({
-        id: row.id,
-        title: row.title,
-        authors: row.authors,
-        seriesName: row.seriesName,
-        seriesIndex: row.seriesIndex,
-        coverUrl: row.coverUrl,
-        formats: NEW_RELEASE_REQUEST_FORMATS.filter((format) => formatDate(row, format) === date),
-        state: row.state,
-      })),
     };
   }
 

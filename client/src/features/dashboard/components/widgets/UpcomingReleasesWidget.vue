@@ -31,8 +31,15 @@ function authorLine(item: UpcomingReleaseWidgetItem): string {
   return [item.authors.join(', '), series].filter(Boolean).join(' · ')
 }
 
-function openNewReleases() {
-  void router.push({ name: 'new-releases' })
+/** The reader's own requests still to come, soonest first: where the widget's books live. */
+const UPCOMING_REQUESTS_QUERY = { tab: 'mine', tracking: 'not_yet_released', sort: 'publishedDate', dir: 'asc' }
+
+function openRequests() {
+  void router.push({ name: 'book-requests', query: UPCOMING_REQUESTS_QUERY })
+}
+
+function openRequest(item: UpcomingReleaseWidgetItem) {
+  void router.push({ name: 'book-request-detail', params: { id: item.id }, query: { tab: 'mine' } })
 }
 </script>
 
@@ -75,7 +82,7 @@ function openNewReleases() {
           <button
             type="button"
             class="flex w-full items-center gap-2.5 rounded-md p-1 text-left transition-colors hover:bg-muted/60"
-            @click="openNewReleases"
+            @click="openRequest(item)"
           >
             <span class="relative h-10 w-7 shrink-0 overflow-hidden rounded-xs bg-muted">
               <img v-if="item.coverUrl" :src="item.coverUrl" alt="" class="h-full w-full object-cover" loading="lazy" @error="hideOnError" />
@@ -87,8 +94,8 @@ function openNewReleases() {
             <span class="flex shrink-0 items-center gap-1 text-muted-foreground">
               <BookOpen v-if="item.formats.includes('ebook')" :size="12" :aria-label="t('dashboard.widgets.upcomingReleases.ebook')" />
               <Headphones v-if="item.formats.includes('audiobook')" :size="12" :aria-label="t('dashboard.widgets.upcomingReleases.audiobook')" />
-              <span v-if="item.state === 'requested'" class="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary">{{
-                t('dashboard.widgets.upcomingReleases.requested')
+              <span v-if="item.available" class="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary">{{
+                t('dashboard.widgets.upcomingReleases.inLibrary')
               }}</span>
             </span>
           </button>
@@ -98,7 +105,7 @@ function openNewReleases() {
         type="button"
         class="mt-1.5 w-full rounded-lg bg-primary/10 py-1.5 text-[12px] font-medium text-primary transition-colors hover:bg-primary/20"
         data-testid="upcoming-open"
-        @click="openNewReleases"
+        @click="openRequests"
       >
         {{ moreCount > 0 ? t('dashboard.widgets.upcomingReleases.more', { count: moreCount }) : t('dashboard.widgets.upcomingReleases.open') }}
       </button>

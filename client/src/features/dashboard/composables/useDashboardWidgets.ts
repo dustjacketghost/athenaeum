@@ -82,7 +82,7 @@ function withLibraryIds(config: DashboardConfig, libraryIds: readonly number[] |
 
 /** Widgets that need a permission to show; others are for everyone. */
 const WIDGET_PERMISSIONS: Partial<Record<WidgetType, string>> = {
-  'upcoming-releases': Permission.NewReleasesAccess,
+  'upcoming-releases': Permission.BookRequestAccess,
 }
 
 /** Whether a widget is one this user may have on the dashboard. */

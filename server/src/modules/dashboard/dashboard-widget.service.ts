@@ -32,7 +32,7 @@ import { addDateKeyDays } from '../../common/utils/reading-daily-stats.utils';
 import { toTimeZoneStartOfDay } from '../../common/utils/timezone.utils';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { LibraryService } from '../library/library.service';
-import { NewReleasesService } from '../new-releases/new-releases.service';
+import { UpcomingRequestsService } from '../book-request/upcoming-requests.service';
 import {
   READING_ATTEMPT_CHANGED,
   ReadingAttemptEventsService,
@@ -82,7 +82,7 @@ export class DashboardWidgetService implements OnModuleInit, OnModuleDestroy {
     private readonly libraryService: LibraryService,
     private readonly readingAttemptEvents: ReadingAttemptEventsService,
     private readonly coverStore: BookCoverStore,
-    private readonly newReleases: NewReleasesService,
+    private readonly upcomingRequests: UpcomingRequestsService,
   ) {}
 
   private readonly onReadingAttemptChanged = ({ userId }: ReadingAttemptChangedPayload): void => {
@@ -452,9 +452,9 @@ export class DashboardWidgetService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Fork only. Not cached: a book requested or hidden on New Releases shows here on the next refresh. */
+  /** Fork only. Not cached: a book requested, hidden or given a new release date shows here on the next refresh. */
   getUpcomingReleases(user: RequestUser): Promise<UpcomingReleasesWidgetData | null> {
-    return this.newReleases.upcomingTuesday(user, this.readerClock(user).today);
+    return this.upcomingRequests.outTuesday(user, this.readerClock(user).today);
   }
 
   private readonly widgetLoaders: Record<WidgetType, (user: RequestUser, locale: Locale) => Promise<DashboardWidgetBatchResult['data']>> = {

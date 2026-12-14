@@ -1,5 +1,5 @@
 import type { BookCard } from "./book";
-import type { NewReleaseRequestFormat, NewReleaseUserState } from "./new-releases";
+import type { BookRequestMediaKind } from "./book-request";
 
 export const SCROLLER_TYPE = {
   RECENTLY_ADDED: "recently-added",
@@ -236,25 +236,27 @@ export interface ReadingDnaWidgetData {
   booksAnalyzed: number;
 }
 
-/** Fork only. One followed book coming out on the widget's day. */
+/** Fork only. One book the reader requested or follows on Book Requests, coming out on the widget's day. */
 export interface UpcomingReleaseWidgetItem {
+  /** The request to open: the ebook half when both formats were requested together. */
   id: number;
   title: string;
   authors: string[];
   seriesName: string | null;
   seriesIndex: number | null;
   coverUrl: string | null;
-  /** The formats that come out on that day. */
-  formats: NewReleaseRequestFormat[];
-  state: NewReleaseUserState;
+  /** The requested formats that come out on that day. */
+  formats: BookRequestMediaKind[];
+  /** Every format listed is already in the library. */
+  available: boolean;
 }
 
-/** Fork only. Followed books out on the coming Tuesday, today when it is Tuesday. */
+/** Fork only. Requested books out on the coming Tuesday, today when it is Tuesday. */
 export interface UpcomingReleasesWidgetData {
   /** YYYY-MM-DD in the reader's time zone. */
   date: string;
   items: UpcomingReleaseWidgetItem[];
-  /** All books out that day, which can be more than the items shown. */
+  /** All requested books out that day, which can be more than the items shown. */
   total: number;
 }
 

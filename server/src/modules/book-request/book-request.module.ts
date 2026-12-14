@@ -88,6 +88,8 @@ import { BookRequestAlertController } from './book-request-alerts.controller';
 import { BookRequestAlertService } from './book-request-alerts.service';
 import { RequestVerificationService } from './fulfillment/request-verification.service';
 import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
+import { UpcomingRequestsRepository } from './upcoming-requests.repository';
+import { UpcomingRequestsService } from './upcoming-requests.service';
 
 /**
  * The dependency on `BookDockModule` is one way and must stay that way. The dock must not learn
@@ -126,6 +128,8 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     BookRequestSetupFlow,
     BookRequestService,
     BookRequestRepository,
+    UpcomingRequestsRepository,
+    UpcomingRequestsService,
     BookRequestAttributionService,
     BookRequestDedupeService,
     BookRequestNotifier,
@@ -208,6 +212,6 @@ import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
     DownloadMonitorService,
     RequestWatchdogService,
   ],
-  exports: [BookRequestService],
+  exports: [BookRequestService, UpcomingRequestsService],
 })
 export class BookRequestModule {}

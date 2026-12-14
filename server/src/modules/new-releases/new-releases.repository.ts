@@ -31,8 +31,8 @@ export interface ListedReleaseRow extends UpcomingReleaseRow {
   totalCount: number;
 }
 
-/** Which books a user's list covers: still to come or out within some days, or out on one day. */
-export type ReleaseListWindow = { retentionDays: number } | { onDate: string };
+/** Which books a user's list covers: still to come or out within some days. */
+export type ReleaseListWindow = { retentionDays: number };
 
 /** Escapes the LIKE wildcards in what a person typed, so "100%" searches for itself. */
 function likePattern(value: string): string {
@@ -478,7 +478,7 @@ export class NewReleasesRepository {
 
   /**
    * The user's list: books from their follows with a confirmed date that are still to come, or came
-   * out within `retentionDays`, or (for the dashboard) out on one day in either format. Owned and
+   * out within `retentionDays`. Owned and
    * hidden books are left out. Bounded, soonest first.
    *
    * Fork: a book the user has an active request for is left out like a hidden one, and listed with
@@ -493,10 +493,7 @@ export class NewReleasesRepository {
   ): Promise<ListedReleaseRow[]> {
     const languageOk = releaseLanguageCondition(options.language ?? null, options.strictLanguage === true);
     const hiddenOk = options.includeHidden ? sql`TRUE` : sql`(st.state IS NULL OR st.state <> 'dismissed')`;
-    const inWindow =
-      'onDate' in window
-        ? sql`(r.ebook_date = ${window.onDate}::date OR r.audiobook_date = ${window.onDate}::date)`
-        : sql`r.release_date >= current_date - ${window.retentionDays}::int`;
+    const inWindow = sql`r.release_date >= current_date - ${window.retentionDays}::int`;
     const activeStatuses = sql.join(
       ACTIVE_BOOK_REQUEST_STATUSES.map((status) => sql`${status}`),
       sql`, `,
