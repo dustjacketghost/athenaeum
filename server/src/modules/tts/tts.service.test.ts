@@ -324,6 +324,14 @@ describe('TtsService', () => {
       expect(result).toEqual({ providerId: '1', voiceId: null, speed: 1.25 });
     });
 
+    it('says whether a saved recap voice is still offered', async () => {
+      curateProvider();
+      await expect(service.offersVoice('1', 'am_adam')).resolves.toBe(true);
+      await expect(service.offersVoice('1', 'af_jadzia')).resolves.toBe(false);
+      repo.findProviderById.mockResolvedValue({ ...DB_PROVIDER, staticVoices: null });
+      await expect(service.offersVoice('1', 'af_jadzia')).resolves.toBe(true);
+    });
+
     it('keeps a curated voice in saved preferences', async () => {
       curateProvider();
       repo.findUserPreferences.mockResolvedValue({ providerId: 1, voiceId: 'am_adam', speed: 1.25 });

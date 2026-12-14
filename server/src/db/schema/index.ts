@@ -62,3 +62,4 @@ export * from './scene-skip';
 export * from './explicit-content';
 export * from './new-releases';
 export * from './user-ai-allowances';
+export * from './recap-voices';

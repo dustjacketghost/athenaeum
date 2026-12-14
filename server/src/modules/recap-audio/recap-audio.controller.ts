@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { FastifyReply } from 'fastify';
 import type { PreviouslyAnswer, RecapVoiceAnswer } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { SetRecapVoiceDto } from './dto/recap-voice.dto';
 import { SpeakDto } from './dto/speak.dto';
 import { RecapAudioService } from './recap-audio.service';
 
@@ -37,6 +38,20 @@ export class RecapVoiceController {
   @Get('voice')
   voice(@CurrentUser() user: RequestUser): Promise<RecapVoiceAnswer> {
     return this.service.voice(user);
+  }
+
+  /** The reader's own voice for recaps and "Listen" buttons; the read-aloud voice is left alone. */
+  @Put('voice')
+  @HttpCode(200)
+  setVoice(@Body() dto: SetRecapVoiceDto, @CurrentUser() user: RequestUser): Promise<RecapVoiceAnswer> {
+    return this.service.setVoice(user, dto.providerId, dto.voiceId);
+  }
+
+  /** Back to the read-aloud voice. */
+  @Delete('voice')
+  @HttpCode(200)
+  clearVoice(@CurrentUser() user: RequestUser): Promise<RecapVoiceAnswer> {
+    return this.service.clearVoice(user);
   }
 
   @Post('speak')

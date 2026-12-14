@@ -109,5 +109,12 @@ export interface RecapVoiceAnswer {
   ready: boolean;
   /** The provider's name as the admin entered it, such as "OpenAI". */
   provider: string | null;
+  /** The provider's id, for `GET tts/voices?providerId=`. */
+  providerId: string | null;
   voice: string | null;
+  /**
+   * True when the reader picked a voice just for recaps (`PUT recap-audio/voice`); false when it
+   * follows their read-aloud voice from Settings > Text-to-Speech.
+   */
+  own: boolean;
 }
