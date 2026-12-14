@@ -131,14 +131,14 @@ describe('WikidataAuthorMetadataProvider', () => {
       expect(results[1].name).toBe('Jane Writer');
     });
 
-    it('asks Wikidata to back off when it is lagging and names itself', async () => {
+    it('reads without maxlag, which would refuse reads whenever the query service lags, and names itself', async () => {
       const fetchMock = route({ search: { search: [] } });
       global.fetch = fetchMock as never;
 
       await provider.search({ name: 'Jane Writer' });
 
       const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-      expect(new URL(url).searchParams.get('maxlag')).toBe('5');
+      expect(new URL(url).searchParams.has('maxlag')).toBe(false);
       expect((init.headers as Record<string, string>)['user-agent']).toMatch(/^BookOrbit\//);
     });
 
@@ -241,14 +241,18 @@ describe('WikidataAuthorMetadataProvider', () => {
       const { record, error } = await settle(() => provider.search({ name: 'Jane Writer' }));
 
       expect(error).toBeInstanceOf(AuthorMetadataProviderError);
-      expect(error).toMatchObject({ transient: true, retryAfterMs: 5000 });
+      expect(error).toMatchObject({ transient: true, retryAfterMs: 5000, message: 'Wikidata is busy right now and asked us to try again later' });
       expect(record.failureReasons).toContain('wikidata_api_maxlag');
     });
 
     it('reports rate limiting as transient', async () => {
       global.fetch = vi.fn().mockResolvedValue(jsonResponse({}, 429)) as never;
 
-      await expect(provider.search({ name: 'Jane Writer' })).rejects.toMatchObject({ httpStatus: 429, transient: true });
+      await expect(provider.search({ name: 'Jane Writer' })).rejects.toMatchObject({
+        httpStatus: 429,
+        transient: true,
+        message: 'Wikidata asked us to slow down (too many requests)',
+      });
     });
 
     it('fails the lookup instead of dropping genres when the label answer is malformed', async () => {
@@ -261,9 +265,11 @@ describe('WikidataAuthorMetadataProvider', () => {
     });
 
     it('wraps a network error as a transient provider error', async () => {
-      global.fetch = vi.fn().mockRejectedValue(new TypeError('fetch failed')) as never;
+      global.fetch = vi
+        .fn()
+        .mockRejectedValue(new TypeError('fetch failed', { cause: Object.assign(new Error('reset'), { code: 'ECONNRESET' }) })) as never;
 
-      await expect(provider.lookupById('Q100')).rejects.toMatchObject({ transient: true });
+      await expect(provider.lookupById('Q100')).rejects.toMatchObject({ transient: true, message: 'Could not reach Wikidata (ECONNRESET)' });
     });
   });
 });

@@ -563,7 +563,7 @@ describe('AuthorMetadataFetchService', () => {
 
       await expect(service.quickSearchDetailed({ name: 'Jane Doe' })).resolves.toMatchObject({
         candidate: null,
-        failure: { provider: 'audnexus', message: 'Author metadata provider timeout', transient: true },
+        failure: { provider: 'audnexus', message: 'Audnexus did not answer in time', transient: true },
       });
     });
 
@@ -716,7 +716,7 @@ describe('AuthorMetadataFetchService', () => {
 
       const result = await service.quickSearchDetailed({ name: 'Jane Doe' });
 
-      expect(result.failure).toMatchObject({ provider: 'audnexus', message: 'Author metadata provider timeout', transient: true });
+      expect(result.failure).toMatchObject({ provider: 'audnexus', message: 'Audnexus did not answer in time', transient: true });
       expect(requestSignal?.aborted).toBe(true);
     });
   });

@@ -6,7 +6,7 @@ import { markProviderDegraded, markProviderFailed } from '../../../../../common/
 import type { ProviderCacheSpec } from '../../../../../common/provider-cache/provider-cache-spec';
 import { sanitizeLogValue } from '../../../../../common/utils/log-sanitize.utils';
 import { ProviderConfigService } from '../../../../metadata-preferences/provider-config.service';
-import { authorProviderFetch, authorRequestSignal } from '../author-fetch';
+import { authorProviderFetch, authorRequestSignal, describeProviderFetchError, describeProviderHttpError, fetchErrorCode } from '../author-fetch';
 import { AuthorMetadataProviderError, AuthorMetadataSearchParams, IdentifiableAuthorMetadataProvider } from '../author-metadata-provider';
 import { authorProviderCacheContext } from '../author-provider-cache';
 import { authorRefsFromAutocomplete, parseGoodreadsAuthorPage, parseGoodreadsAuthorSearch } from './goodreads-author.scraper';
@@ -154,9 +154,10 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
       const res = await authorProviderFetch(url, { headers, signal: authorRequestSignal(REQUEST_TIMEOUT_MS, signal) });
       if (!res.ok) {
         const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
-        const message = `[goodreads_author] [fail] op=${op} method=GET status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`;
-        this.logger.warn(message);
-        throw new AuthorMetadataProviderError(message, {
+        this.logger.warn(
+          `[goodreads_author] [fail] op=${op} method=GET status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`,
+        );
+        throw new AuthorMetadataProviderError(describeProviderHttpError(this.label, res.status), {
           httpStatus: res.status,
           retryAfterMs,
           transient: res.status === 429 || res.status >= 500,
@@ -168,10 +169,13 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
           this.logger.warn(
             `[goodreads_author] [fail] op=${op} method=GET status=${res.status} durationMs=${Date.now() - startedAt} errorClass=AuthorMetadataProviderError error="Goodreads challenge page"`,
           );
-          throw new AuthorMetadataProviderError('Goodreads returned a challenge for the author profile', {
-            httpStatus: res.status,
-            transient: true,
-          });
+          throw new AuthorMetadataProviderError(
+            'Goodreads showed a bot check instead of the author page. This usually clears up if you retry later',
+            {
+              httpStatus: res.status,
+              transient: true,
+            },
+          );
         }
         markProviderDegraded('goodreads_challenge_page');
       }
@@ -180,9 +184,10 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
     } catch (error) {
       if (error instanceof AuthorMetadataProviderError) throw error;
       const rawMessage = error instanceof Error ? error.message : 'unknown error';
-      const message = `[goodreads_author] [fail] op=${op} method=GET durationMs=${Date.now() - startedAt} error="${sanitizeLogValue(rawMessage)}"`;
-      this.logger.warn(message);
-      throw new AuthorMetadataProviderError(message, { transient: true });
+      this.logger.warn(
+        `[goodreads_author] [fail] op=${op} method=GET durationMs=${Date.now() - startedAt} code=${fetchErrorCode(error) ?? 'none'} error="${sanitizeLogValue(rawMessage)}"`,
+      );
+      throw new AuthorMetadataProviderError(describeProviderFetchError(this.label, error), { transient: true });
     }
   }
 

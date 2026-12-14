@@ -4,7 +4,8 @@ import { AUTHOR_PROVIDER_SUPPORTED_FIELDS, AuthorMetadataCandidate, AuthorMetada
 import { canonicalId, canonicalText } from '../../../../../common/provider-cache/canonicalize';
 import { markProviderDegraded, markProviderFailed } from '../../../../../common/provider-cache/provider-call-context';
 import type { ProviderCacheSpec } from '../../../../../common/provider-cache/provider-cache-spec';
-import { authorProviderFetch, authorRequestSignal } from '../author-fetch';
+import { sanitizeLogValue } from '../../../../../common/utils/log-sanitize.utils';
+import { authorProviderFetch, authorRequestSignal, describeProviderFetchError, describeProviderHttpError, fetchErrorCode } from '../author-fetch';
 import { AuthorMetadataProviderError, AuthorMetadataSearchParams, IdentifiableAuthorMetadataProvider } from '../author-metadata-provider';
 import { authorProviderCacheContext, canonicalAuthorRegion } from '../author-provider-cache';
 import { AudnexusAuthorResponse } from './audnexus.types';
@@ -105,9 +106,8 @@ export class AudnexusAuthorMetadataProvider implements IdentifiableAuthorMetadat
       const res = await authorProviderFetch(url, { signal: authorRequestSignal(REQUEST_TIMEOUT_MS, signal) });
       if (!res.ok) {
         const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
-        const message = `[audnexus] [fail] method=GET status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`;
-        this.logger.warn(message);
-        throw new AuthorMetadataProviderError(message, {
+        this.logger.warn(`[audnexus] [fail] method=GET status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`);
+        throw new AuthorMetadataProviderError(describeProviderHttpError(this.label, res.status), {
           httpStatus: res.status,
           retryAfterMs,
           transient: res.status === 429 || res.status >= 500,
@@ -126,11 +126,11 @@ export class AudnexusAuthorMetadataProvider implements IdentifiableAuthorMetadat
       if (error instanceof AuthorMetadataProviderError) {
         throw error;
       }
-      const message = error instanceof Error ? error.message : 'unknown error';
-      this.logger.warn(`[audnexus] [fail] method=GET durationMs=${Date.now() - startedAt} message="${message}"`);
-      throw new AuthorMetadataProviderError(`[audnexus] [fail] method=GET durationMs=${Date.now() - startedAt} message="${message}"`, {
-        transient: true,
-      });
+      const message = sanitizeLogValue(error instanceof Error ? error.message : 'unknown error');
+      this.logger.warn(
+        `[audnexus] [fail] method=GET durationMs=${Date.now() - startedAt} code=${fetchErrorCode(error) ?? 'none'} message="${message}"`,
+      );
+      throw new AuthorMetadataProviderError(describeProviderFetchError(this.label, error), { transient: true });
     }
   }
 
