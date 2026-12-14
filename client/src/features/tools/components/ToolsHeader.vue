@@ -34,7 +34,6 @@ const sections = computed<ToolSection[]>(() => {
   if (hasPermission('library_edit_metadata')) {
     result.push({ label: t('tools.header.chapterHealth'), routeName: 'tools-chapter-health' })
     result.push({ label: t('tools.header.seriesCheck'), routeName: 'tools-series-check' })
-    result.push({ label: t('tools.header.explicitList'), routeName: 'tools-explicit-list' })
   }
 
   if (hasPermission('manage_metadata_config')) {
