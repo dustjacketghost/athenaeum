@@ -401,21 +401,27 @@ export class BulkRenameService {
         return { ...baseItem, status: 'no_pattern', reason: 'Pattern resolved to empty' };
       }
 
+      // Fork: a book whose main file already matches can still hold another format that does not,
+      // and the rename itself moves every file, so the preview has to look past the main file.
+      let shown: BulkRenamePreviewItem = { ...baseItem, newPath: targetPath };
       if (targetPath === book.absolutePath) {
-        return { ...baseItem, newPath: targetPath, status: 'unchanged' };
+        const changedFile = files.find((file) => file.id !== book.primaryFileId && (targets.get(file.id) ?? file.absolutePath) !== file.absolutePath);
+        if (!changedFile) {
+          return { ...shown, status: 'unchanged' };
+        }
+        shown = { ...baseItem, currentPath: changedFile.absolutePath, newPath: targets.get(changedFile.id)!, onlyOtherFiles: true };
       }
 
       const occupied = findSiblingOccupiedTarget(files, targets);
       if (occupied) {
         return {
-          ...baseItem,
-          newPath: targetPath,
+          ...shown,
           status: 'collision',
           reason: 'Renaming would overwrite another file in this book',
         };
       }
 
-      return { ...baseItem, newPath: targetPath, status: 'will_rename' };
+      return { ...shown, status: 'will_rename' };
     } catch (err) {
       return { ...baseItem, status: 'error', reason: getErrorMessage(err) };
     }
