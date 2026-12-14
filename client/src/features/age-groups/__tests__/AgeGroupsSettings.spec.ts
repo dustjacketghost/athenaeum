@@ -4,7 +4,7 @@ import { ref } from 'vue'
 
 vi.mock('@/lib/api', () => ({ api: vi.fn<() => unknown>() }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ isSuperuser: ref(true) }) }))
-vi.mock('vue-sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('vue-sonner', () => ({ toast: { error: vi.fn<(message: string) => void>(), success: vi.fn<(message: string) => void>() } }))
 
 import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
