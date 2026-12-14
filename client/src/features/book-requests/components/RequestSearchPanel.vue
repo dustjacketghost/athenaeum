@@ -345,6 +345,7 @@ const showSearchFresh = computed(() => hasSearched.value && !isStreaming.value &
 
 function handleSearchFresh() {
   activeCoverUrls.value = {}
+  showOtherLanguages.value = false
   void searchFresh()
 }
 

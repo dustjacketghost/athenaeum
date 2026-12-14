@@ -298,6 +298,17 @@ describe('RequestSearchPanel provider sources', () => {
     expect(wrapper.text()).toContain('Blitz und Donner')
     expect(wrapper.text()).toContain('Including 1 result not in English.')
 
+    await wrapper
+      .findAll('button')
+      .find((candidate) => candidate.text() === 'Search fresh')!
+      .trigger('click')
+    expect(wrapper.text()).not.toContain('Blitz und Donner')
+    expect(state.searchFresh).toHaveBeenCalled()
+
+    await wrapper
+      .findAll('button')
+      .find((candidate) => candidate.text() === 'Show')!
+      .trigger('click')
     await wrapper.find('#request-title').setValue('Lightning')
     await wrapper.find('form').trigger('submit')
     expect(wrapper.text()).not.toContain('Blitz und Donner')

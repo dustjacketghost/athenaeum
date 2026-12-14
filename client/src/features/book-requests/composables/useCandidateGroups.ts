@@ -66,11 +66,12 @@ function completeness(candidate: MetadataCandidate): number {
 
 /**
  * Providers state a language as a code or as a name ("German", "english"), and a name is not a code:
- * comparing "Spanish" as if it were one reads it as "sp", which agrees with nothing.
+ * comparing "Spanish" as if it were one reads it as "sp", which agrees with nothing. `Intl.Locale`
+ * rejects "en_US", so underscores become hyphens first.
  */
 function candidateLanguageAgrees(requestedLanguage: string | null | undefined, candidate: MetadataCandidate): boolean | null {
   if (!requestedLanguage) return null
-  const stated = languageSubtagOf(candidate.language)
+  const stated = languageSubtagOf(candidate.language?.replaceAll('_', '-'))
   return stated ? languagesAgree(requestedLanguage, stated) : null
 }
 

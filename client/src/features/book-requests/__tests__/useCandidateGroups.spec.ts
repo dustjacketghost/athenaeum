@@ -157,6 +157,21 @@ describe('useCandidateGroups', () => {
     expect(groups[0]!.languageMatch).toBe('match')
   })
 
+  it('reads a regional code written with an underscore', () => {
+    const groups = groupsFor(
+      [
+        candidate({ provider: MetadataProviderKey.AMAZON, providerId: 'us', title: 'Dune', language: 'en_US' }),
+        candidate({ provider: MetadataProviderKey.AMAZON, providerId: 'de', title: 'Der Wüstenplanet', language: 'de_DE' }),
+      ],
+      {},
+      'ebook',
+      [],
+      'en',
+    )
+
+    expect(groups.map((group) => group.languageMatch)).toEqual(['match', 'other'])
+  })
+
   it('treats every work as unknown when no language is requested', () => {
     const groups = groupsFor([candidate({ provider: MetadataProviderKey.AMAZON, providerId: 'de', language: 'German' })])
 
