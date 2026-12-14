@@ -40,4 +40,27 @@ describe('BookTaxonomyPill', () => {
 
     expect(wrapper.emitted('navigate')).toHaveLength(1)
   })
+
+  it('shows a genre with its picked icon, or only the icon with the name for hover', () => {
+    const both = mountPill({ kind: 'genre', name: 'Paranormal Romance', mode: 'both', large: true })
+    expect(both.find('svg').exists()).toBe(true)
+    expect(both.text()).toBe('Paranormal Romance')
+    expect(both.classes()).toContain('is-large')
+
+    const iconOnly = mountPill({ kind: 'genre', name: 'Fantasy', id: 31, mode: 'icon' })
+    const link = iconOnly.getComponent(RouterLinkStub)
+    expect(link.text()).toBe('')
+    expect(link.attributes('aria-label')).toBe('Fantasy')
+    expect(link.attributes('title')).toBe('Fantasy')
+  })
+
+  it('gives a genre with no picked icon the shared genre icon, and never puts icons on tags', () => {
+    const unknown = mountPill({ kind: 'genre', name: 'Westerns', mode: 'icon' })
+    expect(unknown.find('svg').exists()).toBe(true)
+    expect(unknown.attributes('role')).toBe('img')
+
+    const tag = mountPill({ kind: 'tag', name: 'Witches', mode: 'icon', large: true })
+    expect(tag.find('svg').exists()).toBe(false)
+    expect(tag.text()).toBe('Witches')
+  })
 })

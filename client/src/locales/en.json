@@ -8887,7 +8887,10 @@
           "datesTitle": "Reading dates",
           "startedLabel": "Started",
           "finishedLabel": "Finished"
-        }
+        },
+        "genresAndTags": "Genres & tags",
+        "genres": "Genres",
+        "tags": "Tags"
       },
       "editMetadata": {
         "fieldCount": "{count, plural, =0 {no fields} one {one field} other {# fields}}",
@@ -22406,10 +22409,14 @@
     "bulkSet": "{count, plural, one {Age group set on # book} other {Age group set on # books}}",
     "bulkCleared": "{count, plural, one {Age group cleared from # book} other {Age group cleared from # books}}",
     "display": {
-      "section": "Age groups",
+      "section": "Age groups and genres",
       "badge": {
         "title": "Age group badge on book pages",
         "hint": "The coloured badge beside the formats. Hover it to see the ages."
+      },
+      "genre": {
+        "title": "Genre pills on book pages",
+        "hint": "The genres in the Genres & tags card. Hover an icon to see the genre. Tags always show as text."
       },
       "cover": {
         "title": "Age group badge on covers",

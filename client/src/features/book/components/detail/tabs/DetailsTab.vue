@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PendingSeriesNotice from '@/features/book/components/series-choice/PendingSeriesNotice.vue'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDate as formatLocaleDate, formatNumber } from '@/i18n/formatters'
 import { formatBytes as formatFileSize } from '@/lib/formatting'
@@ -79,7 +79,7 @@ import { useResetReadingState } from '@/features/book/composables/useResetReadin
 import DeleteBookDialog from '@/features/book/components/DeleteBookDialog.vue'
 import EditionStrip from '@/features/book/components/link/EditionStrip.vue'
 import { bookEditions, deleteEditionsChoice } from '@/features/book/lib/book-editions'
-import BookTaxonomyPill from '@/features/book/components/detail/details/BookTaxonomyPill.vue'
+import BookGenresTagsCard from '@/features/book/components/detail/details/BookGenresTagsCard.vue'
 import { useBookLinkActions } from '@/features/book/composables/useBookLinkActions'
 import type { LinkSeedBook } from '@/features/book/lib/book-link'
 import MoveToLibrarySheet from '@/features/book/components/MoveToLibrarySheet.vue'
@@ -213,113 +213,14 @@ const coverFailed = ref(false)
 const coverImageRatio = ref<number | null>(null)
 const coverLightboxOpen = ref(false)
 const descriptionExpanded = ref(false)
-const genreMeasureContainer = ref<HTMLElement | null>(null)
-const genreHiddenCount = ref(0)
-const visibleGenreCount = ref(0)
 const safeDescription = useSafeHtml(() => props.book.description)
 const filledCustomMetadata = computed(() => (props.book.customMetadata ?? []).filter((field) => field.value !== null && field.value !== ''))
-const displayedGenres = computed(() => props.book.genres.slice(0, visibleGenreCount.value))
-const hiddenGenres = computed(() => props.book.genres.slice(visibleGenreCount.value))
-const genreIds = computed(() => new Map((props.book.genreRefs ?? []).map((ref) => [ref.name, ref.id])))
-const tagIds = computed(() => new Map((props.book.tagRefs ?? []).map((ref) => [ref.name, ref.id])))
-const hiddenGenresOpen = ref(false)
-const GENRE_GAP_PX = 6
-
-function closeHiddenGenres() {
-  hiddenGenresOpen.value = false
-}
-
-function resetGenreFoldState() {
-  visibleGenreCount.value = props.book.genres.length
-  genreHiddenCount.value = 0
-}
-
-function measureGenreOverflow() {
-  const container = genreMeasureContainer.value
-  if (!container) {
-    resetGenreFoldState()
-    return
-  }
-
-  const pills = Array.from(container.querySelectorAll<HTMLElement>('[data-genre-pill="true"]'))
-  const moreButton = container.querySelector<HTMLElement>('[data-genre-more-measure="true"]')
-  const containerWidth = container.clientWidth
-  if (pills.length === 0 || !moreButton || containerWidth <= 0) {
-    resetGenreFoldState()
-    return
-  }
-
-  const pillWidths = pills.map((pill) => pill.getBoundingClientRect().width)
-  const allPillsWidth = pillWidths.reduce((total, width) => total + width, 0) + GENRE_GAP_PX * Math.max(0, pills.length - 1)
-  if (allPillsWidth <= containerWidth) {
-    resetGenreFoldState()
-    return
-  }
-
-  const moreButtonWidth = moreButton.getBoundingClientRect().width
-  let usedWidth = 0
-  let visibleCount = 0
-  for (const pillWidth of pillWidths) {
-    const nextPillWidth = usedWidth + (visibleCount > 0 ? GENRE_GAP_PX : 0) + pillWidth
-    if (nextPillWidth + GENRE_GAP_PX + moreButtonWidth > containerWidth) break
-    usedWidth = nextPillWidth
-    visibleCount += 1
-  }
-
-  visibleGenreCount.value = visibleCount
-  genreHiddenCount.value = pills.length - visibleCount
-}
-
-let genreResizeObserver: ResizeObserver | null = null
-let genreMeasureFrame: number | null = null
-
-function scheduleGenreOverflowMeasure() {
-  void nextTick(() => {
-    if (genreMeasureFrame != null) cancelAnimationFrame(genreMeasureFrame)
-    genreMeasureFrame = requestAnimationFrame(() => {
-      genreMeasureFrame = null
-      measureGenreOverflow()
-    })
-  })
-}
 
 function formatCustomMetadataValue(field: CustomMetadataBookValue): string {
   if (field.value === null) return ''
   if (field.type === 'boolean') return field.value ? t('common.yes') : t('common.no')
   return String(field.value)
 }
-
-watch(
-  () => `${props.book.id}:${props.book.genres.join('|')}`,
-  () => {
-    resetGenreFoldState()
-    scheduleGenreOverflowMeasure()
-  },
-  { immediate: true },
-)
-
-watch(genreMeasureContainer, (current, previous) => {
-  if (genreResizeObserver && previous) genreResizeObserver.unobserve(previous)
-  if (genreResizeObserver && current) genreResizeObserver.observe(current)
-  scheduleGenreOverflowMeasure()
-})
-
-onMounted(() => {
-  genreResizeObserver = new ResizeObserver(() => {
-    scheduleGenreOverflowMeasure()
-  })
-  if (genreMeasureContainer.value) genreResizeObserver.observe(genreMeasureContainer.value)
-  window.addEventListener('resize', scheduleGenreOverflowMeasure)
-})
-
-onBeforeUnmount(() => {
-  if (genreMeasureFrame != null) cancelAnimationFrame(genreMeasureFrame)
-  if (genreResizeObserver) {
-    genreResizeObserver.disconnect()
-    genreResizeObserver = null
-  }
-  window.removeEventListener('resize', scheduleGenreOverflowMeasure)
-})
 
 const { hasPermission, isDemoRestrictedAccount } = usePermissions()
 const { hasLibraryPermission } = useLibraryPermissions()
@@ -1063,6 +964,10 @@ function providerLinkStyle(provider: string) {
 const pendingSeries = computed(() => props.book.pendingSeries ?? [])
 
 function handleChooseSeries() {
+  router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: 'edit' } })
+}
+
+function handleEditGenresAndTags() {
   router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: 'edit' } })
 }
 
@@ -2000,70 +1905,8 @@ watch(
         </div>
       </div>
 
-      <!-- Genres + Tags -->
-      <div v-if="book.genres.length || book.tags.length" class="space-y-1">
-        <div v-if="book.genres.length" class="relative">
-          <div data-test="genre-row" class="-m-1 flex min-w-0 items-center gap-1.5 overflow-hidden p-1 whitespace-nowrap">
-            <BookTaxonomyPill
-              v-for="(genre, index) in displayedGenres"
-              :key="`${genre}-${index}`"
-              data-test="visible-genre"
-              kind="genre"
-              :name="genre"
-              :id="genreIds.get(genre)"
-            />
-            <Popover v-if="genreHiddenCount > 0" v-model:open="hiddenGenresOpen">
-              <PopoverTrigger as-child>
-                <button
-                  type="button"
-                  data-test="genre-overflow-trigger"
-                  class="shrink-0 whitespace-nowrap rounded-md border border-border px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  :aria-label="t('book.detail.details.moreCount', { count: genreHiddenCount })"
-                >
-                  +{{ genreHiddenCount }}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="start" class="w-80 max-w-[calc(100vw-2rem)] p-3">
-                <div data-test="hidden-genres" class="flex flex-wrap gap-1.5">
-                  <BookTaxonomyPill
-                    v-for="(genre, index) in hiddenGenres"
-                    :key="`hidden-${genre}-${index}`"
-                    kind="genre"
-                    :name="genre"
-                    :id="genreIds.get(genre)"
-                    @navigate="closeHiddenGenres"
-                  />
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
-          <div
-            ref="genreMeasureContainer"
-            aria-hidden="true"
-            class="pointer-events-none invisible absolute left-0 top-0 -z-10 flex w-full items-center gap-1.5 overflow-hidden whitespace-nowrap"
-          >
-            <BookTaxonomyPill
-              v-for="(genre, index) in book.genres"
-              :key="`measure-${genre}-${index}`"
-              data-genre-pill="true"
-              kind="genre"
-              :name="genre"
-            />
-            <button
-              type="button"
-              tabindex="-1"
-              data-genre-more-measure="true"
-              class="shrink-0 whitespace-nowrap rounded-md border border-border px-2 py-0.5 text-[11px] font-medium"
-            >
-              +{{ book.genres.length }}
-            </button>
-          </div>
-        </div>
-
-        <div v-if="book.tags.length" class="flex flex-wrap gap-1.5">
-          <BookTaxonomyPill v-for="tag in book.tags" :key="tag" kind="tag" :name="tag" :id="tagIds.get(tag)" />
-        </div>
-      </div>
+      <!-- Fork: Genres & tags card -->
+      <BookGenresTagsCard :book="book" :can-edit="canEditOwnEdition" @edit="handleEditGenresAndTags" />
 
       <section class="@container/review-summary rounded-xl border border-border bg-card px-4 py-3.5">
         <div>
