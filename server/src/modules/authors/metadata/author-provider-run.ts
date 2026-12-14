@@ -22,8 +22,8 @@ export function classifyAuthorProviderError(error: unknown): LiveFailure {
   return { outcome: 'failed' };
 }
 
-export function authorProviderTimeoutError(): AuthorMetadataProviderError {
-  return new AuthorMetadataProviderError('Author metadata provider timeout', { transient: true });
+export function authorProviderTimeoutError(label: string): AuthorMetadataProviderError {
+  return new AuthorMetadataProviderError(`${label} did not answer in time`, { transient: true });
 }
 
 /**
@@ -111,8 +111,8 @@ export class AuthorProviderRun {
       ok: false,
       error:
         result.liveOutcome === 'timeout'
-          ? authorProviderTimeoutError()
-          : new AuthorMetadataProviderError('Author metadata provider returned no answer', { transient: true }),
+          ? authorProviderTimeoutError(this.provider.label)
+          : new AuthorMetadataProviderError(`${this.provider.label} gave no answer`, { transient: true }),
     };
   }
 }

@@ -642,6 +642,24 @@ describe('missing book detection', () => {
     expect(repo.markBooksAsMissing).toHaveBeenCalledWith([5, 6]);
   });
 
+  it('does not mark or report books again that an earlier scan already marked missing', async () => {
+    const repo = makeRepo({
+      findBooksByLibraryFolder: vi.fn().mockResolvedValue([
+        { id: 5, libraryId: 1, libraryFolderId: 1, folderPath: '/library/old/book', status: 'missing' },
+        { id: 6, libraryId: 1, libraryFolderId: 1, folderPath: '/library/old/other', status: 'present' },
+      ]),
+    });
+    mockFindCandidates.mockResolvedValue({ candidates: [], skippedDirs: new Set(), unchangedDirs: new Set(), dirMtimes: new Map() });
+
+    const done = awaitScan(repo);
+    const { service } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(repo.findBookFilesByBookIds).toHaveBeenCalledWith([6]);
+    expect(repo.markBooksAsMissing).toHaveBeenCalledWith([6]);
+  });
+
   it('does not mark books as missing when they appear in candidates', async () => {
     const folderPath = '/library/Author/Book';
     const repo = makeRepo({

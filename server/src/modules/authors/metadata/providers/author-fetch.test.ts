@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { ProviderCallRecord, runWithProviderCallRecord } from '../../../../common/provider-cache/provider-call-context';
-import { authorProviderFetch, authorRequestSignal } from './author-fetch';
+import { authorProviderFetch, authorRequestSignal, describeProviderFetchError, describeProviderHttpError, fetchErrorCode } from './author-fetch';
 
 describe('authorProviderFetch', () => {
   const originalFetch = global.fetch;
@@ -105,5 +105,27 @@ describe('author provider network guard', () => {
       .map((path) => relative(__dirname, path));
 
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('plain provider error wording', () => {
+  it('names the error code behind a failed request', () => {
+    const error = new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }) });
+
+    expect(fetchErrorCode(error)).toBe('ENOTFOUND');
+    expect(describeProviderFetchError('Wikidata', error)).toBe('Could not reach Wikidata: its web address could not be looked up (ENOTFOUND)');
+    expect(describeProviderFetchError('Wikidata', new TypeError('fetch failed'))).toBe('Could not reach Wikidata');
+  });
+
+  it('words a timeout and an unreadable answer plainly', () => {
+    expect(describeProviderFetchError('Goodreads', new DOMException('timed out', 'TimeoutError'))).toBe('Goodreads did not answer in time');
+    expect(describeProviderFetchError('Audnexus', new SyntaxError('Unexpected token <'))).toBe('Audnexus sent back an answer that could not be read');
+  });
+
+  it('words HTTP errors plainly', () => {
+    expect(describeProviderHttpError('Goodreads', 429)).toBe('Goodreads asked us to slow down (too many requests)');
+    expect(describeProviderHttpError('Goodreads', 403)).toBe('Goodreads refused the request (HTTP 403)');
+    expect(describeProviderHttpError('Audnexus', 503)).toBe('Audnexus had a problem on its side (HTTP 503)');
+    expect(describeProviderHttpError('Audnexus', 418)).toBe('Audnexus answered with an error (HTTP 418)');
   });
 });

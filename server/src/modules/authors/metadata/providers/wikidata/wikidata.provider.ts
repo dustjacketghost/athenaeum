@@ -5,7 +5,7 @@ import { canonicalId, canonicalText } from '../../../../../common/provider-cache
 import { markProviderDegraded, markProviderFailed, markProviderTruncated } from '../../../../../common/provider-cache/provider-call-context';
 import type { ProviderCacheSpec } from '../../../../../common/provider-cache/provider-cache-spec';
 import { sanitizeLogValue } from '../../../../../common/utils/log-sanitize.utils';
-import { authorProviderFetch, authorRequestSignal } from '../author-fetch';
+import { authorProviderFetch, authorRequestSignal, describeProviderFetchError, describeProviderHttpError, fetchErrorCode } from '../author-fetch';
 import { AuthorMetadataProviderError, AuthorMetadataSearchParams, IdentifiableAuthorMetadataProvider } from '../author-metadata-provider';
 import { authorProviderCacheContext } from '../author-provider-cache';
 import {
@@ -203,7 +203,10 @@ export class WikidataAuthorMetadataProvider implements IdentifiableAuthorMetadat
     );
     if (!body.entities || typeof body.entities !== 'object') {
       markProviderFailed('wikidata_unexpected_labels_body');
-      throw new AuthorMetadataProviderError('[author.wikidata] [fail] op=labels - wikidata labels response had no entities', { transient: true });
+      this.logger.warn(
+        '[author.wikidata] [fail] op=labels errorClass=WikidataApiError error="no entities" - wikidata labels response had no entities',
+      );
+      throw new AuthorMetadataProviderError('Wikidata sent back an answer that could not be read', { transient: true });
     }
     const labels = new Map<string, string>();
     for (const entity of Object.values(body.entities)) {
@@ -278,15 +281,15 @@ export class WikidataAuthorMetadataProvider implements IdentifiableAuthorMetadat
     } catch (error) {
       const errorClass = error instanceof Error ? error.name : 'UnknownError';
       const message = sanitizeLogValue(error instanceof Error ? error.message : 'unknown error');
-      const line = `[author.wikidata] [fail] op=${op} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${message}" - wikidata request failed`;
-      this.logger.warn(line);
-      throw new AuthorMetadataProviderError(line, { transient: true });
+      this.logger.warn(
+        `[author.wikidata] [fail] op=${op} durationMs=${Date.now() - startedAt} errorClass=${errorClass} code=${fetchErrorCode(error) ?? 'none'} error="${message}" - wikidata request failed`,
+      );
+      throw new AuthorMetadataProviderError(describeProviderFetchError(this.label, error), { transient: true });
     }
 
     if (!res.ok) {
-      const line = `[author.wikidata] [fail] op=${op} status=${res.status} durationMs=${Date.now() - startedAt} - wikidata request failed`;
-      this.logger.warn(line);
-      throw new AuthorMetadataProviderError(line, {
+      this.logger.warn(`[author.wikidata] [fail] op=${op} status=${res.status} durationMs=${Date.now() - startedAt} - wikidata request failed`);
+      throw new AuthorMetadataProviderError(describeProviderHttpError(this.label, res.status), {
         httpStatus: res.status,
         retryAfterMs: parseRetryAfterMs(res.headers.get('retry-after')),
         transient: res.status === 429 || res.status >= 500,
@@ -305,9 +308,10 @@ export class WikidataAuthorMetadataProvider implements IdentifiableAuthorMetadat
     const apiError = (body as WikidataApiError).error;
     if (apiError?.code && apiError.code !== 'no-such-entity') {
       markProviderFailed(`wikidata_api_${apiError.code}`);
-      const line = `[author.wikidata] [fail] op=${op} durationMs=${Date.now() - startedAt} errorClass=WikidataApiError error="${sanitizeLogValue(apiError.code)}" - wikidata request failed`;
-      this.logger.warn(line);
-      throw new AuthorMetadataProviderError(line, {
+      this.logger.warn(
+        `[author.wikidata] [fail] op=${op} durationMs=${Date.now() - startedAt} errorClass=WikidataApiError error="${sanitizeLogValue(apiError.code)}" - wikidata request failed`,
+      );
+      throw new AuthorMetadataProviderError(describeApiError(apiError.code), {
         retryAfterMs: parseRetryAfterMs(res.headers.get('retry-after')),
         transient: apiError.code === 'maxlag' || apiError.code === 'ratelimited',
       });
@@ -319,8 +323,15 @@ export class WikidataAuthorMetadataProvider implements IdentifiableAuthorMetadat
 }
 
 function wikidataUrl(params: Record<string, string>): string {
-  // maxlag makes Wikidata turn a request away while its replicas are behind, as its API etiquette asks of bots.
-  return `${WIKIDATA_API}?${new URLSearchParams({ ...params, format: 'json', maxlag: '5' }).toString()}`;
+  // No maxlag: Wikidata counts its query service backlog in it, which often sits far above 5 seconds and
+  // would turn away every read. maxlag is meant to slow bots that edit; these requests only read.
+  return `${WIKIDATA_API}?${new URLSearchParams({ ...params, format: 'json' }).toString()}`;
+}
+
+function describeApiError(code: string): string {
+  if (code === 'maxlag') return 'Wikidata is busy right now and asked us to try again later';
+  if (code === 'ratelimited') return 'Wikidata asked us to slow down (too many requests)';
+  return `Wikidata turned the request down (${code})`;
 }
 
 function isAuthor(entity: WikidataEntity): boolean {

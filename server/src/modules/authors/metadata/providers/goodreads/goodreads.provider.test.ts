@@ -105,6 +105,7 @@ describe('GoodreadsAuthorMetadataProvider', () => {
 
     await expect(provider.lookupById('933601')).rejects.toMatchObject({
       name: 'AuthorMetadataProviderError',
+      message: expect.stringMatching(/^Goodreads showed a bot check/),
       httpStatus: status,
       transient: true,
     });
