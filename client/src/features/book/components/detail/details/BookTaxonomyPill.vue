@@ -47,14 +47,16 @@ function handleClick() {
     border-color 0.12s;
 }
 
+/* Tint the chip's own fill toward its text colour rather than replacing it: colour themes fill chips
+   with a bright colour and dark text, so a background built from the text colour alone hid the label. */
 .is-link.chip-genre:hover {
-  background-color: color-mix(in oklch, var(--chip-genre-fg) 24%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--chip-genre-fg) 55%, transparent);
+  background-color: color-mix(in oklch, var(--chip-genre-bg), var(--chip-genre-fg) 16%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--chip-genre-fg) 45%, transparent);
 }
 
 .is-link.chip-tag:hover {
-  background-color: color-mix(in oklch, var(--chip-tag-fg) 24%, transparent);
-  border-color: color-mix(in oklch, var(--chip-tag-fg) 55%, transparent);
+  background-color: color-mix(in oklch, var(--chip-tag-bg), var(--chip-tag-fg) 16%);
+  border-color: color-mix(in oklch, var(--chip-tag-fg) 45%, transparent);
 }
 
 .is-link:focus-visible {
