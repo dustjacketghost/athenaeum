@@ -1,15 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import {
-  NotificationType,
-  type BookExplicitInfo,
-  type BulkSetExplicitResult,
-  type ContentFilterRules,
-  type ExplicitListCheckResult,
-} from '@bookorbit/types';
+import { NotificationType, type BookExplicitInfo, type BulkSetExplicitResult, type ContentFilterRules } from '@bookorbit/types';
 
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import type { BulkSelectionDto } from '../../common/dto/bulk-selection.dto';
-import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { BookExplicitFlagRow } from '../../db/schema';
@@ -44,7 +37,6 @@ export class ExplicitContentService {
     private readonly folderFiles: BookFolderFilesService,
     private readonly notifications: NotificationService,
     private readonly bookChanges: BookChangesService,
-    private readonly libraryScope: LibraryScopeService,
   ) {}
 
   async info(bookId: number, user: RequestUser): Promise<BookExplicitInfo> {
@@ -88,21 +80,6 @@ export class ExplicitContentService {
       );
       throw error;
     }
-  }
-
-  /** Which listed ids are books the person can edit, in the list's order, and which are not. */
-  async checkList(bookIds: readonly number[], user: RequestUser): Promise<ExplicitListCheckResult> {
-    const editable = new Set(await this.libraryScope.editableIds(user));
-    const rows = await this.repository.listMatches(bookIds, contentFiltersOf(user));
-    const byId = new Map(rows.filter((row) => editable.has(row.libraryId)).map((row) => [row.bookId, row]));
-    const found: ExplicitListCheckResult['found'] = [];
-    const missing: number[] = [];
-    for (const bookId of new Set(bookIds)) {
-      const row = byId.get(bookId);
-      if (row) found.push({ bookId, title: row.title, explicit: row.explicit });
-      else missing.push(bookId);
-    }
-    return { found, missing };
   }
 
   /** Marks the books whose files a scan found scenes in, unless someone already decided. */

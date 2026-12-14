@@ -102,16 +102,4 @@ describe('ExplicitContentRepository', () => {
     await expect(repository.visibleIds(ids, EMPTY_CONTENT_FILTER_RULES)).resolves.toEqual(new Set([1, 1100]));
     expect(calls.filter((call) => call === 'select')).toHaveLength(2);
   });
-
-  it('lists the books of a list that exist, treating unmarked ones as not explicit', async () => {
-    await expect(repository.listMatches([], null)).resolves.toEqual([]);
-    results.push([
-      { bookId: 5, libraryId: 1, title: 'Dune', explicit: null },
-      { bookId: 6, libraryId: 1, title: null, explicit: true },
-    ]);
-    await expect(repository.listMatches([5, 6, 5], EMPTY_CONTENT_FILTER_RULES)).resolves.toEqual([
-      { bookId: 5, libraryId: 1, title: 'Dune', explicit: false },
-      { bookId: 6, libraryId: 1, title: null, explicit: true },
-    ]);
-  });
 });

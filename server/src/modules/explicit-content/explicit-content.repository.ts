@@ -79,30 +79,6 @@ export class ExplicitContentRepository {
     return visible;
   }
 
-  /**
-   * The listed books that exist and pass the person's content filters (null: no filters), with their
-   * library, title and flag, for a list someone wants to mark.
-   */
-  async listMatches(
-    bookIds: readonly number[],
-    contentFilters: ContentFilterRules | null,
-  ): Promise<{ bookId: number; libraryId: number; title: string | null; explicit: boolean }[]> {
-    if (bookIds.length === 0) return [];
-    const filters = contentFilters === null ? [] : buildContentFilterClauses(contentFilters, this.db);
-    const rows = await this.db
-      .select({
-        bookId: books.id,
-        libraryId: books.libraryId,
-        title: schema.bookMetadata.title,
-        explicit: bookExplicitFlags.explicit,
-      })
-      .from(books)
-      .leftJoin(schema.bookMetadata, eq(schema.bookMetadata.bookId, books.id))
-      .leftJoin(bookExplicitFlags, eq(bookExplicitFlags.bookId, books.id))
-      .where(and(inArray(books.id, [...new Set(bookIds)]), ...filters));
-    return rows.map((row) => ({ ...row, explicit: row.explicit ?? false }));
-  }
-
   /** Marks books the scan found scenes in. A book that already has a decision keeps it. Returns the books newly marked. */
   async markScanned(files: readonly ScannedBookFile[]): Promise<number[]> {
     if (files.length === 0) return [];

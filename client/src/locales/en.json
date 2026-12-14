@@ -19146,7 +19146,6 @@
       "chapterHealth": "Chapter Health",
       "communityRatings": "Community Ratings",
       "seriesCheck": "Series Check",
-      "explicitList": "Mark Explicit",
       "recycleBin": "Recycle Bin"
     },
     "seriesCheck": {
@@ -19179,38 +19178,6 @@
       "pickFailed": "That series could not be saved.",
       "pagination": "Pages",
       "page": "Page {page} of {total}"
-    },
-    "explicitList": {
-      "title": "Mark books explicit from a list",
-      "description": "Mark many books explicit at once, from a CSV file such as the explicit content review, or from book IDs. Each book is saved as if you ticked Explicit yourself, so scene skip scans leave it alone.",
-      "fileTitle": "CSV file",
-      "fileHint": "The file needs a BookId column. If it also has Category and Confidence columns, you can choose which groups to mark.",
-      "chooseFile": "Choose file",
-      "clearFile": "Remove file",
-      "groupsHint": "Groups to mark",
-      "groupLabel": "{category}, {confidence}",
-      "noCategory": "No category",
-      "pasteLabel": "Or paste book IDs",
-      "pastePlaceholder": "For example: 101, 102, 205",
-      "chosen": "{count, plural, =0 {No books chosen} one {# book chosen} other {# books chosen}}",
-      "check": "Check books",
-      "checking": "Checking {processed} of {total} books...",
-      "marking": "Marking {processed} of {total} books...",
-      "toMark": "{count, plural, =0 {No books to mark} one {# book will be marked explicit} other {# books will be marked explicit}}",
-      "alreadyExplicit": "{count, plural, =0 {None are explicit already} one {# is explicit already} other {# are explicit already}}",
-      "missing": "{count, plural, one {# book was not found, or is in a library you cannot edit} other {# books were not found, or are in libraries you cannot edit}}",
-      "untitled": "Book {id}",
-      "more": "{count, plural, one {and # more} other {and # more}}",
-      "mark": "{count, plural, one {Mark # book explicit} other {Mark # books explicit}}",
-      "done": "{count, plural, =0 {Done. No books needed changing.} one {Done. Marked # book explicit.} other {Done. Marked # books explicit.}}",
-      "errors": {
-        "tooLarge": "That file is too large. Use a CSV under 20 MB.",
-        "read": "That file could not be read.",
-        "noIdColumn": "That file has no BookId column.",
-        "empty": "No book IDs were found in that file.",
-        "check": "The books could not be checked.",
-        "mark": "The books could not be marked. Try again to carry on where it stopped."
-      }
     },
     "recycleBin": {
       "title": "Recycle bin",
@@ -20833,7 +20800,6 @@
     "chapterHealth": "Chapter Health",
     "communityRatings": "Community Ratings",
     "seriesCheck": "Series Check",
-    "explicitList": "Mark Explicit",
     "recycleBin": "Recycle Bin",
     "readingHistory": "Reading History",
     "newReleases": "New Releases",

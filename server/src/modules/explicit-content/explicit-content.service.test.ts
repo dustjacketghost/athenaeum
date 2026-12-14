@@ -4,7 +4,6 @@ import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
-import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { BookFolderFilesService } from '../file-write/folder-files/book-folder-files.service';
@@ -22,7 +21,6 @@ describe('ExplicitContentService', () => {
     setManual: vi.fn(),
     setManualMany: vi.fn(),
     visibleIds: vi.fn(),
-    listMatches: vi.fn(),
     markScanned: vi.fn(),
     titles: vi.fn(),
     flaggedFile: vi.fn(),
@@ -30,7 +28,6 @@ describe('ExplicitContentService', () => {
   };
   const notifications = { notify: vi.fn() };
   const books = { verifyBookAccess: vi.fn(), resolveSelectionToIds: vi.fn() };
-  const libraryScope = { editableIds: vi.fn() };
   const folderFiles = { schedule: vi.fn() };
   const bookChanges = { notify: vi.fn() };
 
@@ -46,7 +43,6 @@ describe('ExplicitContentService', () => {
         { provide: BookFolderFilesService, useValue: folderFiles },
         { provide: NotificationService, useValue: notifications },
         { provide: BookChangesService, useValue: bookChanges },
-        { provide: LibraryScopeService, useValue: libraryScope },
       ],
     }).compile();
     service = moduleRef.get(ExplicitContentService);
@@ -195,23 +191,5 @@ describe('ExplicitContentService', () => {
     repository.setManualMany.mockRejectedValue(new Error('db down'));
     await expect(service.setMany({ bookIds: [5] }, true, user)).rejects.toThrow('db down');
     expect(bookChanges.notify).not.toHaveBeenCalled();
-  });
-
-  it('checks a list in its own order, once per id, keeping out books in libraries the person cannot edit', async () => {
-    libraryScope.editableIds.mockResolvedValue([1]);
-    repository.listMatches.mockResolvedValue([
-      { bookId: 5, libraryId: 1, title: 'Midnight Contract', explicit: false },
-      { bookId: 9, libraryId: 1, title: null, explicit: true },
-      { bookId: 6, libraryId: 2, title: 'Elsewhere', explicit: false },
-    ]);
-    await expect(service.checkList([9, 5, 6, 404, 5], user)).resolves.toEqual({
-      found: [
-        { bookId: 9, title: null, explicit: true },
-        { bookId: 5, title: 'Midnight Contract', explicit: false },
-      ],
-      missing: [6, 404],
-    });
-    expect(libraryScope.editableIds).toHaveBeenCalledWith(user);
-    expect(repository.listMatches).toHaveBeenCalledWith([9, 5, 6, 404, 5], null);
   });
 });
