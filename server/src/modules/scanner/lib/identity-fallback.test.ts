@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -35,6 +35,20 @@ describe('readIdentityFallback (fork)', () => {
       description: 'Blurb',
       authors: ['Marieke Nijkamp'],
     });
+  });
+
+  it('does not follow a linked metadata file out of the folder', async () => {
+    const elsewhere = join(root, 'elsewhere.json');
+    await writeFile(elsewhere, JSON.stringify({ title: 'Another Book', authors: ['Someone Else'] }));
+    await symlink(elsewhere, join(folder, 'metadata.json.bak'));
+
+    await expect(readIdentityFallback(folder)).resolves.toMatchObject({ source: 'folder_name', title: 'After We Burned' });
+  });
+
+  it('skips a metadata file over the size limit', async () => {
+    await writeFile(join(folder, 'metadata.json.bak'), JSON.stringify({ title: 'After We Burned', description: 'x'.repeat(2 * 1024 * 1024) }));
+
+    await expect(readIdentityFallback(folder)).resolves.toMatchObject({ source: 'folder_name' });
   });
 
   it('reads metadata.json when there is no kept original', async () => {

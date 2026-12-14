@@ -208,8 +208,9 @@ export class MetadataService {
 
     const authorsToAdd = (allowed.authors ?? []).map((name) => ({ name, sortName: null }));
     // One transaction, so a failed author write leaves the title blank and the next scan retries both.
+    // The blank title and missing authors are checked again inside it: an edit saved since the reads above wins.
     const linkedAuthorIds = await this.db.transaction(async (tx) => {
-      await tx
+      const filled = await tx
         .update(bookMetadata)
         .set({
           title: allowed.title,
@@ -217,9 +218,14 @@ export class MetadataService {
           ...(allowed.description ? { description: allowed.description } : {}),
           updatedAt: new Date(),
         })
-        .where(eq(bookMetadata.bookId, bookId));
-      return authorsToAdd.length > 0 ? this.replaceAuthors(bookId, authorsToAdd, { executor: tx, emitEvent: false }) : [];
+        .where(and(eq(bookMetadata.bookId, bookId), or(isNull(bookMetadata.title), sql`btrim(${bookMetadata.title}) = ''`)))
+        .returning({ bookId: bookMetadata.bookId });
+      if (filled.length === 0) return null;
+      if (authorsToAdd.length === 0) return [];
+      const [linked] = await tx.select({ bookId: bookAuthors.bookId }).from(bookAuthors).where(eq(bookAuthors.bookId, bookId)).limit(1);
+      return linked ? [] : this.replaceAuthors(bookId, authorsToAdd, { executor: tx, emitEvent: false });
     });
+    if (linkedAuthorIds === null) return false;
     this.emitAuthorsReplaced(bookId, linkedAuthorIds);
     await this.scoreService.calculateAndSave(bookId);
     return true;

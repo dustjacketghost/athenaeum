@@ -1,4 +1,5 @@
-import { readFile, stat } from 'fs/promises';
+import { constants } from 'fs';
+import { open } from 'fs/promises';
 import { basename, join } from 'path';
 
 /** Audiobookshelf's metadata file, and the copy BookOrbit keeps of it before writing its own. */
@@ -34,9 +35,9 @@ export async function readIdentityFallback(bookFolder: string): Promise<Identity
 
 async function readFolderMetadata(path: string): Promise<IdentityFallback | null> {
   try {
-    const info = await stat(path);
-    if (!info.isFile() || info.size > FOLDER_METADATA_MAX_BYTES) return null;
-    const raw: unknown = JSON.parse(await readFile(path, 'utf8'));
+    const content = await readSmallFile(path);
+    if (content === null) return null;
+    const raw: unknown = JSON.parse(content);
     if (!isRecord(raw)) return null;
     const title = fitting(text(raw.title), MAX_TITLE_LENGTH);
     if (!title) return null;
@@ -51,6 +52,19 @@ async function readFolderMetadata(path: string): Promise<IdentityFallback | null
     };
   } catch {
     return null;
+  }
+}
+
+/** A link is not followed, and no more than the size limit is ever read, even if the file grows meanwhile. */
+async function readSmallFile(path: string): Promise<string | null> {
+  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    if (!(await handle.stat()).isFile()) return null;
+    const buffer = Buffer.alloc(FOLDER_METADATA_MAX_BYTES + 1);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    return bytesRead > FOLDER_METADATA_MAX_BYTES ? null : buffer.toString('utf8', 0, bytesRead);
+  } finally {
+    await handle.close();
   }
 }
 
