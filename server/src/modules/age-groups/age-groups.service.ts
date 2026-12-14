@@ -35,6 +35,8 @@ export const DEFAULT_AGE_GROUPS = [
 
 /** Books per bulk genre edit when moving genres into age groups. */
 const GENRE_EDIT_BATCH = 500;
+/** Matches the 200-id cap on the order and limit DTOs, so every group can still be listed there. */
+const MAX_AGE_GROUPS = 200;
 
 function toAgeGroup(row: AgeGroupRow, bookCount?: number): AgeGroup {
   return {
@@ -88,6 +90,9 @@ export class AgeGroupsService implements OnApplicationBootstrap {
 
   async create(name: string, ages: string | null, icon: string | null): Promise<AgeGroup> {
     const clean = this.cleanName(name);
+    if ((await this.repository.total()) >= MAX_AGE_GROUPS) {
+      throw new BadRequestException(`There can be at most ${MAX_AGE_GROUPS} age groups`);
+    }
     if (await this.repository.findByName(clean)) throw new ConflictException('An age group with that name already exists');
     const row = await this.repository.create({ name: clean, ages: ages?.trim() || null, icon: icon || null });
     this.logger.log(`[age_groups.create] [end] ageGroupId=${row.id} - age group added`);

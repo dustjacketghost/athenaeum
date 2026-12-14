@@ -22460,7 +22460,8 @@
       "confirmBodyKeep": "Each book gets the age group its genre names. The genres stay on the books.",
       "confirm": "Move",
       "done": "{count, plural, one {{shown} book now has an age group.} other {{shown} books now have an age group.}}",
-      "failed": "Could not move the genres. Nothing was changed for the books not yet done."
+      "failed": "The move stopped part way. Some books may already have their age group. Check the counts above before trying again.",
+      "loadFailed": "Could not check which books have age group genres."
     }
   }
 }

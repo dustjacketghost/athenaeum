@@ -77,4 +77,21 @@ describe('AgeGroupsSettings', () => {
 
     expect(wrapper.get('[data-testid="age-group-move-button"]').attributes('disabled')).toBeUndefined()
   })
+
+  it('says when the move preview could not load, and tries again on request', async () => {
+    let previews = 0
+    route({
+      'GET /api/v1/age-groups?counts=true': () => json(groups),
+      'GET /api/v1/age-groups/from-genres': () => (previews++ === 0 ? json({ message: 'down' }, 500) : json(preview(2))),
+    })
+    const wrapper = mount(AgeGroupsSettings, { global: { stubs } })
+    await flushPromises()
+
+    const failed = wrapper.get('[data-testid="age-group-move-failed"]')
+    await failed.get('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="age-group-move-failed"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="age-group-move-button"]').attributes('disabled')).toBeUndefined()
+  })
 })

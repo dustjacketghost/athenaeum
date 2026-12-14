@@ -11,22 +11,33 @@ export function useAgeGroupAdmin() {
   const rows = ref<AgeGroup[]>([])
   const loading = ref(false)
   const loadFailed = ref(false)
+  /** Bumped by every load and change, so a slower, older list never replaces a newer one. */
+  let generation = 0
 
   async function load(): Promise<void> {
+    const started = ++generation
     loading.value = true
     loadFailed.value = false
     try {
       const res = await api('/api/v1/age-groups?counts=true')
+      if (started !== generation) return
       if (!res.ok) {
         loadFailed.value = true
         return
       }
-      apply((await res.json()) as AgeGroup[])
+      const next = (await res.json()) as AgeGroup[]
+      if (started !== generation) return
+      apply(next)
     } catch {
       loadFailed.value = true
     } finally {
       loading.value = false
     }
+  }
+
+  function applyChange(next: AgeGroup[]) {
+    generation += 1
+    apply(next)
   }
 
   function apply(next: AgeGroup[]) {
@@ -38,7 +49,7 @@ export function useAgeGroupAdmin() {
     const res = await api('/api/v1/age-groups', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) }).catch(() => null)
     if (!res?.ok) return false
     const created = (await res.json().catch(() => null)) as AgeGroup | null
-    if (created) apply([...rows.value.filter((row) => row.id !== created.id), { ...created, bookCount: 0 }])
+    if (created) applyChange([...rows.value.filter((row) => row.id !== created.id), { ...created, bookCount: 0 }])
     await load()
     return true
   }
@@ -47,7 +58,7 @@ export function useAgeGroupAdmin() {
     const res = await api(`/api/v1/age-groups/${id}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(body) }).catch(() => null)
     if (!res?.ok) return false
     const saved = (await res.json()) as AgeGroup
-    apply(rows.value.map((row) => (row.id === id ? { ...row, ...saved, bookCount: row.bookCount } : row)))
+    applyChange(rows.value.map((row) => (row.id === id ? { ...row, ...saved, bookCount: row.bookCount } : row)))
     return true
   }
 
@@ -56,7 +67,7 @@ export function useAgeGroupAdmin() {
     const res = await api(`/api/v1/age-groups/${id}`, { method: 'DELETE' }).catch(() => null)
     if (res?.status === 409) return 'in-use'
     if (!res?.ok) return 'failed'
-    apply(rows.value.filter((row) => row.id !== id))
+    applyChange(rows.value.filter((row) => row.id !== id))
     return 'deleted'
   }
 
@@ -68,7 +79,7 @@ export function useAgeGroupAdmin() {
     ids.splice(to, 0, ...ids.splice(at, 1))
     const res = await api('/api/v1/age-groups/order', { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ ids }) }).catch(() => null)
     if (!res?.ok) return false
-    apply((await res.json()) as AgeGroup[])
+    applyChange((await res.json()) as AgeGroup[])
     return true
   }
 

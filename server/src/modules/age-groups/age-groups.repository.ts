@@ -48,9 +48,13 @@ export class AgeGroupsRepository {
     return new Map(rows.map((row) => [row.id, Number(row.books)]));
   }
 
-  async isEmpty(): Promise<boolean> {
+  async total(): Promise<number> {
     const [row] = await this.db.select({ n: count() }).from(ageGroups);
-    return Number(row?.n ?? 0) === 0;
+    return Number(row?.n ?? 0);
+  }
+
+  async isEmpty(): Promise<boolean> {
+    return (await this.total()) === 0;
   }
 
   async insertMany(values: (typeof ageGroups.$inferInsert)[]): Promise<void> {
@@ -134,16 +138,19 @@ export class AgeGroupsRepository {
   /** Gives the age group only to listed books that have none, so a choice made meanwhile is kept. Returns the books that got it. */
   async assignIfUnset(bookIds: readonly number[], ageGroupId: number): Promise<number[]> {
     const unique = [...new Set(bookIds)];
-    const assigned: number[] = [];
-    for (let at = 0; at < unique.length; at += BATCH) {
-      const rows = await this.db
-        .insert(bookAgeGroups)
-        .values(unique.slice(at, at + BATCH).map((bookId) => ({ bookId, ageGroupId })))
-        .onConflictDoNothing({ target: bookAgeGroups.bookId })
-        .returning({ bookId: bookAgeGroups.bookId });
-      for (const row of rows) assigned.push(row.bookId);
-    }
-    return assigned;
+    if (unique.length === 0) return [];
+    return this.db.transaction(async (tx) => {
+      const assigned: number[] = [];
+      for (let at = 0; at < unique.length; at += BATCH) {
+        const rows = await tx
+          .insert(bookAgeGroups)
+          .values(unique.slice(at, at + BATCH).map((bookId) => ({ bookId, ageGroupId })))
+          .onConflictDoNothing({ target: bookAgeGroups.bookId })
+          .returning({ bookId: bookAgeGroups.bookId });
+        for (const row of rows) assigned.push(row.bookId);
+      }
+      return assigned;
+    });
   }
 
   /** Each listed book's age group as it is now. Books without one are left out. */

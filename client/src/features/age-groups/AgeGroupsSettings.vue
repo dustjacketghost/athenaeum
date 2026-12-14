@@ -26,10 +26,22 @@ const confirmMove = ref(false)
 const assignable = computed(() => preview.value?.groups.reduce((sum, group) => sum + group.books, 0) ?? 0)
 const movable = computed(() => Math.max(assignable.value, removeGenres.value ? (preview.value?.genreCleanup ?? 0) : 0))
 
+const previewFailed = ref(false)
+let previewGeneration = 0
+
 async function refreshPreview() {
   if (!isSuperuser.value) return
+  const started = ++previewGeneration
   preview.value = null
-  preview.value = await admin.previewFromGenres()
+  previewFailed.value = false
+  const next = await admin.previewFromGenres()
+  if (started !== previewGeneration) return
+  preview.value = next
+  previewFailed.value = next === null
+}
+
+function handlePreviewRetry() {
+  void refreshPreview()
 }
 
 onMounted(async () => {
@@ -169,6 +181,10 @@ async function handleMoveFromGenres() {
       <p class="settings-hint">{{ t('ageGroups.settings.colourHint') }}</p>
     </section>
 
+    <p v-if="isSuperuser && previewFailed" class="flex items-center gap-2 text-sm text-destructive" data-testid="age-group-move-failed">
+      {{ t('ageGroups.move.loadFailed') }}
+      <button type="button" class="font-semibold underline" @click="handlePreviewRetry">{{ t('ageGroups.settings.retry') }}</button>
+    </p>
     <section v-if="isSuperuser && preview" class="space-y-3 rounded-lg border border-border bg-card px-4 py-4 md:px-5" data-testid="age-group-move">
       <div>
         <h2 class="settings-label">{{ t('ageGroups.move.title') }}</h2>

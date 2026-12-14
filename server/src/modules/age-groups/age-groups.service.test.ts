@@ -19,6 +19,7 @@ const row = (id: number, name: string, position = id) => ({ id, name, ages: null
 function setup() {
   const repository = {
     isEmpty: vi.fn().mockResolvedValue(false),
+    total: vi.fn().mockResolvedValue(4),
     insertMany: vi.fn().mockResolvedValue(undefined),
     list: vi.fn().mockResolvedValue([row(1, 'Middle Grade'), row(2, 'Young Adult')]),
     bookCounts: vi.fn().mockResolvedValue(new Map([[1, 4]])),
@@ -88,6 +89,12 @@ describe('AgeGroupsService', () => {
     ctx.repository.findByName.mockResolvedValue(row(1, 'Teen Fiction'));
     await expect(ctx.service.create('teen fiction', null, null)).rejects.toBeInstanceOf(ConflictException);
     await expect(ctx.service.create('   ', null, null)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('refuses a new age group once there are 200', async () => {
+    ctx.repository.total.mockResolvedValue(200);
+    await expect(ctx.service.create('Board Books', null, null)).rejects.toBeInstanceOf(BadRequestException);
+    expect(ctx.repository.create).not.toHaveBeenCalled();
   });
 
   it('renames an age group and tells every viewer', async () => {

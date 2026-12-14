@@ -63,4 +63,14 @@ describe('age group badge and picker', () => {
     await radios[2]!.trigger('click')
     expect(wrapper.emitted('update:modelValue')).toEqual([[2], [null]])
   })
+
+  it('keeps one tab stop and moves the choice with the arrow keys', async () => {
+    const wrapper = mount(AgeGroupPicker, { props: { modelValue: 1 }, global: { stubs }, attachTo: document.body })
+    const radios = wrapper.findAll('[role="radio"]')
+    expect(radios.map((radio) => radio.attributes('tabindex'))).toEqual(['0', '-1', '-1'])
+
+    await radios[0]!.trigger('keydown', { key: 'ArrowRight' })
+    expect(wrapper.emitted('update:modelValue')).toEqual([[2]])
+    wrapper.unmount()
+  })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, toRef, useId } from 'vue'
+import { computed, onMounted, ref, toRef, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import AgeGroupBadge from '@/features/age-groups/components/AgeGroupBadge.vue'
@@ -12,8 +12,21 @@ const props = defineProps<{ userId?: number; isSuperuserTarget: boolean }>()
 
 const { t } = useI18n()
 const headingId = `age-group-limit-${useId()}`
-const { ageGroups, ensureLoaded } = useAgeGroups()
-onMounted(ensureLoaded)
+const { ageGroups, loaded: groupsLoaded, ensureLoaded } = useAgeGroups()
+const groupsChecked = ref(false)
+const groupsFailed = computed(() => groupsChecked.value && !groupsLoaded.value)
+
+async function loadGroups() {
+  groupsChecked.value = false
+  await ensureLoaded()
+  groupsChecked.value = true
+}
+
+onMounted(loadGroups)
+
+function handleRetryGroups() {
+  void loadGroups()
+}
 
 const { hideUnassigned, loading, saving, loadFailed, saveFailed, dirty, canSee, toggle, toggleUnassigned, save } = useUserAgeGroupLimit(
   toRef(props, 'userId'),
@@ -40,7 +53,12 @@ async function handleSave() {
     <p v-if="isSuperuserTarget" class="settings-hint">{{ t('adminFeature.userForm.ageGroups.superuserHint') }}</p>
     <template v-else>
       <p class="settings-hint">{{ t('adminFeature.userForm.ageGroups.hint') }}</p>
-      <p v-if="loadFailed" class="text-xs text-destructive">{{ t('adminFeature.userForm.ageGroups.loadFailed') }}</p>
+      <p v-if="loadFailed || groupsFailed" class="flex items-center gap-2 text-xs text-destructive">
+        {{ t('adminFeature.userForm.ageGroups.loadFailed') }}
+        <button v-if="groupsFailed" type="button" class="font-semibold underline" @click="handleRetryGroups">
+          {{ t('ageGroups.settings.retry') }}
+        </button>
+      </p>
       <div v-else class="grid gap-1 sm:grid-cols-2">
         <label
           v-for="group in ageGroups"
@@ -70,7 +88,7 @@ async function handleSave() {
           <span class="text-sm text-foreground">{{ t('adminFeature.userForm.ageGroups.unassigned') }}</span>
         </label>
       </div>
-      <div v-if="!loadFailed" class="flex items-center gap-2">
+      <div v-if="!loadFailed && !groupsFailed" class="flex items-center gap-2">
         <Button type="button" size="sm" variant="outline" :disabled="!dirty || saving" data-testid="age-group-limit-save" @click="handleSave">
           {{ saving ? t('adminFeature.userForm.ageGroups.saving') : t('adminFeature.userForm.ageGroups.save') }}
         </Button>
