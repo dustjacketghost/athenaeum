@@ -141,6 +141,15 @@ if [[ "$DRY_RUN" == "true" ]]; then
   exit 0
 fi
 
+digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest.Digest}}' 2>/dev/null || true; }
+source_digest=$(digest "$image:sha-${target:0:12}")
+existing_digest=$(digest "$image:$tag")
+# A run that tagged the image but failed before the release was made leaves $tag behind. Re-using it
+# for the same build is a safe retry; pointing it at another build would change a rollback tag.
+if [[ -n "$existing_digest" && "$existing_digest" != "$source_digest" ]]; then
+  echo "::error::$image:$tag already points at another build. Delete that image tag or the stray release, then run again."
+  exit 1
+fi
 docker buildx imagetools create --tag "$image:$tag" "$image:sha-${target:0:12}"
 gh release create "$tag" --repo "$REPO" --target "$target" --title "$title" --notes-file "$notes"
 {
