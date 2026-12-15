@@ -172,6 +172,7 @@ export function useTaxonomyLists() {
       body: JSON.stringify(decision),
     })
     if (result.ok) {
+      if (decision.action !== 'skip') listChanges.value += 1
       await load()
       await reloadPolicy()
     } else {

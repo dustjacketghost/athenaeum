@@ -147,4 +147,12 @@ describe('TaxonomyListsAdminService', () => {
     expect(tidy.applyDecision).not.toHaveBeenCalled();
     expect(repository.clearWaiting).not.toHaveBeenCalled();
   });
+
+  it('refuses a drop for a word a list already holds, since the list would win', async () => {
+    const { service, repository, tidy } = makeService();
+    repository.waitingWord.mockResolvedValue('Witches');
+    await expect(service.decide('witches', { action: 'drop' }, user)).rejects.toBeInstanceOf(ConflictException);
+    expect(repository.saveTranslation).not.toHaveBeenCalled();
+    expect(tidy.applyDecision).not.toHaveBeenCalled();
+  });
 });

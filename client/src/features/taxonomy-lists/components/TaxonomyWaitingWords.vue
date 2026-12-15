@@ -27,6 +27,7 @@ const books = ref<TaxonomyWaitingBook[] | null>(null)
 const booksFailed = ref(false)
 const sameKey = ref<string | null>(null)
 const sameTargets = ref<string[]>([])
+const sameInput = ref<InstanceType<typeof ChipInput> | null>(null)
 
 async function refreshBooks(wordKey: string) {
   booksFailed.value = false
@@ -74,6 +75,7 @@ function startSame(word: TaxonomyWaitingWord) {
 }
 
 function saveSame(word: TaxonomyWaitingWord) {
+  sameInput.value?.commitPending()
   if (sameTargets.value.length === 0) return
   decide(word, { action: 'same', targets: sameTargets.value })
 }
@@ -141,6 +143,7 @@ function skipBook(word: TaxonomyWaitingWord, book: TaxonomyWaitingBook) {
         <form v-if="sameKey === word.wordKey" class="flex flex-wrap items-start gap-2" @submit.prevent="saveSame(word)">
           <div class="min-w-0 flex-1 basis-60">
             <ChipInput
+              ref="sameInput"
               v-model="sameTargets"
               :search-fn="searchTargets"
               :normalize="acceptTarget"

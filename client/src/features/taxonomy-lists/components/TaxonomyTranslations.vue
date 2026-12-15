@@ -24,6 +24,7 @@ const { acceptTarget, searchTargets } = useTargetWords(() => props.targetNames)
 const ACTIONS: TaxonomyTranslationAction[] = ['same', 'pick', 'drop']
 
 const filter = ref('')
+const targetInput = ref<InstanceType<typeof ChipInput> | null>(null)
 const word = ref('')
 const action = ref<TaxonomyTranslationAction>('same')
 const targets = ref<string[]>([])
@@ -67,6 +68,7 @@ function resetForm() {
 }
 
 function handleSave() {
+  targetInput.value?.commitPending()
   if (!canSave.value) return
   emit('save', { word: word.value.trim(), action: action.value, targets: needsTargets.value ? targets.value : [] })
   resetForm()
@@ -100,6 +102,7 @@ function handleSave() {
       </select>
       <div v-if="needsTargets" class="md:col-span-2">
         <ChipInput
+          ref="targetInput"
           v-model="targets"
           :search-fn="searchTargets"
           :normalize="acceptTarget"

@@ -151,9 +151,11 @@ export class TaxonomyListsAdminService {
           throw new ConflictException(`That word is already on the ${listed === 'age' ? 'age group' : listed} list`);
         targets = [word];
       } else if (decision.action === 'same') {
+        await this.assertNotListed(word);
         targets = await this.checkedTargets(decision.targets);
         if (existing?.action !== 'pick') await this.repository.saveTranslation(word, 'same', targets);
       } else if (existing?.action !== 'pick') {
+        await this.assertNotListed(word);
         await this.repository.saveTranslation(word, 'drop', []);
       }
       this.lists.invalidate();
@@ -187,6 +189,12 @@ export class TaxonomyListsAdminService {
     const snapshot = await this.lists.snapshot();
     const key = taxonomyKey(name);
     return snapshot.genres.has(key) || snapshot.tags.has(key) || snapshot.ageGroups.has(key);
+  }
+
+  /** A word on a list always wins over a translation, so a translation for it would never be used. */
+  private async assertNotListed(word: string): Promise<void> {
+    const listed = await this.listKindOf(word);
+    if (listed !== null) throw new ConflictException(`That word is already on the ${listed === 'age' ? 'age group' : listed} list`);
   }
 
   private async listKindOf(name: string): Promise<'genre' | 'tag' | 'age' | null> {

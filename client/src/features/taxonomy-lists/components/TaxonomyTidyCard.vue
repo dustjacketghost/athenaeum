@@ -13,6 +13,8 @@ const { t } = useI18n()
 const tidy = useTaxonomyTidy()
 const { running, totals, checked, failed } = tidy
 const confirming = ref(false)
+/** A check that stopped part way says nothing reliable, unlike a tidy that saved some pages before failing. */
+const checkFailed = ref(false)
 
 watch(() => props.listChanges, tidy.forgetCheck)
 
@@ -27,7 +29,9 @@ function count(key: string, value: number): string {
 }
 
 async function handleCheck() {
-  if (!(await tidy.check())) toast.error(failed.value || t('taxonomyLists.tidy.checkFailed'))
+  const ok = await tidy.check()
+  checkFailed.value = !ok
+  if (!ok) toast.error(failed.value || t('taxonomyLists.tidy.checkFailed'))
 }
 
 function askApply() {
@@ -40,6 +44,7 @@ function cancelApply() {
 
 async function confirmApply() {
   confirming.value = false
+  checkFailed.value = false
   const ok = await tidy.apply()
   // Pages saved before a failure may have added waiting words too.
   emit('tidied')
@@ -70,7 +75,7 @@ async function confirmApply() {
         </p>
       </div>
 
-      <ul v-if="totals && !running" class="space-y-1 text-sm" data-testid="taxonomy-tidy-summary">
+      <ul v-if="totals && !running && !checkFailed" class="space-y-1 text-sm" data-testid="taxonomy-tidy-summary">
         <li>{{ count(checked ? 'taxonomyLists.tidy.wouldChange' : 'taxonomyLists.tidy.changed', totals.booksChanged) }}</li>
         <li v-if="totals.ageGroupsFilled > 0">{{ count('taxonomyLists.tidy.ageGroups', totals.ageGroupsFilled) }}</li>
         <li v-if="totals.waitingWords > 0">{{ count('taxonomyLists.tidy.waiting', totals.waitingWords) }}</li>

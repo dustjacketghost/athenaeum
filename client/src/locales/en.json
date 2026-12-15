@@ -22496,7 +22496,7 @@
       "locked": "{count, plural, one {{shown} book has a locked genre or tag field, so it is left as it is.} other {{shown} books have a locked genre or tag field, so they are left as they are.}}",
       "confirmTitle": "Tidy your library?",
       "confirmBody": "{count, plural, one {Genres and tags on {shown} book will change. There is no undo, but you can edit any book afterwards.} other {Genres and tags on {shown} books will change. There is no undo, but you can edit any book afterwards.}}",
-      "failed": "Could not tidy the library. Press Tidy again to pick up where it stopped.",
+      "failed": "Could not finish tidying the library. Press Check, then Tidy to try again. Books already tidied stay as they are.",
       "checkFailed": "Could not check the library. Press Check to try again.",
       "done": "{count, plural, =0 {Done. No books needed a change.} one {Done. {shown} book tidied.} other {Done. {shown} books tidied.}}"
     },
