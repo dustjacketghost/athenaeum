@@ -59,4 +59,71 @@ describe('useGenrePolicy', () => {
     expect(policy.acceptTag('Cottagecore')).toBeNull()
     await expect(policy.searchAllowedTags('wit')).resolves.toEqual(['Witches'])
   })
+
+  it('lets a fresh load answer instead of an older request still in flight', async () => {
+    let answerOld: (value: Response) => void = () => {}
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerOld = resolve)))
+    api.mockResolvedValueOnce({ ok: true, json: async () => ({ enabled: false, genres: ['Horror'] }) } as Response)
+    const policy = useGenrePolicy()
+    const old = policy.load()
+    const joined = policy.load()
+    expect(joined).toBe(old)
+    await policy.load({ fresh: true })
+    answerOld({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'], tags: [], fromLists: true }) } as Response)
+    await old
+    expect(policy.policy.value).toEqual({ enabled: false, genres: ['Horror'] })
+    expect(api).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a saved policy when an older read answers afterwards', async () => {
+    let answerRead: (value: Response) => void = () => {}
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerRead = resolve)))
+    api.mockResolvedValueOnce({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy', 'Horror'] }) } as Response)
+    const policy = useGenrePolicy()
+    const read = policy.load({ fresh: true })
+    await expect(policy.save({ genres: ['Fantasy', 'Horror'] })).resolves.toBe(true)
+    answerRead({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'] }) } as Response)
+    await read
+    expect(policy.policy.value.genres).toEqual(['Fantasy', 'Horror'])
+  })
+
+  it('stays unloaded when the policy cannot be read, so the settings form stays locked', async () => {
+    vi.resetModules()
+    const { useGenrePolicy: freshPolicy } = await import('../useGenrePolicy')
+    api.mockResolvedValueOnce({ ok: false } as Response)
+    const policy = freshPolicy()
+    await policy.load()
+    expect(policy.loaded.value).toBe(false)
+  })
+
+  it('reads the policy again after a save that overlapped a read, and stays locked until then', async () => {
+    let answerSave: (value: Response) => void = () => {}
+    let answerRead: (value: Response) => void = () => {}
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerSave = resolve)))
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerRead = resolve)))
+    api.mockResolvedValueOnce({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy', 'Horror'] }) } as Response)
+    const policy = useGenrePolicy()
+    const saving = policy.save({ genres: ['Fantasy', 'Horror'] })
+    const read = policy.load({ fresh: true })
+    expect(policy.loaded.value).toBe(false)
+    answerRead({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'] }) } as Response)
+    await read
+    answerSave({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy', 'Horror'] }) } as Response)
+    await expect(saving).resolves.toBe(true)
+    expect(api).toHaveBeenCalledTimes(3)
+    expect(policy.loaded.value).toBe(true)
+    expect(policy.policy.value.genres).toEqual(['Fantasy', 'Horror'])
+  })
+
+  it('shows a save as pending to every user of the policy until it lands', async () => {
+    let answerSave: (value: Response) => void = () => {}
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerSave = resolve)))
+    const first = useGenrePolicy()
+    const saving = first.save({ genres: ['Fantasy'] })
+    const second = useGenrePolicy()
+    expect(second.saving.value).toBe(true)
+    answerSave({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'] }) } as Response)
+    await saving
+    expect(second.saving.value).toBe(false)
+  })
 })

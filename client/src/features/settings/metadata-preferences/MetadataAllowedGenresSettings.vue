@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { ListChecks } from '@lucide/vue'
@@ -9,21 +9,16 @@ import { useGenrePolicy } from '@/features/book/composables/useGenrePolicy'
 import { useGenreSearch } from '@/features/book/composables/useTagSearch'
 
 const { t } = useI18n()
-const { policy, loaded, load, save } = useGenrePolicy()
+const { policy, loaded, saving, load, save } = useGenrePolicy()
 const { search: searchExistingGenres } = useGenreSearch()
-const saving = ref(false)
-const fromLists = computed(() => policy.value.fromLists === true)
+// The policy is shared, so right after the lists are switched off it can still hold the lists' genres until reloaded.
+const locked = computed(() => !loaded.value || saving.value || policy.value.fromLists === true)
 
 onMounted(load)
 
 async function persist(payload: Parameters<typeof save>[0]) {
-  saving.value = true
-  try {
-    if (await save(payload)) toast.success(t('settings.metadata.allowedGenres.saved'))
-    else toast.error(t('settings.metadata.allowedGenres.saveFailed'))
-  } finally {
-    saving.value = false
-  }
+  if (await save(payload)) toast.success(t('settings.metadata.allowedGenres.saved'))
+  else toast.error(t('settings.metadata.allowedGenres.saveFailed'))
 }
 
 function handleEnabledChange(enabled: boolean) {
@@ -49,35 +44,26 @@ function handleGenresChange(genres: string[]) {
       </div>
       <ToggleSwitch
         :model-value="policy.enabled"
-        :disabled="!loaded || saving || fromLists"
+        :disabled="locked"
         :aria-label="t('settings.metadata.allowedGenres.toggle')"
         @update:model-value="handleEnabledChange"
       />
     </div>
 
     <div class="p-4 md:p-5 space-y-2">
-      <p v-if="fromLists" role="status" class="text-xs text-muted-foreground" data-testid="allowed-genres-from-lists">
-        {{ t('settings.metadata.allowedGenres.fromLists') }}
-        <RouterLink :to="{ name: 'settings-metadata-genres-and-tags' }" class="font-semibold text-primary hover:underline">
-          {{ t('settings.metadata.allowedGenres.openLists') }}
-        </RouterLink>
-      </p>
-      <label v-if="!fromLists" for="allowed-genres-input" class="text-xs font-medium text-muted-foreground">{{
-        t('settings.metadata.allowedGenres.listLabel')
-      }}</label>
+      <label for="allowed-genres-input" class="text-xs font-medium text-muted-foreground">{{ t('settings.metadata.allowedGenres.listLabel') }}</label>
       <ChipInput
-        v-if="!fromLists"
         input-id="allowed-genres-input"
         :model-value="policy.genres"
         :search-fn="searchExistingGenres"
-        :disabled="!loaded || saving"
+        :disabled="locked"
         :placeholder="t('settings.metadata.allowedGenres.placeholder')"
         @update:model-value="handleGenresChange"
       />
-      <p v-if="!fromLists && policy.enabled && policy.genres.length === 0" role="status" class="text-xs text-warning">
+      <p v-if="policy.enabled && policy.genres.length === 0" role="status" class="text-xs text-warning">
         {{ t('settings.metadata.allowedGenres.emptyWhileOn') }}
       </p>
-      <p v-if="!fromLists" class="settings-hint">{{ t('settings.metadata.allowedGenres.behaviour') }}</p>
+      <p class="settings-hint">{{ t('settings.metadata.allowedGenres.behaviour') }}</p>
     </div>
   </div>
 </template>

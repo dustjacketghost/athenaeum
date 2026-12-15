@@ -6,6 +6,8 @@ import { Tags } from '@lucide/vue'
 import type { TaxonomyListKind, TaxonomyListWord, TaxonomyTranslation, TaxonomyTranslationAction, TaxonomyWaitingDecision } from '@bookorbit/types'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
+import MetadataAllowedGenresSettings from '@/features/settings/metadata-preferences/MetadataAllowedGenresSettings.vue'
+import MetadataGenreBlocklistSettings from '@/features/settings/metadata-preferences/MetadataGenreBlocklistSettings.vue'
 import { formatNumber } from '@/i18n/formatters'
 import TaxonomyTidyCard from './components/TaxonomyTidyCard.vue'
 import TaxonomyTranslations from './components/TaxonomyTranslations.vue'
@@ -15,7 +17,7 @@ import { useTaxonomyLists, type TaxonomyResult } from './composables/useTaxonomy
 
 const { t } = useI18n()
 const lists = useTaxonomyLists()
-const { enabled, genres, tags, translations, targetNames, waiting, canDecide, listChanges, loaded, loadFailed } = lists
+const { enabled, genres, tags, translations, targetNames, waiting, canDecide, listChanges, loaded, overviewLoaded, loadFailed } = lists
 
 const busy = ref(false)
 const deleting = ref<TaxonomyListWord | null>(null)
@@ -181,6 +183,10 @@ async function handleDecide(wordKey: string, decision: TaxonomyWaitingDecision, 
         @remove="handleRemoveTranslation"
       />
     </template>
+
+    <MetadataAllowedGenresSettings v-if="overviewLoaded && !enabled" />
+
+    <MetadataGenreBlocklistSettings />
 
     <ConfirmDialog
       :open="deleting !== null"
