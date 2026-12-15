@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PanelRight, Pencil, Search, SquareDashed, X } from '@lucide/vue'
+import { LayoutGrid, PanelRight, Pencil, Search, X } from '@lucide/vue'
 import { usePickerStyle } from '../../composables/usePickerStyle'
 
 defineProps<{
@@ -75,7 +75,7 @@ function switchStyle() {
       @click="switchStyle"
     >
       <PanelRight v-if="style === 'panel'" class="size-4" aria-hidden="true" />
-      <SquareDashed v-else class="size-4" aria-hidden="true" />
+      <LayoutGrid v-else class="size-4" aria-hidden="true" />
     </button>
   </div>
 </template>
