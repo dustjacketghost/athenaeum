@@ -22542,6 +22542,51 @@
       "remove": "Remove",
       "filter": "Find a translation",
       "none": "No translations."
+    },
+    "quick": {
+      "manage": "Manage genres & tags",
+      "manageHint": "Opens your genre and tag lists in a new tab",
+      "notOnLists": "Not on your lists yet.",
+      "notOnListsChip": "\"{word}\" is not on your lists. Click to decide.",
+      "typedNotOnLists": "\"{word}\" isn't on your lists.",
+      "addGenre": "Add as genre",
+      "addGenreHint": "Goes on your genre list",
+      "addTag": "Add as tag",
+      "addTagHint": "Goes on your tag list",
+      "same": "Same as...",
+      "sameHint": "Swap it for words already on your lists",
+      "exclude": "Exclude",
+      "excludeHint": "Never use this word on any book",
+      "savesNote": "Saves to your Genres & Tags lists straight away and is remembered for every book.",
+      "sameTitle": "\"{word}\" is the same as...",
+      "sameSearch": "Search your lists",
+      "sameNone": "No list words match.",
+      "sameNote": "Pick one word, or two or more to split it.",
+      "sameSave": "Save",
+      "back": "Back",
+      "dismiss": "Dismiss",
+      "kinds": {
+        "genre": "genre",
+        "tag": "tag",
+        "age": "age group"
+      },
+      "translated": "Your lists change \"{word}\" to {targets} when the book is saved.",
+      "dropped": "Your lists leave \"{word}\" off when the book is saved.",
+      "picked": "Your lists pick {targets} for \"{word}\" from the book's other words when it is saved.",
+      "pickTitle": "\"{word}\" can mean {targets}. Which one fits this book?",
+      "done": {
+        "genre": "\"{word}\" added to your genres",
+        "tag": "\"{word}\" added to your tags",
+        "same": "\"{word}\" now means {targets}",
+        "drop": "\"{word}\" will be left off every book"
+      },
+      "autoTranslated": "Your lists turn \"{word}\" into {targets}",
+      "autoDropped": "Your lists leave \"{word}\" out",
+      "movedToTags": "\"{word}\" is a tag, so it went in Tags",
+      "movedToGenres": "\"{word}\" is a genre, so it went in Genres",
+      "ageGroup": "\"{word}\" is an age group: it fills the book's Age group when the book is saved",
+      "failed": "Could not save that change to your lists.",
+      "undoFailed": "Could not undo that change. You can fix it in Genres & Tags."
     }
   }
 }
