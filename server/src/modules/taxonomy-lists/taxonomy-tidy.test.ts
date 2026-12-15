@@ -155,6 +155,14 @@ describe('TaxonomyTidyService', () => {
     expect(page.booksChanged).toBe(0);
   });
 
+  it('still queues the unknown words of a locked book', async () => {
+    const { service, repository, metadata } = makeService(['genres']);
+    repository.bookWords.mockResolvedValue(new Map([[1, { genres: ['Witches', 'Cottagecore'], tags: [] }]]));
+    await service.tidyPage(0, true, 1);
+    expect(metadata.replaceGenres).not.toHaveBeenCalled();
+    expect(repository.recordWaiting).toHaveBeenCalledWith(1, [{ word: 'Cottagecore', choices: null }]);
+  });
+
   it('still runs the follow-ups for books saved before a later one failed', async () => {
     const { service, repository, scores, events } = makeService();
     repository.transaction

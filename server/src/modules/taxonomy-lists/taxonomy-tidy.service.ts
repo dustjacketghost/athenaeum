@@ -181,7 +181,11 @@ export class TaxonomyTidyService {
     apply: boolean,
   ): Promise<{ changed: boolean; locked: boolean; ageGroupSet: boolean }> {
     const blocked = (plan.genresChanged && locked.includes('genres')) || (plan.tagsChanged && locked.includes('tags'));
-    if (blocked) return { changed: false, locked: true, ageGroupSet: false };
+    if (blocked) {
+      // The book keeps its labels, but its unknown words still belong in the queue.
+      if (apply && plan.waiting.length > 0) await this.repository.recordWaiting(bookId, plan.waiting);
+      return { changed: false, locked: true, ageGroupSet: false };
+    }
     const changes = plan.genresChanged || plan.tagsChanged;
     let ageGroupSet = plan.ageGroupId !== null && !apply;
     if (apply && (changes || plan.waiting.length > 0 || plan.ageGroupId !== null)) {

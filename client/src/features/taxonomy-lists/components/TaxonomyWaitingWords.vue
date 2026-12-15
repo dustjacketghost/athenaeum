@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, ChevronRight, X } from '@lucide/vue'
 import type { TaxonomyWaitingBook, TaxonomyWaitingDecision, TaxonomyWaitingList, TaxonomyWaitingWord } from '@bookorbit/types'
@@ -41,6 +41,17 @@ async function refreshBooks(wordKey: string) {
   books.value = next ?? []
   booksFailed.value = next === null
 }
+
+// A decision can leave lock-held books waiting, so the open word's book list is reloaded with the queue.
+watch(
+  () => props.waiting,
+  (next) => {
+    const key = openKey.value
+    if (key === null) return
+    if (next.words.some((word) => word.wordKey === key)) void refreshBooks(key)
+    else openKey.value = null
+  },
+)
 
 function toggleBooks(word: TaxonomyWaitingWord) {
   if (openKey.value === word.wordKey) {
