@@ -88,6 +88,7 @@ import { isMerged, isMergePrimary } from './book-dock-merge';
 import { BookDockRepository, type BookDockFilter } from './book-dock.repository';
 import { BookDockDuplicateService, IDENTIFIER_MATCH_REASONS, type DuplicateMatch } from './book-dock-duplicate.service';
 import { BookDockKeptFilesService } from './book-dock-kept-files.service';
+import { BookDockExtrasService } from './book-dock-extras.service';
 import { BookDockDigestService } from './book-dock-digest.service';
 import { BookDockEventsService, BOOK_DOCK_FILE_INGESTED, type BookDockOwnedFileExitReport } from './book-dock-events.service';
 import { BookDockGateway } from './book-dock.gateway';
@@ -411,6 +412,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     @Optional() private readonly scanner?: ScannerService,
     @Optional() private readonly selfWrites?: SelfWriteRegistry,
     @Optional() private readonly fileRename?: FileRenameService,
+    @Optional() private readonly dockExtras?: BookDockExtrasService,
   ) {
     this.autoFinalizeQueue = new BookDockWorkQueue(
       AUTO_FINALIZE_QUEUE_CONCURRENCY,
@@ -785,6 +787,8 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
             const requestedCoverUrl = created === joinBook?.bookId ? (joinBook.coverUrl ?? null) : null;
             await this.applyJoinedMetadata(created, row, requestedCoverUrl, lookedUpCoverUrl ?? null);
           } else await this.applyMetadata(created, row, created === bookId, lookedUpCoverUrl ?? null, volume ?? null);
+          // Fork: explicit, age group, rating, custom fields and locks set in the Book Dock.
+          await this.dockExtras?.apply(created, library.id, row.selectedMetadata, !written.createdBookIds.includes(created));
         }
       } catch (err) {
         // The books committed before the failure, and metadata runs against services that cannot

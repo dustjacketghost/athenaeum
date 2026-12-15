@@ -33,7 +33,8 @@ import BookDockUploadFailures from '@/features/book-dock/components/BookDockUplo
 import BookDockFilterBar from '@/features/book-dock/components/BookDockFilterBar.vue'
 import BookDockFileListView from '@/features/book-dock/components/BookDockFileListView.vue'
 import BookDockListBar from '@/features/book-dock/components/BookDockListBar.vue'
-import BookDockFileSheet from '@/features/book-dock/components/BookDockFileSheet.vue'
+// Fork: the full editor replaces BookDockFileSheet, which stays only so upstream syncs merge cleanly.
+import BookDockEditorSheet from '@/features/book-dock/components/editor/BookDockEditorSheet.vue'
 import BookDockFinalizeDialog from '@/features/book-dock/components/BookDockFinalizeDialog.vue'
 import type { BookDockFinalizeInitialJoin } from '@/features/book-dock/composables/useBookDockJoinChoices'
 import BookDockBulkEditDialog from '@/features/book-dock/components/BookDockBulkEditDialog.vue'
@@ -977,7 +978,7 @@ onUnmounted(() => {
     </main>
 
     <Teleport to="body">
-      <BookDockFileSheet v-if="selectedFile" :file="selectedFile" @close="closeSheet" @discard="handleSheetDiscard" @updated="onFileUpdated" />
+      <BookDockEditorSheet v-if="selectedFile" :file="selectedFile" @close="closeSheet" @discard="handleSheetDiscard" @updated="onFileUpdated" />
     </Teleport>
 
     <BookDockFinalizeDialog

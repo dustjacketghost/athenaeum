@@ -28,6 +28,7 @@ import { IsExternalProviderMap } from '../../../common/decorators/is-external-pr
 import { IsMetadataProviderKey } from '../../../common/decorators/is-metadata-provider-key.decorator';
 import { NormalizeIdentifier } from '../../../common/decorators/normalize-identifier.decorator';
 import { IsBookDockFilter, IsBookDockHoldFilter } from './book-dock-filter';
+import { BookDockExtrasFieldsDto } from './book-dock-extras.dto';
 
 @ValidatorConstraint({ name: 'hasCompleteDefaultDestination', async: false })
 class HasCompleteDefaultDestinationConstraint implements ValidatorConstraintInterface {
@@ -120,7 +121,7 @@ class BookDockComicMetadataDto {
   @IsOptional() @IsArray() @IsString({ each: true }) storyArcs?: string[];
 }
 
-export class BookDockMetadataFieldsDto {
+export class BookDockMetadataFieldsDto extends BookDockExtrasFieldsDto {
   @IsOptional() @IsString() @MaxLength(1000) title?: string | null;
   @IsOptional() @IsString() @MaxLength(1000) subtitle?: string | null;
   @IsOptional() @IsString() description?: string;

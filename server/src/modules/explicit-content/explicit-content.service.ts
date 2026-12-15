@@ -59,6 +59,13 @@ export class ExplicitContentService {
     return toInfo(row);
   }
 
+  /** A choice made in the Book Dock, given to the book the file was filed as. */
+  async setFromBookDock(bookId: number, explicit: boolean): Promise<void> {
+    await this.repository.setManual(bookId, explicit);
+    this.bookChanges.notify({ bookIds: [bookId] });
+    this.folderFiles.schedule(bookId);
+  }
+
   /** The same choice for every selected book the person can edit, as if each was ticked by hand. */
   async setMany(selection: BulkSelectionDto, explicit: boolean, user: RequestUser): Promise<BulkSetExplicitResult> {
     const startedAt = Date.now();

@@ -31,6 +31,7 @@ import { BookDockKeptFilesService } from './book-dock-kept-files.service';
 import { BookDockFinalizeService, mergeBookDockMetadata } from './book-dock-finalize.service';
 import { BookDockGateway } from './book-dock.gateway';
 import { normalizeBookDockMetadata, normalizeBookDockMetadataSources } from './book-dock-metadata.utils';
+import { withRatingOwner } from './book-dock-extras.utils';
 import { BookDockProcessingStateService } from './book-dock-processing-state.service';
 import { BookDockWatcherService } from './book-dock-watcher.service';
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
@@ -185,7 +186,7 @@ export class BookDockService {
     userId: number,
     canManageAll: boolean,
   ): Promise<BookDockFile> {
-    await this.findFileForUser(id, userId, canManageAll);
+    const current = await this.findFileForUser(id, userId, canManageAll);
 
     const retargeted = data.targetLibraryId !== undefined || data.targetFolderId !== undefined;
     if (retargeted) {
@@ -194,7 +195,15 @@ export class BookDockService {
 
     const updateData =
       data.selectedMetadata !== undefined
-        ? { ...data, selectedMetadata: normalizeBookDockMetadata(data.selectedMetadata) ?? {}, metadataEditedAt: new Date() }
+        ? {
+            ...data,
+            selectedMetadata: withRatingOwner(
+              normalizeBookDockMetadata(data.selectedMetadata) ?? {},
+              normalizeBookDockMetadata(current.selectedMetadata),
+              userId,
+            ),
+            metadataEditedAt: new Date(),
+          }
         : data;
     // Whatever the file waited on is worked out again. A new destination also drops "Keep both",
     // which was about a book in the old library.
@@ -218,6 +227,35 @@ export class BookDockService {
     if (!updated) throw new NotFoundException('Library Dock file not found');
     this.finalizeService.enqueueAutoFinalize(id);
     this.gateway.emitChanged();
+    return toDto(updated, [], await this.mergedMembersOf(updated), this.processingOf(updated));
+  }
+
+  /**
+   * Fork: a cover uploaded in the Book Dock. It takes the place of the file's own cover, and a cover
+   * picked from a search is let go, so the upload is the one the book gets when it is filed.
+   */
+  async uploadCover(id: number, bytes: Buffer, mimeType: string, userId: number, canManageAll: boolean): Promise<BookDockFile> {
+    const event = 'book_dock.upload_cover';
+    const startedAt = Date.now();
+    const row = await this.findFileForUser(id, userId, canManageAll);
+    if (!mimeType.startsWith('image/')) throw new BadRequestException('File must be an image');
+    this.logger.log(`[${event}] [start] fileId=${id} userId=${userId} bytes=${bytes.length} - Book Dock cover upload started`);
+    try {
+      await this.ingestService.replaceCover(id, row.coverPath, bytes);
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      this.logger.warn(
+        `[${event}] [fail] fileId=${id} userId=${userId} durationMs=${Date.now() - startedAt} errorClass=${err.constructor.name} error="${sanitizeLogValue(err.message)}" - Book Dock cover upload failed`,
+      );
+      throw new BadRequestException('The image could not be read');
+    }
+    const selected = normalizeBookDockMetadata(row.selectedMetadata);
+    const rest = { ...selected };
+    delete rest.coverUrl;
+    const updated = await this.repo.update(id, { ...(selected ? { selectedMetadata: rest } : {}), metadataEditedAt: new Date() });
+    if (!updated) throw new NotFoundException('Library Dock file not found');
+    this.gateway.emitChanged();
+    this.logger.log(`[${event}] [end] fileId=${id} userId=${userId} durationMs=${Date.now() - startedAt} - Book Dock cover upload completed`);
     return toDto(updated, [], await this.mergedMembersOf(updated), this.processingOf(updated));
   }
 

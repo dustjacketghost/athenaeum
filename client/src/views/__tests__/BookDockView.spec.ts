@@ -143,7 +143,7 @@ describe('BookDockView links from the command palette', () => {
     await vi.waitFor(() => expect(apiMock.mock.calls.some(([url]) => url.includes('/files/5'))).toBe(true))
     expect(apiMock.mock.calls.some(([url]) => url.includes('search=dune'))).toBe(true)
     expect(replaceMock).toHaveBeenCalledWith({ query: {} })
-    await vi.waitFor(() => expect(wrapper.findComponent({ name: 'BookDockFileSheet' }).exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.findComponent({ name: 'BookDockEditorSheet' }).exists()).toBe(true))
     wrapper.unmount()
     route.query = reactive({})
   })
@@ -188,7 +188,7 @@ describe('BookDockView editor', () => {
         async () => {
           const wrapper = shallowMount(BookDockView, { global: { stubs: { Teleport: true } } })
           await flushPromises()
-          expect(wrapper.getComponent({ name: 'BookDockFileSheet' }).props('file')).toEqual(file)
+          expect(wrapper.getComponent({ name: 'BookDockEditorSheet' }).props('file')).toEqual(file)
           expect(replaceMock).toHaveBeenCalledWith({ query: { dock: '7' } })
           wrapper.unmount()
         },
@@ -237,7 +237,7 @@ describe('BookDockView editor', () => {
         await flushPromises()
         wrapper.getComponent({ name: 'BookDockFileListView' }).vm.$emit('open', pending)
         await flushPromises()
-        const editedFile = () => wrapper.getComponent({ name: 'BookDockFileSheet' }).props('file')
+        const editedFile = () => wrapper.getComponent({ name: 'BookDockEditorSheet' }).props('file')
         expect(editedFile()).toEqual(pending)
 
         extracted = true

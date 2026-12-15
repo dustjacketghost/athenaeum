@@ -146,6 +146,16 @@ export class AgeGroupsService implements OnApplicationBootstrap {
     return { ageGroupId };
   }
 
+  /**
+   * The age group picked in the Book Dock, given to the book the file was filed as. A file joining a
+   * book that already has one leaves it. A group deleted since it was picked is skipped.
+   */
+  async setFromBookDock(bookId: number, ageGroupId: number, onlyIfUnset: boolean): Promise<void> {
+    if (!(await this.repository.find(ageGroupId))) return;
+    const changed = onlyIfUnset ? await this.repository.assignIfUnset([bookId], ageGroupId) : await this.repository.setForBooks([bookId], ageGroupId);
+    if (changed.length > 0) this.bookChanges.notify({ bookIds: changed });
+  }
+
   /** The same age group for every selected book the person can edit. */
   async setMany(selection: BulkSelectionDto, ageGroupId: number | null, user: RequestUser): Promise<BulkSetAgeGroupResult> {
     const startedAt = Date.now();

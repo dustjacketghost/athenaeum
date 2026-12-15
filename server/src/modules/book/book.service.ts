@@ -4509,6 +4509,13 @@ export class BookService {
     return this.getDetail(id, user);
   }
 
+  /** Fork: a star rating given in the Book Dock, for the person who gave it, once the file is filed. */
+  async setPersonalRatingFromBookDock(bookId: number, rating: number, userId: number, onlyIfUnrated: boolean): Promise<void> {
+    if (await this.bookMetadataLockService.isFieldLocked(bookId, 'rating')) return;
+    if (onlyIfUnrated && (await this.bookRepo.findRatingByBookAndUser(bookId, userId)) !== null) return;
+    await this.writePersonalRatings([bookId], rating, userId);
+  }
+
   /** Stores a CAWPILE rating and sets the stars it gives, the way a star click does. */
   async saveCawpile(id: number, input: CawpileInput, user: RequestUser): Promise<BookDetailDto> {
     await this.verifyBookAccess(id, user);

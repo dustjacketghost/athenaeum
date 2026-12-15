@@ -53,6 +53,10 @@ import {
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { toBookDockFilter } from './dto/book-dock-filter';
 import { LibraryDockService } from './library-dock.service';
+import { ChapterEditorService } from '../chapter-editor/chapter-editor.service';
+import { LookupBookChaptersDto } from '../chapter-editor/dto/lookup-book-chapters.dto';
+
+const COVER_UPLOAD_MAX_BYTES = 20 * 1024 * 1024;
 
 @Controller('book-dock')
 @RequirePermission(Permission.BookDockAccess)
@@ -65,6 +69,7 @@ export class BookDockController {
     private readonly appSettings: AppSettingsService,
     private readonly libraryDocks: LibraryDockService,
     private readonly combineService: BookDockCombineService,
+    private readonly chapterEditor: ChapterEditorService,
   ) {}
 
   @Get('files')
@@ -167,6 +172,21 @@ export class BookDockController {
     const dock = libraryId === undefined ? undefined : await this.libraryDocks.resolveUploadDock(user, libraryId, data.filename);
     const fileId = await this.ingestService.ingestUpload(data.filename, data.file as unknown as Readable, user.id, dock);
     return this.service.getFile(fileId, user.id, this.canManageAll(user));
+  }
+
+  /** Fork: Audible's chapters for an ASIN, for the Book Dock's chapter list. */
+  @Get('chapters/lookup')
+  lookupChapters(@Query() dto: LookupBookChaptersDto) {
+    return this.chapterEditor.lookupForBookDock(dto);
+  }
+
+  /** Fork: a cover uploaded for a file, used when it is filed. */
+  @Post('files/:id/cover')
+  async uploadCover(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number, @Req() req: MultipartRequest) {
+    const data = await req.file({ limits: { fileSize: COVER_UPLOAD_MAX_BYTES } });
+    if (!data) throw new BadRequestException('No file provided');
+    const bytes = await data.toBuffer();
+    return this.service.uploadCover(id, bytes, data.mimetype, user.id, this.canManageAll(user));
   }
 
   @Patch('files/:id')

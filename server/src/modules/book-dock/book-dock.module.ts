@@ -15,11 +15,17 @@ import { NotificationModule } from '../notification/notification.module';
 import { ScannerModule } from '../scanner/scanner.module';
 import { UploadModule } from '../upload/upload.module';
 import { UserModule } from '../user/user.module';
+import { AgeGroupsModule } from '../age-groups/age-groups.module';
+import { ChapterEditorModule } from '../chapter-editor/chapter-editor.module';
+import { BookMetadataLockModule } from '../book-metadata-lock/book-metadata-lock.module';
+import { CustomMetadataModule } from '../custom-metadata/custom-metadata.module';
+import { ExplicitContentModule } from '../explicit-content/explicit-content.module';
 import { BookDockController } from './book-dock.controller';
 import { BookDockSetupFlow } from './book-dock.setup-flow';
 import { BookDockDigestService } from './book-dock-digest.service';
 import { BookDockDuplicateService } from './book-dock-duplicate.service';
 import { BookDockEventsService } from './book-dock-events.service';
+import { BookDockExtrasService } from './book-dock-extras.service';
 import { BookDockKeptFilesRepository } from './book-dock-kept-files.repository';
 import { BookDockKeptFilesService } from './book-dock-kept-files.service';
 import { BookDockFinalizeService } from './book-dock-finalize.service';
@@ -55,6 +61,11 @@ import { LibraryDockRepository } from './library-dock.repository';
     AppSettingsModule,
     UserModule,
     SelfWriteRegistryModule,
+    AgeGroupsModule,
+    ChapterEditorModule,
+    BookMetadataLockModule,
+    CustomMetadataModule,
+    ExplicitContentModule,
   ],
   controllers: [BookDockController, LibraryDockController],
   providers: [
@@ -65,6 +76,7 @@ import { LibraryDockRepository } from './library-dock.repository';
     LibraryDockRegistry,
     LibraryDockService,
     BookDockEventsService,
+    BookDockExtrasService,
     BookDockIngestService,
     BookDockMetadataService,
     BookDockProcessingStateService,

@@ -112,6 +112,11 @@ export class BookDockIngestService implements OnApplicationBootstrap, OnModuleDe
     );
   }
 
+  /** Fork: stores an uploaded cover for a Book Dock file where its extracted cover goes. */
+  replaceCover(fileId: number, previousPath: string | null, bytes: Buffer): Promise<string> {
+    return this.metadataService.replaceCover(fileId, previousPath, bytes, this.coversPath);
+  }
+
   async onApplicationBootstrap(): Promise<void> {
     await mkdir(this.bookDockPath, { recursive: true });
     this.bookDockPath = await realpath(this.bookDockPath);
