@@ -81,4 +81,43 @@ describe('ChipInput', () => {
     expect(searchFn).toHaveBeenCalledWith('fic')
     vi.useRealTimers()
   })
+
+  /** A refused entry is reported so the field's owner can explain why or offer another way in. */
+  it('reports an entry the normalizer refuses, but not a blank or a duplicate', async () => {
+    const normalize = (raw: string) => (/^\d+$/.test(raw) ? raw : null)
+    const wrapper = mountInput({ modelValue: ['7'], normalize })
+
+    await typeInto(wrapper, 'abc')
+    await wrapper.find('input').trigger('keydown', { key: 'Enter' })
+    await typeInto(wrapper, '7, x1,')
+
+    expect(wrapper.emitted('reject')).toEqual([['abc'], ['x1']])
+  })
+
+  it('lets the owner draw each chip', () => {
+    const wrapper = mount(ChipInput, {
+      props: { modelValue: ['Fantasy'] },
+      slots: { chip: '<template #chip="{ item }"><b class="custom">{{ item }}!</b></template>' },
+    })
+
+    expect(wrapper.get('.custom').text()).toBe('Fantasy!')
+  })
+
+  /** The owner may add to the list when told of a refusal, which must not be overwritten by the batch. */
+  it('reports refusals only after the accepted entries are in the list', async () => {
+    const normalize = (raw: string) => (/^\d+$/.test(raw) ? raw : null)
+    const order: string[] = []
+    const wrapper = mount(ChipInput, {
+      props: {
+        modelValue: [],
+        normalize,
+        'onUpdate:modelValue': () => order.push('update'),
+        onReject: () => order.push('reject'),
+      },
+    })
+
+    await typeInto(wrapper, 'x, 1,')
+
+    expect(order).toEqual(['update', 'reject'])
+  })
 })

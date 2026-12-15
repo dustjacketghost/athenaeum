@@ -2,7 +2,8 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDateTime } from '@/i18n/formatters'
-import { X, BookOpen, Check, Trash2, Sparkles, ArrowLeft, Wand2, AlertCircle } from '@lucide/vue'
+import { useRouter } from 'vue-router'
+import { X, BookOpen, Check, Trash2, Sparkles, ArrowLeft, Wand2, AlertCircle, ExternalLink, Tag } from '@lucide/vue'
 import {
   getBookMediaKind,
   resolveBookDockSearchTitle,
@@ -37,6 +38,9 @@ import { formatBytes } from '@/lib/formatting'
 import { toDisplayCoverUrl } from '@/features/book/lib/metadata-fetch'
 import RichDescriptionEditor from '@/features/book/components/detail/tabs/RichDescriptionEditor.vue'
 import { effectiveMetadata, isAwaitingMetadataExtraction } from '../lib/file-display'
+import TaxonomyWordChip from '@/features/taxonomy-lists/components/TaxonomyWordChip.vue'
+import TaxonomyTypedWordPrompt from '@/features/taxonomy-lists/components/TaxonomyTypedWordPrompt.vue'
+import { useTaxonomyQuickDecide, type TaxonomyQuickDecision } from '@/features/taxonomy-lists/composables/useTaxonomyQuickDecide'
 
 const { t } = useI18n()
 
@@ -129,6 +133,46 @@ const tagList = computed({
   },
 })
 
+/** Fork. Words not on the genre and tag lists can be decided right here, saved to the lists at once. */
+const {
+  canManage: canManageTaxonomy,
+  busy: taxonomyBusy,
+  typed: typedTaxonomyWord,
+  targets: taxonomyTargets,
+  load: loadTaxonomy,
+  status: taxonomyStatus,
+  decide: decideTaxonomyWord,
+  handleRejected: handleTaxonomyRejected,
+  choosePick: chooseTaxonomyPick,
+  dismissTyped: dismissTypedTaxonomyWord,
+  clearTyped: clearTypedTaxonomyWords,
+} = useTaxonomyQuickDecide(genreList, tagList, { scope: () => props.file.id })
+onMounted(loadTaxonomy)
+watch(() => props.file.id, clearTypedTaxonomyWords)
+const router = useRouter()
+const genresAndTagsHref = computed(() => router.resolve({ name: 'settings-metadata-genres-and-tags' }).href)
+
+function handleGenreDecide(word: string, decision: TaxonomyQuickDecision) {
+  void decideTaxonomyWord(word, 'genre', decision)
+}
+
+function handleTagDecide(word: string, decision: TaxonomyQuickDecision) {
+  void decideTaxonomyWord(word, 'tag', decision)
+}
+
+function handleGenreRejected(word: string) {
+  handleTaxonomyRejected(word, 'genre')
+}
+
+function handleTagRejected(word: string) {
+  handleTaxonomyRejected(word, 'tag')
+}
+
+function handleTypedDecide(decision: TaxonomyQuickDecision) {
+  const pending = typedTaxonomyWord.value
+  if (pending) void decideTaxonomyWord(pending.word, pending.field, decision)
+}
+
 const seriesIndexWithoutName = computed(() => form.seriesIndex.trim() !== '' && form.seriesName.trim() === '')
 const seriesIndexError = computed(() => form.seriesIndex !== '' && !isValidSeriesIndex(form.seriesIndex.trim()))
 
@@ -185,6 +229,23 @@ onUnmounted(() => {
   if (debounceTimer) clearTimeout(debounceTimer)
 })
 
+// Sync, so the form still holds the old file's edits: the reload above does not run while that file waits on extraction.
+watch(
+  () => props.file.id,
+  (_id, previousId) => {
+    if (!debounceTimer) return
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+    if (seriesIndexError.value) return
+    void saveMetadata(previousId, buildMetadataPatchFromForm()).then(emitUpdated)
+  },
+  { flush: 'sync' },
+)
+
+function emitUpdated(updated: BookDockFile | null) {
+  if (updated) emit('updated', updated)
+}
+
 /** Fork: the First published box as a year the server stores (1000 to 2200), or null. */
 function firstPublishedYear(): number | null {
   const year = parseInt(form.originalPublishedYear, 10)
@@ -235,8 +296,10 @@ function handleDescriptionChange(value: string | null) {
 
 function onFieldChange() {
   if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = null
   if (seriesIndexError.value) return
   debounceTimer = setTimeout(async () => {
+    debounceTimer = null
     const updated = await saveMetadata(props.file.id, buildMetadataPatchFromForm())
     if (updated) emit('updated', updated)
   }, 1000)
@@ -823,13 +886,84 @@ onMounted(() => {
               @start-new="handleSeriesStartNew"
             />
             <div class="sm:col-span-2">
-              <label for="book-dock-genres" class="text-xs font-medium text-muted-foreground">{{ t('bookDock.field.genres') }}</label>
-              <ChipInput v-model="genreList" input-id="book-dock-genres" :search-fn="searchGenres" :normalize="acceptGenre" class="mt-1" />
+              <div class="flex items-center justify-between gap-2">
+                <label for="book-dock-genres" class="text-xs font-medium text-muted-foreground">{{ t('bookDock.field.genres') }}</label>
+                <a
+                  v-if="canManageTaxonomy"
+                  :href="genresAndTagsHref"
+                  target="_blank"
+                  rel="noopener"
+                  class="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  :title="t('taxonomyLists.quick.manageHint')"
+                  data-testid="book-dock-manage-genres-tags"
+                >
+                  <Tag class="size-3.5" aria-hidden="true" />
+                  {{ t('taxonomyLists.quick.manage') }}
+                  <ExternalLink class="size-3" aria-hidden="true" />
+                </a>
+              </div>
+              <ChipInput
+                v-model="genreList"
+                input-id="book-dock-genres"
+                :search-fn="searchGenres"
+                :normalize="acceptGenre"
+                class="mt-1"
+                @reject="handleGenreRejected"
+              >
+                <template #chip="{ item, remove, disabled }">
+                  <TaxonomyWordChip
+                    :item="item"
+                    :status="taxonomyStatus(item)"
+                    :targets="taxonomyTargets"
+                    :busy="taxonomyBusy"
+                    :disabled="disabled"
+                    @remove="remove"
+                    @decide="handleGenreDecide"
+                  />
+                </template>
+              </ChipInput>
+              <TaxonomyTypedWordPrompt
+                v-if="typedTaxonomyWord?.field === 'genre'"
+                :typed="typedTaxonomyWord"
+                :targets="taxonomyTargets"
+                :busy="taxonomyBusy"
+                @decide="handleTypedDecide"
+                @pick="chooseTaxonomyPick"
+                @dismiss="dismissTypedTaxonomyWord"
+              />
               <p v-if="genresRestricted" class="mt-1 text-xs text-muted-foreground">{{ t('bookDock.field.genresRestricted') }}</p>
             </div>
             <div class="sm:col-span-2" data-testid="book-dock-tags">
               <label for="book-dock-tags" class="text-xs font-medium text-muted-foreground">{{ t('bookDock.field.tags') }}</label>
-              <ChipInput v-model="tagList" input-id="book-dock-tags" :search-fn="searchTags" :normalize="acceptTag" class="mt-1" />
+              <ChipInput
+                v-model="tagList"
+                input-id="book-dock-tags"
+                :search-fn="searchTags"
+                :normalize="acceptTag"
+                class="mt-1"
+                @reject="handleTagRejected"
+              >
+                <template #chip="{ item, remove, disabled }">
+                  <TaxonomyWordChip
+                    :item="item"
+                    :status="taxonomyStatus(item)"
+                    :targets="taxonomyTargets"
+                    :busy="taxonomyBusy"
+                    :disabled="disabled"
+                    @remove="remove"
+                    @decide="handleTagDecide"
+                  />
+                </template>
+              </ChipInput>
+              <TaxonomyTypedWordPrompt
+                v-if="typedTaxonomyWord?.field === 'tag'"
+                :typed="typedTaxonomyWord"
+                :targets="taxonomyTargets"
+                :busy="taxonomyBusy"
+                @decide="handleTypedDecide"
+                @pick="chooseTaxonomyPick"
+                @dismiss="dismissTypedTaxonomyWord"
+              />
               <p v-if="tagsRestricted" class="mt-1 text-xs text-muted-foreground">{{ t('bookDock.field.tagsRestricted') }}</p>
             </div>
             <div class="sm:col-span-2" data-testid="book-dock-description">
