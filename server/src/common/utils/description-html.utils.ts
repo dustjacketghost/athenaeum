@@ -91,7 +91,7 @@ function removeComments($: CheerioAPI): void {
   while (stack.length > 0) {
     const node = stack.pop()!;
     if (node.nodeType === COMMENT_NODE) $(node).remove();
-    else stack.push(...$(node).contents().toArray());
+    else for (const child of $(node).contents().toArray()) stack.push(child);
   }
 }
 
