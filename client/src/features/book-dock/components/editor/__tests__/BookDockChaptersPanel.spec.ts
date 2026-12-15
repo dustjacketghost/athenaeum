@@ -24,7 +24,7 @@ const FILE = { id: 4, embeddedMetadata: { chapters: [{ title: 'From file', start
 
 function fakeEditor(chapters: AudiobookChapter[]) {
   const base = ref<BookDockMetadata>({ durationSeconds: 3600, chapters })
-  const setChapters = vi.fn(async (next: AudiobookChapter[]) => {
+  const setChapters = vi.fn<(next: AudiobookChapter[]) => Promise<BookDockFile>>(async (next) => {
     base.value = { ...base.value, chapters: next }
     return FILE
   })
