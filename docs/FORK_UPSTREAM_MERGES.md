@@ -72,3 +72,11 @@ can be undone by restoring it.
 - New upstream migrations touch nothing the fork's own migrations changed: `book_requests`
   (`tracking_status`, `published_date`), `user_book_status` (the status check) and `libraries`
   (the `file_write_*` columns). If they do, read both before deploying.
+
+## Fork releases and tags
+
+`.github/workflows/fork-weekly-release.yml` publishes a weekly `athenaeum-N` release and image tag
+(script: `scripts/fork-release/weekly-release.sh`). Upstream's `v*` tags are never pushed to the
+fork: the script only reads them into `refs/upstream-tags/` on the runner to name the BookOrbit base.
+Upstream's `release.yml` only publishes when run by hand, so leave it unrun here: semantic-release
+would cut `v*` tags in the fork that clash with BookOrbit's.
