@@ -84,7 +84,7 @@ function handleRemove() {
     v-else-if="variant === 'pill'"
     type="button"
     class="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-    :class="on ? 'bg-primary font-medium text-primary-foreground' : 'border border-border bg-muted/40 text-foreground/90 hover:bg-muted'"
+    :class="on ? 'bg-primary font-medium text-primary-foreground' : 'border border-border bg-muted/40 text-foreground hover:bg-muted'"
     :aria-pressed="on"
     :disabled="disabled"
     data-testid="taxonomy-picker-word"

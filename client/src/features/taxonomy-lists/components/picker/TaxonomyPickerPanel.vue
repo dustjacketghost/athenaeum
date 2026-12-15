@@ -41,7 +41,7 @@ watch(open, async (isOpen) => {
 <template>
   <DialogRoot v-model:open="open">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <DialogOverlay class="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <DialogContent
         class="fixed z-50 flex flex-col overflow-hidden border border-border bg-popover text-popover-foreground shadow-2xl outline-none max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[90dvh] max-sm:rounded-t-2xl sm:top-[6vh] sm:left-1/2 sm:max-h-[86vh] sm:w-[min(800px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:rounded-xl"
         data-testid="taxonomy-picker-panel"
@@ -89,7 +89,7 @@ watch(open, async (isOpen) => {
             </div>
           </section>
 
-          <div ref="tagsHeading" class="flex items-center gap-1.5 pt-1 text-xs font-semibold text-foreground/80">
+          <div ref="tagsHeading" class="flex items-center gap-1.5 pt-1 text-xs font-semibold text-foreground">
             <Tag class="size-3.5" aria-hidden="true" />{{ t('taxonomyLists.picker.tags') }}
           </div>
           <section v-for="group in picker.shownGroups.value" :key="group.name ?? ''" data-testid="taxonomy-picker-group">

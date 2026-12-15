@@ -150,7 +150,7 @@ function tabClass(kind: TaxonomyListKind): string {
             :key="letter"
             type="button"
             class="leading-none disabled:cursor-default"
-            :class="letters.has(letter) ? 'font-bold text-primary' : 'text-muted-foreground/40'"
+            :class="letters.has(letter) ? 'font-bold text-primary' : 'text-muted-foreground'"
             :disabled="!letters.has(letter)"
             @click="jumpTo(letter)"
           >
