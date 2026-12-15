@@ -31,6 +31,7 @@ interface WordPlaces {
 interface LiveDecision {
   names: string[]
   owned: string[]
+  scope: unknown
 }
 
 export interface TaxonomyQuickDecideOptions {
@@ -133,10 +134,10 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
   }
 
   /** Puts the word back where it was and takes away what the decision added, unless another decision still needs it. */
-  function restore(word: string, places: WordPlaces, added: string[]): void {
+  function restore(word: string, places: WordPlaces, added: string[], scope: unknown): void {
     const removable = new Set<string>()
     for (const name of added) {
-      const heir = [...live].find((decision) => decision.names.some((entry) => wordKey(entry) === wordKey(name)))
+      const heir = [...live].find((decision) => decision.scope === scope && decision.names.some((entry) => wordKey(entry) === wordKey(name)))
       if (heir) heir.owned.push(name)
       else removable.add(wordKey(name))
     }
@@ -200,7 +201,7 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
       }
       const here = stillHere(key)
       const added = here ? place(word, names) : []
-      const record: LiveDecision = { names: names.map((target) => target.name), owned: added }
+      const record: LiveDecision = { names: names.map((target) => target.name), owned: added, scope: key }
       if (here) {
         live.add(record)
         forget(word)
@@ -219,7 +220,7 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
     }
     live.delete(record)
     // The boxes now belong to another file, or are gone: the lists are put back, the boxes are left alone.
-    if (stillHere(key)) restore(word, places, record.owned)
+    if (stillHere(key)) restore(word, places, record.owned, key)
   }
 
   function failed(message: string | null): false {

@@ -319,6 +319,24 @@ describe('BookDockFileSheet', () => {
     }
   })
 
+  it('does not save on a file switch while the series number is invalid', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountSheet(makeFile({ embeddedMetadata: { tags: ['Owned'], seriesName: 'Dune', seriesIndex: '5.10' } }))
+      const tags = wrapper.findAllComponents(ChipInput).find((input) => input.props('inputId') === 'book-dock-tags')!
+      tags.vm.$emit('update:modelValue', ['Owned', 'Book Club'])
+      const label = wrapper.findAll('label').find((item) => item.text().includes('Series #'))!
+      await label.get<HTMLInputElement>('input').setValue('abc')
+
+      await wrapper.setProps({ file: makeFile({ id: 2, status: 'extracting' }) })
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(mocks.saveMetadata).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('links people who can edit the genre and tag lists to them in a new tab', async () => {
     expect(mountSheet(makeFile()).find('[data-testid="book-dock-manage-genres-tags"]').exists()).toBe(false)
 

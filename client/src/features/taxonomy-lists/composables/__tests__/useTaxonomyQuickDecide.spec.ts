@@ -334,4 +334,28 @@ describe('useTaxonomyQuickDecide', () => {
     expect(calls.map((call) => call.key)).toContain('DELETE /api/v1/taxonomy-lists/words/60')
     expect(genres.value).toEqual(['Paranormal', 'Witchy Romance'])
   })
+
+  it('only lets a decision on the same file keep a shared target on undo', async () => {
+    const file = { id: 1 }
+    let next = 70
+    const { quick, genres } = await setup(
+      { genres: ['Witchy Romance'], tags: [] },
+      {
+        'PUT /api/v1/taxonomy-lists/translations': (body) => json({ id: next++, ...(body as object) }),
+        'DELETE /api/v1/taxonomy-lists/translations/71': () => new Response(null, { status: 204 }),
+      },
+      () => file.id,
+    )
+
+    await quick.decide('Witchy Romance', 'genre', { action: 'same', targets: ['Romance'] })
+    file.id = 2
+    genres.value = ['Spooky Love']
+    await quick.decide('Spooky Love', 'genre', { action: 'same', targets: ['Romance'] })
+    expect(genres.value).toEqual(['Romance'])
+
+    lastUndo()()
+    await flushPromises()
+
+    expect(genres.value).toEqual(['Spooky Love'])
+  })
 })

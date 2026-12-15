@@ -236,6 +236,7 @@ watch(
     if (!debounceTimer) return
     clearTimeout(debounceTimer)
     debounceTimer = null
+    if (seriesIndexError.value) return
     void saveMetadata(previousId, buildMetadataPatchFromForm()).then(emitUpdated)
   },
   { flush: 'sync' },
@@ -295,6 +296,7 @@ function handleDescriptionChange(value: string | null) {
 
 function onFieldChange() {
   if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = null
   if (seriesIndexError.value) return
   debounceTimer = setTimeout(async () => {
     debounceTimer = null
