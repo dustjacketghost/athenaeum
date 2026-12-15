@@ -271,6 +271,20 @@ describe('BookListRow - present state', () => {
   })
 })
 
+describe('BookListRow - explicit badge', () => {
+  it('shows the explicit badge before the title for explicit books', () => {
+    const wrapper = mount(BookListRow, { props: { book: { ...presentBook, explicit: true } }, global: globalStubs })
+    const badge = wrapper.get('[data-testid="list-row-explicit-badge"]')
+    expect(badge.text()).toBe('E')
+    expect(badge.element.nextElementSibling?.textContent).toContain(presentBook.title)
+  })
+
+  it('shows no explicit badge for other books', () => {
+    const wrapper = mount(BookListRow, { props: { book: presentBook }, global: globalStubs })
+    expect(wrapper.find('[data-testid="list-row-explicit-badge"]').exists()).toBe(false)
+  })
+})
+
 describe('BookListRow collapsed series', () => {
   it('renders the series summary instead of the representative book title', () => {
     const wrapper = mount(BookListRow, { props: { book: collapsedSeriesBook }, global: globalStubs })

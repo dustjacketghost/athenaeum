@@ -503,6 +503,63 @@ describe('BookCoverCard', () => {
     })
   })
 
+  describe('explicit badge placement', () => {
+    const coverBadge = '[data-testid="card-explicit-badge"]:not([data-testid="grid-card-explicit-title"])'
+
+    it('shows the badge before the title when the title is the main label', () => {
+      mockCardInfoMode.value = 'below-cover'
+      mockGridCardPrimaryLabel.value = 'book-title'
+      const wrapper = mountCard({ book: makeBook({ explicit: true, title: 'Foundation' }), showLabel: true })
+
+      const row = wrapper.get('.grid-card-label__primary-row')
+      expect(row.find('[data-testid="grid-card-explicit-title"]').exists()).toBe(true)
+      expect(row.element.firstElementChild?.getAttribute('data-testid')).toBe('grid-card-explicit-title')
+      expect(wrapper.findAll('[data-testid="grid-card-explicit-title"]')).toHaveLength(1)
+      expect(wrapper.find('[data-testid="card-explicit-badge"]').exists()).toBe(false)
+    })
+
+    it('shows the badge before the title when the title is the second label', () => {
+      mockCardInfoMode.value = 'below-cover'
+      mockGridCardPrimaryLabel.value = 'author'
+      mockGridCardSecondaryLabel.value = 'book-title'
+      const wrapper = mountCard({ book: makeBook({ explicit: true, title: 'Foundation' }), showLabel: true })
+
+      const secondary = wrapper.get('[data-testid="grid-card-label-secondary"]').element
+      const badge = wrapper.get('[data-testid="grid-card-explicit-title"]').element
+      expect(badge.compareDocumentPosition(secondary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(wrapper.get('.grid-card-label__primary-row').find('[data-testid="grid-card-explicit-title"]').exists()).toBe(false)
+      expect(wrapper.findAll('[data-testid="grid-card-explicit-title"]')).toHaveLength(1)
+    })
+
+    it('keeps the badge on the cover when no title shows under it', () => {
+      mockCardInfoMode.value = 'hover-overlay'
+      mockGridCardPrimaryLabel.value = 'book-title'
+      const wrapper = mountCard({ book: makeBook({ explicit: true, title: 'Foundation' }), showLabel: true })
+
+      expect(wrapper.find(coverBadge).exists()).toBe(true)
+      expect(wrapper.find('[data-testid="grid-card-explicit-title"]').exists()).toBe(false)
+    })
+
+    it('keeps the badge on the cover when the labels show other fields', () => {
+      mockCardInfoMode.value = 'below-cover'
+      mockGridCardPrimaryLabel.value = 'author'
+      mockGridCardSecondaryLabel.value = 'series-title'
+      const wrapper = mountCard({ book: makeBook({ explicit: true, seriesName: 'Dune' }), showLabel: true })
+
+      expect(wrapper.find(coverBadge).exists()).toBe(true)
+      expect(wrapper.find('[data-testid="grid-card-explicit-title"]').exists()).toBe(false)
+    })
+
+    it('shows no badge for books that are not explicit', () => {
+      mockCardInfoMode.value = 'below-cover'
+      mockGridCardPrimaryLabel.value = 'book-title'
+      const wrapper = mountCard({ book: makeBook({ title: 'Foundation' }), showLabel: true })
+
+      expect(wrapper.find('[data-testid="card-explicit-badge"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="grid-card-explicit-title"]').exists()).toBe(false)
+    })
+  })
+
   describe('below-cover label click behavior', () => {
     it('opens book details when the primary label text is clicked', async () => {
       mockCardInfoMode.value = 'below-cover'
