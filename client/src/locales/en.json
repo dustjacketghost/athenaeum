@@ -22604,7 +22604,7 @@
       "addGenre": "Add genre",
       "addTag": "Add tag",
       "rename": "Rename",
-      "renameNote": "Books that have it are not renamed until you tidy your library.",
+      "renameNote": "Books that already have it keep the old name. To change those too, add a translation from the old name and then tidy your library.",
       "changeGroup": "Move to group",
       "noGroup": "No group",
       "newGroup": "New group",

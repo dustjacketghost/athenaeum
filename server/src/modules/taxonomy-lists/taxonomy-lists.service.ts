@@ -121,7 +121,7 @@ export class TaxonomyListsService implements OnApplicationBootstrap {
       ageGroups: new Map(groups.map((group) => [taxonomyKey(group.name), group.id])),
       translations: new Map(translations.map((row) => [taxonomyKey(row.word), { action: row.action as TranslationAction, targets: row.targets }])),
     };
-    const tagGroups: Record<string, string> = {};
+    const tagGroups: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const word of words) if (word.kind === 'tag' && word.group) tagGroups[word.name] = word.group;
     this.snapshotCache = { value, tagGroups, at: Date.now() };
     return this.snapshotCache;

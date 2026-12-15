@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CircleHelp, X } from '@lucide/vue'
 import type { TaxonomyListKind } from '@bookorbit/types'
@@ -9,6 +10,8 @@ import type { TaxonomyPickerState } from '../../composables/useTaxonomyPicker'
 const props = defineProps<{ picker: TaxonomyPickerState; word: string; field: TaxonomyListKind }>()
 
 const { t } = useI18n()
+
+const anyLocked = computed(() => props.picker.locked('genre') || props.picker.locked('tag'))
 
 function handleDecide(word: string, decision: TaxonomyQuickDecision) {
   void props.picker.quick.decide(word, props.field, decision)
@@ -26,7 +29,7 @@ function handleRemove() {
     :status="picker.quick.status(word)"
     :targets="picker.quick.targets.value"
     :busy="picker.quick.busy.value"
-    :disabled="picker.locked(field)"
+    :disabled="anyLocked"
     @remove="handleRemove"
     @decide="handleDecide"
   />

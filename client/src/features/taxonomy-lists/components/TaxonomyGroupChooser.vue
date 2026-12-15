@@ -35,10 +35,12 @@ function handleNew() {
 
 <template>
   <div class="flex flex-col gap-0.5" data-testid="taxonomy-group-chooser">
-    <button v-for="group in groups" :key="group" type="button" :class="ROW" :disabled="busy" @click="chooseGroup(group)">
-      <Check class="size-3.5 shrink-0" :class="group === current ? 'text-primary' : 'invisible'" aria-hidden="true" />
-      <span class="flex-1">{{ group }}</span>
-    </button>
+    <div class="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+      <button v-for="group in groups" :key="group" type="button" :class="ROW" :disabled="busy" @click="chooseGroup(group)">
+        <Check class="size-3.5 shrink-0" :class="group === current ? 'text-primary' : 'invisible'" aria-hidden="true" />
+        <span class="flex-1">{{ group }}</span>
+      </button>
+    </div>
     <button type="button" :class="ROW" :disabled="busy" @click="chooseNone">
       <Check class="size-3.5 shrink-0" :class="current === null ? 'text-primary' : 'invisible'" aria-hidden="true" />
       <span class="flex-1 text-muted-foreground">{{ t('taxonomyLists.picker.noGroup') }}</span>
