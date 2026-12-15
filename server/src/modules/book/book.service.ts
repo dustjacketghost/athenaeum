@@ -3662,6 +3662,8 @@ export class BookService {
 
       const { book, authorRows, genreRows, tagRows, communityRatingRows, fileRows, narratorRows } = found;
       await this.libraryService.verifyAccessLevel(user, book.books.libraryId, 'editor');
+      // Fork: the preview and the list write both show or change the book's stored genres and tags.
+      await this.verifyBookAccess(id, user, 'editor');
       const meta = book.book_metadata;
 
       const providerIds = { ...this.collectExistingProviderIds(meta ?? {}), ...(await this.providerIdStore?.read(id)) };
@@ -3781,8 +3783,6 @@ export class BookService {
       const writesTags = fetchedTags !== undefined && (fetchedTags.length > 0 || tagRows.length > 0);
       const updatedFields = Object.keys(dto).length + (writesGenres ? 1 : 0) + (writesTags ? 1 : 0);
       if (writesGenres || writesTags) {
-        // The lists write in their own transaction, so the book check the editor's save runs comes first.
-        await this.verifyBookAccess(id, user, 'editor');
         await this.metadataService.writeIncomingGenresAndTags(id, {
           ...(writesGenres ? { genres: fetchedGenres, keptGenres: genreRows.map((row) => row.name) } : {}),
           ...(writesTags ? { tags: fetchedTags, keptTags: tagRows.map((row) => row.name) } : {}),

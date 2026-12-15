@@ -1204,6 +1204,15 @@ describe('BookService', () => {
         expect(made.metadataService.writeIncomingGenresAndTags).not.toHaveBeenCalled();
       });
 
+      it('checks the book itself before a preview shows its genres and tags', async () => {
+        const made = makeService();
+        bookWithWords(made);
+        vi.spyOn(made.service, 'verifyBookAccess').mockRejectedValueOnce(new NotFoundException('Book 1 not found'));
+
+        await expect(made.service.refreshMetadata(1, true, makeUser())).rejects.toThrow(NotFoundException);
+        expect(made.metadataService.previewIncomingGenresAndTags).not.toHaveBeenCalled();
+      });
+
       it('previews no tags when every fetched tag would wait', async () => {
         const made = makeService();
         bookWithWords(made);
