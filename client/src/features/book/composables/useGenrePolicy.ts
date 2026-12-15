@@ -76,14 +76,7 @@ export function useGenrePolicy() {
       const saved = normalize(await res.json())
       // A read started during the save may have answered from before it, so read again now that the save is in.
       if (latestLoad !== loadsWhenSent) {
-        const reconciling = load({ fresh: true })
-        const reconcile = latestLoad
-        await reconciling
-        // The save itself went in, so fall back to its answer rather than leave the form locked.
-        if (!loaded.value && latestLoad === reconcile) {
-          policy.value = saved
-          loaded.value = true
-        }
+        await load({ fresh: true })
         return true
       }
       latestLoad += 1
