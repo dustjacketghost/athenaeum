@@ -728,6 +728,12 @@ export class BookConsolidationRepository {
       update book_age_groups set book_id = ${k}
       where book_id = ${s} and not exists (select 1 from book_age_groups where book_id = ${k})
     `);
+    // Fork: the source's genres and tags join the kept book, so the words still waiting on them do too.
+    await tx.execute(sql`
+      insert into taxonomy_waiting_books (word_key, word, book_id, choices, created_at)
+      select word_key, word, ${k}::int, choices, created_at from taxonomy_waiting_books where book_id = ${s}
+      on conflict do nothing
+    `);
     // The same guide file open on both books is one import.
     await tx.execute(sql`
       delete from story_guide_imports x using story_guide_imports y

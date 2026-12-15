@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { GENRE_POLICY_SETTING_KEYS, matchAllowedGenre, normalizeAllowedGenres } from '@bookorbit/types';
 import type { GenrePolicy, UpdateGenrePolicyPayload } from '@bookorbit/types';
 
 import { AppSettingsService } from '../app-settings/app-settings.service';
+import { TaxonomyListsService } from '../taxonomy-lists/taxonomy-lists.service';
 
 const KEYS = GENRE_POLICY_SETTING_KEYS;
 /** Genres are written once per book during bulk refreshes, so the policy is read once per window rather than per book. */
@@ -13,9 +14,21 @@ export class GenrePolicyService {
   private readonly logger = new Logger(GenrePolicyService.name);
   private cached: { policy: GenrePolicy; at: number } | null = null;
 
-  constructor(private readonly appSettings: AppSettingsService) {}
+  constructor(
+    private readonly appSettings: AppSettingsService,
+    @Optional() private readonly taxonomyLists?: TaxonomyListsService,
+  ) {}
 
+  /** Fork: while the genre and tag lists are on, they are the allowed genres (and tags). */
   async get(): Promise<GenrePolicy> {
+    if (this.taxonomyLists && (await this.taxonomyLists.isEnabled())) {
+      const lists = await this.taxonomyLists.snapshot();
+      return { enabled: true, genres: [...lists.genres.values()], tags: [...lists.tags.values()], fromLists: true };
+    }
+    return this.getOwn();
+  }
+
+  private async getOwn(): Promise<GenrePolicy> {
     if (this.cached && Date.now() - this.cached.at < CACHE_TTL_MS) return this.cached.policy;
     const values = await this.appSettings.getValues([KEYS.ENABLED, KEYS.GENRES]);
     const policy: GenrePolicy = {
@@ -32,7 +45,7 @@ export class GenrePolicyService {
     if (payload.genres !== undefined) writes.push(this.appSettings.setValue(KEYS.GENRES, JSON.stringify(normalizeAllowedGenres(payload.genres))));
     await Promise.all(writes);
     this.cached = null;
-    const policy = await this.get();
+    const policy = await this.getOwn();
     this.logger.log(`[genre_policy.update] [end] enabled=${policy.enabled} genres=${policy.genres.length} - allowed genres updated`);
     return policy;
   }

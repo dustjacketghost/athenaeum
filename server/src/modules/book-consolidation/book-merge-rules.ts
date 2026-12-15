@@ -98,6 +98,8 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'book_explicit_flags.book_id': 'fill',
   // Fork: the kept book's age group stands; with none, the merged-away book's comes along.
   'book_age_groups.book_id': 'fill',
+  // Fork: words waiting for a decision follow the genres and tags they sit on.
+  'taxonomy_waiting_books.book_id': 'union',
 };
 
 /** Columns whose foreign key is ON DELETE SET NULL. Deleting the source would orphan them, so none may be left to the delete. */

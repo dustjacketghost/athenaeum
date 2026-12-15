@@ -41,4 +41,22 @@ describe('useGenrePolicy', () => {
     expect(api).toHaveBeenCalledWith('/api/v1/genre-policy', expect.objectContaining({ method: 'PUT' }))
     expect(policy.policy.value).toEqual({ enabled: true, genres: ['Romance'] })
   })
+
+  it('leaves tags free unless the genre and tag lists are on', async () => {
+    respond({ enabled: true, genres: ['Fantasy'] })
+    const policy = useGenrePolicy()
+    await policy.load()
+    expect(policy.tagsRestricted.value).toBe(false)
+    expect(policy.acceptTag(' Found Family ')).toBe('Found Family')
+  })
+
+  it('takes only listed tags, in their listed spelling, while the lists are on', async () => {
+    respond({ enabled: true, genres: ['Fantasy'], tags: ['Found Family', 'Witches'], fromLists: true })
+    const policy = useGenrePolicy()
+    await policy.load()
+    expect(policy.tagsRestricted.value).toBe(true)
+    expect(policy.acceptTag('found family')).toBe('Found Family')
+    expect(policy.acceptTag('Cottagecore')).toBeNull()
+    await expect(policy.searchAllowedTags('wit')).resolves.toEqual(['Witches'])
+  })
 })

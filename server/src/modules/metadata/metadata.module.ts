@@ -9,6 +9,7 @@ import { EmbeddingModule } from '../embedding/embedding.module';
 import { GenrePolicyModule } from '../genre-policy/genre-policy.module';
 import { MetadataScoreModule } from '../metadata-score/metadata-score.module';
 import { NarratorModule } from '../narrator/narrator.module';
+import { TaxonomyListsCoreModule } from '../taxonomy-lists/taxonomy-lists-core.module';
 import { ComicMetadataRepository } from './comic-metadata.repository';
 import { CoverSlotReconciler } from './cover-slot-reconciler.service';
 import { MetadataExtractionService } from './metadata-extraction.service';
@@ -27,6 +28,7 @@ import { PersonNameBackfillService } from './person-name-backfill.service';
     MetadataScoreModule,
     NarratorModule,
     DjvuDocumentModule,
+    TaxonomyListsCoreModule,
   ],
   providers: [
     RegexMetadataService,

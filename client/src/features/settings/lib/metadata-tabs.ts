@@ -8,6 +8,7 @@ export const METADATA_TABS = [
   'search-cache',
   'genre-blocklist',
   'age-groups',
+  'genres-and-tags',
   'reminders',
 ] as const
 

@@ -116,6 +116,7 @@ export * from "./reading-help";
 export * from "./scene-skip";
 export * from "./explicit-content";
 export * from "./age-group";
+export * from "./taxonomy-lists";
 export * from "./story-edits";
 export * from "./regex-metadata";
 export * from "./delivery";

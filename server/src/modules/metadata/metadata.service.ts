@@ -8,6 +8,7 @@ import { and, type Column, eq, inArray, isNull, lte, or, type SQL, sql } from 'd
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { GenrePolicyService } from '../genre-policy/genre-policy.service';
+import { TaxonomyListsService } from '../taxonomy-lists/taxonomy-lists.service';
 import { audioToolsConfig } from '../../config/config';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -141,6 +142,7 @@ export class MetadataService {
     @Optional() private readonly seriesMemberships?: SeriesMembershipService,
     @Optional() private readonly seriesExpectedCount?: SeriesExpectedCountService,
     @Optional() private readonly genrePolicy?: GenrePolicyService,
+    @Optional() private readonly taxonomyLists?: TaxonomyListsService,
   ) {}
 
   // ── Public API ───────────────────────────────────────────────────────────────
@@ -992,6 +994,73 @@ export class MetadataService {
   }
 
   /**
+   * Fork. Saves genre and tag words that came from a file, a provider or the Book Dock. While the
+   * genre and tag lists are on, the words are sorted by them first: list words go to their own
+   * field (a tag word sent as a genre becomes a tag), translated words are swapped, an age group
+   * word fills an empty Age group, and words nothing covers wait for an admin instead of being saved.
+   * A field the source did not send only gains words, and only when it is unlocked. A source whose
+   * words all fall away leaves that field as it was. People editing a book do not come through here.
+   */
+  async writeIncomingGenresAndTags(
+    bookId: number,
+    relations: { genres?: string[]; tags?: string[]; keptGenres?: string[] },
+    options: RelationMutationOptions = {},
+  ): Promise<void> {
+    const requestedGenres = relations.genres === undefined ? undefined : this.normalizeUniqueRelationNames(relations.genres);
+    const requestedTags = relations.tags === undefined ? undefined : this.normalizeUniqueRelationNames(relations.tags);
+    if (requestedGenres === undefined && requestedTags === undefined) return;
+    // Genres the book already had that a merge carried along: they are not incoming words, so the lists leave them be.
+    const keptKeys = new Set((relations.keptGenres ?? []).map((name) => name.trim().toLowerCase()));
+    const keptGenres = (requestedGenres ?? []).filter((name) => keptKeys.has(name.toLowerCase()));
+    const freshGenres = (requestedGenres ?? []).filter((name) => !keptKeys.has(name.toLowerCase()));
+    const keptNow = new Set(keptGenres.map((name) => name.toLowerCase()));
+
+    const resolution = this.taxonomyLists ? await this.taxonomyLists.resolve([...freshGenres, ...(requestedTags ?? [])]) : null;
+    if (!resolution) {
+      if (requestedGenres !== undefined) await this.replaceGenres(bookId, requestedGenres, options);
+      if (requestedTags !== undefined) await this.replaceTags(bookId, requestedTags, options);
+      return;
+    }
+
+    const write = async (executor: RelationMutationExecutor) => {
+      const nextGenres =
+        requestedGenres !== undefined && (resolution.genres.length > 0 || keptGenres.length > 0 || requestedGenres.length === 0)
+          ? [...keptGenres, ...resolution.genres.filter((name) => !keptNow.has(name.toLowerCase()))]
+          : undefined;
+      const nextTags = requestedTags !== undefined && (resolution.tags.length > 0 || requestedTags.length === 0) ? resolution.tags : undefined;
+      const addGenres = requestedGenres === undefined && resolution.genres.length > 0;
+      const addTags = requestedTags === undefined && resolution.tags.length > 0;
+      const { dto: added } =
+        addGenres || addTags
+          ? await this.bookMetadataLockService.filterAutomatedBookUpdate(bookId, {
+              genres: addGenres ? resolution.genres : undefined,
+              tags: addTags ? resolution.tags : undefined,
+            })
+          : { dto: {} as { genres?: string[]; tags?: string[] } };
+      // Every genre write comes before every tag write, the order other writers use, so two of them cannot deadlock.
+      // Added words join what the book has, never a rewrite from an earlier read that a manual edit may have overtaken.
+      if (nextGenres !== undefined) await this.replaceGenresInExecutor(executor, bookId, nextGenres);
+      if (added.genres) await this.replaceGenresInExecutor(executor, bookId, this.normalizeUniqueRelationNames(added.genres), true);
+      if (nextTags !== undefined) await this.replaceTagsInExecutor(executor, bookId, nextTags);
+      if (added.tags) await this.replaceTagsInExecutor(executor, bookId, this.normalizeUniqueRelationNames(added.tags), true);
+      await this.taxonomyLists!.recordWaiting(bookId, resolution.waiting, executor);
+    };
+
+    if (options.executor) await write(options.executor);
+    else await this.db.transaction(write);
+
+    if (resolution.ageGroupId !== null) {
+      try {
+        await this.taxonomyLists!.assignAgeGroupIfUnset(bookId, resolution.ageGroupId);
+      } catch (error) {
+        this.logger.warn(
+          `[metadata.taxonomy_age_group] [fail] bookId=${bookId} ageGroupId=${resolution.ageGroupId} errorClass=${(error as Error).name} error="${sanitizeLogValue((error as Error).message)}" - age group from genres not saved`,
+        );
+      }
+    }
+  }
+
+  /**
    * Replaces whichever of a book's name lists a file read produced, in one transaction: a scan
    * saves thousands of books, and every commit waits for the database to reach disk. The lists go
    * in the metadata editor's order, so the two never take each other's locks the other way round.
@@ -1012,8 +1081,7 @@ export class MetadataService {
     await this.db.transaction(async (tx) => {
       if (authors !== undefined) linkedAuthorIds = await this.replaceAuthors(bookId, authors, { executor: tx, emitEvent: false });
       if (narrators !== undefined) await this.narratorService.replaceForBook(bookId, narrators, { executor: tx });
-      if (genres !== undefined) await this.replaceGenres(bookId, genres, { executor: tx });
-      if (tags !== undefined) await this.replaceTags(bookId, tags, { executor: tx });
+      if (genres !== undefined || tags !== undefined) await this.writeIncomingGenresAndTags(bookId, { genres, tags }, { executor: tx });
     });
     this.emitAuthorsReplaced(bookId, linkedAuthorIds);
   }
@@ -1164,8 +1232,13 @@ export class MetadataService {
     }
   }
 
-  private async replaceGenresInExecutor(executor: RelationMutationExecutor, bookId: number, uniqueGenres: string[]): Promise<void> {
-    await executor.delete(bookGenres).where(eq(bookGenres.bookId, bookId));
+  private async replaceGenresInExecutor(
+    executor: RelationMutationExecutor,
+    bookId: number,
+    uniqueGenres: string[],
+    keepExisting = false,
+  ): Promise<void> {
+    if (!keepExisting) await executor.delete(bookGenres).where(eq(bookGenres.bookId, bookId));
     if (uniqueGenres.length === 0) return;
 
     const genreByName = new Map<string, { id: number }>();
@@ -1197,8 +1270,8 @@ export class MetadataService {
     }
   }
 
-  private async replaceTagsInExecutor(executor: RelationMutationExecutor, bookId: number, uniqueTags: string[]): Promise<void> {
-    await executor.delete(bookTags).where(eq(bookTags.bookId, bookId));
+  private async replaceTagsInExecutor(executor: RelationMutationExecutor, bookId: number, uniqueTags: string[], keepExisting = false): Promise<void> {
+    if (!keepExisting) await executor.delete(bookTags).where(eq(bookTags.bookId, bookId));
     if (uniqueTags.length === 0) return;
 
     const tagByName = new Map<string, { id: number }>();

@@ -42,6 +42,7 @@ import {
   Star,
   Tablet,
   Tag,
+  Tags,
   Type,
   User,
   Users,
@@ -373,6 +374,15 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
             descriptionKey: 'settings.metadata.tabSubtitles.age-groups',
             icon: AgeGroupFieldIcon,
             keywords: 'age group middle grade young adult new adult audience reader age',
+            isVisible: anyPermission(Permission.ManageMetadataConfig),
+          },
+          {
+            id: 'metadata-genres-and-tags',
+            routeName: 'settings-metadata-genres-and-tags',
+            labelKey: 'settings.metadata.tabs.genres-and-tags',
+            descriptionKey: 'settings.metadata.tabSubtitles.genres-and-tags',
+            icon: Tags,
+            keywords: 'genre tag list approved translation translate waiting queue trope theme clean tidy',
             isVisible: anyPermission(Permission.ManageMetadataConfig),
           },
           {

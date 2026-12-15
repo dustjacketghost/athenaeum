@@ -5,9 +5,16 @@
 export interface GenrePolicy {
   enabled: boolean;
   genres: string[];
+  /**
+   * Fork: set while the genre and tag lists are on. Pickers then only offer the list words, the
+   * genres above come from the lists, and this allowed-genre list cannot be edited.
+   */
+  fromLists?: boolean;
+  /** Fork: the tag list while the genre and tag lists are on. */
+  tags?: string[];
 }
 
-export type UpdateGenrePolicyPayload = Partial<GenrePolicy>;
+export type UpdateGenrePolicyPayload = Partial<Pick<GenrePolicy, "enabled" | "genres">>;
 
 export const GENRE_POLICY_SETTING_KEYS = {
   ENABLED: "metadata_allowed_genres_enabled",

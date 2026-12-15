@@ -89,11 +89,20 @@ const otherCoverUrl = ref('')
 const passthroughMetadata = ref<BookDockMetadata>({})
 const seriesPick = reactive({ seriesId: null as number | null, newSeries: false, edited: false })
 const { search: searchAnyGenre } = useGenreSearch()
-const { restricted: genresRestricted, load: loadGenrePolicy, acceptGenre, searchAllowed: searchAllowedGenres } = useGenrePolicy()
+const {
+  restricted: genresRestricted,
+  tagsRestricted,
+  load: loadGenrePolicy,
+  acceptGenre,
+  acceptTag,
+  searchAllowed: searchAllowedGenres,
+  searchAllowedTags,
+} = useGenrePolicy()
 const searchGenres = computed(() => (genresRestricted.value ? searchAllowedGenres : searchAnyGenre))
 onMounted(loadGenrePolicy)
 /** Fork. Tags offer the tags already in the library as you type; genres are their own field and never feed tags. */
-const { search: searchTags } = useTagSearch()
+const { search: searchAnyTag } = useTagSearch()
+const searchTags = computed(() => (tagsRestricted.value ? searchAllowedTags : searchAnyTag))
 
 /** The genres field is a chip list over the same comma-separated text the rest of the form reads. */
 const genreList = computed({
@@ -820,7 +829,8 @@ onMounted(() => {
             </div>
             <div class="sm:col-span-2" data-testid="book-dock-tags">
               <label for="book-dock-tags" class="text-xs font-medium text-muted-foreground">{{ t('bookDock.field.tags') }}</label>
-              <ChipInput v-model="tagList" input-id="book-dock-tags" :search-fn="searchTags" class="mt-1" />
+              <ChipInput v-model="tagList" input-id="book-dock-tags" :search-fn="searchTags" :normalize="acceptTag" class="mt-1" />
+              <p v-if="tagsRestricted" class="mt-1 text-xs text-muted-foreground">{{ t('bookDock.field.tagsRestricted') }}</p>
             </div>
             <div class="sm:col-span-2" data-testid="book-dock-description">
               <span class="text-xs font-medium text-muted-foreground">{{ t('bookDock.field.description') }}</span>

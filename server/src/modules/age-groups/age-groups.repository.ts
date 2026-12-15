@@ -136,10 +136,10 @@ export class AgeGroupsRepository {
 
   /** Every book that has a genre named like an age group (any letter case), with the age groups those genres name. */
   /** Gives the age group only to listed books that have none, so a choice made meanwhile is kept. Returns the books that got it. */
-  async assignIfUnset(bookIds: readonly number[], ageGroupId: number): Promise<number[]> {
+  async assignIfUnset(bookIds: readonly number[], ageGroupId: number, executor?: Pick<Db, 'insert'>): Promise<number[]> {
     const unique = [...new Set(bookIds)];
     if (unique.length === 0) return [];
-    return this.db.transaction(async (tx) => {
+    const assign = async (tx: Pick<Db, 'insert'>) => {
       const assigned: number[] = [];
       for (let at = 0; at < unique.length; at += BATCH) {
         const rows = await tx
@@ -150,7 +150,8 @@ export class AgeGroupsRepository {
         for (const row of rows) assigned.push(row.bookId);
       }
       return assigned;
-    });
+    };
+    return executor ? assign(executor) : this.db.transaction(assign);
   }
 
   /** Each listed book's age group as it is now. Books without one are left out. */
