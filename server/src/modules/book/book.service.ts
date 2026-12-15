@@ -3781,6 +3781,8 @@ export class BookService {
       const writesTags = fetchedTags !== undefined && (fetchedTags.length > 0 || tagRows.length > 0);
       const updatedFields = Object.keys(dto).length + (writesGenres ? 1 : 0) + (writesTags ? 1 : 0);
       if (writesGenres || writesTags) {
+        // The lists write in their own transaction, so the book check the editor's save runs comes first.
+        await this.verifyBookAccess(id, user, 'editor');
         await this.metadataService.writeIncomingGenresAndTags(id, {
           ...(writesGenres ? { genres: fetchedGenres, keptGenres: genreRows.map((row) => row.name) } : {}),
           ...(writesTags ? { tags: fetchedTags, keptTags: tagRows.map((row) => row.name) } : {}),

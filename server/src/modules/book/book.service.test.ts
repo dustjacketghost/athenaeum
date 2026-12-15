@@ -1195,6 +1195,15 @@ describe('BookService', () => {
         expect(result.metadata).toEqual({ genres: ['Romance', 'Fantasy'], tags: ['Mine', 'Enemies to Lovers'] });
       });
 
+      it('checks the book itself before the lists write anything', async () => {
+        const made = makeService();
+        bookWithWords(made);
+        vi.spyOn(made.service, 'verifyBookAccess').mockRejectedValueOnce(new NotFoundException('Book 1 not found'));
+
+        await expect(made.service.refreshMetadata(1, false, makeUser())).rejects.toThrow(NotFoundException);
+        expect(made.metadataService.writeIncomingGenresAndTags).not.toHaveBeenCalled();
+      });
+
       it('previews no tags when every fetched tag would wait', async () => {
         const made = makeService();
         bookWithWords(made);
