@@ -53,12 +53,21 @@ function isExplicitQuery(searchTitle: string | undefined, storedTitle: string | 
 
 /**
  * Fork. While the genre and tag lists are on, a result shows the words a fetch would save: each in
- * its own field, translated, and without the ones still waiting for an admin.
+ * its own field and translated. Words still waiting for an admin stay in the field they came in, so
+ * choosing the result (in the Book Dock too) still hands them on to wait.
  */
 function sortedByLists<T extends MetadataCandidate>(candidate: T, sort: ((words: readonly string[]) => TaxonomyResolution) | null): T {
   if (!sort || (!candidate.genres?.length && !candidate.tags?.length)) return candidate;
-  const { genres, tags } = sort([...(candidate.genres ?? []), ...(candidate.tags ?? [])]);
-  return { ...candidate, genres: genres.length ? genres : undefined, tags: tags.length ? tags : undefined };
+  const resolution = sort([...(candidate.genres ?? []), ...(candidate.tags ?? [])]);
+  const key = (word: string) => word.trim().toLowerCase();
+  const waiting = new Set(resolution.waiting.map((entry) => key(entry.word)));
+  const withWaiting = (resolved: string[], raw: string[] | undefined) => {
+    const seen = new Set(resolved.map(key));
+    const kept = (raw ?? []).filter((word) => waiting.has(key(word)) && !seen.has(key(word)) && seen.add(key(word)));
+    const words = [...resolved, ...kept];
+    return words.length ? words : undefined;
+  };
+  return { ...candidate, genres: withWaiting(resolution.genres, candidate.genres), tags: withWaiting(resolution.tags, candidate.tags) };
 }
 
 @Controller('metadata-fetch')
@@ -151,7 +160,7 @@ export class MetadataFetchController {
       filter((event): event is Exclude<MetadataSearchEvent, { kind: 'run' }> => event.kind !== 'run'),
       map((event): MessageEvent => {
         if (event.kind === 'status') return { type: METADATA_PROVIDER_STATUS_EVENT, data: event.status };
-        const candidate = sortedByLists(applyGenreFetchOptionsToCandidate(event.candidate, blockedGenreTokens, genreOptions?.maxCount), sort);
+        const candidate = applyGenreFetchOptionsToCandidate(sortedByLists(event.candidate, sort), blockedGenreTokens, genreOptions?.maxCount);
         const data: MetadataSearchCandidateEvent = event.cache ? { ...candidate, cache: event.cache } : candidate;
         return { data };
       }),
@@ -171,7 +180,7 @@ export class MetadataFetchController {
     if (!result) return null;
     const genreOptions = preferences.options?.genres;
     const blockedGenreTokens = createGenreBlocklistTokenSet(genreOptions?.blocklist);
-    const candidate = sortedByLists(applyGenreFetchOptionsToCandidate(result.candidate, blockedGenreTokens, genreOptions?.maxCount), sort);
+    const candidate = applyGenreFetchOptionsToCandidate(sortedByLists(result.candidate, sort), blockedGenreTokens, genreOptions?.maxCount);
     return result.cache ? { ...candidate, cache: result.cache } : candidate;
   }
 

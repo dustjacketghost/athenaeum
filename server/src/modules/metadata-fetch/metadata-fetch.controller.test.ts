@@ -293,9 +293,26 @@ describe('MetadataFetchController', () => {
     expect(sort).toHaveBeenCalledTimes(1);
     expect(sort).toHaveBeenCalledWith(['Fantasy', 'enemies-to-lovers', 'Spicy']);
     expect(events).toEqual([
-      { data: { provider: MetadataProviderKey.HARDCOVER, providerId: 'h', genres: ['Fantasy'], tags: ['Enemies to Lovers'] } },
+      { data: { provider: MetadataProviderKey.HARDCOVER, providerId: 'h', genres: ['Fantasy'], tags: ['Enemies to Lovers', 'Spicy'] } },
       { data: { provider: MetadataProviderKey.GOOGLE, providerId: 'g', title: 'No words' } },
     ]);
+  });
+
+  it('applies the genre blocklist and maximum to the genres the lists sorted (fork)', async () => {
+    const preferences = new MetadataPreferenceResolver().getDefaultPreferences();
+    preferences.options = { ...preferences.options, genres: { blocklist: ['Horror'], maxCount: 1 } } as never;
+    metadataPreferences.getGlobal.mockResolvedValue(preferences);
+    const sort = vi.fn().mockReturnValue({ genres: ['Horror', 'Fantasy', 'Romance'], tags: ['Fae'], waiting: [], ageGroupId: null });
+    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, {
+      sorter: vi.fn().mockResolvedValue(sort),
+    } as never);
+    service.search.mockReturnValue(
+      of(candidateEvent({ provider: MetadataProviderKey.HARDCOVER, providerId: 'h', genres: ['Horror'], tags: ['Fantasy', 'Romance', 'Fae'] })),
+    );
+
+    const events = await firstValueFrom((await listed.stream({ title: 'Dune' }, user)).pipe(toArray()));
+
+    expect(events).toEqual([{ data: { provider: MetadataProviderKey.HARDCOVER, providerId: 'h', genres: ['Fantasy'], tags: ['Fae'] } }]);
   });
 
   it('skips stored provider lookup when bookId is not provided', async () => {

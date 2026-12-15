@@ -1195,7 +1195,7 @@ describe('BookService', () => {
         expect(result.metadata).toEqual({ genres: ['Romance', 'Fantasy'], tags: ['Mine', 'Enemies to Lovers'] });
       });
 
-      it('saves fetched tags through the lists rather than as an edit, then rescores the book', async () => {
+      it('saves fetched tags through the lists rather than as an edit, then schedules the file write and rescores', async () => {
         const made = makeService();
         bookWithWords(made);
         const updateSpy = vi.spyOn(made.service, 'updateMetadata');
@@ -1205,7 +1205,8 @@ describe('BookService', () => {
 
         expect(updateSpy).not.toHaveBeenCalled();
         expect(made.metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(1, { tags: ['Mine', 'enemies-to-lovers'], keptTags: ['Mine'] });
-        expect(made.scoreService.calculateAndSave).toHaveBeenCalledWith(1);
+        expect(made.scoreService.calculateAndSaveMany).toHaveBeenCalledWith([1]);
+        expect(made.fileWriteService.scheduleWrite).toHaveBeenCalledWith(1, 'auto', makeUser().id);
       });
     });
 
@@ -1331,12 +1332,11 @@ describe('BookService', () => {
 
       const result = await service.refreshMetadata(1, false, user);
 
-      expect(updateSpy).toHaveBeenCalledWith(
-        1,
-        { title: 'Resolved', authors: ['A'], genres: ['G'], isbn10: '0306406152', isbn13: '9780306406157' },
-        user,
-        { postSaveMode: 'schedule', chaptersSource: 'provider' },
-      );
+      expect(updateSpy).toHaveBeenCalledWith(1, { title: 'Resolved', authors: ['A'], isbn10: '0306406152', isbn13: '9780306406157' }, user, {
+        postSaveMode: 'schedule',
+        chaptersSource: 'provider',
+      });
+      expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(1, { genres: ['G'], keptGenres: [] });
       expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://img/c.jpg' }], 1, 'ebook');
       expect(getDetailSpy).toHaveBeenCalledWith(1, user);
       expect(result).toEqual({ id: 1, title: 'Final' });

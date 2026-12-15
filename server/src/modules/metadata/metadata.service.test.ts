@@ -1807,6 +1807,14 @@ describe('MetadataService', () => {
       expect(lists.recordWaiting).not.toHaveBeenCalled();
     });
 
+    it('previews no change to a field whose fetched words all wait, like the save (fork)', async () => {
+      const { db } = makeDb();
+      const lists = makeLists({ genres: [], tags: [], waiting: [{ word: 'Unknown', choices: null }], ageGroupId: null });
+      const service = makeService(db, undefined, { taxonomyLists: lists });
+
+      await expect(service.previewIncomingGenresAndTags({ tags: ['Unknown'], keptGenres: [], keptTags: ['Mine'] })).resolves.toEqual({});
+    });
+
     it('previews the fetched words unchanged while the lists are off', async () => {
       const { db } = makeDb();
       const service = makeService(db, undefined, { taxonomyLists: makeLists(null) });

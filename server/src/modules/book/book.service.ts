@@ -3749,7 +3749,6 @@ export class BookService {
       if (r.subtitle !== undefined) dto.subtitle = r.subtitle as string | null;
       if (r.description !== undefined) dto.description = r.description as string | null;
       if (r.authors !== undefined) dto.authors = r.authors as string[];
-      if (r.genres !== undefined) dto.genres = r.genres as string[];
       if (r.publisher !== undefined) dto.publisher = r.publisher as string | null;
       if (r.publishedDate !== undefined) dto.publishedDate = r.publishedDate as string | null;
       if (r.publishedYear !== undefined) dto.publishedYear = r.publishedYear as number | null;
@@ -3773,19 +3772,24 @@ export class BookService {
       if (r.comicMetadata !== undefined) dto.comicMetadata = r.comicMetadata as UpdateBookMetadataDto['comicMetadata'];
       this.applyResolvedProviderIds(dto, filteredProviderIds);
 
+      // Fork: fetched genres and tags go through the genre and tag lists like a queued fetch's, not the editor's save.
+      const fetchedGenres = Array.isArray(r.genres) ? (r.genres as string[]) : undefined;
       const fetchedTags = Array.isArray(r.tags) ? (r.tags as string[]) : undefined;
+      const writesGenres = fetchedGenres !== undefined && (fetchedGenres.length > 0 || genreRows.length > 0);
       const writesTags = fetchedTags !== undefined && (fetchedTags.length > 0 || tagRows.length > 0);
-      const updatedFields = Object.keys(dto).length + (writesTags ? 1 : 0);
+      const updatedFields = Object.keys(dto).length + (writesGenres ? 1 : 0) + (writesTags ? 1 : 0);
+      if (writesGenres || writesTags) {
+        await this.metadataService.writeIncomingGenresAndTags(id, {
+          ...(writesGenres ? { genres: fetchedGenres, keptGenres: genreRows.map((row) => row.name) } : {}),
+          ...(writesTags ? { tags: fetchedTags, keptTags: tagRows.map((row) => row.name) } : {}),
+        });
+      }
       let detail: BookDetailDto | undefined;
       if (Object.keys(dto).length > 0) {
         const saveResult = await this.updateMetadata(id, dto, user, { postSaveMode: 'schedule', chaptersSource: 'provider' });
         detail = saveResult.book;
-      }
-      // Fork: fetched tags go through the genre and tag lists like a queued fetch's, not the editor's save.
-      if (writesTags) {
-        await this.metadataService.writeIncomingGenresAndTags(id, { tags: fetchedTags, keptTags: tagRows.map((row) => row.name) });
-        await this.scoreService.calculateAndSave(id);
-        detail = undefined;
+      } else if (writesGenres || writesTags) {
+        await this.triggerPostMetadataUpdateEffects([id], user.id);
       }
 
       // Mark successful non-preview provider refreshes so freshness analytics are accurate,

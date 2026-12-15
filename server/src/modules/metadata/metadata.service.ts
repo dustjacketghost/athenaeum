@@ -1090,9 +1090,12 @@ export class MetadataService {
     const join = (base: string[], added: string[]) => this.normalizeUniqueRelationNames([...base, ...added]);
     const baseGenres = (genres ?? keptGenres).filter((name) => keptGenreKeys.has(name.trim().toLowerCase()));
     const baseTags = (tags ?? keptTags).filter((name) => keptTagKeys.has(name.trim().toLowerCase()));
+    // Same rule as the writer: a sent field whose words all fall away stays as it was.
+    const changes = (sent: string[] | undefined, base: string[], resolved: string[]) =>
+      sent === undefined ? resolved.length > 0 : resolved.length > 0 || base.length > 0 || this.normalizeUniqueRelationNames(sent).length === 0;
     return {
-      ...(genres !== undefined || resolution.genres.length > 0 ? { genres: join(baseGenres, resolution.genres) } : {}),
-      ...(tags !== undefined || resolution.tags.length > 0 ? { tags: join(baseTags, resolution.tags) } : {}),
+      ...(changes(genres, baseGenres, resolution.genres) ? { genres: join(baseGenres, resolution.genres) } : {}),
+      ...(changes(tags, baseTags, resolution.tags) ? { tags: join(baseTags, resolution.tags) } : {}),
     };
   }
 
