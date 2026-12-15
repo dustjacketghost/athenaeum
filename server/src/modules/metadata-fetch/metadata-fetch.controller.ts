@@ -65,10 +65,14 @@ function sortedByLists<T extends MetadataCandidate>(
   candidate: T,
   sort: ((words: readonly string[]) => TaxonomyResolution) | null,
   blockedGenreTokens: ReadonlySet<string>,
+  maxGenres: number | null | undefined,
 ): T {
   const rawGenres = candidate.genres?.length ? applyGenreFetchOptions(candidate.genres, blockedGenreTokens, null) : [];
   const rawTags = candidate.tags?.length ? applyGenreFetchOptions(candidate.tags, blockedGenreTokens, null) : [];
-  if (!sort) return candidate.tags?.length ? { ...candidate, tags: rawTags.length ? rawTags : undefined } : candidate;
+  if (!sort) {
+    const unsorted = candidate.tags?.length ? { ...candidate, tags: rawTags.length ? rawTags : undefined } : candidate;
+    return applyGenreFetchOptionsToCandidate(unsorted, blockedGenreTokens, maxGenres);
+  }
   if (!rawGenres.length && !rawTags.length) return { ...candidate, genres: undefined, tags: undefined };
   const resolution = sort([...rawGenres, ...rawTags]);
   const key = (word: string) => word.trim().toLowerCase();
@@ -84,7 +88,9 @@ function sortedByLists<T extends MetadataCandidate>(
     const words = [...resolved, ...kept];
     return words.length ? words : undefined;
   };
-  return { ...candidate, genres: withHandedOn(resolution.genres, rawGenres), tags: withHandedOn(resolution.tags, rawTags) };
+  // The genre maximum counts sorted genres only, so it never cuts a word the save still needs.
+  const genres = withHandedOn(applyGenreFetchOptions(resolution.genres, blockedGenreTokens, maxGenres), rawGenres);
+  return { ...candidate, genres, tags: withHandedOn(resolution.tags, rawTags) };
 }
 
 @Controller('metadata-fetch')
@@ -177,11 +183,7 @@ export class MetadataFetchController {
       filter((event): event is Exclude<MetadataSearchEvent, { kind: 'run' }> => event.kind !== 'run'),
       map((event): MessageEvent => {
         if (event.kind === 'status') return { type: METADATA_PROVIDER_STATUS_EVENT, data: event.status };
-        const candidate = applyGenreFetchOptionsToCandidate(
-          sortedByLists(event.candidate, sort, blockedGenreTokens),
-          blockedGenreTokens,
-          genreOptions?.maxCount,
-        );
+        const candidate = sortedByLists(event.candidate, sort, blockedGenreTokens, genreOptions?.maxCount);
         const data: MetadataSearchCandidateEvent = event.cache ? { ...candidate, cache: event.cache } : candidate;
         return { data };
       }),
@@ -201,11 +203,7 @@ export class MetadataFetchController {
     if (!result) return null;
     const genreOptions = preferences.options?.genres;
     const blockedGenreTokens = createGenreBlocklistTokenSet(genreOptions?.blocklist);
-    const candidate = applyGenreFetchOptionsToCandidate(
-      sortedByLists(result.candidate, sort, blockedGenreTokens),
-      blockedGenreTokens,
-      genreOptions?.maxCount,
-    );
+    const candidate = sortedByLists(result.candidate, sort, blockedGenreTokens, genreOptions?.maxCount);
     return result.cache ? { ...candidate, cache: result.cache } : candidate;
   }
 
