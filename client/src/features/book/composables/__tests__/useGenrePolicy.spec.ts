@@ -59,4 +59,19 @@ describe('useGenrePolicy', () => {
     expect(policy.acceptTag('Cottagecore')).toBeNull()
     await expect(policy.searchAllowedTags('wit')).resolves.toEqual(['Witches'])
   })
+
+  it('lets a fresh load answer instead of an older request still in flight', async () => {
+    let answerOld: (value: Response) => void = () => {}
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerOld = resolve)))
+    api.mockResolvedValueOnce({ ok: true, json: async () => ({ enabled: false, genres: ['Horror'] }) } as Response)
+    const policy = useGenrePolicy()
+    const old = policy.load()
+    const joined = policy.load()
+    expect(joined).toBe(old)
+    await policy.load({ fresh: true })
+    answerOld({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'], tags: [], fromLists: true }) } as Response)
+    await old
+    expect(policy.policy.value).toEqual({ enabled: false, genres: ['Horror'] })
+    expect(api).toHaveBeenCalledTimes(2)
+  })
 })

@@ -40,7 +40,8 @@ function byName(a: { name: string }, b: { name: string }) {
 
 /** Fork. The approved genre and tag lists, their translations and the words waiting for a decision. */
 export function useTaxonomyLists() {
-  const { load: reloadPolicy } = useGenrePolicy()
+  const { load: loadPolicy } = useGenrePolicy()
+  const reloadPolicy = () => loadPolicy({ fresh: true })
   // The waiting words span every library, so the server shows them to superusers only.
   const { isSuperuser: canDecide } = usePermissions()
   const enabled = ref(false)
@@ -70,15 +71,17 @@ export function useTaxonomyLists() {
       canDecide.value ? send<TaxonomyWaitingList>('/waiting') : Promise.resolve(emptyQueue),
     ])
     if (started !== generation) return
+    if (overview.ok) {
+      enabled.value = overview.value.enabled
+      words.value = overview.value.words
+      translations.value = overview.value.translations
+      ageGroups.value = overview.value.ageGroups
+    }
     if (!overview.ok || !queue.ok) {
       loadFailed.value = true
       loaded.value = true
       return
     }
-    enabled.value = overview.value.enabled
-    words.value = overview.value.words
-    translations.value = overview.value.translations
-    ageGroups.value = overview.value.ageGroups
     if (waitingStarted === waitingRequest) waiting.value = queue.value
     loaded.value = true
   }

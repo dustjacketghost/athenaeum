@@ -7,6 +7,7 @@ const ENDPOINT = '/api/v1/genre-policy'
 const policy = ref<GenrePolicy>({ enabled: false, genres: [] })
 const loaded = ref(false)
 let inFlight: Promise<void> | null = null
+let latestLoad = 0
 
 function cleanList(value: unknown): string[] {
   return Array.isArray(value) ? normalizeAllowedGenres(value.filter((entry): entry is string => typeof entry === 'string')) : []
@@ -31,19 +32,27 @@ export function useGenrePolicy() {
   /** Fork: tags are limited only while the approved genre and tag lists are on. */
   const tagsRestricted = computed(() => policy.value.fromLists === true)
 
-  function load(): Promise<void> {
-    inFlight ??= (async () => {
-      try {
-        const res = await api(ENDPOINT)
-        if (res.ok) policy.value = normalize(await res.json())
-      } catch {
-        // Unknown leaves editors unrestricted; the server still drops genres outside the list.
-      } finally {
-        loaded.value = true
-        inFlight = null
-      }
-    })()
-    return inFlight
+  async function fetchPolicy(started: number): Promise<void> {
+    try {
+      const res = await api(ENDPOINT)
+      if (!res.ok) return
+      const next = normalize(await res.json())
+      if (started === latestLoad) policy.value = next
+    } catch {
+      // Unknown leaves editors unrestricted; the server still drops genres outside the list.
+    } finally {
+      if (started === latestLoad) loaded.value = true
+    }
+  }
+
+  /** `fresh` starts a new request after a settings change, so an older one still in flight cannot answer for it. */
+  function load(options: { fresh?: boolean } = {}): Promise<void> {
+    if (inFlight && !options.fresh) return inFlight
+    const request = fetchPolicy(++latestLoad).finally(() => {
+      if (inFlight === request) inFlight = null
+    })
+    inFlight = request
+    return request
   }
 
   async function save(payload: UpdateGenrePolicyPayload): Promise<boolean> {

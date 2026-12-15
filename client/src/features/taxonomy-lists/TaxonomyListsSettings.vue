@@ -182,9 +182,9 @@ async function handleDecide(wordKey: string, decision: TaxonomyWaitingDecision, 
         @save="handleSaveTranslation"
         @remove="handleRemoveTranslation"
       />
-
-      <MetadataAllowedGenresSettings v-if="!enabled" />
     </template>
+
+    <MetadataAllowedGenresSettings v-if="loaded && !enabled" />
 
     <MetadataGenreBlocklistSettings />
 

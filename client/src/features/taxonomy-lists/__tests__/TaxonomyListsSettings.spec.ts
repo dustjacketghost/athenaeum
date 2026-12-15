@@ -93,6 +93,21 @@ describe('TaxonomyListsSettings', () => {
     expect(wrapper.findComponent({ name: 'MetadataGenreBlocklistSettings' }).exists()).toBe(true)
   })
 
+  it('keeps the allowed genres card when the lists are off but the waiting words fail to load', async () => {
+    const { wrapper } = await mountPage({
+      'GET /api/v1/taxonomy-lists': () => json({ ...overview, enabled: false }),
+      'GET /api/v1/taxonomy-lists/waiting': () => json({ message: 'nope' }, 500),
+    })
+    expect(wrapper.text()).toContain('Could not load the genre and tag lists.')
+    expect(wrapper.findComponent({ name: 'MetadataAllowedGenresSettings' }).exists()).toBe(true)
+  })
+
+  it('leaves the allowed genres card out when the lists are on but the waiting words fail to load', async () => {
+    const { wrapper } = await mountPage({ 'GET /api/v1/taxonomy-lists/waiting': () => json({ message: 'nope' }, 500) })
+    expect(wrapper.text()).toContain('Could not load the genre and tag lists.')
+    expect(wrapper.findComponent({ name: 'MetadataAllowedGenresSettings' }).exists()).toBe(false)
+  })
+
   it('leaves the waiting words out for an admin who is not a superuser', async () => {
     superuser.value = false
     const { wrapper } = await mountPage()
