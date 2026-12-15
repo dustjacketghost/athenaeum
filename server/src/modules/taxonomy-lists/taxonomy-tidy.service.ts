@@ -55,6 +55,7 @@ export class TaxonomyTidyService {
     };
     if (bookIds.length === 0) return page;
 
+    const changed: number[] = [];
     try {
       const [snapshot, restricted, words, ageNow, lockMap] = await Promise.all([
         this.lists.snapshot(),
@@ -64,7 +65,6 @@ export class TaxonomyTidyService {
         this.locks.getLockedFieldsMap(bookIds),
       ]);
       const waiting = new Set<string>();
-      const changed: number[] = [];
       for (const [bookId, current] of words) {
         const plan = planTidy(current, snapshot, restricted);
         for (const entry of plan.waiting) waiting.add(entry.word);
@@ -77,10 +77,7 @@ export class TaxonomyTidyService {
         if (outcome.locked) page.booksLocked += 1;
         if (outcome.ageGroupSet) page.ageGroupsFilled += 1;
       }
-      if (apply) {
-        this.afterChange(changed, userId);
-        await this.scores.calculateAndSaveMany(changed);
-      }
+      if (apply) await this.settle(changed, userId);
       page.waitingWords = [...waiting].sort((a, b) => a.localeCompare(b));
       if (apply) {
         this.logger.log(
@@ -91,8 +88,9 @@ export class TaxonomyTidyService {
     } catch (error) {
       const err = error as Error;
       this.logger.error(
-        `[taxonomy_lists.tidy] [fail] userId=${userId} afterId=${afterId} apply=${apply} durationMs=${Date.now() - startedAt} errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - tidy page failed`,
+        `[taxonomy_lists.tidy] [fail] userId=${userId} afterId=${afterId} apply=${apply} durationMs=${Date.now() - startedAt} saved=${changed.length} errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - tidy page failed`,
       );
+      if (apply) await this.settleAfterFailure(changed, userId);
       throw error;
     }
   }
@@ -121,29 +119,50 @@ export class TaxonomyTidyService {
 
     const changed: number[] = [];
     const blocked: number[] = [];
-    for (let at = 0; at < bookIds.length; at += TIDY_PAGE) {
-      const slice = bookIds.slice(at, at + TIDY_PAGE);
-      const [words, lockMap, ageNow] = await Promise.all([
-        this.repository.bookWords(slice),
-        this.locks.getLockedFieldsMap(slice),
-        decidedAge === null ? Promise.resolve(new Map<number, number>()) : this.ageGroups.currentFor(slice),
-      ]);
-      for (const bookId of slice) {
-        const plan = planDecision(words.get(bookId) ?? { genres: [], tags: [] }, wordKey, add, restricted);
-        const ageGroupId = ageNow.has(bookId) ? null : decidedAge;
-        const outcome = await this.write(bookId, { ...plan, ageGroupId }, lockMap.get(bookId) ?? [], true);
-        if (outcome.locked) blocked.push(bookId);
-        else if (outcome.changed || outcome.ageGroupSet) changed.push(bookId);
+    try {
+      for (let at = 0; at < bookIds.length; at += TIDY_PAGE) {
+        const slice = bookIds.slice(at, at + TIDY_PAGE);
+        const [words, lockMap, ageNow] = await Promise.all([
+          this.repository.bookWords(slice),
+          this.locks.getLockedFieldsMap(slice),
+          decidedAge === null ? Promise.resolve(new Map<number, number>()) : this.ageGroups.currentFor(slice),
+        ]);
+        for (const bookId of slice) {
+          const plan = planDecision(words.get(bookId) ?? { genres: [], tags: [] }, wordKey, add, restricted);
+          const ageGroupId = ageNow.has(bookId) ? null : decidedAge;
+          const outcome = await this.write(bookId, { ...plan, ageGroupId }, lockMap.get(bookId) ?? [], true);
+          if (outcome.locked) blocked.push(bookId);
+          else if (outcome.changed || outcome.ageGroupSet) changed.push(bookId);
+        }
       }
+    } catch (error) {
+      await this.settleAfterFailure(changed, userId);
+      throw error;
     }
-    this.afterChange(changed, userId);
-    await this.scores.calculateAndSaveMany(changed);
+    await this.settle(changed, userId);
     return { changed: changed.length, blocked };
   }
 
   private async restricted(): Promise<RestrictedWords> {
     const [genres, tags] = await Promise.all([this.ageGroups.restrictedGenreNames(), this.repository.restrictedTagNames()]);
     return { genres, tags };
+  }
+
+  private async settle(bookIds: readonly number[], userId: number): Promise<void> {
+    this.afterChange(bookIds, userId);
+    await this.scores.calculateAndSaveMany([...bookIds]);
+  }
+
+  /** Books saved before a later one failed are already changed, so their follow-ups still run; the first error is the one reported. */
+  private async settleAfterFailure(bookIds: readonly number[], userId: number): Promise<void> {
+    try {
+      await this.settle(bookIds, userId);
+    } catch (error) {
+      const err = error as Error;
+      this.logger.error(
+        `[taxonomy_lists.follow_up] [fail] userId=${userId} books=${bookIds.length} errorClass=${err.name} error="${sanitizeLogValue(err.message)}" - follow-ups after a failed tidy failed`,
+      );
+    }
   }
 
   /** The same follow-ups a bulk edit has: live library refresh, and the book files catch up when that is switched on. */

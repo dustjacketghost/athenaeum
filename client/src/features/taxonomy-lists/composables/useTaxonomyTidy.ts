@@ -22,6 +22,7 @@ export function useTaxonomyTidy() {
   const totals = ref<TaxonomyTidyTotals | null>(null)
   const checked = ref(false)
   const failed = ref<string | null>(null)
+  let listRevision = 0
 
   async function page(afterId: number, apply: boolean): Promise<TaxonomyTidyPage | string | null> {
     try {
@@ -43,6 +44,7 @@ export function useTaxonomyTidy() {
     running.value = apply ? 'apply' : 'check'
     failed.value = null
     checked.value = false
+    const startedRevision = listRevision
     const sum = { ...EMPTY }
     const words = new Set<string>()
     totals.value = { ...sum }
@@ -65,7 +67,8 @@ export function useTaxonomyTidy() {
         if (result.done) break
         afterId = result.lastId
       }
-      checked.value = !apply
+      checked.value = !apply && startedRevision === listRevision
+      if (!apply && !checked.value) totals.value = null
       return true
     } finally {
       running.value = null
@@ -74,6 +77,7 @@ export function useTaxonomyTidy() {
 
   /** The lists changed, so the last check no longer says what Tidy would do. */
   function forgetCheck(): void {
+    listRevision += 1
     if (running.value || !checked.value) return
     checked.value = false
     totals.value = null

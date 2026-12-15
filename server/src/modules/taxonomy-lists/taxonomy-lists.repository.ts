@@ -125,6 +125,16 @@ export class TaxonomyListsRepository {
     });
   }
 
+  async translationsTargeting(name: string, limit: number): Promise<string[]> {
+    const rows = await this.db
+      .select({ word: taxonomyTranslations.word })
+      .from(taxonomyTranslations)
+      .where(sql`exists (select 1 from unnest(${taxonomyTranslations.targets}) as t where lower(t) = lower(${name}))`)
+      .orderBy(taxonomyTranslations.word)
+      .limit(limit);
+    return rows.map((row) => row.word);
+  }
+
   async deleteWord(id: number): Promise<boolean> {
     const rows = await this.db.delete(taxonomyListWords).where(eq(taxonomyListWords.id, id)).returning({ id: taxonomyListWords.id });
     return rows.length > 0;

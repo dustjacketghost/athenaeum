@@ -84,7 +84,8 @@ async function confirmRemove() {
   if (!word) return
   busy.value = true
   try {
-    if (!(await lists.removeWord(word.id))) toast.error(t('taxonomyLists.saveFailed'))
+    const result = await lists.removeWord(word.id)
+    if (!result.ok) toast.error(result.message ?? t('taxonomyLists.saveFailed'))
   } finally {
     busy.value = false
     deleting.value = null

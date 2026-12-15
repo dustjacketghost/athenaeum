@@ -129,12 +129,12 @@ export function useTaxonomyLists() {
     return result
   }
 
-  async function removeWord(id: number): Promise<boolean> {
+  async function removeWord(id: number): Promise<TaxonomyResult<void>> {
     const result = await send<void>(`/words/${id}`, { method: 'DELETE' })
-    if (!result.ok) return false
+    if (!result.ok) return result
     words.value = words.value.filter((word) => word.id !== id)
     await afterListChange()
-    return true
+    return result
   }
 
   async function saveTranslation(word: string, action: TaxonomyTranslationAction, targets: string[]): Promise<TaxonomyResult<TaxonomyTranslation>> {

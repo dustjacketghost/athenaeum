@@ -155,6 +155,16 @@ describe('TaxonomyTidyService', () => {
     expect(page.booksChanged).toBe(0);
   });
 
+  it('still runs the follow-ups for books saved before a later one failed', async () => {
+    const { service, repository, scores, events } = makeService();
+    repository.transaction
+      .mockImplementationOnce(async (work: (tx: unknown) => Promise<unknown>) => work(tx))
+      .mockRejectedValueOnce(new Error('database went away'));
+    await expect(service.tidyPage(0, true, 1)).rejects.toThrow('database went away');
+    expect(scores.calculateAndSaveMany).toHaveBeenCalledWith([1]);
+    expect(events.emit).toHaveBeenCalledWith('book.metadata-changed', { userId: 1, bookIds: [1] });
+  });
+
   it('refuses while the lists are off', async () => {
     const { service, lists } = makeService();
     lists.isEnabled.mockResolvedValue(false);

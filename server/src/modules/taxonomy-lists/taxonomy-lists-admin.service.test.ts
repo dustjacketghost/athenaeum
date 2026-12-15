@@ -27,6 +27,9 @@ function makeService() {
     waitingBookIds: vi.fn().mockResolvedValue([11, 12]),
     waitingWord: vi.fn().mockResolvedValue('Cottagecore'),
     clearWaiting: vi.fn().mockResolvedValue(2),
+    findWord: vi.fn().mockResolvedValue({ id: 5, name: 'Fantasy', kind: 'genre' }),
+    translationsTargeting: vi.fn().mockResolvedValue([]),
+    deleteWord: vi.fn().mockResolvedValue(true),
   };
   const lists = {
     snapshot: vi.fn().mockResolvedValue(snapshot),
@@ -47,6 +50,15 @@ describe('TaxonomyListsAdminService', () => {
     const { service, repository } = makeService();
     await expect(service.addWord(' young  adult ', 'genre')).rejects.toBeInstanceOf(ConflictException);
     expect(repository.addWord).not.toHaveBeenCalled();
+  });
+
+  it('will not delete a word that translations still point at', async () => {
+    const { service, repository } = makeService();
+    repository.translationsTargeting.mockResolvedValueOnce(['Magic']);
+    await expect(service.deleteWord(5)).rejects.toBeInstanceOf(ConflictException);
+    expect(repository.deleteWord).not.toHaveBeenCalled();
+    await service.deleteWord(5);
+    expect(repository.deleteWord).toHaveBeenCalledWith(5);
   });
 
   it('saves a translation with targets in their list spelling', async () => {

@@ -96,6 +96,12 @@ export class TaxonomyListsAdminService {
   }
 
   async deleteWord(id: number): Promise<void> {
+    const existing = await this.repository.findWord(id);
+    if (!existing) throw new NotFoundException('Word not found');
+    const pointing = await this.repository.translationsTargeting(existing.name, 3);
+    if (pointing.length > 0) {
+      throw new ConflictException(`Translations still point at this word (${pointing.join(', ')}). Change or remove them first.`);
+    }
     if (!(await this.repository.deleteWord(id))) throw new NotFoundException('Word not found');
     this.lists.invalidate();
   }
