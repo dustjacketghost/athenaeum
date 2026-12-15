@@ -23,6 +23,7 @@ import { taxonomyKey } from './taxonomy-resolver';
 
 type Db = NodePgDatabase<typeof schema>;
 type Executor = Pick<Db, 'insert'>;
+export type TaxonomyTx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** Rows per statement, well under Postgres's bound parameter limit. */
 const BATCH = 1000;
@@ -37,6 +38,19 @@ export interface WaitingWordSummary {
 @Injectable()
 export class TaxonomyListsRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
+
+  transaction<T>(work: (tx: TaxonomyTx) => Promise<T>): Promise<T> {
+    return this.db.transaction(work);
+  }
+
+  /** Tag names someone's content restrictions use, lower-cased. */
+  async restrictedTagNames(): Promise<Set<string>> {
+    const rows = await this.db
+      .selectDistinct({ name: sql<string>`lower(${tags.name})` })
+      .from(schema.userContentFilterTags)
+      .innerJoin(tags, eq(schema.userContentFilterTags.tagId, tags.id));
+    return new Set(rows.map((row) => row.name));
+  }
 
   async words(): Promise<TaxonomyListWordRow[]> {
     return this.db
@@ -262,11 +276,11 @@ export class TaxonomyListsRepository {
     return out;
   }
 
-  async touchBooks(bookIds: readonly number[]): Promise<void> {
+  async touchBooks(bookIds: readonly number[], executor: Pick<Db, 'update'> = this.db): Promise<void> {
     const unique = [...new Set(bookIds)];
     const updatedAt = new Date();
     for (let at = 0; at < unique.length; at += BATCH) {
-      await this.db
+      await executor
         .update(books)
         .set({ updatedAt })
         .where(inArray(books.id, unique.slice(at, at + BATCH)));

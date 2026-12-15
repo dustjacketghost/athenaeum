@@ -112,7 +112,7 @@ describe('TaxonomyListsSettings', () => {
       { afterId: 200, apply: false },
     ])
     const summary = card.get('[data-testid="taxonomy-tidy-summary"]').text()
-    expect(summary).toContain('8 books would change.')
+    expect(summary).toContain('8 books would get new genres or tags.')
     expect(summary).toContain('2 books get an age group.')
     expect(summary).toContain('2 words wait for you.')
     expect(summary).toContain('1 book has a locked genre or tag field')

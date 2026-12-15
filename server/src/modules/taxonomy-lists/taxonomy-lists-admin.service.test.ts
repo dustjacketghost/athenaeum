@@ -78,7 +78,7 @@ describe('TaxonomyListsAdminService', () => {
 
     expect(repository.addWord).toHaveBeenCalledWith('Cottagecore', 'tag');
     expect(lists.invalidate).toHaveBeenCalled();
-    expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'cottagecore', ['Cottagecore']);
+    expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'cottagecore', ['Cottagecore'], 1);
     expect(repository.clearWaiting).toHaveBeenCalledWith('cottagecore', [11, 12]);
     expect(result).toEqual({ booksUpdated: 2, cleared: 2 });
   });
@@ -90,7 +90,7 @@ describe('TaxonomyListsAdminService', () => {
     await service.decide('teen fiction', { action: 'same', targets: ['Young Adult'] }, user);
 
     expect(repository.saveTranslation).toHaveBeenCalledWith('Teen Fiction', 'same', ['Young Adult']);
-    expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'teen fiction', ['Young Adult']);
+    expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'teen fiction', ['Young Adult'], 1);
   });
 
   it('keeps a pick-per-book rule when a word is dropped from the waiting list', async () => {
@@ -101,7 +101,7 @@ describe('TaxonomyListsAdminService', () => {
 
     expect(repository.saveTranslation).not.toHaveBeenCalled();
     // The word comes off the books that still carry it.
-    expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'cottagecore', []);
+    expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'cottagecore', [], 1);
     expect(repository.clearWaiting).toHaveBeenCalledWith('cottagecore', [11, 12]);
   });
 

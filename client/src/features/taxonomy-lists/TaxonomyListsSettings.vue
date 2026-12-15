@@ -15,7 +15,7 @@ import { useTaxonomyLists, type TaxonomyResult } from './composables/useTaxonomy
 
 const { t } = useI18n()
 const lists = useTaxonomyLists()
-const { enabled, genres, tags, translations, targetNames, waiting, canDecide, loaded, loadFailed } = lists
+const { enabled, genres, tags, translations, targetNames, waiting, canDecide, listChanges, loaded, loadFailed } = lists
 
 const busy = ref(false)
 const deleting = ref<TaxonomyListWord | null>(null)
@@ -157,7 +157,7 @@ async function handleDecide(wordKey: string, decision: TaxonomyWaitingDecision, 
         @decide="handleDecide"
       />
 
-      <TaxonomyTidyCard v-if="canDecide" :enabled="enabled" @tidied="handleTidied" />
+      <TaxonomyTidyCard v-if="canDecide" :enabled="enabled" :list-changes="listChanges" @tidied="handleTidied" />
 
       <div class="grid gap-4 md:grid-cols-2">
         <TaxonomyWordList

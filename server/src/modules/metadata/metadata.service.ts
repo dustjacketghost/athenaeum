@@ -1023,17 +1023,19 @@ export class MetadataService {
       const nextTags = requestedTags !== undefined && (resolution.tags.length > 0 || requestedTags.length === 0) ? resolution.tags : undefined;
       const addGenres = requestedGenres === undefined && resolution.genres.length > 0;
       const addTags = requestedTags === undefined && resolution.tags.length > 0;
+      const { dto: added } =
+        addGenres || addTags
+          ? await this.bookMetadataLockService.filterAutomatedBookUpdate(bookId, {
+              genres: addGenres ? resolution.genres : undefined,
+              tags: addTags ? resolution.tags : undefined,
+            })
+          : { dto: {} as { genres?: string[]; tags?: string[] } };
+      // Every genre write comes before every tag write, the order other writers use, so two of them cannot deadlock.
+      // Added words join what the book has, never a rewrite from an earlier read that a manual edit may have overtaken.
       if (nextGenres !== undefined) await this.replaceGenresInExecutor(executor, bookId, nextGenres);
+      if (added.genres) await this.replaceGenresInExecutor(executor, bookId, this.normalizeUniqueRelationNames(added.genres), true);
       if (nextTags !== undefined) await this.replaceTagsInExecutor(executor, bookId, nextTags);
-      if (addGenres || addTags) {
-        const { dto } = await this.bookMetadataLockService.filterAutomatedBookUpdate(bookId, {
-          genres: addGenres ? resolution.genres : undefined,
-          tags: addTags ? resolution.tags : undefined,
-        });
-        // Added to what the book has, never a rewrite from an earlier read that a manual edit may have overtaken.
-        if (dto.genres) await this.replaceGenresInExecutor(executor, bookId, this.normalizeUniqueRelationNames(dto.genres), true);
-        if (dto.tags) await this.replaceTagsInExecutor(executor, bookId, this.normalizeUniqueRelationNames(dto.tags), true);
-      }
+      if (added.tags) await this.replaceTagsInExecutor(executor, bookId, this.normalizeUniqueRelationNames(added.tags), true);
       await this.taxonomyLists!.recordWaiting(bookId, resolution.waiting, executor);
     };
 

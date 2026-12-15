@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { formatNumber } from '@/i18n/formatters'
 import { useTaxonomyTidy } from '../composables/useTaxonomyTidy'
 
-const props = defineProps<{ enabled: boolean }>()
+const props = defineProps<{ enabled: boolean; listChanges: number }>()
 const emit = defineEmits<{ tidied: [] }>()
 
 const { t } = useI18n()
 const tidy = useTaxonomyTidy()
 const { running, totals, checked, failed } = tidy
 const confirming = ref(false)
+
+watch(() => props.listChanges, tidy.forgetCheck)
 
 const progress = computed(() => {
   const sum = totals.value
@@ -25,7 +27,7 @@ function count(key: string, value: number): string {
 }
 
 async function handleCheck() {
-  if (!(await tidy.check())) toast.error(failed.value || t('taxonomyLists.tidy.failed'))
+  if (!(await tidy.check())) toast.error(failed.value || t('taxonomyLists.tidy.checkFailed'))
 }
 
 function askApply() {
@@ -39,12 +41,13 @@ function cancelApply() {
 async function confirmApply() {
   confirming.value = false
   const ok = await tidy.apply()
+  // Pages saved before a failure may have added waiting words too.
+  emit('tidied')
   if (!ok) {
     toast.error(failed.value || t('taxonomyLists.tidy.failed'))
     return
   }
   toast.success(count('taxonomyLists.tidy.done', totals.value?.booksChanged ?? 0))
-  emit('tidied')
 }
 </script>
 

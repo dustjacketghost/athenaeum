@@ -51,6 +51,9 @@ export function useTaxonomyLists() {
   const loaded = ref(false)
   const loadFailed = ref(false)
   let generation = 0
+  let waitingRequest = 0
+  /** Goes up whenever the lists or translations change, so an earlier tidy check can be set aside. */
+  const listChanges = ref(0)
 
   const genres = computed(() => words.value.filter((word) => word.kind === 'genre').sort(byName))
   const tags = computed(() => words.value.filter((word) => word.kind === 'tag').sort(byName))
@@ -59,6 +62,7 @@ export function useTaxonomyLists() {
 
   async function load(): Promise<void> {
     const started = ++generation
+    const waitingStarted = ++waitingRequest
     loadFailed.value = false
     const emptyQueue: TaxonomyResult<TaxonomyWaitingList> = { ok: true, value: { words: [], total: 0 } }
     const [overview, queue] = await Promise.all([
@@ -75,18 +79,20 @@ export function useTaxonomyLists() {
     words.value = overview.value.words
     translations.value = overview.value.translations
     ageGroups.value = overview.value.ageGroups
-    waiting.value = queue.value
+    if (waitingStarted === waitingRequest) waiting.value = queue.value
     loaded.value = true
   }
 
   async function loadWaiting(): Promise<void> {
     if (!canDecide.value) return
+    const started = ++waitingRequest
     const queue = await send<TaxonomyWaitingList>('/waiting')
-    if (queue.ok) waiting.value = queue.value
+    if (queue.ok && started === waitingRequest) waiting.value = queue.value
   }
 
   async function afterListChange(): Promise<void> {
     generation += 1
+    listChanges.value += 1
     await reloadPolicy()
   }
 
@@ -140,6 +146,7 @@ export function useTaxonomyLists() {
     if (result.ok) {
       translations.value = [...translations.value.filter((row) => row.id !== result.value.id), result.value]
       generation += 1
+      listChanges.value += 1
     }
     return result
   }
@@ -149,6 +156,7 @@ export function useTaxonomyLists() {
     if (!result.ok) return false
     translations.value = translations.value.filter((row) => row.id !== id)
     generation += 1
+    listChanges.value += 1
     return true
   }
 
@@ -182,6 +190,7 @@ export function useTaxonomyLists() {
     targetNames,
     waiting,
     canDecide,
+    listChanges,
     loaded,
     loadFailed,
     load,

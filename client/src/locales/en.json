@@ -22489,14 +22489,15 @@
       "check": "Check",
       "apply": "Tidy",
       "progress": "{done} of {total} books",
-      "wouldChange": "{count, plural, =0 {No books need a change.} one {{shown} book would change.} other {{shown} books would change.}}",
-      "changed": "{count, plural, =0 {No books needed a change.} one {{shown} book changed.} other {{shown} books changed.}}",
+      "wouldChange": "{count, plural, =0 {No books need their genres or tags changed.} one {{shown} book would get new genres or tags.} other {{shown} books would get new genres or tags.}}",
+      "changed": "{count, plural, =0 {No books needed their genres or tags changed.} one {{shown} book got new genres or tags.} other {{shown} books got new genres or tags.}}",
       "ageGroups": "{count, plural, one {{shown} book gets an age group.} other {{shown} books get an age group.}}",
       "waiting": "{count, plural, one {{shown} word waits for you.} other {{shown} words wait for you.}}",
-      "locked": "{count, plural, one {{shown} book has a locked genre or tag field, left as it is.} other {{shown} books have a locked genre or tag field, left as they are.}}",
+      "locked": "{count, plural, one {{shown} book has a locked genre or tag field, so it is left as it is.} other {{shown} books have a locked genre or tag field, so they are left as they are.}}",
       "confirmTitle": "Tidy your library?",
       "confirmBody": "{count, plural, one {Genres and tags on {shown} book will change. There is no undo, but you can edit any book afterwards.} other {Genres and tags on {shown} books will change. There is no undo, but you can edit any book afterwards.}}",
       "failed": "Could not tidy the library. Press Tidy again to pick up where it stopped.",
+      "checkFailed": "Could not check the library. Press Check to try again.",
       "done": "{count, plural, =0 {Done. No books needed a change.} one {Done. {shown} book tidied.} other {Done. {shown} books tidied.}}"
     },
     "lists": {

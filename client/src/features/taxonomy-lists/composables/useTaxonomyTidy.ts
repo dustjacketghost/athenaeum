@@ -42,6 +42,7 @@ export function useTaxonomyTidy() {
     if (running.value) return false
     running.value = apply ? 'apply' : 'check'
     failed.value = null
+    checked.value = false
     const sum = { ...EMPTY }
     const words = new Set<string>()
     totals.value = { ...sum }
@@ -71,5 +72,12 @@ export function useTaxonomyTidy() {
     }
   }
 
-  return { running, totals, checked, failed, check: () => run(false), apply: () => run(true) }
+  /** The lists changed, so the last check no longer says what Tidy would do. */
+  function forgetCheck(): void {
+    if (running.value || !checked.value) return
+    checked.value = false
+    totals.value = null
+  }
+
+  return { running, totals, checked, failed, check: () => run(false), apply: () => run(true), forgetCheck }
 }

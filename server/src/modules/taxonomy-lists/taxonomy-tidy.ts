@@ -14,20 +14,30 @@ export interface TidyPlan extends BookWords {
   waiting: WaitingWord[];
 }
 
+/** Genre and tag names (lower-cased) that someone's content restrictions use. */
+export interface RestrictedWords {
+  genres: ReadonlySet<string>;
+  tags: ReadonlySet<string>;
+}
+
+const NONE_RESTRICTED: RestrictedWords = { genres: new Set(), tags: new Set() };
+
 /**
  * Fork. Runs a book's current genres and tags through the lists. Unlike incoming metadata, words
- * the lists do not cover stay where they are until someone decides them, and genres a person's
- * content restrictions use are left alone so the restriction keeps working.
+ * the lists do not cover stay where they are until someone decides them, and genres and tags a
+ * person's content restrictions use are left alone so the restriction keeps working.
  */
-export function planTidy(current: BookWords, lists: TaxonomySnapshot, restrictedGenres: ReadonlySet<string> = new Set()): TidyPlan {
-  const keptGenres = current.genres.filter((name) => restrictedGenres.has(name.trim().toLowerCase()));
-  const looseGenres = current.genres.filter((name) => !restrictedGenres.has(name.trim().toLowerCase()));
-  const resolution = resolveTaxonomy([...looseGenres, ...current.tags], lists);
+export function planTidy(current: BookWords, lists: TaxonomySnapshot, restricted: RestrictedWords = NONE_RESTRICTED): TidyPlan {
+  const keptGenres = current.genres.filter((name) => isRestricted(name, restricted.genres));
+  const keptTags = current.tags.filter((name) => isRestricted(name, restricted.tags));
+  const looseGenres = current.genres.filter((name) => !isRestricted(name, restricted.genres));
+  const looseTags = current.tags.filter((name) => !isRestricted(name, restricted.tags));
+  const resolution = resolveTaxonomy([...looseGenres, ...looseTags], lists);
   const waitingKeys = new Set(resolution.waiting.map((entry) => taxonomyKey(entry.word)));
   const unknown = (names: readonly string[]) => names.filter((name) => waitingKeys.has(taxonomyKey(name)));
 
   const genres = uniqueByKey([...keptGenres, ...resolution.genres, ...unknown(looseGenres)]);
-  const tags = uniqueByKey([...resolution.tags, ...unknown(current.tags)]);
+  const tags = uniqueByKey([...keptTags, ...resolution.tags, ...unknown(looseTags)]);
   return {
     genres,
     tags,
@@ -40,11 +50,17 @@ export function planTidy(current: BookWords, lists: TaxonomySnapshot, restricted
 
 /**
  * Fork. What a decided waiting word does to one book: the word comes off both fields and the
- * decision's genres and tags go on.
+ * decision's genres and tags go on. A word someone's content restrictions use stays on.
  */
-export function planDecision(current: BookWords, wordKey: string, add: { genres: readonly string[]; tags: readonly string[] }): TidyPlan {
-  const genres = uniqueByKey([...current.genres.filter((name) => taxonomyKey(name) !== wordKey), ...add.genres]);
-  const tags = uniqueByKey([...current.tags.filter((name) => taxonomyKey(name) !== wordKey), ...add.tags]);
+export function planDecision(
+  current: BookWords,
+  wordKey: string,
+  add: { genres: readonly string[]; tags: readonly string[] },
+  restricted: RestrictedWords = NONE_RESTRICTED,
+): TidyPlan {
+  const keep = (name: string, field: ReadonlySet<string>) => taxonomyKey(name) !== wordKey || isRestricted(name, field);
+  const genres = uniqueByKey([...current.genres.filter((name) => keep(name, restricted.genres)), ...add.genres]);
+  const tags = uniqueByKey([...current.tags.filter((name) => keep(name, restricted.tags)), ...add.tags]);
   return {
     genres,
     tags,
@@ -53,6 +69,10 @@ export function planDecision(current: BookWords, wordKey: string, add: { genres:
     ageGroupId: null,
     waiting: [],
   };
+}
+
+function isRestricted(name: string, restricted: ReadonlySet<string>): boolean {
+  return restricted.has(name.trim().toLowerCase());
 }
 
 function uniqueByKey(names: readonly string[]): string[] {
