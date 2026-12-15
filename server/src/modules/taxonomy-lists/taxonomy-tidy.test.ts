@@ -140,7 +140,7 @@ describe('TaxonomyTidyService', () => {
     expect(metadata.replaceTags).toHaveBeenCalledWith(1, ['Witches'], { executor: tx });
     expect(repository.recordWaiting).toHaveBeenCalledWith(2, [{ word: 'Cottagecore', choices: null }], tx);
     expect(repository.touchBooks).toHaveBeenCalledWith([1], tx);
-    expect(ageGroups.assignIfUnset).toHaveBeenCalledWith([1], 2);
+    expect(ageGroups.assignIfUnset).toHaveBeenCalledWith([1], 2, tx);
     expect(scores.calculateAndSaveMany).toHaveBeenCalledWith([1]);
     expect(fileWrites.scheduleWrite).toHaveBeenCalledWith(1, 'auto', 1);
     expect(events.emit).toHaveBeenCalledWith('book.metadata-changed', { userId: 1, bookIds: [1] });
@@ -163,11 +163,19 @@ describe('TaxonomyTidyService', () => {
 
   it('applies a decision to the waiting books', async () => {
     const { service, metadata, repository } = makeService();
-    const changed = await service.applyDecision([2], 'cottagecore', ['Witches'], 1);
+    const outcome = await service.applyDecision([2], 'cottagecore', ['Witches'], 1);
     expect(metadata.replaceTags).toHaveBeenCalledWith(2, ['Witches'], { executor: tx });
     expect(metadata.replaceGenres).not.toHaveBeenCalled();
     expect(repository.touchBooks).toHaveBeenCalledWith([2], tx);
-    expect(changed).toBe(1);
+    expect(outcome).toEqual({ changed: 1, blocked: [] });
+  });
+
+  it('keeps a book waiting when a lock holds the decision back', async () => {
+    const { service, metadata, repository } = makeService(['tags']);
+    repository.bookWords.mockResolvedValue(new Map([[1, { genres: ['Cottagecore'], tags: [] }]]));
+    const outcome = await service.applyDecision([1], 'cottagecore', ['Witches'], 1);
+    expect(metadata.replaceGenres).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ changed: 0, blocked: [1] });
   });
 
   it('leaves the age group alone when a decision names two', async () => {

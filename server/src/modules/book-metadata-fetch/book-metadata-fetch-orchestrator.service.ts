@@ -501,7 +501,7 @@ export class BookMetadataFetchOrchestratorService implements OnApplicationBootst
     if (resolvedGenres !== undefined) {
       const names = resolvedGenres;
       if (names.length > 0 || existingGenreRows.length > 0) {
-        await this.metadataService.writeIncomingGenresAndTags(bookId, { genres: names });
+        await this.metadataService.writeIncomingGenresAndTags(bookId, { genres: names, keptGenres: existingGenreRows.map((row) => row.name) });
       }
     }
 

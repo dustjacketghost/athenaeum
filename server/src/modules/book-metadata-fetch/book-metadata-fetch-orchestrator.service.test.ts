@@ -368,7 +368,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       { provider: MetadataProviderKey.HARDCOVER, rating: 4.25, ratingCount: 12345 },
     ]);
     expect(metadataService.replaceAuthors).toHaveBeenCalledWith(88, [{ name: 'Author A', sortName: null }]);
-    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(88, { genres: ['Genre A'] });
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(88, { genres: ['Genre A'], keptGenres: ['Old G'] });
     expect(metadataService.replaceNarrators).toHaveBeenCalledWith(88, [{ name: 'Narrator A', sortName: null }]);
     expect(metadataService.upsertComicMetadata).toHaveBeenCalledWith(88, { issueNumber: '12' });
     expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://cover' }], 88, 'ebook');
@@ -1009,7 +1009,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
     await (service as any).persistResolved(94, {}, {}, [{ name: 'Old A' }], [{ name: 'Old G' }], [{ name: 'Old N' }]);
 
     expect(metadataService.replaceAuthors).toHaveBeenCalledWith(94, []);
-    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(94, { genres: [] });
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(94, { genres: [], keptGenres: ['Old G'] });
     expect(metadataService.replaceNarrators).toHaveBeenCalledWith(94, []);
   });
 

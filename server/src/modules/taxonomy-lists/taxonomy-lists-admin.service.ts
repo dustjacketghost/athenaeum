@@ -158,8 +158,14 @@ export class TaxonomyListsAdminService {
       }
       this.lists.invalidate();
 
-      const booksUpdated = await this.tidy.applyDecision(bookIds, wordKey, targets, user.id);
-      const cleared = await this.repository.clearWaiting(wordKey, bookIds);
+      const outcome = await this.tidy.applyDecision(bookIds, wordKey, targets, user.id);
+      const booksUpdated = outcome.changed;
+      // A book a lock held back still carries the word, so it keeps waiting for the lock to come off.
+      const held = new Set(outcome.blocked);
+      const cleared = await this.repository.clearWaiting(
+        wordKey,
+        bookIds.filter((id) => !held.has(id)),
+      );
       this.logger.log(
         `[taxonomy_lists.decide] [end] userId=${user.id} action=${decision.action} durationMs=${Date.now() - startedAt} books=${bookIds.length} updated=${booksUpdated} cleared=${cleared} - waiting word decided`,
       );

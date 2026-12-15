@@ -1719,6 +1719,18 @@ describe('MetadataService', () => {
       expect(lists.assignAgeGroupIfUnset).toHaveBeenCalledWith(5, 3);
     });
 
+    it('leaves genres the book already had out of the lists when a fetch merges them in', async () => {
+      const { db } = makeDb();
+      const lists = makeLists({ genres: ['Fantasy'], tags: [], waiting: [], ageGroupId: null });
+      const service = makeService(db, undefined, { taxonomyLists: lists });
+      const writes = spyWrites(service);
+
+      await service.writeIncomingGenresAndTags(5, { genres: ['Personal', 'Fantasy'], keptGenres: ['personal'] });
+
+      expect(lists.resolve).toHaveBeenCalledWith(['Fantasy']);
+      expect(writes.genres).toHaveBeenCalledWith(db, 5, ['Personal', 'Fantasy']);
+    });
+
     it('does not add moved words to a locked field', async () => {
       const { db } = makeDb();
       const lists = makeLists({ genres: ['Fantasy'], tags: ['Witches'], waiting: [], ageGroupId: null });

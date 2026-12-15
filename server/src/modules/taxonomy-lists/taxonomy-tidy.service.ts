@@ -64,24 +64,20 @@ export class TaxonomyTidyService {
         this.locks.getLockedFieldsMap(bookIds),
       ]);
       const waiting = new Set<string>();
-      const ageAssignments = new Map<number, number[]>();
       const changed: number[] = [];
       for (const [bookId, current] of words) {
         const plan = planTidy(current, snapshot, restricted);
         for (const entry of plan.waiting) waiting.add(entry.word);
-        const outcome = await this.write(bookId, plan, lockMap.get(bookId) ?? [], apply);
-        if (outcome === 'changed') {
+        const ageGroupId = ageNow.has(bookId) ? null : plan.ageGroupId;
+        const outcome = await this.write(bookId, { ...plan, ageGroupId }, lockMap.get(bookId) ?? [], apply);
+        if (outcome.changed) {
           page.booksChanged += 1;
           changed.push(bookId);
         }
-        if (outcome === 'locked') page.booksLocked += 1;
-        if (plan.ageGroupId !== null && !ageNow.has(bookId)) {
-          page.ageGroupsFilled += 1;
-          ageAssignments.set(plan.ageGroupId, [...(ageAssignments.get(plan.ageGroupId) ?? []), bookId]);
-        }
+        if (outcome.locked) page.booksLocked += 1;
+        if (outcome.ageGroupSet) page.ageGroupsFilled += 1;
       }
       if (apply) {
-        for (const [ageGroupId, ids] of ageAssignments) await this.repository.touchBooks(await this.ageGroups.assignIfUnset(ids, ageGroupId));
         this.afterChange(changed, userId);
         await this.scores.calculateAndSaveMany(changed);
       }
@@ -103,9 +99,14 @@ export class TaxonomyTidyService {
 
   /**
    * A decided waiting word on the books that were waiting on it: the word comes off them and the
-   * decision's genres, tags and age group go on. Returns how many books changed.
+   * decision's genres, tags and age group go on. Books a lock held back keep waiting.
    */
-  async applyDecision(bookIds: readonly number[], wordKey: string, targets: readonly string[], userId: number): Promise<number> {
+  async applyDecision(
+    bookIds: readonly number[],
+    wordKey: string,
+    targets: readonly string[],
+    userId: number,
+  ): Promise<{ changed: number; blocked: number[] }> {
     const [snapshot, restricted] = await Promise.all([this.lists.snapshot(), this.restricted()]);
     const add = { genres: [] as string[], tags: [] as string[] };
     const ageGroupIds = new Set<number>();
@@ -115,26 +116,29 @@ export class TaxonomyTidyService {
       else if (snapshot.genres.has(key)) add.genres.push(snapshot.genres.get(key)!);
       else if (snapshot.tags.has(key)) add.tags.push(snapshot.tags.get(key)!);
     }
+    // A book has one age group, so a decision naming two of them leaves the field for a person to pick.
+    const decidedAge = ageGroupIds.size === 1 ? [...ageGroupIds][0] : null;
 
-    const changed = new Set<number>();
+    const changed: number[] = [];
+    const blocked: number[] = [];
     for (let at = 0; at < bookIds.length; at += TIDY_PAGE) {
       const slice = bookIds.slice(at, at + TIDY_PAGE);
-      const [words, lockMap] = await Promise.all([this.repository.bookWords(slice), this.locks.getLockedFieldsMap(slice)]);
+      const [words, lockMap, ageNow] = await Promise.all([
+        this.repository.bookWords(slice),
+        this.locks.getLockedFieldsMap(slice),
+        decidedAge === null ? Promise.resolve(new Map<number, number>()) : this.ageGroups.currentFor(slice),
+      ]);
       for (const bookId of slice) {
         const plan = planDecision(words.get(bookId) ?? { genres: [], tags: [] }, wordKey, add, restricted);
-        if ((await this.write(bookId, plan, lockMap.get(bookId) ?? [], true)) === 'changed') changed.add(bookId);
+        const ageGroupId = ageNow.has(bookId) ? null : decidedAge;
+        const outcome = await this.write(bookId, { ...plan, ageGroupId }, lockMap.get(bookId) ?? [], true);
+        if (outcome.locked) blocked.push(bookId);
+        else if (outcome.changed || outcome.ageGroupSet) changed.push(bookId);
       }
     }
-    // A book has one age group, so a decision naming two of them leaves the field for a person to pick.
-    if (ageGroupIds.size === 1) {
-      const assigned = await this.ageGroups.assignIfUnset(bookIds, [...ageGroupIds][0]);
-      for (const bookId of assigned) changed.add(bookId);
-      await this.repository.touchBooks(assigned);
-    }
-    const ids = [...changed];
-    this.afterChange(ids, userId);
-    await this.scores.calculateAndSaveMany(ids);
-    return ids.length;
+    this.afterChange(changed, userId);
+    await this.scores.calculateAndSaveMany(changed);
+    return { changed: changed.length, blocked };
   }
 
   private async restricted(): Promise<RestrictedWords> {
@@ -152,20 +156,27 @@ export class TaxonomyTidyService {
     }
   }
 
-  /** One book's genres, tags and waiting words, saved together or not at all. */
-  private async write(bookId: number, plan: TidyPlan, locked: readonly string[], apply: boolean): Promise<'changed' | 'locked' | 'same'> {
+  /** One book's genres, tags, waiting words and age group, saved together or not at all. */
+  private async write(
+    bookId: number,
+    plan: TidyPlan,
+    locked: readonly string[],
+    apply: boolean,
+  ): Promise<{ changed: boolean; locked: boolean; ageGroupSet: boolean }> {
     const blocked = (plan.genresChanged && locked.includes('genres')) || (plan.tagsChanged && locked.includes('tags'));
-    const changes = !blocked && (plan.genresChanged || plan.tagsChanged);
-    if (apply && (changes || plan.waiting.length > 0)) {
+    if (blocked) return { changed: false, locked: true, ageGroupSet: false };
+    const changes = plan.genresChanged || plan.tagsChanged;
+    let ageGroupSet = plan.ageGroupId !== null && !apply;
+    if (apply && (changes || plan.waiting.length > 0 || plan.ageGroupId !== null)) {
       await this.repository.transaction(async (tx: TaxonomyTx) => {
         // The lists already decided these words, so the allowed-genre filter must not drop the ones left waiting.
-        if (changes && plan.genresChanged) await this.metadata.replaceGenres(bookId, plan.genres, { skipGenrePolicy: true, executor: tx });
-        if (changes && plan.tagsChanged) await this.metadata.replaceTags(bookId, plan.tags, { executor: tx });
+        if (plan.genresChanged) await this.metadata.replaceGenres(bookId, plan.genres, { skipGenrePolicy: true, executor: tx });
+        if (plan.tagsChanged) await this.metadata.replaceTags(bookId, plan.tags, { executor: tx });
         await this.repository.recordWaiting(bookId, plan.waiting, tx);
-        if (changes) await this.repository.touchBooks([bookId], tx);
+        if (plan.ageGroupId !== null) ageGroupSet = (await this.ageGroups.assignIfUnset([bookId], plan.ageGroupId, tx)).length > 0;
+        if (changes || ageGroupSet) await this.repository.touchBooks([bookId], tx);
       });
     }
-    if (blocked) return 'locked';
-    return changes ? 'changed' : 'same';
+    return { changed: changes, locked: false, ageGroupSet };
   }
 }

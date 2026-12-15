@@ -1003,14 +1003,18 @@ export class MetadataService {
    */
   async writeIncomingGenresAndTags(
     bookId: number,
-    relations: { genres?: string[]; tags?: string[] },
+    relations: { genres?: string[]; tags?: string[]; keptGenres?: string[] },
     options: RelationMutationOptions = {},
   ): Promise<void> {
     const requestedGenres = relations.genres === undefined ? undefined : this.normalizeUniqueRelationNames(relations.genres);
     const requestedTags = relations.tags === undefined ? undefined : this.normalizeUniqueRelationNames(relations.tags);
     if (requestedGenres === undefined && requestedTags === undefined) return;
+    // Genres the book already had that a merge carried along: they are not incoming words, so the lists leave them be.
+    const keptKeys = new Set((relations.keptGenres ?? []).map((name) => name.trim().toLowerCase()));
+    const keptGenres = (requestedGenres ?? []).filter((name) => keptKeys.has(name.toLowerCase()));
+    const freshGenres = (requestedGenres ?? []).filter((name) => !keptKeys.has(name.toLowerCase()));
 
-    const resolution = this.taxonomyLists ? await this.taxonomyLists.resolve([...(requestedGenres ?? []), ...(requestedTags ?? [])]) : null;
+    const resolution = this.taxonomyLists ? await this.taxonomyLists.resolve([...freshGenres, ...(requestedTags ?? [])]) : null;
     if (!resolution) {
       if (requestedGenres !== undefined) await this.replaceGenres(bookId, requestedGenres, options);
       if (requestedTags !== undefined) await this.replaceTags(bookId, requestedTags, options);
@@ -1019,7 +1023,9 @@ export class MetadataService {
 
     const write = async (executor: RelationMutationExecutor) => {
       const nextGenres =
-        requestedGenres !== undefined && (resolution.genres.length > 0 || requestedGenres.length === 0) ? resolution.genres : undefined;
+        requestedGenres !== undefined && (resolution.genres.length > 0 || keptGenres.length > 0 || requestedGenres.length === 0)
+          ? [...keptGenres, ...resolution.genres.filter((name) => !keptKeys.has(name.toLowerCase()))]
+          : undefined;
       const nextTags = requestedTags !== undefined && (resolution.tags.length > 0 || requestedTags.length === 0) ? resolution.tags : undefined;
       const addGenres = requestedGenres === undefined && resolution.genres.length > 0;
       const addTags = requestedTags === undefined && resolution.tags.length > 0;

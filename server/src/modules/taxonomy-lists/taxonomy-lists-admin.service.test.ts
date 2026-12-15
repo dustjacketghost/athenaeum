@@ -37,7 +37,7 @@ function makeService() {
     list: vi.fn().mockResolvedValue([{ id: 3, name: 'Young Adult' }]),
     assignIfUnset: vi.fn().mockResolvedValue([11]),
   };
-  const tidy = { applyDecision: vi.fn().mockResolvedValue(2), tidyPage: vi.fn().mockResolvedValue({ scanned: 0 }) };
+  const tidy = { applyDecision: vi.fn().mockResolvedValue({ changed: 2, blocked: [] }), tidyPage: vi.fn().mockResolvedValue({ scanned: 0 }) };
   const service = new TaxonomyListsAdminService(repository as never, lists as never, ageGroups as never, tidy as never);
   return { service, repository, lists, ageGroups, tidy };
 }
@@ -81,6 +81,15 @@ describe('TaxonomyListsAdminService', () => {
     expect(tidy.applyDecision).toHaveBeenCalledWith([11, 12], 'cottagecore', ['Cottagecore'], 1);
     expect(repository.clearWaiting).toHaveBeenCalledWith('cottagecore', [11, 12]);
     expect(result).toEqual({ booksUpdated: 2, cleared: 2 });
+  });
+
+  it('keeps a book waiting when a lock held the decision back', async () => {
+    const { service, repository, tidy } = makeService();
+    tidy.applyDecision.mockResolvedValue({ changed: 1, blocked: [12] });
+
+    await service.decide('cottagecore', { action: 'tag' }, user);
+
+    expect(repository.clearWaiting).toHaveBeenCalledWith('cottagecore', [11]);
   });
 
   it('passes an age group target on to the waiting books', async () => {
