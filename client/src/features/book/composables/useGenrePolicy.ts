@@ -46,9 +46,13 @@ export function useGenrePolicy() {
     }
   }
 
-  /** `fresh` starts a new request after a settings change, so an older one still in flight cannot answer for it. */
+  /**
+   * `fresh` starts a new request after a settings change, so an older one still in flight cannot answer for it.
+   * The settings form stays locked until that request succeeds, because the policy may have just changed shape.
+   */
   function load(options: { fresh?: boolean } = {}): Promise<void> {
     if (inFlight && !options.fresh) return inFlight
+    if (options.fresh) loaded.value = false
     const request = fetchPolicy(++latestLoad).finally(() => {
       if (inFlight === request) inFlight = null
     })
@@ -57,6 +61,7 @@ export function useGenrePolicy() {
   }
 
   async function save(payload: UpdateGenrePolicyPayload): Promise<boolean> {
+    const loadsWhenSent = latestLoad
     try {
       const res = await api(ENDPOINT, {
         method: 'PUT',
@@ -64,8 +69,11 @@ export function useGenrePolicy() {
         body: JSON.stringify(payload),
       })
       if (!res.ok) return false
+      const saved = normalize(await res.json())
+      // A read started during the save (lists switched on or off) knows the effective policy better than this answer.
+      if (latestLoad !== loadsWhenSent) return true
       latestLoad += 1
-      policy.value = normalize(await res.json())
+      policy.value = saved
       loaded.value = true
       return true
     } catch {

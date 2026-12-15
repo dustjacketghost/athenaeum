@@ -95,4 +95,22 @@ describe('useGenrePolicy', () => {
     await policy.load()
     expect(policy.loaded.value).toBe(false)
   })
+
+  it('lets a read started during a save decide the policy, and stays locked until it answers', async () => {
+    let answerSave: (value: Response) => void = () => {}
+    let answerRead: (value: Response) => void = () => {}
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerSave = resolve)))
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerRead = resolve)))
+    const policy = useGenrePolicy()
+    const saving = policy.save({ genres: ['Horror'] })
+    const read = policy.load({ fresh: true })
+    expect(policy.loaded.value).toBe(false)
+    answerSave({ ok: true, json: async () => ({ enabled: true, genres: ['Horror'] }) } as Response)
+    await expect(saving).resolves.toBe(true)
+    expect(policy.loaded.value).toBe(false)
+    answerRead({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'], tags: ['Witches'], fromLists: true }) } as Response)
+    await read
+    expect(policy.loaded.value).toBe(true)
+    expect(policy.policy.value.fromLists).toBe(true)
+  })
 })
