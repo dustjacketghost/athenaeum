@@ -252,18 +252,43 @@ describe('useTaxonomyQuickDecide', () => {
       {
         'PUT /api/v1/taxonomy-lists/translations': (body) => json({ id: next++, ...(body as object) }),
         'DELETE /api/v1/taxonomy-lists/translations/40': () => new Response(null, { status: 204 }),
+        'DELETE /api/v1/taxonomy-lists/translations/41': () => new Response(null, { status: 204 }),
       },
     )
 
     await quick.decide('Witchy Romance', 'genre', { action: 'same', targets: ['Romance'] })
     const undoFirst = lastUndo()
     await quick.decide('Spooky Love', 'genre', { action: 'same', targets: ['Romance'] })
+    const undoSecond = lastUndo()
     expect(genres.value).toEqual(['Romance'])
 
     undoFirst()
     await flushPromises()
 
     expect(genres.value).toEqual(['Witchy Romance', 'Romance'])
+
+    undoSecond()
+    await flushPromises()
+
+    expect(genres.value).toEqual(['Spooky Love', 'Witchy Romance'])
+  })
+
+  it('never removes a list word that was in the box before any decision', async () => {
+    const { quick, genres } = await setup(
+      { genres: ['Romance', 'Witchy Romance'], tags: [] },
+      {
+        'PUT /api/v1/taxonomy-lists/translations': () => json({ id: 45, word: 'Witchy Romance', action: 'same', targets: ['Romance'] }),
+        'DELETE /api/v1/taxonomy-lists/translations/45': () => new Response(null, { status: 204 }),
+      },
+    )
+
+    await quick.decide('Witchy Romance', 'genre', { action: 'same', targets: ['Romance'] })
+    expect(genres.value).toEqual(['Romance'])
+
+    lastUndo()()
+    await flushPromises()
+
+    expect(genres.value).toEqual(['Romance', 'Witchy Romance'])
   })
 
   it('puts a word back in both boxes when it was in both', async () => {

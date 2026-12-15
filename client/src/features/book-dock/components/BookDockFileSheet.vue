@@ -229,6 +229,22 @@ onUnmounted(() => {
   if (debounceTimer) clearTimeout(debounceTimer)
 })
 
+// Sync, so the form still holds the old file's edits: the reload above does not run while that file waits on extraction.
+watch(
+  () => props.file.id,
+  (_id, previousId) => {
+    if (!debounceTimer) return
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+    void saveMetadata(previousId, buildMetadataPatchFromForm()).then(emitUpdated)
+  },
+  { flush: 'sync' },
+)
+
+function emitUpdated(updated: BookDockFile | null) {
+  if (updated) emit('updated', updated)
+}
+
 /** Fork: the First published box as a year the server stores (1000 to 2200), or null. */
 function firstPublishedYear(): number | null {
   const year = parseInt(form.originalPublishedYear, 10)
@@ -281,6 +297,7 @@ function onFieldChange() {
   if (debounceTimer) clearTimeout(debounceTimer)
   if (seriesIndexError.value) return
   debounceTimer = setTimeout(async () => {
+    debounceTimer = null
     const updated = await saveMetadata(props.file.id, buildMetadataPatchFromForm())
     if (updated) emit('updated', updated)
   }, 1000)

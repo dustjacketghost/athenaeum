@@ -301,6 +301,24 @@ describe('BookDockFileSheet', () => {
     }
   })
 
+  it('saves a pending edit to the file it was made on when another file opens', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountSheet(makeFile({ embeddedMetadata: { tags: ['Owned'] } }))
+      const tags = wrapper.findAllComponents(ChipInput).find((input) => input.props('inputId') === 'book-dock-tags')!
+      tags.vm.$emit('update:modelValue', ['Owned', 'Book Club'])
+
+      await wrapper.setProps({ file: makeFile({ id: 2, status: 'extracting', embeddedMetadata: { tags: ['Other'] } }) })
+
+      expect(mocks.saveMetadata).toHaveBeenCalledTimes(1)
+      expect(mocks.saveMetadata).toHaveBeenLastCalledWith(1, expect.objectContaining({ tags: ['Owned', 'Book Club'] }))
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(mocks.saveMetadata).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('links people who can edit the genre and tag lists to them in a new tab', async () => {
     expect(mountSheet(makeFile()).find('[data-testid="book-dock-manage-genres-tags"]').exists()).toBe(false)
 

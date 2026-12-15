@@ -28,6 +28,11 @@ interface WordPlaces {
   tag: number
 }
 
+interface LiveDecision {
+  names: string[]
+  owned: string[]
+}
+
 export interface TaxonomyQuickDecideOptions {
   /**
    * Names what the boxes belong to, such as the file being edited. A decision or undo that finishes
@@ -59,8 +64,11 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
   /** Typed words waiting for a choice, first shown first; a pasted list can refuse several at once. */
   const pending = ref<TaxonomyTypedWord[]>([])
   const typed = computed<TaxonomyTypedWord | null>(() => pending.value[0] ?? null)
-  /** The list words each undoable decision put in the boxes, so an undo keeps the ones another still needs. */
-  const live = new Set<{ names: string[] }>()
+  /**
+   * Each undoable decision: the list words it needs in the boxes, and the ones it is answerable for removing on undo.
+   * An undo hands a word it added but another decision still needs over to that decision.
+   */
+  const live = new Set<LiveDecision>()
   let disposed = false
   if (getCurrentScope()) onScopeDispose(() => (disposed = true))
 
@@ -126,8 +134,12 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
 
   /** Puts the word back where it was and takes away what the decision added, unless another decision still needs it. */
   function restore(word: string, places: WordPlaces, added: string[]): void {
-    const needed = new Set([...live].flatMap((decision) => decision.names.map(wordKey)))
-    const removable = new Set(added.map(wordKey).filter((key) => !needed.has(key)))
+    const removable = new Set<string>()
+    for (const name of added) {
+      const heir = [...live].find((decision) => decision.names.some((entry) => wordKey(entry) === wordKey(name)))
+      if (heir) heir.owned.push(name)
+      else removable.add(wordKey(name))
+    }
     for (const box of [genres, tags]) {
       if (box.value.some((entry) => removable.has(wordKey(entry)))) box.value = box.value.filter((entry) => !removable.has(wordKey(entry)))
     }
@@ -188,33 +200,26 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
       }
       const here = stillHere(key)
       const added = here ? place(word, names) : []
-      const record = { names: names.map((target) => target.name) }
+      const record: LiveDecision = { names: names.map((target) => target.name), owned: added }
       if (here) {
         live.add(record)
         forget(word)
       }
-      toast.success(message, { action: { label: t('common.undo'), onClick: () => void undoDecision(undo, record, word, key, places, added) } })
+      toast.success(message, { action: { label: t('common.undo'), onClick: () => void undoDecision(undo, record, word, key, places) } })
       return true
     } finally {
       busy.value = false
     }
   }
 
-  async function undoDecision(
-    undo: () => Promise<boolean>,
-    record: { names: string[] },
-    word: string,
-    key: unknown,
-    places: WordPlaces,
-    added: string[],
-  ): Promise<void> {
+  async function undoDecision(undo: () => Promise<boolean>, record: LiveDecision, word: string, key: unknown, places: WordPlaces): Promise<void> {
     if (!(await undo())) {
       toast.error(t('taxonomyLists.quick.undoFailed'))
       return
     }
     live.delete(record)
     // The boxes now belong to another file, or are gone: the lists are put back, the boxes are left alone.
-    if (stillHere(key)) restore(word, places, added)
+    if (stillHere(key)) restore(word, places, record.owned)
   }
 
   function failed(message: string | null): false {
