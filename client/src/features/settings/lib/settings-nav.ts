@@ -11,7 +11,6 @@ import {
   DownloadCloud,
   EyeOff,
   FileText,
-  Filter,
   Folder,
   Globe,
   Headphones,
@@ -359,15 +358,6 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
             isVisible: anyPermission(Permission.ManageMetadataConfig),
           },
           {
-            id: 'metadata-genre-blocklist',
-            routeName: 'settings-metadata-genre-blocklist',
-            labelKey: 'settings.metadata.tabs.genre-blocklist',
-            descriptionKey: 'settings.metadata.tabSubtitles.genre-blocklist',
-            icon: Filter,
-            keywords: 'genre tag blocklist exclude ignore allowed allow list restrict',
-            isVisible: anyPermission('manage_metadata_config'),
-          },
-          {
             id: 'metadata-age-groups',
             routeName: 'settings-metadata-age-groups',
             labelKey: 'settings.metadata.tabs.age-groups',
@@ -382,7 +372,8 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
             labelKey: 'settings.metadata.tabs.genres-and-tags',
             descriptionKey: 'settings.metadata.tabSubtitles.genres-and-tags',
             icon: Tags,
-            keywords: 'genre tag list approved translation translate waiting queue trope theme clean tidy',
+            keywords:
+              'genre tag list approved translation translate waiting queue trope theme clean tidy blocklist block exclude ignore allowed allow restrict',
             isVisible: anyPermission(Permission.ManageMetadataConfig),
           },
           {

@@ -50,7 +50,12 @@ const baseHandlers: Record<string, Handler> = {
   'GET /api/v1/genre-policy': () => json({ enabled: true, genres: ['Fantasy', 'Romance'], tags: ['Witches'], fromLists: true }),
 }
 
-const stubs = { ConfirmDialog: true, RouterLink: { template: '<a><slot /></a>' } }
+const stubs = {
+  ConfirmDialog: true,
+  RouterLink: { template: '<a><slot /></a>' },
+  MetadataAllowedGenresSettings: true,
+  MetadataGenreBlocklistSettings: true,
+}
 
 async function mountPage(extra: Record<string, Handler> = {}) {
   const calls = route({ ...baseHandlers, ...extra })
@@ -74,6 +79,18 @@ describe('TaxonomyListsSettings', () => {
     expect(wrapper.get('[data-testid="taxonomy-list-genre"]').text()).toContain('Fantasy')
     expect(wrapper.get('[data-testid="taxonomy-list-tag"]').text()).toContain('Witches')
     expect(wrapper.get('[data-testid="taxonomy-translation-row"]').text()).toContain('Mystery + Cozy')
+  })
+
+  it('keeps the genre blocklist on the page and hides the allowed genres card while the lists are on', async () => {
+    const { wrapper } = await mountPage()
+    expect(wrapper.findComponent({ name: 'MetadataGenreBlocklistSettings' }).exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'MetadataAllowedGenresSettings' }).exists()).toBe(false)
+  })
+
+  it('shows the allowed genres card while the lists are off', async () => {
+    const { wrapper } = await mountPage({ 'GET /api/v1/taxonomy-lists': () => json({ ...overview, enabled: false }) })
+    expect(wrapper.findComponent({ name: 'MetadataAllowedGenresSettings' }).exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'MetadataGenreBlocklistSettings' }).exists()).toBe(true)
   })
 
   it('leaves the waiting words out for an admin who is not a superuser', async () => {

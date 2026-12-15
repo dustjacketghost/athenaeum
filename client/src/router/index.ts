@@ -85,7 +85,7 @@ const METADATA_ROUTES: Record<MetadataTab, string> = {
   'auto-fetch': 'settings-metadata-auto-fetch',
   authors: 'settings-metadata-authors',
   'search-cache': 'settings-metadata-search-cache',
-  'genre-blocklist': 'settings-metadata-genre-blocklist',
+  'genre-blocklist': 'settings-metadata-genres-and-tags',
   'age-groups': 'settings-metadata-age-groups',
   'genres-and-tags': 'settings-metadata-genres-and-tags',
 }
@@ -375,8 +375,7 @@ export const routes: RouteRecordRaw[] = [
           {
             path: 'metadata/genre-blocklist',
             name: 'settings-metadata-genre-blocklist',
-            component: () => import('@/features/settings/metadata-preferences/MetadataGenreSettings.vue'),
-            meta: { maxWidth: 'max-w-3xl', title: () => t('titles.metadata.genre-blocklist') },
+            redirect: { name: 'settings-metadata-genres-and-tags' },
           },
           {
             path: 'metadata/age-groups',

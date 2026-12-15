@@ -3586,7 +3586,7 @@
         "custom-fields": "Define custom metadata fields and choose which libraries use them.",
         "genre-blocklist": "Limit books to an allowed set of genres, and keep unwanted provider genres out.",
         "age-groups": "Name the reader age groups (like Middle Grade or Young Adult), their ages and icons, and move age group genres into the field.",
-        "genres-and-tags": "Keep genres and tags to your own lists, translate words from metadata sources, and decide new words once.",
+        "genres-and-tags": "Keep genres and tags to your own lists, translate words from metadata sources, decide new words once, and block unwanted genres.",
         "score": "How each metadata field counts towards the completeness score shown on every book.",
         "auto-fetch": "Automatically fetch covers, descriptions, and other details when new books are added to your library.",
         "authors": "Automatically fetch biographies and profile photos when new authors appear in your library.",
@@ -3610,9 +3610,7 @@
         "emptyWhileOn": "The list is empty, so no new genres can be added to any book until you add some.",
         "behaviour": "The metadata editor and Library Dock only offer genres from this list. Genres from metadata sources that are not on it are dropped, matched ignoring capitalization. Genres books already have are kept until they are next edited.",
         "saved": "Allowed genres saved",
-        "saveFailed": "Could not save allowed genres",
-        "fromLists": "Your genre and tag lists are switched on, so they decide which genres are allowed. This list is kept for when they are off.",
-        "openLists": "Open Genres & Tags"
+        "saveFailed": "Could not save allowed genres"
       }
     },
     "reader": {
@@ -22454,7 +22452,7 @@
     "hint": "Keep every book's genres and tags to your own approved words.",
     "toggle": "Use my genre and tag lists",
     "onBehaviour": "On: genres and tags from book files, metadata sources and Book Dock are sorted by these lists. Words on a list go to the right field, translated words are swapped, an age group word fills an empty Age group, and anything else waits below for you.",
-    "offBehaviour": "Off: genres and tags are saved as they arrive, and the allowed genres list on the Genres page applies instead. Your lists are kept for when you switch this on.",
+    "offBehaviour": "Off: genres and tags are saved as they arrive, and the Allowed genres card below applies instead. Your lists are kept for when you switch this on.",
     "manualEdits": "Your own edits are not changed, but while this is on the genre and tag pickers only offer words from these lists.",
     "loadFailed": "Could not load the genre and tag lists.",
     "retry": "Try again",

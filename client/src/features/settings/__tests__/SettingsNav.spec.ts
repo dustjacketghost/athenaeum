@@ -167,9 +167,13 @@ describe('SettingsNav', () => {
       expect(childLabels(wrapper)).toEqual(['Missing-field reminders'])
     })
 
-    it('places personal reminders last after the genre, age group and genre and tag list settings', () => {
+    it('places personal reminders last after the age group and genre and tag list settings', () => {
       const wrapper = mountNav({ su: true, routeName: 'settings-metadata-reminders' })
-      expect(childLabels(wrapper).slice(-4)).toEqual(['Genres', 'Age Groups', 'Genres & Tags', 'Missing-field reminders'])
+      expect(childLabels(wrapper).slice(-3)).toEqual(['Age Groups', 'Genres & Tags', 'Missing-field reminders'])
+    })
+
+    it('leaves the old Genres page out now that it lives in Genres & Tags', () => {
+      expect(childLabels(mountNav({ su: true, routeName: 'settings-metadata-reminders' }))).not.toContain('Genres')
     })
 
     it('shows file naming and maintenance with manage_app_settings', () => {

@@ -6,6 +6,8 @@ import { Tags } from '@lucide/vue'
 import type { TaxonomyListKind, TaxonomyListWord, TaxonomyTranslation, TaxonomyTranslationAction, TaxonomyWaitingDecision } from '@bookorbit/types'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
+import MetadataAllowedGenresSettings from '@/features/settings/metadata-preferences/MetadataAllowedGenresSettings.vue'
+import MetadataGenreBlocklistSettings from '@/features/settings/metadata-preferences/MetadataGenreBlocklistSettings.vue'
 import { formatNumber } from '@/i18n/formatters'
 import TaxonomyTidyCard from './components/TaxonomyTidyCard.vue'
 import TaxonomyTranslations from './components/TaxonomyTranslations.vue'
@@ -180,7 +182,11 @@ async function handleDecide(wordKey: string, decision: TaxonomyWaitingDecision, 
         @save="handleSaveTranslation"
         @remove="handleRemoveTranslation"
       />
+
+      <MetadataAllowedGenresSettings v-if="!enabled" />
     </template>
+
+    <MetadataGenreBlocklistSettings />
 
     <ConfirmDialog
       :open="deleting !== null"
