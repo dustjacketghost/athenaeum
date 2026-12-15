@@ -70,10 +70,8 @@ export class TaxonomyTidyService {
         for (const entry of plan.waiting) waiting.add(entry.word);
         const ageGroupId = ageNow.has(bookId) ? null : plan.ageGroupId;
         const outcome = await this.write(bookId, { ...plan, ageGroupId }, lockMap.get(bookId) ?? [], apply);
-        if (outcome.changed) {
-          page.booksChanged += 1;
-          changed.push(bookId);
-        }
+        if (outcome.changed) page.booksChanged += 1;
+        if (outcome.changed || outcome.ageGroupSet) changed.push(bookId);
         if (outcome.locked) page.booksLocked += 1;
         if (outcome.ageGroupSet) page.ageGroupsFilled += 1;
       }

@@ -29,6 +29,11 @@ const sameKey = ref<string | null>(null)
 const sameTargets = ref<string[]>([])
 const sameInput = ref<InstanceType<typeof ChipInput> | null>(null)
 
+// The input sits inside the row v-for, where a string ref would collect an array.
+function setSameInput(el: unknown) {
+  sameInput.value = (el as InstanceType<typeof ChipInput> | null) ?? null
+}
+
 async function refreshBooks(wordKey: string) {
   booksFailed.value = false
   const next = await props.loadBooks(wordKey)
@@ -143,7 +148,7 @@ function skipBook(word: TaxonomyWaitingWord, book: TaxonomyWaitingBook) {
         <form v-if="sameKey === word.wordKey" class="flex flex-wrap items-start gap-2" @submit.prevent="saveSame(word)">
           <div class="min-w-0 flex-1 basis-60">
             <ChipInput
-              ref="sameInput"
+              :ref="setSameInput"
               v-model="sameTargets"
               :search-fn="searchTargets"
               :normalize="acceptTarget"
