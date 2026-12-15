@@ -6,7 +6,7 @@ import {
 } from '@bookorbit/types';
 
 import { parsePublishedDateKey, publishedYearFromDateKey } from '../../../../common/utils/published-date.utils';
-import { stripHtml } from '../provider-utils';
+import { sanitizeDescriptionHtml } from '../../../../common/utils/description-html.utils';
 import type { LibroFmAudiobook } from './librofm.types';
 
 function normalizeStrings(values: string[] | null | undefined): string[] | undefined {
@@ -51,7 +51,7 @@ export function mapLibroFmAudiobook(book: LibroFmAudiobook): MetadataCandidate {
 
   const publishedDate = parsePublishedDateKey(book.publication_date ?? undefined);
   const publishedYear = publishedDate ? publishedYearFromDateKey(publishedDate) : undefined;
-  const description = book.description ? stripHtml(book.description).replace(/\s+([.,!?;:])/g, '$1') : undefined;
+  const description = book.description ? sanitizeDescriptionHtml(book.description) : undefined;
   const seriesName = book.series?.trim() || undefined;
   const seriesIndex = parseSeriesIndex(book.series_num);
   const seriesMemberships: MetadataSeriesMembership[] | undefined = seriesName

@@ -3,6 +3,21 @@ import { MetadataProviderKey } from '@bookorbit/types';
 import { mapGoodreadsApolloState, mapGoodreadsAutocompleteItem } from './goodreads.mapper';
 
 describe('GoodreadsMapper', () => {
+  it('keeps the bold, italics and line breaks of a book page description', () => {
+    const state: Record<string, unknown> = {
+      'Book:kca://book/amzn1.gr.book.v3.abc': {
+        legacyId: 62022434,
+        title: 'Things We Hide from the Light',
+        description:
+          '<b><i>New York Times</i> bestseller.</b><br /><br />Nash has a note: <i>Protect her.</i> <a target="_blank" rel="noopener nofollow" href="https://example.com">More</a>',
+      },
+    };
+
+    expect(mapGoodreadsApolloState(state, '62022434')?.description).toBe(
+      '<b><i>New York Times</i> bestseller.</b><br><br>Nash has a note: <i>Protect her.</i> <a href="https://example.com">More</a>',
+    );
+  });
+
   it('should map a complete Goodreads apollo state correctly', () => {
     const bookId = '12345';
     const mockState: Record<string, any> = {
@@ -295,7 +310,7 @@ describe('GoodreadsMapper', () => {
         title: 'Mistborn',
         subtitle: 'The Final Empire',
         authors: ['Brandon Sanderson'],
-        description: 'For a thousand years the ash fell & no flowers bloomed.\n\nOnce, a hero rose.',
+        description: 'For a thousand years the ash fell &amp; no flowers bloomed.<br><br>Once, a hero rose.',
         pageCount: 541,
         coverUrl: 'https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1617768316i/68428.jpg',
         sourceUrl: 'https://www.goodreads.com/book/show/68428',

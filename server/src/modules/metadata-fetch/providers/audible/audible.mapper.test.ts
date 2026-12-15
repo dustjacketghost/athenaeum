@@ -66,14 +66,14 @@ describe('mapAudibleProduct — basic fields', () => {
     expect(result.description).toBe('Short blurb.');
   });
 
-  it('strips HTML tags from publisher_summary', () => {
-    const result = mapAudibleProduct(makeProduct({ publisher_summary: '<p>An <b>epic</b> fantasy.</p>' }));
-    expect(result.description).toBe('An epic fantasy.');
+  it('keeps the formatting of publisher_summary and drops unsafe markup', () => {
+    const result = mapAudibleProduct(makeProduct({ publisher_summary: '<p>An <b>epic</b> <span>fantasy</span>.<script>x</script></p>' }));
+    expect(result.description).toBe('<p>An <b>epic</b> fantasy.</p>');
   });
 
-  it('decodes common HTML entities', () => {
+  it('keeps HTML entities escaped', () => {
     const result = mapAudibleProduct(makeProduct({ publisher_summary: 'Fish &amp; Chips' }));
-    expect(result.description).toBe('Fish & Chips');
+    expect(result.description).toBe('Fish &amp; Chips');
   });
 
   it('returns undefined description when both summary fields absent', () => {

@@ -57,14 +57,19 @@ describe('mapAudNexusBook — basic fields', () => {
     expect(mapAudNexusBook(makeBook()).narrators).toEqual([]);
   });
 
-  it('prefers description over summary', () => {
-    const result = mapAudNexusBook(makeBook({ description: 'Plain text description', summary: '<p>HTML summary</p>' }));
+  it('prefers the formatted summary over the plain description', () => {
+    const result = mapAudNexusBook(makeBook({ description: 'Plain text description', summary: '<p>HTML <i>summary</i></p>' }));
+    expect(result.description).toBe('<p>HTML <i>summary</i></p>');
+  });
+
+  it('falls back to the plain description when there is no summary', () => {
+    const result = mapAudNexusBook(makeBook({ description: 'Plain text description' }));
     expect(result.description).toBe('Plain text description');
   });
 
-  it('strips HTML from summary when description is absent', () => {
+  it('keeps the formatting of the summary when description is absent', () => {
     const result = mapAudNexusBook(makeBook({ summary: '<p>A lone <b>astronaut</b>.</p>' }));
-    expect(result.description).toBe('A lone astronaut.');
+    expect(result.description).toBe('<p>A lone <b>astronaut</b>.</p>');
   });
 
   it('maps publisherName', () => {

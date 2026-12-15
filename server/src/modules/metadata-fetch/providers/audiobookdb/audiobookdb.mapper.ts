@@ -7,7 +7,7 @@ import {
 } from '@bookorbit/types';
 
 import { parsePublishedDateKey, publishedYearFromDateKey } from '../../../../common/utils/published-date.utils';
-import { stripHtml } from '../provider-utils';
+import { sanitizeDescriptionHtml } from '../../../../common/utils/description-html.utils';
 import type { AbdbBook, AbdbCredit, AbdbImage, AbdbNamed, AbdbRelease } from './audiobookdb.types';
 
 export const AUDIOBOOKDB_SITE_URL = 'https://audiobookdb.org';
@@ -148,7 +148,7 @@ function coverUrl(images: (AbdbImage | null | undefined)[]): string | undefined 
 function description(value: string | null | undefined): string | undefined {
   const raw = text(value);
   if (!raw) return undefined;
-  return text(stripHtml(raw.slice(0, MAX_DESCRIPTION_INPUT)));
+  return sanitizeDescriptionHtml(raw.slice(0, MAX_DESCRIPTION_INPUT));
 }
 
 function languageCode(name: string | null | undefined): string | undefined {

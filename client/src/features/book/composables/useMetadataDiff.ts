@@ -80,6 +80,9 @@ export interface DiffField {
   labelParams?: Record<string, string>
   bookValue: string
   candidateDisplay: string
+  /** The description as stored, with its formatting; the values above are its plain text. */
+  bookHtml?: string
+  candidateHtml?: string
   /** A list field's items, for chips; null for other fields. */
   bookList: string[] | null
   candidateList: string[] | null
@@ -314,6 +317,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
       ...(key === 'communityRating' ? { labelParams: { provider: getProviderLabel(active.provider, toValue(input.providers)) } } : {}),
       bookValue,
       candidateDisplay,
+      ...(key === 'description' ? { bookHtml: current.description ?? '', candidateHtml: active.description ?? '' } : {}),
       bookList: isList ? getSourceList(current, key) : null,
       candidateList: isList ? getCandidateList(active, key) : null,
       kind: cls.kind,

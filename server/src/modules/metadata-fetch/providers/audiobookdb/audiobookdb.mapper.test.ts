@@ -26,8 +26,7 @@ describe('mapAudiobookDbRelease', () => {
       sourceUrl: 'https://audiobookdb.org/releases/rl0000000001',
       mediaKind: 'audiobook',
     });
-    expect(candidate?.description).toContain('A quiet story & a long summer.');
-    expect(candidate?.description).not.toContain('<');
+    expect(candidate?.description).toBe('<p>A <b>quiet</b> story &amp; a long summer.</p><p>Second paragraph.<br>Same paragraph, new line.</p>');
   });
 
   it('uses the release narrators and the single publisher field', () => {
