@@ -24,7 +24,10 @@ export interface OffListWord {
 export function useTaxonomyPicker(genres: Ref<string[]>, tags: Ref<string[]>, options: TaxonomyPickerOptions = {}) {
   const { t } = useI18n()
   const { policy, load: loadPolicy } = useGenrePolicy()
-  const quick = useTaxonomyQuickDecide(genres, tags, options)
+  const quick = useTaxonomyQuickDecide(genres, tags, {
+    ...options,
+    boxesLocked: () => options.genresLocked?.() === true || options.tagsLocked?.() === true,
+  })
   const lists = quick.lists
 
   const query = ref('')

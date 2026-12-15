@@ -40,6 +40,8 @@ export interface TaxonomyQuickDecideOptions {
    * after it has changed still saves to the lists but leaves the boxes alone.
    */
   scope?: () => unknown
+  /** While true, a decision or undo that finishes still saves to the lists but leaves the boxes alone. */
+  boxesLocked?: () => boolean
 }
 
 /** Same normalisation the server's lists use: lower case, single spaces. */
@@ -78,7 +80,7 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
   }
 
   function stillHere(key: unknown): boolean {
-    return !disposed && scopeKey() === key
+    return !disposed && scopeKey() === key && options.boxesLocked?.() !== true
   }
 
   const listed = computed(() => {
