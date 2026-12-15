@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Tags } from '@lucide/vue'
@@ -9,17 +9,22 @@ import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import MetadataAllowedGenresSettings from '@/features/settings/metadata-preferences/MetadataAllowedGenresSettings.vue'
 import MetadataGenreBlocklistSettings from '@/features/settings/metadata-preferences/MetadataGenreBlocklistSettings.vue'
 import { formatNumber } from '@/i18n/formatters'
+import TaxonomyPickerStyleCard from './components/TaxonomyPickerStyleCard.vue'
 import TaxonomyTidyCard from './components/TaxonomyTidyCard.vue'
 import TaxonomyTranslations from './components/TaxonomyTranslations.vue'
 import TaxonomyWaitingWords from './components/TaxonomyWaitingWords.vue'
 import TaxonomyWordList from './components/TaxonomyWordList.vue'
 import { useTaxonomyLists, type TaxonomyResult } from './composables/useTaxonomyLists'
+import { groupChoices } from './lib/taxonomy-picker'
 
 const { t } = useI18n()
 const lists = useTaxonomyLists()
 const { enabled, genres, tags, translations, targetNames, waiting, canDecide, listChanges, loaded, overviewLoaded, loadFailed } = lists
 
 const busy = ref(false)
+const tagGroupChoices = computed(() =>
+  groupChoices(Object.fromEntries(tags.value.filter((word) => word.group).map((word) => [word.name, word.group as string]))),
+)
 const deleting = ref<TaxonomyListWord | null>(null)
 
 onMounted(lists.load)
@@ -71,6 +76,10 @@ function handleRename(word: TaxonomyListWord, name: string) {
 
 function handleMove(word: TaxonomyListWord) {
   void run(() => lists.updateWord(word.id, { kind: word.kind === 'genre' ? 'tag' : 'genre' }), 'taxonomyLists.saveFailed')
+}
+
+function handleGroup(word: TaxonomyListWord, group: string | null) {
+  void run(() => lists.updateWord(word.id, { group }), 'taxonomyLists.saveFailed')
 }
 
 function askRemove(word: TaxonomyListWord) {
@@ -160,6 +169,8 @@ async function handleDecide(wordKey: string, decision: TaxonomyWaitingDecision, 
         @decide="handleDecide"
       />
 
+      <TaxonomyPickerStyleCard v-if="enabled" />
+
       <TaxonomyTidyCard v-if="canDecide" :enabled="enabled" :list-changes="listChanges" @tidied="handleTidied" />
 
       <div class="grid gap-4 md:grid-cols-2">
@@ -172,7 +183,17 @@ async function handleDecide(wordKey: string, decision: TaxonomyWaitingDecision, 
           @move="handleMove"
           @remove="askRemove"
         />
-        <TaxonomyWordList kind="tag" :words="tags" :busy="busy" @add="handleAddTag" @rename="handleRename" @move="handleMove" @remove="askRemove" />
+        <TaxonomyWordList
+          kind="tag"
+          :words="tags"
+          :busy="busy"
+          :groups="tagGroupChoices"
+          @add="handleAddTag"
+          @rename="handleRename"
+          @move="handleMove"
+          @group="handleGroup"
+          @remove="askRemove"
+        />
       </div>
 
       <TaxonomyTranslations

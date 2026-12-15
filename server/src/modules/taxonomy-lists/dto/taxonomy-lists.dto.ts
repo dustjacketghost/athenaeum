@@ -13,6 +13,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import {
+  MAX_TAXONOMY_GROUP_LENGTH,
   MAX_TAXONOMY_TRANSLATION_TARGETS,
   MAX_TAXONOMY_TRANSLATION_WORD_LENGTH,
   MAX_TAXONOMY_WORD_LENGTH,
@@ -37,6 +38,12 @@ export class CreateTaxonomyWordDto {
 
   @IsIn(KINDS)
   kind!: TaxonomyListKind;
+
+  /** A tag's heading in the pickers. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_TAXONOMY_GROUP_LENGTH)
+  group?: string | null;
 }
 
 export class UpdateTaxonomyWordDto {
@@ -49,6 +56,12 @@ export class UpdateTaxonomyWordDto {
   @IsOptional()
   @IsIn(KINDS)
   kind?: TaxonomyListKind;
+
+  /** Null or blank takes the tag out of its group. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_TAXONOMY_GROUP_LENGTH)
+  group?: string | null;
 }
 
 export class SaveTaxonomyTranslationDto {

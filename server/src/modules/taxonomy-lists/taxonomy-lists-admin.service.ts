@@ -26,7 +26,7 @@ const WAITING_PAGE = 300;
 const WAITING_BOOKS_PAGE = 100;
 
 function toWord(row: TaxonomyListWordRow): TaxonomyListWord {
-  return { id: row.id, name: row.name, kind: row.kind as TaxonomyListKind };
+  return { id: row.id, name: row.name, kind: row.kind as TaxonomyListKind, group: row.kind === 'tag' ? row.group : null };
 }
 
 function toTranslation(row: TaxonomyTranslationRow): TaxonomyTranslation {
@@ -37,6 +37,13 @@ function cleanWord(raw: string): string {
   const name = raw.trim().replace(/\s+/g, ' ');
   if (!name) throw new BadRequestException('A word cannot be empty');
   return name;
+}
+
+/** Blank means no group. Groups are a tag's heading, so a genre never keeps one. */
+function cleanGroup(raw: string | null | undefined, kind: string): string | null {
+  if (kind !== 'tag') return null;
+  const group = (raw ?? '').trim().replace(/\s+/g, ' ');
+  return group || null;
 }
 
 function errorFields(error: unknown): string {
@@ -72,23 +79,26 @@ export class TaxonomyListsAdminService {
     return { enabled };
   }
 
-  async addWord(rawName: string, kind: TaxonomyListKind): Promise<TaxonomyListWord> {
+  async addWord(rawName: string, kind: TaxonomyListKind, group?: string | null): Promise<TaxonomyListWord> {
     const name = cleanWord(rawName);
     await this.assertNewListWord(name);
-    const row = await this.repository.addWord(name, kind);
+    const row = await this.repository.addWord(name, kind, cleanGroup(group, kind));
     this.lists.invalidate();
     return toWord(row);
   }
 
-  async updateWord(id: number, changes: { name?: string; kind?: TaxonomyListKind }): Promise<TaxonomyListWord> {
+  async updateWord(id: number, changes: { name?: string; kind?: TaxonomyListKind; group?: string | null }): Promise<TaxonomyListWord> {
     const existing = await this.repository.findWord(id);
     if (!existing) throw new NotFoundException('Word not found');
-    const values: { name?: string; kind?: string } = {};
+    const values: { name?: string; kind?: string; group?: string | null } = {};
     if (changes.name !== undefined) {
       values.name = cleanWord(changes.name);
       if (taxonomyKey(values.name) !== taxonomyKey(existing.name)) await this.assertNewListWord(values.name, id);
     }
     if (changes.kind !== undefined) values.kind = changes.kind;
+    const kind = values.kind ?? existing.kind;
+    if (changes.group !== undefined) values.group = cleanGroup(changes.group, kind);
+    else if (kind !== 'tag' && existing.group !== null) values.group = null;
     const row = Object.keys(values).length > 0 ? await this.repository.updateWord(id, values, existing.name) : existing;
     if (!row) throw new NotFoundException('Word not found');
     this.lists.invalidate();

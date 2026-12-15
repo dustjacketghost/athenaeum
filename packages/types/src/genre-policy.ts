@@ -12,6 +12,8 @@ export interface GenrePolicy {
   fromLists?: boolean;
   /** Fork: the tag list while the genre and tag lists are on. */
   tags?: string[];
+  /** Fork: each grouped tag's heading in the pickers, by tag name. Ungrouped tags are left out. */
+  tagGroups?: Record<string, string>;
 }
 
 export type UpdateGenrePolicyPayload = Partial<Pick<GenrePolicy, "enabled" | "genres">>;

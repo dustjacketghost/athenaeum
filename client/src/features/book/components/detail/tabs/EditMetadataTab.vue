@@ -42,6 +42,7 @@ import { metadataScoreColor } from '@/lib/metadata-score-color'
 import MetadataScoreBreakdown from '@/features/metadata-score/components/MetadataScoreBreakdown.vue'
 import { useMetadataScoreWeights } from '@/features/metadata-score/composables/useMetadataScoreWeights'
 import ChipInput from '@/components/ui/ChipInput.vue'
+import TaxonomyPicker from '@/features/taxonomy-lists/components/TaxonomyPicker.vue'
 import IdentifierInput from '@/components/ui/IdentifierInput.vue'
 import CoverEditorPanel from './CoverEditorPanel.vue'
 import MetadataSearchDrawer from './MetadataSearchDrawer.vue'
@@ -1394,6 +1395,17 @@ function handleCoverChanged(medium: CoverMedium | null) {
                 multiline
                 @toggle="handleLockToggle"
               >
+                <template #action>
+                  <TaxonomyPicker
+                    v-model:genres="form.genres"
+                    v-model:tags="form.tags"
+                    focus="genre"
+                    :genres-locked="isLocked('genres')"
+                    :tags-locked="isLocked('tags')"
+                    :scope="book.id"
+                    :book-title="form.title"
+                  />
+                </template>
                 <ChipInput
                   v-model="form.genres"
                   :search-fn="searchGenres"
@@ -1412,6 +1424,17 @@ function handleCoverChanged(medium: CoverMedium | null) {
                 multiline
                 @toggle="handleLockToggle"
               >
+                <template #action>
+                  <TaxonomyPicker
+                    v-model:genres="form.genres"
+                    v-model:tags="form.tags"
+                    focus="tag"
+                    :genres-locked="isLocked('genres')"
+                    :tags-locked="isLocked('tags')"
+                    :scope="book.id"
+                    :book-title="form.title"
+                  />
+                </template>
                 <ChipInput v-model="form.tags" :search-fn="searchTags" :normalize="acceptTag" :disabled="isLocked('tags')" control-class="pr-11" />
                 <p v-if="tagsRestricted" class="mt-1 text-xs text-muted-foreground">{{ t('book.detail.editMetadata.tagsRestricted') }}</p>
               </MetadataFieldLabel>

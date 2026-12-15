@@ -16,6 +16,7 @@ import { useGenreSearch, useTagSearch } from '@/features/book/composables/useTag
 import { useGenrePolicy } from '@/features/book/composables/useGenrePolicy'
 import { usePublisherSearch, useSeriesNameSearch } from '@/features/book/composables/useMetadataFieldSearch'
 import { useActiveCustomFields } from '@/features/book/composables/useActiveCustomFields'
+import TaxonomyPicker from '@/features/taxonomy-lists/components/TaxonomyPicker.vue'
 import TaxonomyWordChip from '@/features/taxonomy-lists/components/TaxonomyWordChip.vue'
 import TaxonomyTypedWordPrompt from '@/features/taxonomy-lists/components/TaxonomyTypedWordPrompt.vue'
 import { useTaxonomyQuickDecide, type TaxonomyQuickDecision } from '@/features/taxonomy-lists/composables/useTaxonomyQuickDecide'
@@ -196,19 +197,31 @@ function setCustomValue(fieldId: number, value: CustomMetadataPrimitiveValue) {
         multiline
         @toggle="toggleLock"
       >
-        <template v-if="canManageTaxonomy" #action>
-          <a
-            :href="genresAndTagsHref"
-            target="_blank"
-            rel="noopener"
-            class="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-            :title="t('taxonomyLists.quick.manageHint')"
-            data-testid="book-dock-manage-genres-tags"
-          >
-            <Tag class="size-3.5" aria-hidden="true" />
-            {{ t('taxonomyLists.quick.manage') }}
-            <ExternalLink class="size-3" aria-hidden="true" />
-          </a>
+        <template #action>
+          <span class="flex items-center gap-2">
+            <TaxonomyPicker
+              v-model:genres="form.genres"
+              v-model:tags="form.tags"
+              focus="genre"
+              :genres-locked="isLocked('genres')"
+              :tags-locked="isLocked('tags')"
+              :scope="editor.fileId.value"
+              :book-title="form.title"
+            />
+            <a
+              v-if="canManageTaxonomy"
+              :href="genresAndTagsHref"
+              target="_blank"
+              rel="noopener"
+              class="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              :title="t('taxonomyLists.quick.manageHint')"
+              data-testid="book-dock-manage-genres-tags"
+            >
+              <Tag class="size-3.5" aria-hidden="true" />
+              {{ t('taxonomyLists.quick.manage') }}
+              <ExternalLink class="size-3" aria-hidden="true" />
+            </a>
+          </span>
         </template>
         <ChipInput
           v-model="form.genres"
@@ -244,6 +257,17 @@ function setCustomValue(fieldId: number, value: CustomMetadataPrimitiveValue) {
       </MetadataFieldLabel>
 
       <MetadataFieldLabel :label="t('book.detail.editMetadata.tagsLabel')" field="tags" :locked="isLocked('tags')" multiline @toggle="toggleLock">
+        <template #action>
+          <TaxonomyPicker
+            v-model:genres="form.genres"
+            v-model:tags="form.tags"
+            focus="tag"
+            :genres-locked="isLocked('genres')"
+            :tags-locked="isLocked('tags')"
+            :scope="editor.fileId.value"
+            :book-title="form.title"
+          />
+        </template>
         <ChipInput
           v-model="form.tags"
           input-id="book-dock-tags"

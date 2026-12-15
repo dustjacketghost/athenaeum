@@ -22,8 +22,8 @@ export class GenrePolicyService {
   /** Fork: while the genre and tag lists are on, they are the allowed genres (and tags). */
   async get(): Promise<GenrePolicy> {
     if (this.taxonomyLists && (await this.taxonomyLists.isEnabled())) {
-      const lists = await this.taxonomyLists.snapshot();
-      return { enabled: true, genres: [...lists.genres.values()], tags: [...lists.tags.values()], fromLists: true };
+      const [lists, tagGroups] = await Promise.all([this.taxonomyLists.snapshot(), this.taxonomyLists.tagGroups()]);
+      return { enabled: true, genres: [...lists.genres.values()], tags: [...lists.tags.values()], fromLists: true, tagGroups };
     }
     return this.getOwn();
   }

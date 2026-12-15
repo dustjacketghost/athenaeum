@@ -1,0 +1,1 @@
+ALTER TABLE "taxonomy_list_words" ADD COLUMN "group_name" varchar(60);

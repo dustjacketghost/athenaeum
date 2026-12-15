@@ -4,7 +4,7 @@ import { TAXONOMY_LISTS_ENABLED_KEY } from '@bookorbit/types';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AgeGroupsRepository } from '../age-groups/age-groups.repository';
 import { AppSettingsService } from '../app-settings/app-settings.service';
-import { DEFAULT_TAXONOMY_LISTS as defaultLists } from './default-lists';
+import { DEFAULT_TAG_GROUP_WORDS, DEFAULT_TAXONOMY_LISTS as defaultLists } from './default-lists';
 import { TaxonomyListsRepository } from './taxonomy-lists.repository';
 import {
   resolveTaxonomy,
@@ -17,6 +17,15 @@ import {
 
 /** Scans and metadata refreshes resolve thousands of books, so the lists are read once per window. */
 const CACHE_TTL_MS = 30_000;
+/** Set once the starting tag groups have been filled in, so groups someone clears stay cleared. */
+const TAG_GROUPS_FILLED_KEY = 'taxonomy_tag_groups_filled';
+
+/** Lower-cased tag name to its starting group. */
+function defaultTagGroups(): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const [group, words] of Object.entries(DEFAULT_TAG_GROUP_WORDS)) for (const word of words) map.set(word.toLowerCase(), group);
+  return map;
+}
 
 type Executor = Parameters<TaxonomyListsRepository['recordWaiting']>[2];
 
@@ -33,7 +42,7 @@ function errorFields(error: unknown): string {
 export class TaxonomyListsService implements OnApplicationBootstrap {
   private readonly logger = new Logger(TaxonomyListsService.name);
   private enabledCache: { value: boolean; at: number } | null = null;
-  private snapshotCache: { value: TaxonomySnapshot; at: number } | null = null;
+  private snapshotCache: { value: TaxonomySnapshot; tagGroups: Record<string, string>; at: number } | null = null;
 
   constructor(
     private readonly repository: TaxonomyListsRepository,
@@ -44,12 +53,35 @@ export class TaxonomyListsService implements OnApplicationBootstrap {
   /** Fills the lists on a server that has none yet, with the owner's approved starting lists. */
   async onApplicationBootstrap(): Promise<void> {
     try {
-      if (!(await this.repository.isEmpty())) return;
-      const words = [...defaultLists.genres.map((name) => ({ name, kind: 'genre' })), ...defaultLists.tags.map((name) => ({ name, kind: 'tag' }))];
-      await this.repository.seed(words, defaultLists.translations);
-      this.logger.log(`[taxonomy_lists.seed] [end] words=${words.length} translations=${defaultLists.translations.length} - starting lists added`);
+      if (await this.repository.isEmpty()) {
+        const groups = defaultTagGroups();
+        const words = [
+          ...defaultLists.genres.map((name) => ({ name, kind: 'genre' })),
+          ...defaultLists.tags.map((name) => ({ name, kind: 'tag', group: groups.get(name.toLowerCase()) ?? null })),
+        ];
+        await this.repository.seed(words, defaultLists.translations);
+        this.logger.log(`[taxonomy_lists.seed] [end] words=${words.length} translations=${defaultLists.translations.length} - starting lists added`);
+      }
     } catch (error) {
       this.logger.warn(`[taxonomy_lists.seed] [fail] ${errorFields(error)} - starting lists not added`);
+    }
+    await this.fillStartingTagGroups();
+  }
+
+  /** Servers seeded before tags had groups get the starting groups once. */
+  private async fillStartingTagGroups(): Promise<void> {
+    const started = Date.now();
+    try {
+      const values = await this.appSettings.getValues([TAG_GROUPS_FILLED_KEY]);
+      if (values.get(TAG_GROUPS_FILLED_KEY) === 'true') return;
+      const filled = await this.repository.fillTagGroups(defaultTagGroups());
+      await this.appSettings.setValue(TAG_GROUPS_FILLED_KEY, 'true');
+      this.invalidate();
+      this.logger.log(`[taxonomy_lists.fill_tag_groups] [end] durationMs=${Date.now() - started} filled=${filled} - starting tag groups filled in`);
+    } catch (error) {
+      this.logger.warn(
+        `[taxonomy_lists.fill_tag_groups] [fail] durationMs=${Date.now() - started} ${errorFields(error)} - starting tag groups not filled in`,
+      );
     }
   }
 
@@ -72,7 +104,16 @@ export class TaxonomyListsService implements OnApplicationBootstrap {
   }
 
   async snapshot(): Promise<TaxonomySnapshot> {
-    if (this.snapshotCache && Date.now() - this.snapshotCache.at < CACHE_TTL_MS) return this.snapshotCache.value;
+    return (await this.cached()).value;
+  }
+
+  /** Each grouped tag's heading in the pickers, by tag name. */
+  async tagGroups(): Promise<Record<string, string>> {
+    return (await this.cached()).tagGroups;
+  }
+
+  private async cached(): Promise<{ value: TaxonomySnapshot; tagGroups: Record<string, string> }> {
+    if (this.snapshotCache && Date.now() - this.snapshotCache.at < CACHE_TTL_MS) return this.snapshotCache;
     const [words, translations, groups] = await Promise.all([this.repository.words(), this.repository.translations(), this.ageGroups.list()]);
     const value: TaxonomySnapshot = {
       genres: new Map(words.filter((word) => word.kind === 'genre').map((word) => [taxonomyKey(word.name), word.name])),
@@ -80,8 +121,10 @@ export class TaxonomyListsService implements OnApplicationBootstrap {
       ageGroups: new Map(groups.map((group) => [taxonomyKey(group.name), group.id])),
       translations: new Map(translations.map((row) => [taxonomyKey(row.word), { action: row.action as TranslationAction, targets: row.targets }])),
     };
-    this.snapshotCache = { value, at: Date.now() };
-    return value;
+    const tagGroups: Record<string, string> = Object.create(null) as Record<string, string>;
+    for (const word of words) if (word.kind === 'tag' && word.group) tagGroups[word.name] = word.group;
+    this.snapshotCache = { value, tagGroups, at: Date.now() };
+    return this.snapshotCache;
   }
 
   /** Where a book's incoming words belong. Null while the lists are off. */

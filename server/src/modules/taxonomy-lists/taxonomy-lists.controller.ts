@@ -43,7 +43,7 @@ export class TaxonomyListsController {
 
   @Post('words')
   addWord(@Body() dto: CreateTaxonomyWordDto): Promise<TaxonomyListWord> {
-    return this.service.addWord(dto.name, dto.kind);
+    return this.service.addWord(dto.name, dto.kind, dto.group);
   }
 
   @Patch('words/:id')
