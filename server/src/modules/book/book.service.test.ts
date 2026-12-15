@@ -231,6 +231,8 @@ function makeService(
     replaceAuthors: vi.fn().mockResolvedValue([]),
     replaceGenres: vi.fn().mockResolvedValue(undefined),
     replaceTags: vi.fn().mockResolvedValue(undefined),
+    writeIncomingGenresAndTags: vi.fn().mockResolvedValue(undefined),
+    previewIncomingGenresAndTags: vi.fn(({ genres, tags }: { genres?: string[]; tags?: string[] }) => Promise.resolve({ genres, tags })),
     emitAuthorsReplaced: vi.fn(),
     downloadAndSaveCover: vi.fn().mockResolvedValue(true),
     refreshCoverForBook: vi.fn(),
@@ -1096,6 +1098,7 @@ describe('BookService', () => {
         },
         authorRows: [{ id: 1, name: 'Frank Herbert', sortName: null }],
         genreRows: [],
+        tagRows: [],
         narratorRows: [],
         communityRatingRows: [],
         fileRows: [{ format: 'epub', role: 'primary', mediaOverlayAvailable: false }],
@@ -1148,6 +1151,64 @@ describe('BookService', () => {
       });
     });
 
+    describe('fetched tags (fork)', () => {
+      function bookWithWords(service: ReturnType<typeof makeService>) {
+        service.bookRepo.findById.mockResolvedValue({
+          book: { books: { id: 1, libraryId: 7 }, book_metadata: { title: 'Thorn', coverSource: 'extracted' } },
+          authorRows: [],
+          genreRows: [{ name: 'Romance' }],
+          tagRows: [{ name: 'Mine' }],
+          narratorRows: [],
+          communityRatingRows: [],
+          fileRows: [{ format: 'epub', role: 'primary', mediaOverlayAvailable: false }],
+        });
+        service.pipeline.runWithSources.mockResolvedValue({
+          cache: NO_CACHE_USE,
+          resolved: { tags: ['Mine', 'enemies-to-lovers'] },
+          sources: {},
+          providerIds: {},
+          diagnostics: makeMetadataFetchDiagnostics({ resolvedFieldCount: 1 }),
+        });
+        service.coverStore.fetchState.mockResolvedValue({
+          media: { hasEbook: true, hasAudio: false },
+          filled: { ebook: true, audio: false },
+          locked: [],
+        });
+      }
+
+      it('previews tags as the lists would save them, keeping the ones the book had', async () => {
+        const made = makeService();
+        bookWithWords(made);
+        made.metadataService.previewIncomingGenresAndTags.mockResolvedValueOnce({
+          genres: ['Romance', 'Fantasy'],
+          tags: ['Mine', 'Enemies to Lovers'],
+        });
+
+        const result = (await made.service.refreshMetadata(1, true, makeUser())) as { metadata: Record<string, unknown> };
+
+        expect(made.metadataService.previewIncomingGenresAndTags).toHaveBeenCalledWith({
+          genres: undefined,
+          tags: ['Mine', 'enemies-to-lovers'],
+          keptGenres: ['Romance'],
+          keptTags: ['Mine'],
+        });
+        expect(result.metadata).toEqual({ genres: ['Romance', 'Fantasy'], tags: ['Mine', 'Enemies to Lovers'] });
+      });
+
+      it('saves fetched tags through the lists rather than as an edit, then rescores the book', async () => {
+        const made = makeService();
+        bookWithWords(made);
+        const updateSpy = vi.spyOn(made.service, 'updateMetadata');
+        vi.spyOn(made.service, 'getDetail').mockResolvedValue({ id: 1 } as never);
+
+        await made.service.refreshMetadata(1, false, makeUser());
+
+        expect(updateSpy).not.toHaveBeenCalled();
+        expect(made.metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(1, { tags: ['Mine', 'enemies-to-lovers'], keptTags: ['Mine'] });
+        expect(made.scoreService.calculateAndSave).toHaveBeenCalledWith(1);
+      });
+    });
+
     it('refreshMetadata preview returns resolved fields without mutating metadata', async () => {
       const { service, bookRepo, libraryService, pipeline, metadataService, coverStore } = makeService();
       const user = makeUser();
@@ -1176,6 +1237,7 @@ describe('BookService', () => {
         },
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
         narratorRows: [],
         communityRatingRows: [],
         fileRows: [{ format: 'epub', role: 'primary', mediaOverlayAvailable: false }],
@@ -1226,6 +1288,7 @@ describe('BookService', () => {
           seriesName: null,
           seriesIndex: null,
           genres: [],
+          tags: [],
           cover: true,
           audioCover: null,
           duration: undefined,
@@ -1250,6 +1313,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
         cache: NO_CACHE_USE,
@@ -1288,6 +1352,7 @@ describe('BookService', () => {
         },
         authorRows: [],
         genreRows: [],
+        tagRows: [],
         narratorRows: [],
         fileRows: [
           { format: 'epub', role: 'primary', mediaOverlayAvailable: false },
@@ -1330,6 +1395,7 @@ describe('BookService', () => {
         book: { books: { id: 1, libraryId: 7 }, book_metadata: { title: 'Old', chapters } },
         authorRows: [],
         genreRows: [],
+        tagRows: [],
         narratorRows: [],
         communityRatingRows: [],
         fileRows: [{ format: 'm4b', role: 'content', mediaOverlayAvailable: false }],
@@ -1348,6 +1414,7 @@ describe('BookService', () => {
         book: { books: { id: 1, libraryId: 7 }, book_metadata: { title: 'Old' } },
         authorRows: [],
         genreRows: [],
+        tagRows: [],
         narratorRows: [],
         fileRows: [],
       });
@@ -1364,6 +1431,7 @@ describe('BookService', () => {
         book: { books: { id: 1, libraryId: 7 }, book_metadata: { title: 'Old' } },
         authorRows: [],
         genreRows: [],
+        tagRows: [],
         narratorRows: [],
         fileRows: [],
       });
@@ -1395,6 +1463,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
         cache: NO_CACHE_USE,
@@ -1432,6 +1501,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
         communityRatingRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
@@ -1465,6 +1535,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
         cache: NO_CACHE_USE,
@@ -1511,6 +1582,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Terry Goodkind', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
         cache: NO_CACHE_USE,
@@ -1553,6 +1625,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [],
         genreRows: [],
+        tagRows: [],
       });
       const fallback = { provider: MetadataProviderKey.GOODREADS, source: 'fallback' as const, stale: true, cachedAt: '2026-01-01T00:00:00.000Z' };
       pipeline.runWithSources.mockResolvedValue({
@@ -1582,6 +1655,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
         cache: NO_CACHE_USE,
@@ -1626,6 +1700,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Patrick Rothfuss', sortName: null }],
         genreRows: [],
+        tagRows: [],
         communityRatingRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
@@ -1663,6 +1738,7 @@ describe('BookService', () => {
         narratorRows: [{ id: 4, name: 'Simon Vance', sortName: null, displayOrder: 0 }],
         authorRows: [],
         genreRows: [],
+        tagRows: [],
         communityRatingRows: [],
         fileRows: [
           { id: 1, format: 'epub', role: 'content' },
@@ -1690,6 +1766,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Patrick Rothfuss', sortName: null }],
         genreRows: [],
+        tagRows: [],
         communityRatingRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({ cache: NO_CACHE_USE, resolved: {}, sources: {}, providerIds: {} });
@@ -1715,6 +1792,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
         communityRatingRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
@@ -1755,6 +1833,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Terry Goodkind', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
         cache: NO_CACHE_USE,
@@ -1804,6 +1883,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
         cache: NO_CACHE_USE,
@@ -1853,6 +1933,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
         cache: NO_CACHE_USE,
@@ -1902,6 +1983,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author One', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockResolvedValue({
         cache: NO_CACHE_USE,
@@ -4252,6 +4334,7 @@ describe('BookService', () => {
         authorRows: [{ bookId: 10, name: 'Frank Herbert' }],
         fileRows: [{ bookId: 10, id: 1, format: 'epub', role: 'primary' }],
         genreRows: [{ bookId: 10, name: 'Sci-Fi' }],
+        tagRows: [],
         progressRows: [{ bookFileId: 1, percentage: 10 }],
         statusRows: [],
         total: 1,
@@ -4306,6 +4389,7 @@ describe('BookService', () => {
         authorRows: [],
         fileRows: [],
         genreRows: [],
+        tagRows: [],
         progressRows: [],
         statusRows: [],
         total: 1,
@@ -4558,6 +4642,7 @@ describe('BookService', () => {
         authorRows: [],
         fileRows: [],
         genreRows: [],
+        tagRows: [],
         progressRows: [],
         statusRows: [],
         total: 0,
@@ -4583,6 +4668,7 @@ describe('BookService', () => {
         authorRows: [],
         fileRows: [],
         genreRows: [],
+        tagRows: [],
         progressRows: [],
         statusRows: [],
         total: 0,
@@ -4615,6 +4701,7 @@ describe('BookService', () => {
         authorRows: [],
         fileRows: [],
         genreRows: [],
+        tagRows: [],
         progressRows: [],
         statusRows: [],
         total: 0,
@@ -4641,6 +4728,7 @@ describe('BookService', () => {
         authorRows: [],
         fileRows: [],
         genreRows: [],
+        tagRows: [],
         progressRows: [],
         statusRows: [],
         total: 0,
@@ -4686,6 +4774,7 @@ describe('BookService', () => {
         authorRows: [],
         fileRows: [],
         genreRows: [],
+        tagRows: [],
         progressRows: [],
         statusRows: [],
         total: 0,
@@ -4980,6 +5069,7 @@ describe('BookService', () => {
         narratorRows: [],
         authorRows: [{ id: 1, name: 'Author', sortName: null }],
         genreRows: [],
+        tagRows: [],
       });
       pipeline.runWithSources.mockRejectedValue(new Error('provider timeout'));
 

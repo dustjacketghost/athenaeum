@@ -334,6 +334,46 @@ describe('mapBookWithEditions', () => {
     expect(mapBookWithEditions(outOfRange)[0]?.originalPublishedYear).toBeUndefined();
   });
 
+  describe('tags (fork)', () => {
+    it('takes tags and then moods, leaving genres and content warnings out', () => {
+      const book: HardcoverBookWithEditions = {
+        ...baseBook,
+        cached_tags: {
+          Genre: [{ tag: 'Fantasy', count: 10 }],
+          Tag: [
+            { tag: 'Enemies to Lovers', count: 9 },
+            { tag: ' Found Family ', count: 4 },
+          ],
+          Mood: [
+            { tag: 'dark', count: 7 },
+            { tag: 'found family', count: 1 },
+          ],
+          'Content Warning': [{ tag: 'Violence', count: 6 }],
+        },
+      };
+
+      expect(mapBookWithEditions(book)[0]?.tags).toEqual(['Enemies to Lovers', 'Found Family', 'dark']);
+    });
+
+    it('leaves out a tag most voters marked as a spoiler', () => {
+      const book: HardcoverBookWithEditions = {
+        ...baseBook,
+        cached_tags: { Tag: [{ tag: 'Character Death', spoilerRatio: 0.8 }, { tag: 'Slow Burn', spoilerRatio: 0.1 }, { name: 'not a tag' }] },
+      };
+
+      expect(mapBookWithEditions(book)[0]?.tags).toEqual(['Slow Burn']);
+    });
+
+    it('has no tags when Hardcover lists none', () => {
+      expect(mapBookWithEditions(baseBook)[0]).not.toHaveProperty('tags');
+    });
+
+    it('reads tags and moods from a search document', () => {
+      expect(mapSearchDocument({ ...baseDocument, tags: ['Slow Burn'], moods: ['Tense', 'slow burn'] }).tags).toEqual(['Slow Burn', 'Tense']);
+      expect(mapSearchDocument(baseDocument)).not.toHaveProperty('tags');
+    });
+  });
+
   it('returns empty array when editions is absent', () => {
     const book: HardcoverBookWithEditions = { ...baseBook, editions: undefined };
     expect(mapBookWithEditions(book)).toEqual([]);

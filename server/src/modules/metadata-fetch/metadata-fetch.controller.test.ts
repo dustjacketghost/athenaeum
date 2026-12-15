@@ -273,6 +273,31 @@ describe('MetadataFetchController', () => {
     ]);
   });
 
+  it("shows a result's genres and tags as a fetch would save them while the genre and tag lists are on (fork)", async () => {
+    metadataPreferences.getGlobal.mockResolvedValue(new MetadataPreferenceResolver().getDefaultPreferences());
+    const sort = vi
+      .fn()
+      .mockReturnValue({ genres: ['Fantasy'], tags: ['Enemies to Lovers'], waiting: [{ word: 'Spicy', choices: null }], ageGroupId: null });
+    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, {
+      sorter: vi.fn().mockResolvedValue(sort),
+    } as never);
+    service.search.mockReturnValue(
+      of(
+        candidateEvent({ provider: MetadataProviderKey.HARDCOVER, providerId: 'h', genres: ['Fantasy'], tags: ['enemies-to-lovers', 'Spicy'] }),
+        candidateEvent({ provider: MetadataProviderKey.GOOGLE, providerId: 'g', title: 'No words' }),
+      ),
+    );
+
+    const events = await firstValueFrom((await listed.stream({ title: 'Dune' }, user)).pipe(toArray()));
+
+    expect(sort).toHaveBeenCalledTimes(1);
+    expect(sort).toHaveBeenCalledWith(['Fantasy', 'enemies-to-lovers', 'Spicy']);
+    expect(events).toEqual([
+      { data: { provider: MetadataProviderKey.HARDCOVER, providerId: 'h', genres: ['Fantasy'], tags: ['Enemies to Lovers'] } },
+      { data: { provider: MetadataProviderKey.GOOGLE, providerId: 'g', title: 'No words' } },
+    ]);
+  });
+
   it('skips stored provider lookup when bookId is not provided', async () => {
     service.search.mockReturnValue(of(candidateEvent({ provider: MetadataProviderKey.GOOGLE, providerId: 'vol-2', title: 'Only' })));
 

@@ -1003,19 +1003,23 @@ export class MetadataService {
    */
   async writeIncomingGenresAndTags(
     bookId: number,
-    relations: { genres?: string[]; tags?: string[]; keptGenres?: string[] },
+    relations: { genres?: string[]; tags?: string[]; keptGenres?: string[]; keptTags?: string[] },
     options: RelationMutationOptions = {},
   ): Promise<void> {
     const requestedGenres = relations.genres === undefined ? undefined : this.normalizeUniqueRelationNames(relations.genres);
     const requestedTags = relations.tags === undefined ? undefined : this.normalizeUniqueRelationNames(relations.tags);
     if (requestedGenres === undefined && requestedTags === undefined) return;
-    // Genres the book already had that a merge carried along: they are not incoming words, so the lists leave them be.
+    // Words the book already had that a merge carried along: they are not incoming words, so the lists leave them be.
     const keptKeys = new Set((relations.keptGenres ?? []).map((name) => name.trim().toLowerCase()));
     const keptGenres = (requestedGenres ?? []).filter((name) => keptKeys.has(name.toLowerCase()));
     const freshGenres = (requestedGenres ?? []).filter((name) => !keptKeys.has(name.toLowerCase()));
     const keptNow = new Set(keptGenres.map((name) => name.toLowerCase()));
+    const keptTagKeys = new Set((relations.keptTags ?? []).map((name) => name.trim().toLowerCase()));
+    const keptTags = (requestedTags ?? []).filter((name) => keptTagKeys.has(name.toLowerCase()));
+    const freshTags = (requestedTags ?? []).filter((name) => !keptTagKeys.has(name.toLowerCase()));
+    const keptTagsNow = new Set(keptTags.map((name) => name.toLowerCase()));
 
-    const resolution = this.taxonomyLists ? await this.taxonomyLists.resolve([...freshGenres, ...(requestedTags ?? [])]) : null;
+    const resolution = this.taxonomyLists ? await this.taxonomyLists.resolve([...freshGenres, ...freshTags]) : null;
     if (!resolution) {
       if (requestedGenres !== undefined) await this.replaceGenres(bookId, requestedGenres, options);
       if (requestedTags !== undefined) await this.replaceTags(bookId, requestedTags, options);
@@ -1027,7 +1031,10 @@ export class MetadataService {
         requestedGenres !== undefined && (resolution.genres.length > 0 || keptGenres.length > 0 || requestedGenres.length === 0)
           ? [...keptGenres, ...resolution.genres.filter((name) => !keptNow.has(name.toLowerCase()))]
           : undefined;
-      const nextTags = requestedTags !== undefined && (resolution.tags.length > 0 || requestedTags.length === 0) ? resolution.tags : undefined;
+      const nextTags =
+        requestedTags !== undefined && (resolution.tags.length > 0 || keptTags.length > 0 || requestedTags.length === 0)
+          ? [...keptTags, ...resolution.tags.filter((name) => !keptTagsNow.has(name.toLowerCase()))]
+          : undefined;
       const addGenres = requestedGenres === undefined && resolution.genres.length > 0;
       const addTags = requestedTags === undefined && resolution.tags.length > 0;
       const { dto: added } =
@@ -1058,6 +1065,35 @@ export class MetadataService {
         );
       }
     }
+  }
+
+  /**
+   * Fork. What `writeIncomingGenresAndTags` would leave a book with, for a preview that saves
+   * nothing: words the book already had stay, and fetched words are sorted by the lists. Words
+   * still waiting for an admin are left out. Unchanged while the lists are off.
+   */
+  async previewIncomingGenresAndTags(relations: {
+    genres?: string[];
+    tags?: string[];
+    keptGenres: string[];
+    keptTags: string[];
+  }): Promise<{ genres?: string[]; tags?: string[] }> {
+    const { genres, tags, keptGenres, keptTags } = relations;
+    if (genres === undefined && tags === undefined) return {};
+    const keptGenreKeys = new Set(keptGenres.map((name) => name.trim().toLowerCase()));
+    const keptTagKeys = new Set(keptTags.map((name) => name.trim().toLowerCase()));
+    const freshGenres = (genres ?? []).filter((name) => !keptGenreKeys.has(name.trim().toLowerCase()));
+    const freshTags = (tags ?? []).filter((name) => !keptTagKeys.has(name.trim().toLowerCase()));
+    const resolution = this.taxonomyLists ? await this.taxonomyLists.resolve([...freshGenres, ...freshTags]) : null;
+    if (!resolution) return { genres, tags };
+
+    const join = (base: string[], added: string[]) => this.normalizeUniqueRelationNames([...base, ...added]);
+    const baseGenres = (genres ?? keptGenres).filter((name) => keptGenreKeys.has(name.trim().toLowerCase()));
+    const baseTags = (tags ?? keptTags).filter((name) => keptTagKeys.has(name.trim().toLowerCase()));
+    return {
+      ...(genres !== undefined || resolution.genres.length > 0 ? { genres: join(baseGenres, resolution.genres) } : {}),
+      ...(tags !== undefined || resolution.tags.length > 0 ? { tags: join(baseTags, resolution.tags) } : {}),
+    };
   }
 
   /**

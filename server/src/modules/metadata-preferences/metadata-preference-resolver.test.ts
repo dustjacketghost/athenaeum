@@ -158,13 +158,34 @@ describe('MetadataPreferenceResolver', () => {
     expect(resolved.fields.title).toEqual(defaults.fields.title);
   });
 
-  it('keeps merge-with-existing scoped to genres', () => {
+  it('adds tags from Hardcover and Romance.io to what a book has by default (fork)', () => {
+    expect(resolver.getDefaultPreferences().fields.tags).toEqual({
+      enabled: true,
+      providers: [MetadataProviderKey.HARDCOVER, 'romanceio'],
+      mergeStrategy: 'mergeExisting',
+    });
+    // A scope saved before the Tags rule existed gets the default; Romance.io drops out until it is added.
+    const stored = { fields: { ...resolver.getDefaultPreferences().fields } } as MetadataFetchPreferences;
+    delete (stored.fields as Partial<MetadataFetchPreferences['fields']>).tags;
+    const used = resolver.withForwardCompatibility(resolver.resolve(stored, null), [MetadataProviderKey.HARDCOVER]);
+    expect(used.fields.tags.providers).toEqual([MetadataProviderKey.HARDCOVER]);
+  });
+
+  it('says an external provider fills tags with its genres, and a built-in only where its mapper does (fork)', () => {
+    expect(providerFieldSupport('romanceio', 'tags', ['title', 'genres'])).toBe('supplies');
+    expect(providerFieldSupport('douban', 'tags', ['title'])).toBe('never');
+    expect(providerFieldSupport(MetadataProviderKey.HARDCOVER, 'tags')).toBe('supplies');
+    expect(providerFieldSupport(MetadataProviderKey.GOOGLE, 'tags')).toBe('never');
+  });
+
+  it('keeps merge-with-existing scoped to genres and tags', () => {
     const defaults = resolver.getDefaultPreferences();
     const preferences = {
       fields: {
         ...defaults.fields,
         title: { ...defaults.fields.title, mergeStrategy: 'mergeExisting' },
         genres: { ...defaults.fields.genres, mergeStrategy: 'mergeExisting' },
+        tags: { ...defaults.fields.tags, mergeStrategy: 'mergeExisting' },
       },
     } as MetadataFetchPreferences;
 
@@ -172,6 +193,7 @@ describe('MetadataPreferenceResolver', () => {
 
     expect(resolved.fields.title.mergeStrategy).toBe('overwriteIfProvided');
     expect(resolved.fields.genres.mergeStrategy).toBe('mergeExisting');
+    expect(resolved.fields.tags.mergeStrategy).toBe('mergeExisting');
   });
 
   it('normalizes malformed options to safe defaults', () => {

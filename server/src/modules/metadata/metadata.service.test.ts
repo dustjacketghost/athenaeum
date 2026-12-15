@@ -1773,6 +1773,50 @@ describe('MetadataService', () => {
       expect(lists.recordWaiting).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps tags the book already had, even off-list ones, and sorts only the fetched tags', async () => {
+      const { db } = makeDb();
+      const lists = makeLists({ genres: ['Fantasy'], tags: ['Enemies to Lovers'], waiting: [{ word: 'Spicy', choices: null }], ageGroupId: null });
+      const service = makeService(db, undefined, { taxonomyLists: lists });
+      const writes = spyWrites(service);
+
+      await service.writeIncomingGenresAndTags(5, {
+        tags: ['My Own Tag', 'enemies-to-lovers', 'Fantasy', 'Spicy'],
+        keptTags: ['my own tag'],
+      });
+
+      expect(lists.resolve).toHaveBeenCalledWith(['enemies-to-lovers', 'Fantasy', 'Spicy']);
+      expect(writes.tags).toHaveBeenCalledWith(db, 5, ['My Own Tag', 'Enemies to Lovers']);
+      // A genre word that came in as a tag joins the genres the book has.
+      expect(writes.genres).toHaveBeenCalledWith(db, 5, ['Fantasy'], true);
+      expect(lists.recordWaiting).toHaveBeenCalledWith(5, [{ word: 'Spicy', choices: null }], db);
+    });
+
+    it('previews what a fetch would save, keeping what the book had', async () => {
+      const { db } = makeDb();
+      const lists = makeLists({ genres: ['Fantasy'], tags: ['Enemies to Lovers'], waiting: [{ word: 'Spicy', choices: null }], ageGroupId: null });
+      const service = makeService(db, undefined, { taxonomyLists: lists });
+
+      const preview = await service.previewIncomingGenresAndTags({
+        tags: ['Mine', 'enemies-to-lovers', 'Fantasy', 'Spicy'],
+        keptGenres: ['Romance'],
+        keptTags: ['Mine'],
+      });
+
+      expect(lists.resolve).toHaveBeenCalledWith(['enemies-to-lovers', 'Fantasy', 'Spicy']);
+      expect(preview).toEqual({ genres: ['Romance', 'Fantasy'], tags: ['Mine', 'Enemies to Lovers'] });
+      expect(lists.recordWaiting).not.toHaveBeenCalled();
+    });
+
+    it('previews the fetched words unchanged while the lists are off', async () => {
+      const { db } = makeDb();
+      const service = makeService(db, undefined, { taxonomyLists: makeLists(null) });
+
+      await expect(service.previewIncomingGenresAndTags({ tags: ['Spicy'], keptGenres: [], keptTags: [] })).resolves.toEqual({
+        genres: undefined,
+        tags: ['Spicy'],
+      });
+    });
+
     it('still saves the words when the age group cannot be filled', async () => {
       const { db } = makeDb();
       const lists = makeLists({ genres: ['Fantasy'], tags: [], waiting: [], ageGroupId: 2 });

@@ -1,10 +1,11 @@
-import { Controller, Get, MessageEvent, Query, Sse } from '@nestjs/common';
+import { Controller, Get, MessageEvent, Optional, Query, Sse } from '@nestjs/common';
 import {
   CoverMedia,
   METADATA_PROVIDER_STATUS_EVENT,
   MetadataCacheRequestPolicy,
   MetadataProviderInfo,
   MetadataProviderKey,
+  MetadataCandidate,
   MetadataSearchCandidateEvent,
   Permission,
   ProviderThrottleRuntimeSnapshot,
@@ -26,6 +27,8 @@ import { MetadataPreferencesService } from '../metadata-preferences/metadata-pre
 import { applyGenreFetchOptionsToCandidate, createGenreBlocklistTokenSet } from '../../common/utils/genre-fetch-options.utils';
 import { ProviderThrottleTracker } from './provider-throttle.tracker';
 import { ListMetadataProvidersDto } from './dto/list-metadata-providers.dto';
+import { TaxonomyListsService } from '../taxonomy-lists/taxonomy-lists.service';
+import type { TaxonomyResolution } from '../taxonomy-lists/taxonomy-resolver';
 
 function normalizeSearchTitle(title: string | undefined): string | undefined {
   if (!title) return title;
@@ -48,6 +51,16 @@ function isExplicitQuery(searchTitle: string | undefined, storedTitle: string | 
   return searchTitle.trim().toLowerCase() !== (stored ?? '').trim().toLowerCase();
 }
 
+/**
+ * Fork. While the genre and tag lists are on, a result shows the words a fetch would save: each in
+ * its own field, translated, and without the ones still waiting for an admin.
+ */
+function sortedByLists<T extends MetadataCandidate>(candidate: T, sort: ((words: readonly string[]) => TaxonomyResolution) | null): T {
+  if (!sort || (!candidate.genres?.length && !candidate.tags?.length)) return candidate;
+  const { genres, tags } = sort([...(candidate.genres ?? []), ...(candidate.tags ?? [])]);
+  return { ...candidate, genres: genres.length ? genres : undefined, tags: tags.length ? tags : undefined };
+}
+
 @Controller('metadata-fetch')
 export class MetadataFetchController {
   constructor(
@@ -57,6 +70,7 @@ export class MetadataFetchController {
     private readonly providerConfig: ProviderConfigService,
     private readonly throttleTracker: ProviderThrottleTracker,
     private readonly metadataPreferences: MetadataPreferencesService,
+    @Optional() private readonly taxonomyLists?: TaxonomyListsService,
   ) {}
 
   @Get('providers')
@@ -130,13 +144,14 @@ export class MetadataFetchController {
 
     const genreOptions = preferences.options?.genres;
     const blockedGenreTokens = createGenreBlocklistTokenSet(genreOptions?.blocklist);
+    const sort = (await this.taxonomyLists?.sorter()) ?? null;
 
     return this.metadataFetchService.search(params, providerKeys, { directive: requestDirective(dto.cache) }).pipe(
       // Run summaries are for internal callers; the stream carries only candidates and statuses.
       filter((event): event is Exclude<MetadataSearchEvent, { kind: 'run' }> => event.kind !== 'run'),
       map((event): MessageEvent => {
         if (event.kind === 'status') return { type: METADATA_PROVIDER_STATUS_EVENT, data: event.status };
-        const candidate = applyGenreFetchOptionsToCandidate(event.candidate, blockedGenreTokens, genreOptions?.maxCount);
+        const candidate = sortedByLists(applyGenreFetchOptionsToCandidate(event.candidate, blockedGenreTokens, genreOptions?.maxCount), sort);
         const data: MetadataSearchCandidateEvent = event.cache ? { ...candidate, cache: event.cache } : candidate;
         return { data };
       }),
@@ -148,14 +163,15 @@ export class MetadataFetchController {
     const [enabledProvider] = await this.resolveEnabledProviderKeys([dto.provider]);
     if (!enabledProvider) return null;
 
-    const [result, preferences] = await Promise.all([
+    const [result, preferences, sort] = await Promise.all([
       this.metadataFetchService.lookupById(enabledProvider, dto.id, { directive: requestDirective(dto.cache) }),
       this.metadataPreferences.getGlobal(),
+      this.taxonomyLists?.sorter() ?? null,
     ]);
     if (!result) return null;
     const genreOptions = preferences.options?.genres;
     const blockedGenreTokens = createGenreBlocklistTokenSet(genreOptions?.blocklist);
-    const candidate = applyGenreFetchOptionsToCandidate(result.candidate, blockedGenreTokens, genreOptions?.maxCount);
+    const candidate = sortedByLists(applyGenreFetchOptionsToCandidate(result.candidate, blockedGenreTokens, genreOptions?.maxCount), sort);
     return result.cache ? { ...candidate, cache: result.cache } : candidate;
   }
 

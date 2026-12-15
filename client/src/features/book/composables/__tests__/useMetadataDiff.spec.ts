@@ -230,6 +230,37 @@ describe('useMetadataDiff', () => {
     expect(diff.buildPatch().formPatch.genres).toEqual(['Genre 2', 'Genre 3'])
   })
 
+  describe('tags (fork)', () => {
+    const hardcover: MetadataCandidate = { provider: 'hardcover', providerId: 'hc1', title: 'Hardcover Title', tags: ['Slow Burn', 'found family'] }
+
+    it("adds a result's tags to the book's own by default, and keeps genres on their own setting", () => {
+      const diff = setup(hardcover, { current: { ...mockCurrent, tags: ['Found Family'] } })
+
+      expect(field(diff, 'tags')).toMatchObject({ mergeable: true, candidateList: ['Slow Burn', 'found family'], bookList: ['Found Family'] })
+      diff.toggleField('tags')
+      diff.setField('genres', 'replace', goodreads)
+
+      expect(diff.decisionOf(field(diff, 'tags')!)).toBe('merge')
+      expect(diff.buildPatch().formPatch.tags).toEqual(['Found Family', 'Slow Burn'])
+      expect(diff.staged.value.find((change) => change.key === 'tags')).toMatchObject({ after: 'Found Family, Slow Burn', merged: true })
+    })
+
+    it('can replace the tags, and offers a plain Use to a book without tags', () => {
+      const replacing = setup(hardcover, { current: { ...mockCurrent, tags: ['Mine'] } })
+      replacing.setField('tags', 'replace')
+      expect(replacing.buildPatch().formPatch.tags).toEqual(['Slow Burn', 'found family'])
+
+      const empty = setup(hardcover)
+      expect(field(empty, 'tags')).toMatchObject({ mergeable: false, kind: 'fill' })
+      empty.toggleField('tags')
+      expect(empty.buildPatch().formPatch.tags).toEqual(['Slow Burn', 'found family'])
+    })
+
+    it('leaves out a tags row when neither side has tags', () => {
+      expect(field(setup(google), 'tags')).toBeUndefined()
+    })
+  })
+
   it('shows and applies the Libro.fm ISBN as a provider ID', () => {
     const diff = setup(
       { provider: 'librofm', providerId: '9781234567890', title: 'Libro.fm Title' },

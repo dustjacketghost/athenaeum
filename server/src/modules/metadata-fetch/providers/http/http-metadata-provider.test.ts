@@ -127,6 +127,23 @@ describe('HttpMetadataProvider', () => {
     expect(both).toMatchObject({ isbn10: '0441013597', isbn13: '9780441013593' });
   });
 
+  it('offers its genres as tags unless it sends tags of its own (fork)', async () => {
+    const { client, adapter: a } = adapter();
+    client.search.mockResolvedValue({
+      matches: [
+        { providerId: '1', title: 'Topics', genres: ['Enemies to Lovers', 'Romance'] },
+        { providerId: '2', title: 'Own tags', genres: ['Romance'], tags: ['Slow Burn'] },
+        { providerId: '3', title: 'Neither' },
+      ],
+    });
+
+    const [topics, own, neither] = await a.search({ title: 'x' });
+
+    expect(topics).toMatchObject({ genres: ['Enemies to Lovers', 'Romance'], tags: ['Enemies to Lovers', 'Romance'] });
+    expect(own).toMatchObject({ genres: ['Romance'], tags: ['Slow Burn'] });
+    expect(neither.tags).toBeUndefined();
+  });
+
   it("tells a record's medium, but only one its provider serves", async () => {
     const { client, adapter: a } = adapter(info({ mediaTypes: ['book', 'comic'] }));
     client.search.mockResolvedValue({

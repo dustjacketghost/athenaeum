@@ -536,6 +536,7 @@ export class BookService {
     if (r.description !== undefined) preview.description = r.description as string | null;
     if (r.authors !== undefined) preview.authors = r.authors as string[];
     if (r.genres !== undefined) preview.genres = r.genres as string[];
+    if (r.tags !== undefined) preview.tags = r.tags as string[];
     if (r.publisher !== undefined) preview.publisher = r.publisher as string | null;
     if (r.publishedDate !== undefined) preview.publishedDate = r.publishedDate as string | null;
     if (r.publishedYear !== undefined) preview.publishedYear = r.publishedYear as number | null;
@@ -3659,7 +3660,7 @@ export class BookService {
       const found = await this.bookRepo.findById(id);
       if (!found) throw new NotFoundException(`Book ${id} not found`);
 
-      const { book, authorRows, genreRows, communityRatingRows, fileRows, narratorRows } = found;
+      const { book, authorRows, genreRows, tagRows, communityRatingRows, fileRows, narratorRows } = found;
       await this.libraryService.verifyAccessLevel(user, book.books.libraryId, 'editor');
       const meta = book.book_metadata;
 
@@ -3695,6 +3696,7 @@ export class BookService {
         seriesName: meta?.seriesName,
         seriesIndex: meta?.seriesIndex,
         genres: genreRows.map((g) => g.name),
+        tags: tagRows.map((t) => t.name),
         duration: meta?.durationSeconds ?? undefined,
         abridged: meta?.abridged ?? undefined,
         // Without these a fill-missing narrators rule saw none and wrote over the book's own narrators
@@ -3720,6 +3722,14 @@ export class BookService {
 
       if (preview) {
         const previewResult = this.buildMetadataRefreshPreview(resolved, resolvedProviderIds);
+        const sorted = await this.metadataService.previewIncomingGenresAndTags({
+          genres: previewResult.genres,
+          tags: previewResult.tags,
+          keptGenres: genreRows.map((row) => row.name),
+          keptTags: tagRows.map((row) => row.name),
+        });
+        if (sorted.genres !== undefined) previewResult.genres = sorted.genres;
+        if (sorted.tags !== undefined) previewResult.tags = sorted.tags;
         const previewDiagnostics = this.buildMetadataRefreshPreviewDiagnostics(previewResult, diagnostics);
         this.logger.log(
           `[${event}] [end] bookId=${id} preview=true durationMs=${Date.now() - startedAt} resolvedFields=${previewDiagnostics.resolvedFieldCount} emptyReason=${previewDiagnostics.reason ?? 'none'} - refresh metadata completed`,
@@ -3763,11 +3773,19 @@ export class BookService {
       if (r.comicMetadata !== undefined) dto.comicMetadata = r.comicMetadata as UpdateBookMetadataDto['comicMetadata'];
       this.applyResolvedProviderIds(dto, filteredProviderIds);
 
-      const updatedFields = Object.keys(dto).length;
+      const fetchedTags = Array.isArray(r.tags) ? (r.tags as string[]) : undefined;
+      const writesTags = fetchedTags !== undefined && (fetchedTags.length > 0 || tagRows.length > 0);
+      const updatedFields = Object.keys(dto).length + (writesTags ? 1 : 0);
       let detail: BookDetailDto | undefined;
-      if (updatedFields > 0) {
+      if (Object.keys(dto).length > 0) {
         const saveResult = await this.updateMetadata(id, dto, user, { postSaveMode: 'schedule', chaptersSource: 'provider' });
         detail = saveResult.book;
+      }
+      // Fork: fetched tags go through the genre and tag lists like a queued fetch's, not the editor's save.
+      if (writesTags) {
+        await this.metadataService.writeIncomingGenresAndTags(id, { tags: fetchedTags, keptTags: tagRows.map((row) => row.name) });
+        await this.scoreService.calculateAndSave(id);
+        detail = undefined;
       }
 
       // Mark successful non-preview provider refreshes so freshness analytics are accurate,

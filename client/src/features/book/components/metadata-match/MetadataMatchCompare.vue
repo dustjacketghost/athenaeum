@@ -55,6 +55,7 @@ const SECTION_OF: Partial<Record<DiffFieldKey, SectionId>> = {
   seriesName: 'series',
   seriesIndex: 'series',
   genres: 'genres',
+  tags: 'genres',
   isbn13: 'identifiers',
   isbn10: 'identifiers',
   hardcoverEditionId: 'identifiers',
@@ -73,6 +74,8 @@ const props = defineProps<{
   fields: DiffField[]
   filter: RowFilter
   genreMode: GenreWriteMode
+  /** Fork. Absent where the tags row is not offered. */
+  tagMode?: GenreWriteMode
   providers: MetadataProviderInfo[]
   covers: CoverCardModel[]
   position: number
@@ -130,7 +133,9 @@ const rowIndex = computed(() => new Map(visibleFields.value.map((field, index) =
 
 function decisionOf(field: DiffField): FieldDecision {
   if (!field.pickedFromActive) return 'keep'
-  return field.key === 'genres' ? props.genreMode : 'use'
+  if (field.key === 'genres') return props.genreMode
+  if (field.key === 'tags') return props.tagMode ?? 'merge'
+  return 'use'
 }
 
 function sectionSummary(fields: DiffField[]): string {

@@ -1459,6 +1459,52 @@ describe('MetadataFetchPipeline', () => {
     expect(sources.genres).toBe(MetadataProviderKey.GOOGLE);
   });
 
+  describe('tags (fork)', () => {
+    function useTagRule(mergeStrategy: FieldPreference['mergeStrategy'], enabled = true) {
+      const prefs = createPreferences((fields) => {
+        fields.tags = { enabled, providers: [MetadataProviderKey.HARDCOVER, 'romanceio'], mergeStrategy };
+      });
+      preferencesService.getGlobal.mockResolvedValue(prefs);
+      resolver.resolve.mockReturnValue(prefs);
+      resolver.withForwardCompatibility.mockReturnValue(prefs);
+      registry.all.mockReturnValue([{ key: MetadataProviderKey.HARDCOVER }, { key: 'romanceio' }] as never);
+      fetchService.searchCandidates.mockReturnValue(
+        of(
+          candidate(MetadataProviderKey.HARDCOVER, 'hc1', { tags: ['Enemies to Lovers', 'dark'] }),
+          candidate('romanceio', 'r1', { tags: ['enemies to lovers', 'Fae'] }),
+        ),
+      );
+    }
+
+    it('takes every provider in the rule, in rule order, once per word', async () => {
+      useTagRule('overwriteIfProvided');
+
+      const { resolved, sources } = await pipeline.runWithSources({ title: 'Query' }, { tags: ['Mine'] });
+
+      expect(resolved.tags).toEqual(['Enemies to Lovers', 'dark', 'Fae']);
+      expect(sources.tags).toBe(`${MetadataProviderKey.HARDCOVER}|romanceio`);
+    });
+
+    it("adds to the book's own tags under merge, and leaves a book alone that already has them all", async () => {
+      useTagRule('mergeExisting');
+
+      const merged = await pipeline.runWithSources({ title: 'Query' }, { tags: ['Mine', 'Dark'] });
+      expect(merged.resolved.tags).toEqual(['Mine', 'Dark', 'Enemies to Lovers', 'Fae']);
+
+      const unchanged = await pipeline.runWithSources({ title: 'Query' }, { tags: ['Enemies to Lovers', 'Dark', 'Fae'] });
+      expect(unchanged.resolved.tags).toBeUndefined();
+    });
+
+    it('fills only a book without tags under fill missing, and nothing when the rule is off', async () => {
+      useTagRule('fillMissing');
+      expect((await pipeline.runWithSources({ title: 'Query' }, { tags: ['Mine'] })).resolved.tags).toBeUndefined();
+      expect((await pipeline.runWithSources({ title: 'Query' }, { tags: [] })).resolved.tags).toEqual(['Enemies to Lovers', 'dark', 'Fae']);
+
+      useTagRule('overwriteIfProvided', false);
+      expect((await pipeline.runWithSources({ title: 'Query' }, {})).resolved.tags).toBeUndefined();
+    });
+  });
+
   it('merges fetched genres into stored genres without changing stored spelling or order', async () => {
     const prefs = createPreferences((fields) => {
       fields.genres = {
@@ -2270,10 +2316,11 @@ describe('MetadataFetchPipeline', () => {
 
     it('takes nothing but art from a provider only a cover rule brought in, apart from an audiobook id', async () => {
       usePreferences((preferences) => {
-        // Community ratings, the first published year and the audiobook fields name Audible or Hardcover
-        // by default, which would make them full providers.
+        // Community ratings, the first published year, tags and the audiobook fields name Audible or
+        // Hardcover by default, which would make them full providers.
         preferences.fields.communityRating.providers = [MetadataProviderKey.GOOGLE];
         preferences.fields.originalPublishedYear.providers = [MetadataProviderKey.GOOGLE];
+        preferences.fields.tags.providers = [MetadataProviderKey.GOOGLE];
         for (const field of ['narrators', 'duration', 'abridged'] as const) preferences.fields[field].providers = [MetadataProviderKey.GOOGLE];
         preferences.fields.audioCover.providers = [MetadataProviderKey.AUDIBLE, MetadataProviderKey.HARDCOVER];
       });

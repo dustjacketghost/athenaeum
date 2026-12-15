@@ -64,6 +64,45 @@ function extractGenresFromCachedTags(cachedTags: HardcoverCachedTags | null | un
   return genres.length ? genres : undefined;
 }
 
+/** Fork: the reader-voted groups that come in as tags. Content warnings stay out. */
+const TAG_CATEGORIES = ['Tag', 'Mood'] as const;
+
+/** Fork. Most voted first within each group; a tag most voters flagged as a spoiler is left out. */
+function extractTagsFromCachedTags(cachedTags: HardcoverCachedTags | null | undefined): string[] | undefined {
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  for (const category of TAG_CATEGORIES) {
+    const entries = cachedTags?.[category];
+    if (!Array.isArray(entries)) continue;
+    for (const entry of entries as unknown[]) {
+      if (typeof entry !== 'object' || entry === null) continue;
+      const { tag, spoilerRatio } = entry as { tag?: unknown; spoilerRatio?: unknown };
+      if (typeof tag !== 'string' || (typeof spoilerRatio === 'number' && spoilerRatio > 0.5)) continue;
+      addTag(tags, seen, tag);
+    }
+  }
+  return tags.length ? tags : undefined;
+}
+
+/** Fork. Search hits carry the same groups as plain lists of names. */
+function extractTagsFromSearchDocument(doc: HardcoverSearchDocument): string[] | undefined {
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  for (const list of [doc.tags, doc.moods]) {
+    if (!Array.isArray(list)) continue;
+    for (const tag of list) if (typeof tag === 'string') addTag(tags, seen, tag);
+  }
+  return tags.length ? tags : undefined;
+}
+
+function addTag(tags: string[], seen: Set<string>, raw: string): void {
+  const tag = raw.trim();
+  const token = tag.toLowerCase();
+  if (!tag || seen.has(token)) return;
+  seen.add(token);
+  tags.push(tag);
+}
+
 function pickIsbn(isbns: string[] | undefined): { isbn10?: string; isbn13?: string } {
   if (!isbns) return {};
   return {
@@ -131,6 +170,7 @@ export function mapSearchDocument(doc: HardcoverSearchDocument): MetadataCandida
   const communityRating = normalizeCommunityRating(doc.rating);
   const communityRatingCount = normalizeCommunityRatingCount(doc.ratings_count);
   const { title, subtitle } = splitEmbeddedSubtitle(doc.title, doc.subtitle);
+  const tags = extractTagsFromSearchDocument(doc);
 
   return {
     provider: MetadataProviderKey.HARDCOVER,
@@ -146,6 +186,7 @@ export function mapSearchDocument(doc: HardcoverSearchDocument): MetadataCandida
     isbn10,
     isbn13,
     genres: doc.genres,
+    ...(tags ? { tags } : {}),
     seriesName: doc.featured_series?.series?.name,
     seriesIndex: parseSeriesIndex(doc.featured_series?.position) ?? undefined,
     coverUrl: doc.image?.url,
@@ -192,6 +233,7 @@ function mapEdition(edition: HardcoverEdition, book: HardcoverBookWithEditions):
   const communityRating = normalizeCommunityRating(book.rating);
   const communityRatingCount = normalizeCommunityRatingCount(book.ratings_count);
   const genres = extractGenresFromCachedTags(book.cached_tags);
+  const tags = extractTagsFromCachedTags(book.cached_tags);
   const { title, subtitle } = splitEmbeddedSubtitle(edition.title ?? book.title, edition.subtitle ?? book.subtitle);
 
   return {
@@ -211,6 +253,7 @@ function mapEdition(edition: HardcoverEdition, book: HardcoverBookWithEditions):
     isbn10: edition.isbn_10,
     isbn13: edition.isbn_13,
     ...(genres ? { genres } : {}),
+    ...(tags ? { tags } : {}),
     seriesName: book.featured_book_series?.series?.name,
     seriesIndex: parseSeriesIndex(book.featured_book_series?.position) ?? undefined,
     seriesTotalBooks: releasedSeriesTotal(book.featured_book_series?.series),

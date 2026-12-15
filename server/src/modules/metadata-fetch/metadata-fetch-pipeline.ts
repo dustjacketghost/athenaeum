@@ -6,6 +6,7 @@ import {
   CoverMedia,
   CoverMedium,
   FieldPreference,
+  MAX_METADATA_GENRE_COUNT,
   MetadataCacheServedProvider,
   MetadataCandidate,
   MetadataFetchCoverSlotDiagnostics,
@@ -777,6 +778,17 @@ export class MetadataFetchPipeline {
         continue;
       }
 
+      if (field === 'tags') {
+        const { tags, sourceProviders } = this.mergeTags(fieldPreference.providers as MetadataProviderKey[], identifying);
+        if (!tags.length) continue;
+        const resolvedTags = this.resolveGenreWrite(tags, existing.tags, mergeStrategy, MAX_METADATA_GENRE_COUNT);
+        if (resolvedTags) {
+          result.tags = resolvedTags;
+          sources.tags = sourceProviders.join('|');
+        }
+        continue;
+      }
+
       if (field === 'communityRating') {
         const existingValue = existing[field];
         if (mergeStrategy === 'fillMissing' && !this.isMissing(existingValue)) continue;
@@ -1043,6 +1055,19 @@ export class MetadataFetchPipeline {
     }
 
     return { genres: applyGenreFetchOptions(merged, blockedGenreTokens, maxCount), sourceProvider };
+  }
+
+  /** Fork. Every provider in the rule adds its tags, in rule order, since each source knows different ones. */
+  private mergeTags(providerKeys: MetadataProviderKey[], byProvider: Map<string, MetadataCandidate>) {
+    const merged: string[] = [];
+    const sourceProviders: MetadataProviderKey[] = [];
+    for (const providerKey of providerKeys) {
+      const tags = byProvider.get(providerKey)?.tags;
+      if (!tags?.length) continue;
+      sourceProviders.push(providerKey);
+      merged.push(...tags);
+    }
+    return { tags: applyGenreFetchOptions(merged, new Set(), MAX_METADATA_GENRE_COUNT), sourceProviders };
   }
 
   private resolveGenreWrite(
