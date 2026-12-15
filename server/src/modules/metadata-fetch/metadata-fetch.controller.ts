@@ -24,7 +24,11 @@ import { ProviderRegistry } from './provider-registry';
 import { MetadataSearchParams } from './providers/metadata-search-params';
 import { ProviderConfigService } from '../metadata-preferences/provider-config.service';
 import { MetadataPreferencesService } from '../metadata-preferences/metadata-preferences.service';
-import { applyGenreFetchOptionsToCandidate, createGenreBlocklistTokenSet } from '../../common/utils/genre-fetch-options.utils';
+import {
+  applyGenreFetchOptions,
+  applyGenreFetchOptionsToCandidate,
+  createGenreBlocklistTokenSet,
+} from '../../common/utils/genre-fetch-options.utils';
 import { ProviderThrottleTracker } from './provider-throttle.tracker';
 import { ListMetadataProvidersDto } from './dto/list-metadata-providers.dto';
 import { TaxonomyListsService } from '../taxonomy-lists/taxonomy-lists.service';
@@ -56,18 +60,25 @@ function isExplicitQuery(searchTitle: string | undefined, storedTitle: string | 
  * its own field and translated. Words still waiting for an admin stay in the field they came in, so
  * choosing the result (in the Book Dock too) still hands them on to wait.
  */
-function sortedByLists<T extends MetadataCandidate>(candidate: T, sort: ((words: readonly string[]) => TaxonomyResolution) | null): T {
+function sortedByLists<T extends MetadataCandidate>(
+  candidate: T,
+  sort: ((words: readonly string[]) => TaxonomyResolution) | null,
+  blockedGenreTokens: ReadonlySet<string>,
+): T {
   if (!sort || (!candidate.genres?.length && !candidate.tags?.length)) return candidate;
-  const resolution = sort([...(candidate.genres ?? []), ...(candidate.tags ?? [])]);
+  // Excluded genre words are dropped from both fields first, since the lists can move a word between them.
+  const rawGenres = candidate.genres?.length ? applyGenreFetchOptions(candidate.genres, blockedGenreTokens, null) : [];
+  const rawTags = candidate.tags?.length ? applyGenreFetchOptions(candidate.tags, blockedGenreTokens, null) : [];
+  const resolution = sort([...rawGenres, ...rawTags]);
   const key = (word: string) => word.trim().toLowerCase();
   const waiting = new Set(resolution.waiting.map((entry) => key(entry.word)));
-  const withWaiting = (resolved: string[], raw: string[] | undefined) => {
+  const withWaiting = (resolved: string[], raw: string[]) => {
     const seen = new Set(resolved.map(key));
-    const kept = (raw ?? []).filter((word) => waiting.has(key(word)) && !seen.has(key(word)) && seen.add(key(word)));
+    const kept = raw.filter((word) => waiting.has(key(word)) && !seen.has(key(word)) && seen.add(key(word)));
     const words = [...resolved, ...kept];
     return words.length ? words : undefined;
   };
-  return { ...candidate, genres: withWaiting(resolution.genres, candidate.genres), tags: withWaiting(resolution.tags, candidate.tags) };
+  return { ...candidate, genres: withWaiting(resolution.genres, rawGenres), tags: withWaiting(resolution.tags, rawTags) };
 }
 
 @Controller('metadata-fetch')
@@ -160,7 +171,11 @@ export class MetadataFetchController {
       filter((event): event is Exclude<MetadataSearchEvent, { kind: 'run' }> => event.kind !== 'run'),
       map((event): MessageEvent => {
         if (event.kind === 'status') return { type: METADATA_PROVIDER_STATUS_EVENT, data: event.status };
-        const candidate = applyGenreFetchOptionsToCandidate(sortedByLists(event.candidate, sort), blockedGenreTokens, genreOptions?.maxCount);
+        const candidate = applyGenreFetchOptionsToCandidate(
+          sortedByLists(event.candidate, sort, blockedGenreTokens),
+          blockedGenreTokens,
+          genreOptions?.maxCount,
+        );
         const data: MetadataSearchCandidateEvent = event.cache ? { ...candidate, cache: event.cache } : candidate;
         return { data };
       }),
@@ -180,7 +195,11 @@ export class MetadataFetchController {
     if (!result) return null;
     const genreOptions = preferences.options?.genres;
     const blockedGenreTokens = createGenreBlocklistTokenSet(genreOptions?.blocklist);
-    const candidate = applyGenreFetchOptionsToCandidate(sortedByLists(result.candidate, sort), blockedGenreTokens, genreOptions?.maxCount);
+    const candidate = applyGenreFetchOptionsToCandidate(
+      sortedByLists(result.candidate, sort, blockedGenreTokens),
+      blockedGenreTokens,
+      genreOptions?.maxCount,
+    );
     return result.cache ? { ...candidate, cache: result.cache } : candidate;
   }
 

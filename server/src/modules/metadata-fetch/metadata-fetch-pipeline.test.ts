@@ -1485,6 +1485,16 @@ describe('MetadataFetchPipeline', () => {
       expect(sources.tags).toBe(`${MetadataProviderKey.HARDCOVER}|romanceio`);
     });
 
+    it('drops excluded genre words from tags too', async () => {
+      useTagRule('overwriteIfProvided');
+      const prefs = resolver.resolve.mock.results[0]?.value ?? (await preferencesService.getGlobal());
+      prefs.options = { ...prefs.options, genres: { mode: 'merge', blocklist: ['Dark'], maxCount: null } };
+
+      const { resolved } = await pipeline.runWithSources({ title: 'Query' }, { tags: [] });
+
+      expect(resolved.tags).toEqual(['Enemies to Lovers', 'Fae']);
+    });
+
     it("adds to the book's own tags under merge, and leaves a book alone that already has them all", async () => {
       useTagRule('mergeExisting');
 

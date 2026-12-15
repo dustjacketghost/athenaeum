@@ -779,7 +779,7 @@ export class MetadataFetchPipeline {
       }
 
       if (field === 'tags') {
-        const { tags, sourceProviders } = this.mergeTags(fieldPreference.providers as MetadataProviderKey[], identifying);
+        const { tags, sourceProviders } = this.mergeTags(fieldPreference.providers as MetadataProviderKey[], identifying, blockedGenreTokens);
         if (!tags.length) continue;
         const resolvedTags = this.resolveGenreWrite(tags, existing.tags, mergeStrategy, MAX_METADATA_GENRE_COUNT);
         if (resolvedTags) {
@@ -1057,8 +1057,11 @@ export class MetadataFetchPipeline {
     return { genres: applyGenreFetchOptions(merged, blockedGenreTokens, maxCount), sourceProvider };
   }
 
-  /** Fork. Every provider in the rule adds its tags, in rule order, since each source knows different ones. */
-  private mergeTags(providerKeys: MetadataProviderKey[], byProvider: Map<string, MetadataCandidate>) {
+  /**
+   * Fork. Every provider in the rule adds its tags, in rule order, since each source knows different ones.
+   * Excluded genre words are dropped here too: the lists can turn a tag into a genre.
+   */
+  private mergeTags(providerKeys: MetadataProviderKey[], byProvider: Map<string, MetadataCandidate>, blockedGenreTokens: ReadonlySet<string>) {
     const merged: string[] = [];
     const sourceProviders: MetadataProviderKey[] = [];
     for (const providerKey of providerKeys) {
@@ -1067,7 +1070,7 @@ export class MetadataFetchPipeline {
       sourceProviders.push(providerKey);
       merged.push(...tags);
     }
-    return { tags: applyGenreFetchOptions(merged, new Set(), MAX_METADATA_GENRE_COUNT), sourceProviders };
+    return { tags: applyGenreFetchOptions(merged, blockedGenreTokens, MAX_METADATA_GENRE_COUNT), sourceProviders };
   }
 
   private resolveGenreWrite(

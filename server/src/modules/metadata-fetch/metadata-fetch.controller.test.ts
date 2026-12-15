@@ -312,6 +312,7 @@ describe('MetadataFetchController', () => {
 
     const events = await firstValueFrom((await listed.stream({ title: 'Dune' }, user)).pipe(toArray()));
 
+    expect(sort).toHaveBeenCalledWith(['Fantasy', 'Romance', 'Fae']);
     expect(events).toEqual([{ data: { provider: MetadataProviderKey.HARDCOVER, providerId: 'h', genres: ['Fantasy'], tags: ['Fae'] } }]);
   });
 
