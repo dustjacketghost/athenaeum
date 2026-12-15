@@ -34,6 +34,7 @@ function fakeEditor(chapters: AudiobookChapter[]) {
     chapters: ref(chapters),
     fileChapters: ref(FILE.embeddedMetadata!.chapters!),
     setChapters,
+    registerFlush: () => () => undefined,
   } as unknown as BookDockEditor
   return { editor, setChapters }
 }

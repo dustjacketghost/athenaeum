@@ -233,6 +233,8 @@ type PlacedUnitFile = {
 
 type FinalizeCandidateAnalysis = {
   fileId: number;
+  /** Fork: who is filing, for the editor check before Book Dock extras change a book already on the shelf. */
+  filer?: { id: number; isSuperuser: boolean } | RequestUser;
   fileName: string;
   row: BookDockFileRow;
   status: BookDockFinalizePreviewStatus;
@@ -787,8 +789,12 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
             const requestedCoverUrl = created === joinBook?.bookId ? (joinBook.coverUrl ?? null) : null;
             await this.applyJoinedMetadata(created, row, requestedCoverUrl, lookedUpCoverUrl ?? null);
           } else await this.applyMetadata(created, row, created === bookId, lookedUpCoverUrl ?? null, volume ?? null);
-          // Fork: explicit, age group, rating, custom fields and locks set in the Book Dock.
-          await this.dockExtras?.apply(created, library.id, row.selectedMetadata, !written.createdBookIds.includes(created));
+          // Fork: explicit, age group, rating, custom fields and locks set in the Book Dock. A book
+          // already on the shelf only takes them from someone who may edit that library.
+          const joined = !written.createdBookIds.includes(created);
+          if (this.dockExtras && (!joined || (await this.mayEditLibrary(preparedAnalysis.filer, library.id)))) {
+            await this.dockExtras.apply(created, library.id, row.selectedMetadata, joined);
+          }
         }
       } catch (err) {
         // The books committed before the failure, and metadata runs against services that cannot
@@ -1132,6 +1138,17 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     }
   }
 
+  private async mayEditLibrary(filer: FinalizeCandidateAnalysis['filer'], libraryId: number): Promise<boolean> {
+    if (!filer) return false;
+    try {
+      await this.libraryService.verifyAccessLevel(filer, libraryId, 'editor');
+      return true;
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) return false;
+      throw error;
+    }
+  }
+
   private async resolveRequestedJoin(bookId: number, row: BookDockFileRow, requester: RequestUser | undefined): Promise<ResolvedJoinTarget> {
     if (!this.joinService) throw new Error('Joining an existing book is not available');
     const unitFiles = await this.repo.findUnitFiles(row.id);
@@ -1189,7 +1206,8 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
   ): Promise<{ analyses: FinalizeCandidateAnalysis[]; existingDestinations: Map<string, number> }> {
     const analyses: FinalizeCandidateAnalysis[] = [];
     for (const row of rows) {
-      analyses.push(await this.resolveFinalizeCandidate(row, defaultLibraryId, defaultFolderId, overrideMap, userId, isSuperuser, requester));
+      const analysis = await this.resolveFinalizeCandidate(row, defaultLibraryId, defaultFolderId, overrideMap, userId, isSuperuser, requester);
+      analyses.push({ ...analysis, filer: requester ?? { id: userId, isSuperuser } });
     }
 
     const destinationPaths = analyses.filter((analysis) => analysis.status === 'ready' && analysis.destPath).map((analysis) => analysis.destPath!);
@@ -2069,7 +2087,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     // since the last copy of this format went away included. The requested art comes last.
     const picked = meta.coverUrl
       ? await this.metadataService.downloadAndSaveCover([{ url: meta.coverUrl }], bookId, medium, { userChosen: true })
-      : false;
+      : await this.applyUploadedCover(bookId, row, medium);
     if (!picked && (await this.metadataService.coverSlotIsEmpty(bookId, medium))) {
       await this.applyUnpickedCover(bookId, row, medium, true, lookedUpCoverUrl, requestedCoverUrl);
     }
@@ -2141,6 +2159,27 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
    * jacket can never displace the square art an m4b carries. `fallbackUrl` is tried only while the
    * slot is still empty.
    */
+  /**
+   * Fork: a cover uploaded in the Book Dock editor is chosen art, like a picked link: it is used as
+   * it is and no looked-up cover replaces it. A locked cover on the book still wins.
+   */
+  private async applyUploadedCover(bookId: number, row: BookDockFileRow, medium: CoverMedium): Promise<boolean> {
+    if (row.selectedMetadata?.coverUploaded !== true || !row.coverPath) return false;
+    const [current] = await this.db
+      .select({ lockedFields: bookMetadata.lockedFields })
+      .from(bookMetadata)
+      .where(eq(bookMetadata.bookId, bookId))
+      .limit(1);
+    if (current?.lockedFields?.includes(medium === 'ebook' ? 'cover' : 'audioCover')) return false;
+    try {
+      await this.metadataService.saveExtractedCoverBytes(bookId, await readFile(row.coverPath), medium);
+      return true;
+    } catch (err) {
+      this.logger.warn(`Failed to copy the uploaded Book Dock cover to book ${bookId}: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    }
+  }
+
   private async applyUnpickedCover(
     bookId: number,
     row: BookDockFileRow,
@@ -2208,7 +2247,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     const medium = row.format && isAudioFormat(row.format) ? 'audio' : 'ebook';
     const picked = meta.coverUrl
       ? await this.metadataService.downloadAndSaveCover([{ url: meta.coverUrl }], bookId, medium, { userChosen: true })
-      : false;
+      : ownsStagedCover && (await this.applyUploadedCover(bookId, row, medium));
     if (!picked) await this.applyUnpickedCover(bookId, row, medium, ownsStagedCover, lookedUpCoverUrl, null);
     await this.applyOtherFormatCover(bookId, row, medium);
 

@@ -20,6 +20,7 @@ describe('copyDockExtras', () => {
           'junk',
         ],
         lockedFields: ['title', 'title', 'notAField', 'cover'],
+        coverUploaded: true,
       },
       target,
     );
@@ -35,6 +36,7 @@ describe('copyDockExtras', () => {
         { fieldId: 3, value: null },
       ],
       lockedFields: ['title', 'cover'],
+      coverUploaded: true,
     });
   });
 

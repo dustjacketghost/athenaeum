@@ -443,6 +443,22 @@ export class BookDockRepository {
     return row;
   }
 
+  /**
+   * Fork: a cover uploaded in the editor replaces any picked cover link. Done in one statement on the
+   * stored record, so an edit saved while the image was being processed is kept.
+   */
+  async markCoverUploaded(id: number): Promise<BookDockFileRow | undefined> {
+    const [row] = await this.db
+      .update(bookDockFiles)
+      .set({
+        selectedMetadata: sql`(coalesce(${bookDockFiles.selectedMetadata}, ${bookDockFiles.embeddedMetadata}, '{}'::jsonb) - 'coverUrl') || '{"coverUploaded":true}'::jsonb`,
+        metadataEditedAt: new Date(),
+      })
+      .where(eq(bookDockFiles.id, id))
+      .returning();
+    return row;
+  }
+
   /** Keeps `updated_at`: the cover cache key and the status "since" time read it, and a size fix is neither. */
   async setFileSize(id: number, fileSize: number): Promise<void> {
     await this.db

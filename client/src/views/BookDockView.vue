@@ -978,7 +978,14 @@ onUnmounted(() => {
     </main>
 
     <Teleport to="body">
-      <BookDockEditorSheet v-if="selectedFile" :file="selectedFile" @close="closeSheet" @discard="handleSheetDiscard" @updated="onFileUpdated" />
+      <BookDockEditorSheet
+        v-if="selectedFile"
+        :key="selectedFile.id"
+        :file="selectedFile"
+        @close="closeSheet"
+        @discard="handleSheetDiscard"
+        @updated="onFileUpdated"
+      />
     </Teleport>
 
     <BookDockFinalizeDialog

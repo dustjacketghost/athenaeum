@@ -33,4 +33,5 @@ export class BookDockExtrasFieldsDto {
   @Type(() => BookDockCustomValueDto)
   customMetadata?: BookDockCustomValueDto[] | null;
   @IsOptional() @IsArray() @IsIn(BOOK_METADATA_LOCK_FIELDS, { each: true }) lockedFields?: BookMetadataLockField[] | null;
+  @IsOptional() @IsBoolean() coverUploaded?: boolean;
 }

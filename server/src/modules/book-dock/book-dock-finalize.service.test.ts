@@ -1734,6 +1734,49 @@ describe('BookDockFinalizeService', () => {
         expect(metadataService.saveExtractedCoverBytes).not.toHaveBeenCalled();
       });
 
+      it('uses a cover uploaded in the Book Dock editor as chosen art, with no looked-up cover over it', async () => {
+        const { service, db, metadataService } = makeService();
+        const lockQuery = { from: vi.fn(), where: vi.fn(), limit: vi.fn().mockResolvedValue([{ lockedFields: [] }]) };
+        lockQuery.from.mockReturnValue(lockQuery);
+        lockQuery.where.mockReturnValue(lockQuery);
+        db.select.mockReturnValueOnce(lockQuery);
+        mockJoinedBook(db);
+        mockReadFile.mockResolvedValueOnce(Buffer.from('uploaded-art') as never);
+        const row = makeRow({
+          format: 'm4b',
+          coverPath: '/dock/covers/1.jpg',
+          selectedMetadata: { title: 'Dune', coverUploaded: true } as BookDockMetadata,
+        });
+
+        await (service as any).applyJoinedMetadata(42, row, 'https://covers.example/requested.jpg', 'https://covers.example/looked-up.jpg');
+
+        expect(metadataService.saveExtractedCoverBytes).toHaveBeenCalledWith(42, Buffer.from('uploaded-art'), 'audio');
+        expect(metadataService.downloadAndSaveCover).not.toHaveBeenCalled();
+      });
+
+      it("leaves a book's locked cover alone when a cover was uploaded in the Book Dock", async () => {
+        const { service, db, metadataService } = makeService();
+        const lockQuery = { from: vi.fn(), where: vi.fn(), limit: vi.fn().mockResolvedValue([{ lockedFields: ['audioCover'] }]) };
+        lockQuery.from.mockReturnValue(lockQuery);
+        lockQuery.where.mockReturnValue(lockQuery);
+        db.select.mockReturnValueOnce(lockQuery);
+        const row = makeRow({ format: 'm4b', coverPath: '/dock/covers/1.jpg', selectedMetadata: { coverUploaded: true } as BookDockMetadata });
+
+        await expect((service as any).applyUploadedCover(42, row, 'audio')).resolves.toBe(false);
+        expect(metadataService.saveExtractedCoverBytes).not.toHaveBeenCalled();
+      });
+
+      it('lets Book Dock extras change a book already on the shelf only for someone who may edit its library', async () => {
+        const { service } = makeService();
+        const libraryService = (service as any).libraryService as Record<string, unknown>;
+        libraryService.verifyAccessLevel = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ForbiddenException());
+
+        await expect((service as any).mayEditLibrary({ id: 1, isSuperuser: false }, 5)).resolves.toBe(true);
+        await expect((service as any).mayEditLibrary({ id: 2, isSuperuser: false }, 5)).resolves.toBe(false);
+        await expect((service as any).mayEditLibrary(undefined, 5)).resolves.toBe(false);
+        expect(libraryService.verifyAccessLevel).toHaveBeenCalledWith({ id: 1, isSuperuser: false }, 5, 'editor');
+      });
+
       /**
        * The dock's lookup does not know the file is the other format of a book it already has, so for
        * an audiobook it can answer with the ebook's portrait jacket. The file's own art goes in first,

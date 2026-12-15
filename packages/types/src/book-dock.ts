@@ -345,6 +345,8 @@ export interface BookDockMetadata {
   customMetadata?: CustomMetadataBookValueInput[] | null;
   /** Fork: fields locked on the book once it is filed. */
   lockedFields?: BookMetadataLockField[] | null;
+  /** Fork: set by the server when a cover is uploaded in the editor; filing treats it as chosen art. */
+  coverUploaded?: boolean;
 }
 
 /** One file of a multi-file dock unit. Read-only in the UI: a unit is finalized whole. */

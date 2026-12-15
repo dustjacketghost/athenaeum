@@ -48,6 +48,7 @@ function makeService() {
     findAll: vi.fn(),
     findById: vi.fn(),
     update: vi.fn(),
+    markCoverUploaded: vi.fn(),
     deleteById: vi.fn(),
     deleteByIds: vi.fn(),
     findByIds: vi.fn(),
@@ -572,15 +573,15 @@ describe('BookDockService', () => {
   it('uploadCover saves the image, drops a picked cover link and tells the page', async () => {
     const { service, repo, ingestService, gateway } = makeService();
     repo.findById.mockResolvedValue(row({ coverPath: '/covers/1.jpg', selectedMetadata: { title: 'Dune', coverUrl: 'https://example.test/c.jpg' } }));
-    repo.update.mockResolvedValue(row({ coverPath: '/covers/1.png' }));
+    repo.markCoverUploaded.mockResolvedValue(row({ coverPath: '/covers/1.png' }));
     const bytes = Buffer.from('png');
 
     await service.uploadCover(1, bytes, 'image/png', 1, false);
 
     expect(ingestService.replaceCover).toHaveBeenCalledWith(1, '/covers/1.jpg', bytes);
-    const written = repo.update.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(written.selectedMetadata).toEqual({ title: 'Dune' });
-    expect(written.metadataEditedAt).toBeInstanceOf(Date);
+    // The link is dropped in the database itself, so an edit saved meanwhile is not overwritten.
+    expect(repo.markCoverUploaded).toHaveBeenCalledWith(1);
+    expect(repo.update).not.toHaveBeenCalled();
     expect(gateway.emitChanged).toHaveBeenCalled();
   });
 
@@ -593,7 +594,7 @@ describe('BookDockService', () => {
 
     ingestService.replaceCover.mockRejectedValueOnce(new Error('bad image'));
     await expect(service.uploadCover(1, Buffer.from('x'), 'image/jpeg', 1, false)).rejects.toBeInstanceOf(BadRequestException);
-    expect(repo.update).not.toHaveBeenCalled();
+    expect(repo.markCoverUploaded).not.toHaveBeenCalled();
   });
 
   it('updateFile throws when row disappears during update', async () => {

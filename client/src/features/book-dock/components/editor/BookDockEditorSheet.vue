@@ -105,7 +105,12 @@ async function handleDone() {
   if (finishing.value) return
   finishing.value = true
   try {
-    await editor.flush()
+    // Anything that could not be saved keeps the editor open on its tab, so nothing is lost unseen.
+    const unsaved = await editor.flush()
+    if (unsaved !== 'saved') {
+      tab.value = unsaved
+      return
+    }
     if (pendingTargetSave) await pendingTargetSave
     const targetChanged = targetLibraryId.value !== persistedTargetLibraryId.value || targetFolderId.value !== persistedTargetFolderId.value
     if (targetChanged && !(await persistTarget())) return
@@ -544,7 +549,8 @@ onMounted(() => {
             <p class="text-xs text-muted-foreground">{{ t('bookDock.sheet.added', { date: addedOn }) }}</p>
           </template>
 
-          <BookDockChaptersPanel v-else :file="file" />
+          <!-- Kept mounted while Details shows, so an unsaved chapter edit is not dropped. -->
+          <BookDockChaptersPanel v-if="isAudiobook && !awaitingExtraction" v-show="tab === 'chapters'" :file="file" />
         </div>
 
         <div class="flex shrink-0 items-center justify-between gap-2 border-t border-border px-4 py-3">

@@ -10,6 +10,7 @@ export function copyDockExtras(source: Record<string, unknown>, target: BookDock
   if (source.ratingUserId === null || isPositiveInteger(source.ratingUserId)) target.ratingUserId = source.ratingUserId;
   if (source.customMetadata === null) target.customMetadata = null;
   else if (Array.isArray(source.customMetadata)) target.customMetadata = source.customMetadata.flatMap(toCustomValue);
+  if (source.coverUploaded === true) target.coverUploaded = true;
   if (source.lockedFields === null) target.lockedFields = null;
   else if (Array.isArray(source.lockedFields)) {
     target.lockedFields = [...new Set(source.lockedFields.filter((field): field is BookMetadataLockField => LOCK_FIELDS.has(field as string)))];

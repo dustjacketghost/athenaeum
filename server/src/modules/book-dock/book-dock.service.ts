@@ -249,10 +249,7 @@ export class BookDockService {
       );
       throw new BadRequestException('The image could not be read');
     }
-    const selected = normalizeBookDockMetadata(row.selectedMetadata);
-    const rest = { ...selected };
-    delete rest.coverUrl;
-    const updated = await this.repo.update(id, { ...(selected ? { selectedMetadata: rest } : {}), metadataEditedAt: new Date() });
+    const updated = await this.repo.markCoverUploaded(id);
     if (!updated) throw new NotFoundException('Library Dock file not found');
     this.gateway.emitChanged();
     this.logger.log(`[${event}] [end] fileId=${id} userId=${userId} durationMs=${Date.now() - startedAt} - Book Dock cover upload completed`);

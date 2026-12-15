@@ -30,6 +30,10 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
 
   let loading = false
   let timer: ReturnType<typeof setTimeout> | null = null
+  /** Saves run one after another, so an older record can never land after a newer one. */
+  let queue: Promise<unknown> = Promise.resolve()
+  let lastSaveFailed = false
+  const flushers = new Set<() => Promise<boolean>>()
 
   function load(metadata: BookDockMetadata) {
     loading = true
@@ -44,8 +48,8 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
   watch(
     [() => file.value.id, awaitingExtraction],
     ([, waiting]) => {
-      if (waiting) return
       cancelSave()
+      if (waiting) return
       load(effectiveMetadata(file.value) ?? {})
     },
     { immediate: true },
@@ -70,22 +74,38 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
     timer = setTimeout(() => void saveNow(), SAVE_DELAY_MS)
   }
 
-  async function saveNow(): Promise<BookDockFile | null> {
+  function saveNow(): Promise<BookDockFile | null> {
     cancelSave()
-    if (seriesIndexInvalid.value) return null
     const fileId = file.value.id
-    const record = metadataFromForm(form, base.value)
-    const updated = await detail.saveMetadata(fileId, record)
-    if (updated && updated.id === file.value.id) {
-      base.value = { ...record, ...(updated.selectedMetadata?.ratingUserId != null ? { ratingUserId: updated.selectedMetadata.ratingUserId } : {}) }
-      onUpdated(updated)
-    }
-    return updated
+    const run = queue.then(async () => {
+      if (seriesIndexInvalid.value || fileId !== file.value.id) return null
+      // The record is read when its turn comes, so it holds every change made while it waited.
+      const updated = await detail.saveMetadata(fileId, metadataFromForm(form, base.value))
+      lastSaveFailed = updated === null
+      if (updated && updated.id === file.value.id) {
+        const owner = updated.selectedMetadata?.ratingUserId
+        if (owner != null && owner !== base.value.ratingUserId) base.value = { ...base.value, ratingUserId: owner }
+        onUpdated(updated)
+      }
+      return updated
+    })
+    queue = run.catch(() => null)
+    return run
   }
 
-  /** Saves at once anything still waiting, for Done and for leaving the editor. */
-  async function flush(): Promise<void> {
-    if (timer) await saveNow()
+  /** Lets a tab with its own pending edits (Chapters) be saved by Done; it answers false if it could not. */
+  function registerFlush(flushPending: () => Promise<boolean>): () => void {
+    flushers.add(flushPending)
+    return () => flushers.delete(flushPending)
+  }
+
+  /** Saves at once anything still waiting and waits for saves already sent; says what could not be saved. */
+  async function flush(): Promise<'saved' | 'details' | 'chapters'> {
+    const tabs = await Promise.all([...flushers].map((flushPending) => flushPending()))
+    if (timer) void saveNow()
+    await queue
+    if (lastSaveFailed || seriesIndexInvalid.value) return 'details'
+    return tabs.every(Boolean) ? 'saved' : 'chapters'
   }
 
   onUnmounted(() => {
@@ -123,6 +143,8 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
       delete incoming.seriesIndex
     }
     const next: BookDockMetadata = { ...current, ...stripUndefined(incoming) }
+    // A result may carry only some comic fields (the rest locked or not chosen); the others stay.
+    if (incoming.comicMetadata) next.comicMetadata = { ...current.comicMetadata, ...stripUndefined(incoming.comicMetadata) }
     if (covers.coverUrl !== undefined) next.coverUrl = covers.coverUrl
     if (covers.otherCoverUrl !== undefined) {
       next.otherFormatCoverUrl = covers.otherCoverUrl
@@ -145,6 +167,7 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
       ratingUserId: current.ratingUserId,
       customMetadata: current.customMetadata,
       lockedFields: current.lockedFields,
+      coverUploaded: current.coverUploaded,
     })
     return saveNow()
   }
@@ -155,20 +178,23 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
   }
 
   async function uploadCover(image: File): Promise<boolean> {
+    const fileId = file.value.id
     coverUploading.value = true
     coverError.value = null
     try {
       await flush()
       const body = new FormData()
       body.append('file', image)
-      const res = await api(`/api/v1/book-dock/files/${file.value.id}/cover`, { method: 'POST', body })
+      const res = await api(`/api/v1/book-dock/files/${fileId}/cover`, { method: 'POST', body })
+      if (fileId !== file.value.id) return false
       if (!res.ok) {
         coverError.value = await errorText(res)
         return false
       }
       const updated = (await res.json()) as BookDockFile
-      const { coverUrl: _replaced, ...rest } = base.value
-      base.value = rest
+      const rest = { ...base.value }
+      delete rest.coverUrl
+      base.value = { ...rest, coverUploaded: true }
       onUpdated(updated)
       return true
     } finally {
@@ -208,6 +234,7 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
     setCoverUrl,
     uploadCover,
     setChapters,
+    registerFlush,
   }
 }
 

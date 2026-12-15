@@ -76,22 +76,27 @@ watch(rows, () => {
   timer = setTimeout(() => void saveDraft(), SAVE_DELAY_MS)
 })
 
-async function saveDraft() {
+/** True once nothing is left unsaved. */
+async function saveDraft(): Promise<boolean> {
   cancelSave()
-  if (!draft.isDirty.value || !canSave.value) return
-  if (listCard.value?.commitPendingStarts() === false) return
+  if (!draft.isDirty.value) return true
+  if (!canSave.value || listCard.value?.commitPendingStarts() === false) return false
   const generation = draft.generation.value
   const chapters = draft.chapters()
   saving.value = true
   try {
     const updated = await editor.setChapters(chapters)
     if (updated) draft.acknowledge(chapters, generation)
+    return updated !== null
   } finally {
     saving.value = false
   }
 }
 
+const unregisterFlush = editor.registerFlush(saveDraft)
+
 onBeforeUnmount(() => {
+  unregisterFlush()
   if (timer) void saveDraft()
 })
 
