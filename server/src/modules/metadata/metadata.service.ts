@@ -1013,6 +1013,7 @@ export class MetadataService {
     const keptKeys = new Set((relations.keptGenres ?? []).map((name) => name.trim().toLowerCase()));
     const keptGenres = (requestedGenres ?? []).filter((name) => keptKeys.has(name.toLowerCase()));
     const freshGenres = (requestedGenres ?? []).filter((name) => !keptKeys.has(name.toLowerCase()));
+    const keptNow = new Set(keptGenres.map((name) => name.toLowerCase()));
 
     const resolution = this.taxonomyLists ? await this.taxonomyLists.resolve([...freshGenres, ...(requestedTags ?? [])]) : null;
     if (!resolution) {
@@ -1024,7 +1025,7 @@ export class MetadataService {
     const write = async (executor: RelationMutationExecutor) => {
       const nextGenres =
         requestedGenres !== undefined && (resolution.genres.length > 0 || keptGenres.length > 0 || requestedGenres.length === 0)
-          ? [...keptGenres, ...resolution.genres.filter((name) => !keptKeys.has(name.toLowerCase()))]
+          ? [...keptGenres, ...resolution.genres.filter((name) => !keptNow.has(name.toLowerCase()))]
           : undefined;
       const nextTags = requestedTags !== undefined && (resolution.tags.length > 0 || requestedTags.length === 0) ? resolution.tags : undefined;
       const addGenres = requestedGenres === undefined && resolution.genres.length > 0;
