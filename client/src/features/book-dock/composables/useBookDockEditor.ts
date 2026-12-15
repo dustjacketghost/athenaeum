@@ -80,7 +80,7 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
     const run = queue.then(async () => {
       if (seriesIndexInvalid.value || fileId !== file.value.id) return null
       // The record is read when its turn comes, so it holds every change made while it waited.
-      const updated = await detail.saveMetadata(fileId, metadataFromForm(form, base.value))
+      const updated = await detail.saveMetadata(fileId, metadataFromForm(form, base.value)).catch(() => null)
       lastSaveFailed = updated === null
       if (updated && updated.id === file.value.id) {
         const owner = updated.selectedMetadata?.ratingUserId
@@ -102,7 +102,8 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
   /** Saves at once anything still waiting and waits for saves already sent; says what could not be saved. */
   async function flush(): Promise<'saved' | 'details' | 'chapters'> {
     const tabs = await Promise.all([...flushers].map((flushPending) => flushPending()))
-    if (timer) void saveNow()
+    // A save that failed is tried again, so Done works once the server is back.
+    if (timer || lastSaveFailed) void saveNow()
     await queue
     if (lastSaveFailed || seriesIndexInvalid.value) return 'details'
     return tabs.every(Boolean) ? 'saved' : 'chapters'
@@ -183,23 +184,31 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
     coverError.value = null
     try {
       await flush()
-      const body = new FormData()
-      body.append('file', image)
-      const res = await api(`/api/v1/book-dock/files/${fileId}/cover`, { method: 'POST', body })
-      if (fileId !== file.value.id) return false
-      if (!res.ok) {
-        coverError.value = await errorText(res)
-        return false
-      }
-      const updated = (await res.json()) as BookDockFile
-      const rest = { ...base.value }
-      delete rest.coverUrl
-      base.value = { ...rest, coverUploaded: true }
-      onUpdated(updated)
-      return true
+      // In the save queue, so a save made while the image uploads is built after it and keeps it.
+      const run = queue.then(() => sendCover(fileId, image))
+      queue = run.catch(() => null)
+      return await run
     } finally {
       coverUploading.value = false
     }
+  }
+
+  async function sendCover(fileId: number, image: File): Promise<boolean> {
+    if (fileId !== file.value.id) return false
+    const body = new FormData()
+    body.append('file', image)
+    const res = await api(`/api/v1/book-dock/files/${fileId}/cover`, { method: 'POST', body })
+    if (fileId !== file.value.id) return false
+    if (!res.ok) {
+      coverError.value = await errorText(res)
+      return false
+    }
+    const updated = (await res.json()) as BookDockFile
+    const rest = { ...base.value }
+    delete rest.coverUrl
+    base.value = { ...rest, coverUploaded: true }
+    onUpdated(updated)
+    return true
   }
 
   const chapters = computed<AudiobookChapter[]>(() => base.value.chapters ?? [])

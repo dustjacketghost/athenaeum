@@ -68,6 +68,16 @@ describe('ExplicitContentService', () => {
     expect(bookChanges.notify).toHaveBeenCalledWith({ bookIds: [5] });
   });
 
+  it("lets a Book Dock file joining a book keep the book's own manual decision", async () => {
+    repository.find.mockResolvedValue({ bookId: 5, explicit: false, source: 'manual', fileId: null, updatedAt });
+    await expect(service.setFromBookDock(5, true, true)).resolves.toBe(false);
+    expect(repository.setManual).not.toHaveBeenCalled();
+
+    repository.find.mockResolvedValue({ bookId: 5, explicit: true, source: 'scene_skip', fileId: 8, updatedAt });
+    await expect(service.setFromBookDock(5, true, true)).resolves.toBe(true);
+    expect(repository.setManual).toHaveBeenCalledWith(5, true);
+  });
+
   it('changes nothing for someone who cannot edit the book', async () => {
     books.verifyBookAccess.mockRejectedValue(new ForbiddenException());
     await expect(service.set(5, true, user)).rejects.toThrow(ForbiddenException);

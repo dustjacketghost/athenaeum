@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { BookDockExtrasService } from './book-dock-extras.service';
 
 function makeService() {
-  const explicitContent = { setFromBookDock: vi.fn().mockResolvedValue(undefined) };
+  const explicitContent = { setFromBookDock: vi.fn().mockResolvedValue(true) };
   const ageGroups = { setFromBookDock: vi.fn().mockResolvedValue(undefined) };
   const books = { setPersonalRatingFromBookDock: vi.fn().mockResolvedValue(undefined) };
   const customMetadata = {
@@ -14,8 +14,7 @@ function makeService() {
     updateBookValues: vi.fn().mockResolvedValue(undefined),
   };
   const locks = {
-    getLockedFields: vi.fn().mockResolvedValue(['publisher']),
-    replaceLockedFields: vi.fn().mockResolvedValue(undefined),
+    addLockedFields: vi.fn((_bookId: number, fields: string[]) => Promise.resolve(fields)),
   };
   const service = new BookDockExtrasService(explicitContent as never, ageGroups as never, books as never, customMetadata as never, locks as never);
   return { service, explicitContent, ageGroups, books, customMetadata, locks };
@@ -51,26 +50,26 @@ describe('BookDockExtrasService', () => {
 
     await service.apply(10, 2, SELECTED, false);
 
-    expect(explicitContent.setFromBookDock).toHaveBeenCalledWith(10, true);
+    expect(explicitContent.setFromBookDock).toHaveBeenCalledWith(10, true, false);
     expect(ageGroups.setFromBookDock).toHaveBeenCalledWith(10, 4, false);
     expect(books.setPersonalRatingFromBookDock).toHaveBeenCalledWith(10, 5, 7, false);
     expect(customMetadata.updateBookValues).toHaveBeenCalledWith(10, 2, [
       { fieldId: 1, value: 'Signed' },
       { fieldId: 2, value: 'Replaced?' },
     ]);
-    expect(locks.getLockedFields).not.toHaveBeenCalled();
-    expect(locks.replaceLockedFields).toHaveBeenCalledWith(10, ['title']);
+    expect(locks.addLockedFields).toHaveBeenCalledWith(10, ['title']);
   });
 
   it('only fills gaps on a book the file joins, and adds its locks to the book', async () => {
-    const { service, ageGroups, books, customMetadata, locks } = makeService();
+    const { service, explicitContent, ageGroups, books, customMetadata, locks } = makeService();
 
     await service.apply(10, 2, SELECTED, true);
 
+    expect(explicitContent.setFromBookDock).toHaveBeenCalledWith(10, true, true);
     expect(ageGroups.setFromBookDock).toHaveBeenCalledWith(10, 4, true);
     expect(books.setPersonalRatingFromBookDock).toHaveBeenCalledWith(10, 5, 7, true);
     expect(customMetadata.updateBookValues).toHaveBeenCalledWith(10, 2, [{ fieldId: 1, value: 'Signed' }]);
-    expect(locks.replaceLockedFields).toHaveBeenCalledWith(10, ['publisher', 'title']);
+    expect(locks.addLockedFields).toHaveBeenCalledWith(10, ['title']);
   });
 
   it('marks a book not explicit only when it is new and the filer may edit its metadata', async () => {
@@ -83,7 +82,7 @@ describe('BookDockExtrasService', () => {
     expect(explicitContent.setFromBookDock).not.toHaveBeenCalled();
 
     await service.apply(12, 2, { explicit: false }, false, true);
-    expect(explicitContent.setFromBookDock).toHaveBeenCalledWith(12, false);
+    expect(explicitContent.setFromBookDock).toHaveBeenCalledWith(12, false, false);
   });
 
   it('skips a rating with no owner, and does nothing without extras', async () => {
@@ -95,7 +94,7 @@ describe('BookDockExtrasService', () => {
 
     expect(books.setPersonalRatingFromBookDock).not.toHaveBeenCalled();
     expect(explicitContent.setFromBookDock).not.toHaveBeenCalled();
-    expect(locks.replaceLockedFields).not.toHaveBeenCalled();
+    expect(locks.addLockedFields).not.toHaveBeenCalled();
   });
 
   it('carries on past a step that fails', async () => {
@@ -105,6 +104,6 @@ describe('BookDockExtrasService', () => {
     await expect(service.apply(10, 2, SELECTED, false)).resolves.toBeUndefined();
 
     expect(Logger.prototype.warn).toHaveBeenCalledWith(expect.stringContaining('step=age_group'));
-    expect(locks.replaceLockedFields).toHaveBeenCalled();
+    expect(locks.addLockedFields).toHaveBeenCalled();
   });
 });

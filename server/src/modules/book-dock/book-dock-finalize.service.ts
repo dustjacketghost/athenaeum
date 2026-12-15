@@ -1142,6 +1142,8 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
   /** Fork: what the library's own metadata editor asks for: the edit permission and editor access. */
   private async mayEditMetadata(filer: FinalizeCandidateAnalysis['filer'], libraryId: number): Promise<boolean> {
     if (!filer) return false;
+    // Filing as a superuser, or as the system for a file dropped on disk, which may edit every library.
+    if (filer.isSuperuser) return true;
     const user = 'permissions' in filer ? filer : await this.users.findByIdWithPermissions(filer.id);
     if (!user?.active) return false;
     if (!user.isSuperuser && !user.permissions.includes(Permission.LibraryEditMetadata)) return false;
@@ -1722,6 +1724,8 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       }
     }
 
+    // Fork: an upload files for its uploader, so the Book Dock extras are judged by what they may edit.
+    let filer: RequestUser | null = null;
     if (autoFile) {
       if (!shouldAutoFinalize(row, settings.autoFinalizeMetadataMode, settings.autoFinalizeThreshold)) {
         return this.wait('low_confidence', {
@@ -1731,6 +1735,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       }
       const uploader = await this.uploaderAllowedToFile(row, library.id);
       if (uploader === false) return this.wait('waiting_for_manager', libraryDetail);
+      filer = uploader;
       if (join && uploader && !(await this.joinService?.canJoinIn(library, uploader, new Map()))) {
         return { kind: 'wait', hold: this.duplicateHold(join, library) };
       }
@@ -1758,7 +1763,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     }
     if (classified.status === 'destination_conflict') return this.wait('destination_conflict', libraryDetail);
     if (classified.status !== 'ready' || !autoFile) return { kind: 'wait', hold: null };
-    return { kind: 'file', analysis, existingDestinations: prepared.existingDestinations, join };
+    return { kind: 'file', analysis: filer ? { ...analysis, filer } : analysis, existingDestinations: prepared.existingDestinations, join };
   }
 
   private wait(reason: BookDockHoldReason, detail: BookDockHoldDetail | null): AutoFileDecision {

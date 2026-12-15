@@ -84,4 +84,20 @@ describe('useBookDockEditor saves', () => {
     await expect(result).resolves.toBe('details')
     wrapper.unmount()
   })
+  it('counts a save that never reached the server as failed, and tries it again on the next Done', async () => {
+    pending.length = 0
+    const { editor, wrapper } = setup()
+    await flushPromises()
+
+    saveMetadata.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')))
+    editor.form.title = 'Offline edit'
+    await expect(editor.flush()).resolves.toBe('details')
+
+    const retry = editor.flush()
+    await flushPromises()
+    expect(pending.at(-1)!.record).toMatchObject({ title: 'Offline edit' })
+    pending.at(-1)!.resolve({ ...FILE })
+    await expect(retry).resolves.toBe('saved')
+    wrapper.unmount()
+  })
 })

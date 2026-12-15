@@ -79,6 +79,13 @@ export class BookMetadataLockService {
     return normalized;
   }
 
+  /** Fork: Book Dock filing adds its locks to whatever the book holds at that moment. */
+  async addLockedFields(bookId: number, lockedFields: readonly string[]): Promise<BookMetadataLockField[]> {
+    const normalized = this.normalizeLockedFields(lockedFields);
+    if (normalized.length > 0) await this.lockRepo.addLockedFields(bookId, normalized);
+    return normalized;
+  }
+
   async bulkReplaceLockedFields(bookIds: number[], lockedFields: BookMetadataLockField[]): Promise<void> {
     await this.lockRepo.bulkReplaceLockedFields(bookIds, lockedFields);
   }

@@ -79,15 +79,18 @@ watch(rows, () => {
 /** True once nothing is left unsaved. */
 async function saveDraft(): Promise<boolean> {
   cancelSave()
+  // A start time still being typed counts as a change, and a wrong one keeps Chapters open.
+  if (listCard.value?.commitPendingStarts() === false) return false
   if (!draft.isDirty.value) return true
-  if (!canSave.value || listCard.value?.commitPendingStarts() === false) return false
+  if (!canSave.value) return false
   const generation = draft.generation.value
   const chapters = draft.chapters()
   saving.value = true
   try {
     const updated = await editor.setChapters(chapters)
     if (updated) draft.acknowledge(chapters, generation)
-    return updated !== null
+    // Edits made while this save was on its way are still waiting.
+    return updated !== null && !draft.isDirty.value
   } finally {
     saving.value = false
   }

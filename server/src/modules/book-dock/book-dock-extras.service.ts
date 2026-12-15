@@ -60,7 +60,7 @@ export class BookDockExtrasService {
     await run('rating', () => this.applyRating(bookId, extras.rating, extras.ratingUserId, joined));
     await run('custom_metadata', () => this.applyCustomMetadata(bookId, libraryId, extras.customMetadata, joined));
     // Last, so a locked rating or field does not stop this file's own choices above.
-    await run('locks', () => this.applyLocks(bookId, extras.lockedFields, joined));
+    await run('locks', () => this.applyLocks(bookId, extras.lockedFields));
 
     this.logger.log(
       `[${event}] [end] bookId=${bookId} libraryId=${libraryId} joined=${joined} durationMs=${Date.now() - startedAt} applied=${applied.join(',') || 'none'} failed=${failed.length} - Book Dock extras applied`,
@@ -69,8 +69,7 @@ export class BookDockExtrasService {
 
   private async applyExplicit(bookId: number, explicit: boolean | null | undefined, joined: boolean, mayEditMetadata: boolean): Promise<boolean> {
     if (explicit == null || (!explicit && (joined || !mayEditMetadata))) return false;
-    await this.explicitContent.setFromBookDock(bookId, explicit);
-    return true;
+    return this.explicitContent.setFromBookDock(bookId, explicit, joined);
   }
 
   private async applyAgeGroup(bookId: number, ageGroupId: number | null | undefined, joined: boolean): Promise<boolean> {
@@ -104,11 +103,9 @@ export class BookDockExtrasService {
     return true;
   }
 
-  private async applyLocks(bookId: number, lockedFields: BookMetadataLockField[] | null | undefined, joined: boolean): Promise<boolean> {
+  private async applyLocks(bookId: number, lockedFields: BookMetadataLockField[] | null | undefined): Promise<boolean> {
     if (!lockedFields || lockedFields.length === 0) return false;
-    const existing = joined ? await this.locks.getLockedFields(bookId) : [];
-    await this.locks.replaceLockedFields(bookId, [...new Set([...existing, ...lockedFields])]);
-    return true;
+    return (await this.locks.addLockedFields(bookId, lockedFields)).length > 0;
   }
 }
 
