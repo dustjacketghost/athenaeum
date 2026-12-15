@@ -88,4 +88,14 @@ describe('BookMetadataLockRepository', () => {
       }),
     );
   });
+  it('addLockedFields adds to the stored locks in the same statement', async () => {
+    const { db, insertBuilder } = makeDb();
+    const repo = new BookMetadataLockRepository(db as never);
+
+    await repo.addLockedFields(20, ['title']);
+
+    expect(insertBuilder.values).toHaveBeenCalledWith(expect.objectContaining({ bookId: 20, lockedFields: ['title'] }));
+    const { set } = insertBuilder.onConflictDoUpdate.mock.calls[0]![0] as { set: { lockedFields: unknown } };
+    expect(Array.isArray(set.lockedFields)).toBe(false);
+  });
 });

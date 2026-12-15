@@ -166,6 +166,17 @@ describe('parseAbsMetadataJson bookorbit section', () => {
   });
 });
 
+describe('parseAbsMetadataJson server-set fields', () => {
+  it('never takes a rating owner or an uploaded-cover mark from the file', () => {
+    const meta = parseAbsMetadataJson(JSON.stringify({ ...absJson, bookorbit: { rating: 4, ratingUserId: 2, coverUploaded: true } }), {
+      audio: true,
+    })!;
+    expect(meta.rating).toBe(4);
+    expect(meta).not.toHaveProperty('ratingUserId');
+    expect(meta).not.toHaveProperty('coverUploaded');
+  });
+});
+
 describe('isAbsMetadataFile', () => {
   it('matches the file name in any case and nothing else', () => {
     expect(isAbsMetadataFile('/books/Book/Metadata.JSON')).toBe(true);

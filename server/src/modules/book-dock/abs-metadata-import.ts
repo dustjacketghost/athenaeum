@@ -95,6 +95,9 @@ function applyBookOrbitExtras(value: unknown, meta: BookDockMetadata): void {
   if (!isRecord(value)) return;
   const extras = normalizeBookDockMetadata(value);
   if (!extras) return;
+  // Set by the server for whoever saved the details, never taken from a file.
+  delete extras.ratingUserId;
+  delete extras.coverUploaded;
   const target = meta as Record<string, unknown>;
   for (const [field, fieldValue] of Object.entries(extras)) {
     if (!hasContent(fieldValue)) continue;

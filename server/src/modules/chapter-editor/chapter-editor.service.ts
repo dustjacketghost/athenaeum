@@ -231,6 +231,11 @@ export class ChapterEditorService {
     return this.lookupService.lookup(dto.asin, dto.region ?? (await this.defaultAudibleRegion()));
   }
 
+  /** Fork: an Audible chapter lookup for a Book Dock file, which has no book to check access on yet. */
+  async lookupForBookDock(dto: LookupBookChaptersDto): Promise<ChapterLookupResult> {
+    return this.lookupService.lookup(dto.asin, dto.region ?? (await this.defaultAudibleRegion()));
+  }
+
   async readEbook(bookId: number, source: EbookChapterSource, user: RequestUser): Promise<EbookBookChapters> {
     await this.bookService.verifyBookAccess(bookId, user, 'editor');
     const sources = this.ebookSources(await this.repo.findEbookFiles(bookId));

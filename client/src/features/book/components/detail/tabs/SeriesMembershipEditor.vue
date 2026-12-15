@@ -16,6 +16,8 @@ const props = defineProps<{
   chooseSeries?: boolean
   /** Shows the Kind menu. Off where several books are edited at once, which keep their own units. */
   unitEditable?: boolean
+  /** Fork: hides the series total, where the record being edited cannot save it (the Book Dock). */
+  hideBookCount?: boolean
 }>()
 
 const { t } = useI18n()
@@ -268,6 +270,7 @@ function moveMembership(index: number, offset: -1 | 1) {
           @input="updateSeriesIndex(index, $event)"
         />
         <input
+          v-if="!hideBookCount"
           :value="membership.expectedBookCount ?? ''"
           type="number"
           step="1"

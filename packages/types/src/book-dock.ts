@@ -1,6 +1,8 @@
 import type { AudiobookChapter } from "./audiobook";
 import type { ComicMetadataFields, MetadataProviderKey, MetadataSeriesMembership } from "./metadata-fetch";
 import type { SeriesIndex } from "./series-index";
+import type { BookMetadataLockField } from "./metadata-lock";
+import type { CustomMetadataBookValueInput } from "./custom-metadata";
 
 export type BookDockFileStatus = "pending" | "extracting" | "fetching" | "ready" | "error";
 export type BookDockAutoFinalizeMetadataMode = "safe_merge" | "fetched_only" | "embedded_only";
@@ -331,6 +333,20 @@ export interface BookDockMetadata {
   /** Ids from external providers, keyed by provider. Absent on older servers. */
   externalProviderIds?: Partial<Record<string, string>> | null;
   comicMetadata?: ComicMetadataFields | null;
+  /** Fork: set once a person ticks or clears Explicit in the Book Dock. Absent leaves the flag to the library. */
+  explicit?: boolean | null;
+  /** Fork: the age group the book gets when it is filed. */
+  ageGroupId?: number | null;
+  /** Fork: a personal star rating, 1 to 5, given to `ratingUserId` when the book is filed. */
+  rating?: number | null;
+  /** Fork: who gave `rating`. The server sets it from the person who saved the rating. */
+  ratingUserId?: number | null;
+  /** Fork: custom field values, written when the book is filed into a library that has the field. */
+  customMetadata?: CustomMetadataBookValueInput[] | null;
+  /** Fork: fields locked on the book once it is filed. */
+  lockedFields?: BookMetadataLockField[] | null;
+  /** Fork: set by the server when a cover is uploaded in the editor; filing treats it as chosen art. */
+  coverUploaded?: boolean;
 }
 
 /** One file of a multi-file dock unit. Read-only in the UI: a unit is finalized whole. */

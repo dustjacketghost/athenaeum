@@ -256,4 +256,24 @@ describe('BookDock DTO validation', () => {
     expect(tooLong.fields.isbn13).toBe('97834262262239');
     expect(await validate(tooLong)).toHaveLength(1);
   });
+  it('takes the editor extras on a file update, and refuses bad ones', async () => {
+    const good = {
+      selectedMetadata: {
+        explicit: true,
+        ageGroupId: 2,
+        rating: 5,
+        customMetadata: [
+          { fieldId: 1, value: 'Signed' },
+          { fieldId: 2, value: 3 },
+          { fieldId: 3, value: null },
+        ],
+        lockedFields: ['title', 'cover'],
+      },
+    };
+    expect(await errorsFor(UpdateBookDockFileDto, good)).toEqual([]);
+
+    for (const bad of [{ rating: 6 }, { ageGroupId: 0 }, { lockedFields: ['notAField'] }, { customMetadata: [{ fieldId: 1, value: { a: 1 } }] }]) {
+      expect((await errorsFor(UpdateBookDockFileDto, { selectedMetadata: bad })).length).toBeGreaterThan(0);
+    }
+  });
 });

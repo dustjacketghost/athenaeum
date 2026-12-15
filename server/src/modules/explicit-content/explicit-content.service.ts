@@ -59,6 +59,18 @@ export class ExplicitContentService {
     return toInfo(row);
   }
 
+  /**
+   * A choice made in the Book Dock, given to the book the file was filed as. A book the file joined
+   * keeps a decision someone already made on it by hand. Says whether the choice was saved.
+   */
+  async setFromBookDock(bookId: number, explicit: boolean, joined = false): Promise<boolean> {
+    if (joined && (await this.repository.find(bookId))?.source === 'manual') return false;
+    await this.repository.setManual(bookId, explicit);
+    this.bookChanges.notify({ bookIds: [bookId] });
+    this.folderFiles.schedule(bookId);
+    return true;
+  }
+
   /** The same choice for every selected book the person can edit, as if each was ticked by hand. */
   async setMany(selection: BulkSelectionDto, explicit: boolean, user: RequestUser): Promise<BulkSetExplicitResult> {
     const startedAt = Date.now();

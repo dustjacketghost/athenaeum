@@ -6,6 +6,7 @@ import {
   type BookDockMetadata,
   type MetadataProviderKey,
 } from '@bookorbit/types';
+import { copyDockExtras } from './book-dock-extras.utils';
 
 const PASSTHROUGH_FIELDS = [
   'title',
@@ -74,6 +75,7 @@ export function normalizeBookDockMetadata(value: unknown): BookDockMetadata | nu
   copyCommunityRatings(value, normalized);
   copyExternalProviderIds(value, normalized);
   copyComicMetadata(value, normalized);
+  copyDockExtras(value, normalized);
 
   return normalized;
 }

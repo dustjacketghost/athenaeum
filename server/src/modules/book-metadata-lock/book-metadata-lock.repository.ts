@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { BookMetadataLockField } from '@bookorbit/types';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -38,6 +38,21 @@ export class BookMetadataLockRepository {
       .insert(bookMetadata)
       .values({ bookId, lockedFields, updatedAt: now })
       .onConflictDoUpdate({ target: bookMetadata.bookId, set: { lockedFields, updatedAt: now } });
+  }
+
+  /** Fork: adds locks in one statement, so a lock or unlock saved meanwhile on other fields stays. */
+  async addLockedFields(bookId: number, lockedFields: BookMetadataLockField[]): Promise<void> {
+    const now = new Date();
+    await this.db
+      .insert(bookMetadata)
+      .values({ bookId, lockedFields, updatedAt: now })
+      .onConflictDoUpdate({
+        target: bookMetadata.bookId,
+        set: {
+          lockedFields: sql`array(select distinct unnest(${bookMetadata.lockedFields} || excluded.locked_fields) order by 1)`,
+          updatedAt: now,
+        },
+      });
   }
 
   async bulkReplaceLockedFields(bookIds: number[], lockedFields: BookMetadataLockField[]): Promise<void> {

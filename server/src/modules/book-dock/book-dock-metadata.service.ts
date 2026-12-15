@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { mkdir, readFile, stat, writeFile } from 'fs/promises';
+import { mkdir, readFile, stat, unlink, writeFile } from 'fs/promises';
 import { join } from 'path';
 
 import { isAudioFormat, type BookDockMetadata, type ComicMetadataFields } from '@bookorbit/types';
@@ -103,6 +103,14 @@ export class BookDockMetadataService {
       );
       return null;
     }
+  }
+
+  /** Fork: a cover a person uploaded in the Book Dock, in place of the one the file brought. */
+  async replaceCover(fileId: number, previousPath: string | null, bytes: Buffer, coversDir: string): Promise<string> {
+    const coverPath = await this.saveCover(fileId, bytes, coversDir);
+    if (previousPath && previousPath !== coverPath) await unlink(previousPath).catch(() => undefined);
+    await this.repo.update(fileId, { coverPath });
+    return coverPath;
   }
 
   private async saveCover(fileId: number, bytes: Buffer, coversDir: string): Promise<string> {

@@ -12242,6 +12242,37 @@
         }
       }
     },
+    "editor": {
+      "tabs": {
+        "details": "Details",
+        "chapters": "Chapters"
+      },
+      "resetToFile": "Back to what the file says",
+      "resetToFileTooltip": "Put back the details read from the file itself. Explicit, age group, your rating, custom fields and locks stay as they are.",
+      "lockAllTooltip": "Lock every field, so a later metadata search or refresh leaves them alone once the book is filed",
+      "cover": "Cover",
+      "coverMedium": {
+        "audio": "Audiobook cover",
+        "ebook": "Book cover"
+      },
+      "coverUpload": "Upload",
+      "coverLink": "Link",
+      "coverLinkPlaceholder": "Paste an image link",
+      "coverLinkUse": "Use",
+      "coverHint": "Search results can also set the cover.",
+      "whereItGoes": "Where it goes",
+      "chapters": {
+        "note": "These chapters go with the book when you file it. To listen or fine-tune cuts against the audio, open the book after filing.",
+        "fromFileNote": "These are the chapters saved in the audio file. Edit them here and they go with the book when you file it.",
+        "saving": "Saving...",
+        "saved": "{count, plural, =0 {No chapters yet} one {# chapter saved with this file} other {# chapters saved with this file}}",
+        "notSaved": "Not saved yet. Make another change to try again.",
+        "fixToSave": "{count, plural, one {Fix the marked chapter to save} other {Fix the # marked chapters to save}}",
+        "undo": "Undo",
+        "redo": "Redo",
+        "pausesAfterFiling": "Matching to pauses listens to the audio, which works once the book is filed."
+      }
+    },
     "bulkEdit": {
       "title": "{count, plural, =0 {Bulk Edit no files} one {Bulk Edit # file} other {Bulk Edit # files}}",
       "resultTitle": "Bulk Edit Results",
