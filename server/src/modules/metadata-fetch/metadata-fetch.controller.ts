@@ -57,28 +57,34 @@ function isExplicitQuery(searchTitle: string | undefined, storedTitle: string | 
 
 /**
  * Fork. While the genre and tag lists are on, a result shows the words a fetch would save: each in
- * its own field and translated. Words still waiting for an admin stay in the field they came in, so
- * choosing the result (in the Book Dock too) still hands them on to wait.
+ * its own field and translated. Words still waiting for an admin, and age group words, stay in the
+ * field they came in, so choosing the result (in the Book Dock too) still hands them on to the save.
+ * Excluded genre words are dropped from tags as well, since the lists can move a word between fields.
  */
 function sortedByLists<T extends MetadataCandidate>(
   candidate: T,
   sort: ((words: readonly string[]) => TaxonomyResolution) | null,
   blockedGenreTokens: ReadonlySet<string>,
 ): T {
-  if (!sort || (!candidate.genres?.length && !candidate.tags?.length)) return candidate;
-  // Excluded genre words are dropped from both fields first, since the lists can move a word between them.
   const rawGenres = candidate.genres?.length ? applyGenreFetchOptions(candidate.genres, blockedGenreTokens, null) : [];
   const rawTags = candidate.tags?.length ? applyGenreFetchOptions(candidate.tags, blockedGenreTokens, null) : [];
+  if (!sort) return candidate.tags?.length ? { ...candidate, tags: rawTags.length ? rawTags : undefined } : candidate;
+  if (!rawGenres.length && !rawTags.length) return { ...candidate, genres: undefined, tags: undefined };
   const resolution = sort([...rawGenres, ...rawTags]);
   const key = (word: string) => word.trim().toLowerCase();
   const waiting = new Set(resolution.waiting.map((entry) => key(entry.word)));
-  const withWaiting = (resolved: string[], raw: string[]) => {
+  const handedOn = (word: string) => {
+    if (waiting.has(key(word))) return true;
+    const alone = sort([word]);
+    return alone.ageGroupId !== null && !alone.genres.length && !alone.tags.length;
+  };
+  const withHandedOn = (resolved: string[], raw: string[]) => {
     const seen = new Set(resolved.map(key));
-    const kept = raw.filter((word) => waiting.has(key(word)) && !seen.has(key(word)) && seen.add(key(word)));
+    const kept = raw.filter((word) => !seen.has(key(word)) && handedOn(word) && seen.add(key(word)));
     const words = [...resolved, ...kept];
     return words.length ? words : undefined;
   };
-  return { ...candidate, genres: withWaiting(resolution.genres, rawGenres), tags: withWaiting(resolution.tags, rawTags) };
+  return { ...candidate, genres: withHandedOn(resolution.genres, rawGenres), tags: withHandedOn(resolution.tags, rawTags) };
 }
 
 @Controller('metadata-fetch')

@@ -3728,6 +3728,8 @@ export class BookService {
           keptGenres: genreRows.map((row) => row.name),
           keptTags: tagRows.map((row) => row.name),
         });
+        delete previewResult.genres;
+        delete previewResult.tags;
         if (sorted.genres !== undefined) previewResult.genres = sorted.genres;
         if (sorted.tags !== undefined) previewResult.tags = sorted.tags;
         const previewDiagnostics = this.buildMetadataRefreshPreviewDiagnostics(previewResult, diagnostics);

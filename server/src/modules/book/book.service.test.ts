@@ -1195,6 +1195,16 @@ describe('BookService', () => {
         expect(result.metadata).toEqual({ genres: ['Romance', 'Fantasy'], tags: ['Mine', 'Enemies to Lovers'] });
       });
 
+      it('previews no tags when every fetched tag would wait', async () => {
+        const made = makeService();
+        bookWithWords(made);
+        made.metadataService.previewIncomingGenresAndTags.mockResolvedValueOnce({});
+
+        const result = (await made.service.refreshMetadata(1, true, makeUser())) as { metadata: Record<string, unknown> };
+
+        expect(result.metadata).not.toHaveProperty('tags');
+      });
+
       it('saves fetched tags through the lists rather than as an edit, then schedules the file write and rescores', async () => {
         const made = makeService();
         bookWithWords(made);
