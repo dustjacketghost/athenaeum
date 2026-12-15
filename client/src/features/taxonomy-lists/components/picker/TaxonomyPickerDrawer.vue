@@ -112,7 +112,7 @@ function tabClass(kind: TaxonomyListKind): string {
         />
         <div v-if="chosen.length > 0 && !picker.editing.value">
           <div class="mb-1.5 text-[10px] font-bold tracking-[0.12em] text-muted-foreground uppercase">{{ t('taxonomyLists.picker.onThisBook') }}</div>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
             <span
               v-for="word in chosen"
               :key="word"

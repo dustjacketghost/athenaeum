@@ -139,11 +139,12 @@ export function useTaxonomyPicker(genres: Ref<string[]>, tags: Ref<string[]>, op
       const target = box(kind)
       const index = target.value.findIndex((entry) => pickerKey(entry) === key)
       if (index < 0) continue
+      if (locked(kind)) continue
       if (kind === after.kind) {
         const next = [...target.value]
         next[index] = after.name
         target.value = next
-      } else if (!locked(kind) && !locked(after.kind)) {
+      } else if (!locked(after.kind)) {
         target.value = target.value.filter((_, at) => at !== index)
         if (!isOn(after.name, after.kind)) box(after.kind).value = [...box(after.kind).value, after.name]
       }

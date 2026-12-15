@@ -134,6 +134,19 @@ describe('useTaxonomyPicker', () => {
     expect(genres.value).toEqual(['Paranormal', 'Witchcraft'])
   })
 
+  it('leaves a locked box alone when a list word is renamed', async () => {
+    route({
+      'PATCH /api/v1/taxonomy-lists/words/3': (body) => {
+        const after = { ...words.find((word) => word.id === 3)!, ...body } as (typeof words)[number]
+        words = words.map((word) => (word.id === 3 ? after : word))
+        return json(after)
+      },
+    })
+    const { picker, tags } = await setup({ tagsLocked: true })
+    await picker.updateListWord('Witches', { name: 'Witchcraft' })
+    expect(tags.value).toEqual(['Witches', 'Witchy Vibes'])
+  })
+
   it('moves a tag to another group', async () => {
     const calls = route({
       'PATCH /api/v1/taxonomy-lists/words/4': (body) => {

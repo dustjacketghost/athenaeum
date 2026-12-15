@@ -30,7 +30,8 @@ async function submit() {
     adding.value = false
     return
   }
-  if (await props.picker.addListWord(value, props.kind, props.group)) name.value = ''
+  const typed = name.value
+  if ((await props.picker.addListWord(value, props.kind, props.group)) && name.value === typed) name.value = ''
   input.value?.focus()
 }
 </script>

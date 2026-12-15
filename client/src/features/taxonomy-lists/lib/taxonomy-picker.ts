@@ -32,7 +32,7 @@ export function groupTags(tags: readonly string[], tagGroups: Readonly<Record<st
   const byGroup = new Map<string, string[]>()
   const loose: string[] = []
   for (const tag of tags) {
-    const group = tagGroups[tag]
+    const group = Object.hasOwn(tagGroups, tag) ? tagGroups[tag] : undefined
     if (!group) {
       loose.push(tag)
       continue
