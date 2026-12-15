@@ -70,8 +70,11 @@ export function useGenrePolicy() {
       })
       if (!res.ok) return false
       const saved = normalize(await res.json())
-      // A read started during the save (lists switched on or off) knows the effective policy better than this answer.
-      if (latestLoad !== loadsWhenSent) return true
+      // A read started during the save may have answered from before it, so read again now that the save is in.
+      if (latestLoad !== loadsWhenSent) {
+        await load({ fresh: true })
+        return true
+      }
       latestLoad += 1
       policy.value = saved
       loaded.value = true

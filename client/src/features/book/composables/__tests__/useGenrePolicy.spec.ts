@@ -96,21 +96,22 @@ describe('useGenrePolicy', () => {
     expect(policy.loaded.value).toBe(false)
   })
 
-  it('lets a read started during a save decide the policy, and stays locked until it answers', async () => {
+  it('reads the policy again after a save that overlapped a read, and stays locked until then', async () => {
     let answerSave: (value: Response) => void = () => {}
     let answerRead: (value: Response) => void = () => {}
     api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerSave = resolve)))
     api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerRead = resolve)))
+    api.mockResolvedValueOnce({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy', 'Horror'] }) } as Response)
     const policy = useGenrePolicy()
-    const saving = policy.save({ genres: ['Horror'] })
+    const saving = policy.save({ genres: ['Fantasy', 'Horror'] })
     const read = policy.load({ fresh: true })
     expect(policy.loaded.value).toBe(false)
-    answerSave({ ok: true, json: async () => ({ enabled: true, genres: ['Horror'] }) } as Response)
-    await expect(saving).resolves.toBe(true)
-    expect(policy.loaded.value).toBe(false)
-    answerRead({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'], tags: ['Witches'], fromLists: true }) } as Response)
+    answerRead({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'] }) } as Response)
     await read
+    answerSave({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy', 'Horror'] }) } as Response)
+    await expect(saving).resolves.toBe(true)
+    expect(api).toHaveBeenCalledTimes(3)
     expect(policy.loaded.value).toBe(true)
-    expect(policy.policy.value.fromLists).toBe(true)
+    expect(policy.policy.value.genres).toEqual(['Fantasy', 'Horror'])
   })
 })
