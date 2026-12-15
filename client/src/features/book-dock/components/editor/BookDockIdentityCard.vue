@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { ExternalLink, Tag } from '@lucide/vue'
 import type { CustomMetadataPrimitiveValue } from '@bookorbit/types'
 import ChipInput from '@/components/ui/ChipInput.vue'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
@@ -14,6 +16,9 @@ import { useGenreSearch, useTagSearch } from '@/features/book/composables/useTag
 import { useGenrePolicy } from '@/features/book/composables/useGenrePolicy'
 import { usePublisherSearch, useSeriesNameSearch } from '@/features/book/composables/useMetadataFieldSearch'
 import { useActiveCustomFields } from '@/features/book/composables/useActiveCustomFields'
+import TaxonomyWordChip from '@/features/taxonomy-lists/components/TaxonomyWordChip.vue'
+import TaxonomyTypedWordPrompt from '@/features/taxonomy-lists/components/TaxonomyTypedWordPrompt.vue'
+import { useTaxonomyQuickDecide, type TaxonomyQuickDecision } from '@/features/taxonomy-lists/composables/useTaxonomyQuickDecide'
 import { injectBookDockEditor } from '../../composables/useBookDockEditor'
 import { FIELD_CONTROL_CLASS } from './field-classes'
 
@@ -41,6 +46,44 @@ const {
 const searchGenres = computed(() => (genresRestricted.value ? searchAllowedGenres : searchAnyGenre))
 const searchTags = computed(() => (tagsRestricted.value ? searchAllowedTags : searchAnyTag))
 onMounted(loadGenrePolicy)
+
+/** Fork. Words not on the genre and tag lists can be decided right here, saved to the lists at once. */
+const {
+  canManage: canManageTaxonomy,
+  busy: taxonomyBusy,
+  typed: typedTaxonomyWord,
+  targets: taxonomyTargets,
+  load: loadTaxonomy,
+  status: taxonomyStatus,
+  decide: decideTaxonomyWord,
+  handleRejected: handleTaxonomyRejected,
+  choosePick: chooseTaxonomyPick,
+  dismissTyped: dismissTypedTaxonomyWord,
+} = useTaxonomyQuickDecide(toRef(form, 'genres'), toRef(form, 'tags'), { scope: () => editor.fileId.value })
+onMounted(loadTaxonomy)
+const router = useRouter()
+const genresAndTagsHref = computed(() => router.resolve({ name: 'settings-metadata-genres-and-tags' }).href)
+
+function handleGenreDecide(word: string, decision: TaxonomyQuickDecision) {
+  void decideTaxonomyWord(word, 'genre', decision)
+}
+
+function handleTagDecide(word: string, decision: TaxonomyQuickDecision) {
+  void decideTaxonomyWord(word, 'tag', decision)
+}
+
+function handleGenreRejected(word: string) {
+  handleTaxonomyRejected(word, 'genre')
+}
+
+function handleTagRejected(word: string) {
+  handleTaxonomyRejected(word, 'tag')
+}
+
+function handleTypedDecide(decision: TaxonomyQuickDecision) {
+  const pending = typedTaxonomyWord.value
+  if (pending) void decideTaxonomyWord(pending.word, pending.field, decision)
+}
 
 const { fields: customFields } = useActiveCustomFields()
 /** Only fields switched on for the library the book is going to; the others could not be saved there. */
@@ -153,6 +196,20 @@ function setCustomValue(fieldId: number, value: CustomMetadataPrimitiveValue) {
         multiline
         @toggle="toggleLock"
       >
+        <template v-if="canManageTaxonomy" #action>
+          <a
+            :href="genresAndTagsHref"
+            target="_blank"
+            rel="noopener"
+            class="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            :title="t('taxonomyLists.quick.manageHint')"
+            data-testid="book-dock-manage-genres-tags"
+          >
+            <Tag class="size-3.5" aria-hidden="true" />
+            {{ t('taxonomyLists.quick.manage') }}
+            <ExternalLink class="size-3" aria-hidden="true" />
+          </a>
+        </template>
         <ChipInput
           v-model="form.genres"
           input-id="book-dock-genres"
@@ -160,6 +217,28 @@ function setCustomValue(fieldId: number, value: CustomMetadataPrimitiveValue) {
           :normalize="acceptGenre"
           :disabled="isLocked('genres')"
           control-class="pr-11"
+          @reject="handleGenreRejected"
+        >
+          <template #chip="{ item, remove, disabled }">
+            <TaxonomyWordChip
+              :item="item"
+              :status="taxonomyStatus(item)"
+              :targets="taxonomyTargets"
+              :busy="taxonomyBusy"
+              :disabled="disabled"
+              @remove="remove"
+              @decide="handleGenreDecide"
+            />
+          </template>
+        </ChipInput>
+        <TaxonomyTypedWordPrompt
+          v-if="typedTaxonomyWord?.field === 'genre'"
+          :typed="typedTaxonomyWord"
+          :targets="taxonomyTargets"
+          :busy="taxonomyBusy"
+          @decide="handleTypedDecide"
+          @pick="chooseTaxonomyPick"
+          @dismiss="dismissTypedTaxonomyWord"
         />
         <p v-if="genresRestricted" class="mt-1 text-xs text-muted-foreground">{{ t('book.detail.editMetadata.genresRestricted') }}</p>
       </MetadataFieldLabel>
@@ -172,6 +251,28 @@ function setCustomValue(fieldId: number, value: CustomMetadataPrimitiveValue) {
           :normalize="acceptTag"
           :disabled="isLocked('tags')"
           control-class="pr-11"
+          @reject="handleTagRejected"
+        >
+          <template #chip="{ item, remove, disabled }">
+            <TaxonomyWordChip
+              :item="item"
+              :status="taxonomyStatus(item)"
+              :targets="taxonomyTargets"
+              :busy="taxonomyBusy"
+              :disabled="disabled"
+              @remove="remove"
+              @decide="handleTagDecide"
+            />
+          </template>
+        </ChipInput>
+        <TaxonomyTypedWordPrompt
+          v-if="typedTaxonomyWord?.field === 'tag'"
+          :typed="typedTaxonomyWord"
+          :targets="taxonomyTargets"
+          :busy="taxonomyBusy"
+          @decide="handleTypedDecide"
+          @pick="chooseTaxonomyPick"
+          @dismiss="dismissTypedTaxonomyWord"
         />
         <p v-if="tagsRestricted" class="mt-1 text-xs text-muted-foreground">{{ t('book.detail.editMetadata.tagsRestricted') }}</p>
       </MetadataFieldLabel>

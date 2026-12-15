@@ -220,6 +220,7 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
   }
 
   return {
+    fileId: computed(() => file.value.id),
     form,
     base,
     awaitingExtraction,
