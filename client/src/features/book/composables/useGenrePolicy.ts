@@ -7,6 +7,8 @@ const ENDPOINT = '/api/v1/genre-policy'
 const policy = ref<GenrePolicy>({ enabled: false, genres: [] })
 /** True once a policy has been read or saved, so a settings form never edits an empty stand-in. */
 const loaded = ref(false)
+/** Saves still on their way, shared so a settings form opened again mid-save stays locked until it lands. */
+const pendingSaves = ref(0)
 let inFlight: Promise<void> | null = null
 let latestLoad = 0
 
@@ -32,6 +34,7 @@ export function useGenrePolicy() {
   const restricted = computed(() => policy.value.enabled)
   /** Fork: tags are limited only while the approved genre and tag lists are on. */
   const tagsRestricted = computed(() => policy.value.fromLists === true)
+  const saving = computed(() => pendingSaves.value > 0)
 
   async function fetchPolicy(started: number): Promise<void> {
     try {
@@ -62,6 +65,7 @@ export function useGenrePolicy() {
 
   async function save(payload: UpdateGenrePolicyPayload): Promise<boolean> {
     const loadsWhenSent = latestLoad
+    pendingSaves.value += 1
     try {
       const res = await api(ENDPOINT, {
         method: 'PUT',
@@ -72,7 +76,14 @@ export function useGenrePolicy() {
       const saved = normalize(await res.json())
       // A read started during the save may have answered from before it, so read again now that the save is in.
       if (latestLoad !== loadsWhenSent) {
-        await load({ fresh: true })
+        const reconciling = load({ fresh: true })
+        const reconcile = latestLoad
+        await reconciling
+        // The save itself went in, so fall back to its answer rather than leave the form locked.
+        if (!loaded.value && latestLoad === reconcile) {
+          policy.value = saved
+          loaded.value = true
+        }
         return true
       }
       latestLoad += 1
@@ -81,6 +92,8 @@ export function useGenrePolicy() {
       return true
     } catch {
       return false
+    } finally {
+      pendingSaves.value -= 1
     }
   }
 
@@ -110,5 +123,5 @@ export function useGenrePolicy() {
     return (policy.value.tags ?? []).filter((tag) => !needle || tag.toLowerCase().includes(needle)).slice(0, 20)
   }
 
-  return { policy, loaded, restricted, tagsRestricted, load, save, acceptGenre, searchAllowed, acceptTag, searchAllowedTags }
+  return { policy, loaded, saving, restricted, tagsRestricted, load, save, acceptGenre, searchAllowed, acceptTag, searchAllowedTags }
 }

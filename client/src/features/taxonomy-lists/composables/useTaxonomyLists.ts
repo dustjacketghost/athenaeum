@@ -81,6 +81,8 @@ export function useTaxonomyLists() {
       words.value = overview.value.words
       translations.value = overview.value.translations
       ageGroups.value = overview.value.ageGroups
+    } else {
+      overviewLoaded.value = false
     }
     if (!overview.ok || !queue.ok) {
       loadFailed.value = true

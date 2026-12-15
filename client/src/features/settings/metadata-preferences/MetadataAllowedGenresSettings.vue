@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { ListChecks } from '@lucide/vue'
@@ -9,22 +9,16 @@ import { useGenrePolicy } from '@/features/book/composables/useGenrePolicy'
 import { useGenreSearch } from '@/features/book/composables/useTagSearch'
 
 const { t } = useI18n()
-const { policy, loaded, load, save } = useGenrePolicy()
+const { policy, loaded, saving, load, save } = useGenrePolicy()
 const { search: searchExistingGenres } = useGenreSearch()
-const saving = ref(false)
 // The policy is shared, so right after the lists are switched off it can still hold the lists' genres until reloaded.
 const locked = computed(() => !loaded.value || saving.value || policy.value.fromLists === true)
 
 onMounted(load)
 
 async function persist(payload: Parameters<typeof save>[0]) {
-  saving.value = true
-  try {
-    if (await save(payload)) toast.success(t('settings.metadata.allowedGenres.saved'))
-    else toast.error(t('settings.metadata.allowedGenres.saveFailed'))
-  } finally {
-    saving.value = false
-  }
+  if (await save(payload)) toast.success(t('settings.metadata.allowedGenres.saved'))
+  else toast.error(t('settings.metadata.allowedGenres.saveFailed'))
 }
 
 function handleEnabledChange(enabled: boolean) {

@@ -56,11 +56,13 @@ function wordKey(word: string): string {
 export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]>, options: TaxonomyQuickDecideOptions = {}) {
   const { t } = useI18n()
   const { hasPermission } = usePermissions()
-  const { policy, load: loadPolicy } = useGenrePolicy()
+  const { policy, loaded: policyLoaded, load: loadPolicy } = useGenrePolicy()
   const lists = useTaxonomyLists()
 
   const canManage = computed(() => hasPermission(Permission.ManageMetadataConfig))
-  const active = computed(() => canManage.value && policy.value.fromLists === true && lists.loaded.value && !lists.loadFailed.value)
+  const active = computed(
+    () => canManage.value && policyLoaded.value && policy.value.fromLists === true && lists.loaded.value && !lists.loadFailed.value,
+  )
   const busy = ref(false)
   /** Typed words waiting for a choice, first shown first; a pasted list can refuse several at once. */
   const pending = ref<TaxonomyTypedWord[]>([])

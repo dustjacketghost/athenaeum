@@ -114,4 +114,30 @@ describe('useGenrePolicy', () => {
     expect(policy.loaded.value).toBe(true)
     expect(policy.policy.value.genres).toEqual(['Fantasy', 'Horror'])
   })
+
+  it('falls back to the saved policy when the read after an overlapping save fails', async () => {
+    let answerSave: (value: Response) => void = () => {}
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerSave = resolve)))
+    api.mockResolvedValueOnce({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'] }) } as Response)
+    api.mockResolvedValueOnce({ ok: false } as Response)
+    const policy = useGenrePolicy()
+    const saving = policy.save({ genres: ['Fantasy', 'Horror'] })
+    await policy.load({ fresh: true })
+    answerSave({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy', 'Horror'] }) } as Response)
+    await expect(saving).resolves.toBe(true)
+    expect(policy.loaded.value).toBe(true)
+    expect(policy.policy.value.genres).toEqual(['Fantasy', 'Horror'])
+  })
+
+  it('shows a save as pending to every user of the policy until it lands', async () => {
+    let answerSave: (value: Response) => void = () => {}
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerSave = resolve)))
+    const first = useGenrePolicy()
+    const saving = first.save({ genres: ['Fantasy'] })
+    const second = useGenrePolicy()
+    expect(second.saving.value).toBe(true)
+    answerSave({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'] }) } as Response)
+    await saving
+    expect(second.saving.value).toBe(false)
+  })
 })
