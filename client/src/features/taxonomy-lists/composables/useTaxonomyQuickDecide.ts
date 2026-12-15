@@ -278,5 +278,5 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
     pending.value = []
   }
 
-  return { canManage, active, busy, typed, targets, load, status, decide, handleRejected, choosePick, dismissTyped, clearTyped }
+  return { canManage, active, busy, typed, targets, lists, load, status, decide, handleRejected, choosePick, dismissTyped, clearTyped }
 }

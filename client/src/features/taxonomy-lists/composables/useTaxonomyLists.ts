@@ -114,8 +114,9 @@ export function useTaxonomyLists() {
     return true
   }
 
-  async function addWord(name: string, kind: TaxonomyListKind): Promise<TaxonomyResult<TaxonomyListWord>> {
-    const result = await send<TaxonomyListWord>('/words', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ name, kind }) })
+  async function addWord(name: string, kind: TaxonomyListKind, group: string | null = null): Promise<TaxonomyResult<TaxonomyListWord>> {
+    const body = group ? { name, kind, group } : { name, kind }
+    const result = await send<TaxonomyListWord>('/words', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) })
     if (result.ok) {
       words.value = [...words.value, result.value]
       await afterListChange()
@@ -123,7 +124,10 @@ export function useTaxonomyLists() {
     return result
   }
 
-  async function updateWord(id: number, changes: { name?: string; kind?: TaxonomyListKind }): Promise<TaxonomyResult<TaxonomyListWord>> {
+  async function updateWord(
+    id: number,
+    changes: { name?: string; kind?: TaxonomyListKind; group?: string | null },
+  ): Promise<TaxonomyResult<TaxonomyListWord>> {
     const before = words.value.find((word) => word.id === id)
     const result = await send<TaxonomyListWord>(`/words/${id}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(changes) })
     if (result.ok) {

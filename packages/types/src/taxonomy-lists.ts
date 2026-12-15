@@ -6,11 +6,29 @@ export const TAXONOMY_LISTS_ENABLED_KEY = "taxonomy_lists_enabled";
 export const MAX_TAXONOMY_WORD_LENGTH = 120;
 export const MAX_TAXONOMY_TRANSLATION_WORD_LENGTH = 200;
 export const MAX_TAXONOMY_TRANSLATION_TARGETS = 5;
+export const MAX_TAXONOMY_GROUP_LENGTH = 60;
+
+/** The headings tags are filed under in the pickers, in the order they show. Other groups follow A to Z. */
+export const DEFAULT_TAG_GROUPS = [
+  "Romance tropes",
+  "Creatures & magic",
+  "Mood & style",
+  "Setting & time",
+  "Characters & plot",
+  "Themes",
+  "Identity & representation",
+  "Non-fiction subjects",
+] as const;
+
+/** Where the genre and tag picker opens in the book editors. */
+export type TaxonomyPickerStyle = "panel" | "drawer";
 
 export interface TaxonomyListWord {
   id: number;
   name: string;
   kind: TaxonomyListKind;
+  /** The tag's heading in the pickers. Null for genres and ungrouped tags. */
+  group: string | null;
 }
 
 export interface TaxonomyTranslation {

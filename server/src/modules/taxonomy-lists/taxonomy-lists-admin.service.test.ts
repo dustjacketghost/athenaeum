@@ -18,7 +18,12 @@ function makeService() {
   const repository = {
     words: vi.fn().mockResolvedValue([]),
     translations: vi.fn().mockResolvedValue([]),
-    addWord: vi.fn().mockImplementation((name: string, kind: string) => Promise.resolve({ id: 9, name, kind })),
+    addWord: vi.fn().mockImplementation((name: string, kind: string, group: string | null = null) => Promise.resolve({ id: 9, name, kind, group })),
+    updateWord: vi
+      .fn()
+      .mockImplementation((id: number, values: Record<string, unknown>) =>
+        Promise.resolve({ id, name: 'Fantasy', kind: 'genre', group: null, ...values }),
+      ),
     findWordByName: vi.fn().mockResolvedValue(null),
     findTranslationByWord: vi.fn().mockResolvedValue(null),
     saveTranslation: vi
@@ -50,6 +55,26 @@ describe('TaxonomyListsAdminService', () => {
     const { service, repository } = makeService();
     await expect(service.addWord(' young  adult ', 'genre')).rejects.toBeInstanceOf(ConflictException);
     expect(repository.addWord).not.toHaveBeenCalled();
+  });
+
+  it('files a new tag under a tidied group, and never gives a genre one', async () => {
+    const { service, repository } = makeService();
+    const tag = await service.addWord('Cottagecore', 'tag', '  Mood  &  style ');
+    expect(repository.addWord).toHaveBeenLastCalledWith('Cottagecore', 'tag', 'Mood & style');
+    expect(tag.group).toBe('Mood & style');
+    await service.addWord('Western', 'genre', 'Themes');
+    expect(repository.addWord).toHaveBeenLastCalledWith('Western', 'genre', null);
+  });
+
+  it('moves a tag between groups and drops the group when it becomes a genre', async () => {
+    const { service, repository } = makeService();
+    repository.findWord.mockResolvedValue({ id: 6, name: 'Witches', kind: 'tag', group: 'Creatures & magic' });
+    await service.updateWord(6, { group: 'Themes' });
+    expect(repository.updateWord).toHaveBeenLastCalledWith(6, { group: 'Themes' }, 'Witches');
+    await service.updateWord(6, { group: '  ' });
+    expect(repository.updateWord).toHaveBeenLastCalledWith(6, { group: null }, 'Witches');
+    await service.updateWord(6, { kind: 'genre' });
+    expect(repository.updateWord).toHaveBeenLastCalledWith(6, { kind: 'genre', group: null }, 'Witches');
   });
 
   it('will not delete a word that translations still point at', async () => {

@@ -72,7 +72,10 @@ export class TaxonomyListsRepository {
     return Number(words?.n ?? 0) === 0 && Number(translations?.n ?? 0) === 0;
   }
 
-  async seed(words: { name: string; kind: string }[], translations: { word: string; action: string; targets: string[] }[]): Promise<void> {
+  async seed(
+    words: { name: string; kind: string; group?: string | null }[],
+    translations: { word: string; action: string; targets: string[] }[],
+  ): Promise<void> {
     await this.db.transaction(async (tx) => {
       for (let at = 0; at < words.length; at += BATCH) {
         await tx
@@ -87,6 +90,29 @@ export class TaxonomyListsRepository {
           .onConflictDoNothing();
       }
     });
+  }
+
+  /**
+   * Files ungrouped tags under the starting groups, matching names ignoring case. Tags someone has
+   * grouped already, or that the starting lists do not know, are left alone.
+   */
+  async fillTagGroups(groups: ReadonlyMap<string, string>): Promise<number> {
+    if (groups.size === 0) return 0;
+    const entries = [...groups.entries()];
+    const keys = sql.join(
+      entries.map(([key]) => sql`${key}`),
+      sql`, `,
+    );
+    const cases = sql.join(
+      entries.map(([key, group]) => sql`when ${key} then ${group}`),
+      sql` `,
+    );
+    const rows = await this.db
+      .update(taxonomyListWords)
+      .set({ group: sql`case lower(${taxonomyListWords.name}) ${cases} end` })
+      .where(and(eq(taxonomyListWords.kind, 'tag'), sql`${taxonomyListWords.group} is null`, sql`lower(${taxonomyListWords.name}) in (${keys})`))
+      .returning({ id: taxonomyListWords.id });
+    return rows.length;
   }
 
   async findWordByName(name: string, exceptId?: number): Promise<TaxonomyListWordRow | null> {
@@ -104,13 +130,17 @@ export class TaxonomyListsRepository {
     return row ?? null;
   }
 
-  async addWord(name: string, kind: string): Promise<TaxonomyListWordRow> {
-    const [row] = await this.db.insert(taxonomyListWords).values({ name, kind }).returning();
+  async addWord(name: string, kind: string, group: string | null = null): Promise<TaxonomyListWordRow> {
+    const [row] = await this.db.insert(taxonomyListWords).values({ name, kind, group }).returning();
     return row!;
   }
 
   /** Renames a list word and every translation that points at it, together. */
-  async updateWord(id: number, values: { name?: string; kind?: string }, previousName: string): Promise<TaxonomyListWordRow | null> {
+  async updateWord(
+    id: number,
+    values: { name?: string; kind?: string; group?: string | null },
+    previousName: string,
+  ): Promise<TaxonomyListWordRow | null> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx.update(taxonomyListWords).set(values).where(eq(taxonomyListWords.id, id)).returning();
       if (row && values.name && values.name !== previousName) {

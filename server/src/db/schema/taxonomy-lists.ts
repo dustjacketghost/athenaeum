@@ -11,6 +11,8 @@ export const taxonomyListWords = pgTable(
     name: varchar('name', { length: 120 }).notNull(),
     /** 'genre' or 'tag'. */
     kind: varchar('kind', { length: 16 }).notNull(),
+    /** For tags: the heading the pickers file it under, such as "Romance tropes". Null for none. */
+    group: varchar('group_name', { length: 60 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('taxonomy_list_words_name_lower_uidx').on(sql`lower(${t.name})`), index('taxonomy_list_words_kind_idx').on(t.kind)],

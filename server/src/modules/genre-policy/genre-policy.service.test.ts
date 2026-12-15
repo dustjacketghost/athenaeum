@@ -51,9 +51,16 @@ describe('GenrePolicyService', () => {
         genres: new Map([['fantasy', 'Fantasy']]),
         tags: new Map([['witches', 'Witches']]),
       }),
+      tagGroups: vi.fn().mockResolvedValue({ Witches: 'Creatures & magic' }),
     };
     const { service } = makeService({ [KEYS.GENRES]: JSON.stringify(['Horror']) }, lists);
-    await expect(service.get()).resolves.toEqual({ enabled: true, genres: ['Fantasy'], tags: ['Witches'], fromLists: true });
+    await expect(service.get()).resolves.toEqual({
+      enabled: true,
+      genres: ['Fantasy'],
+      tags: ['Witches'],
+      fromLists: true,
+      tagGroups: { Witches: 'Creatures & magic' },
+    });
     await expect(service.filter(['fantasy', 'Horror'])).resolves.toEqual(['Fantasy']);
   });
 

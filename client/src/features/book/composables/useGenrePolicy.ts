@@ -16,12 +16,20 @@ function cleanList(value: unknown): string[] {
   return Array.isArray(value) ? normalizeAllowedGenres(value.filter((entry): entry is string => typeof entry === 'string')) : []
 }
 
+function cleanGroups(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const out: Record<string, string> = {}
+  for (const [tag, group] of Object.entries(value)) if (typeof group === 'string' && group.trim()) out[tag] = group
+  return out
+}
+
 function normalize(value: unknown): GenrePolicy {
   const raw = (value ?? {}) as Partial<GenrePolicy>
   const policy: GenrePolicy = { enabled: raw.enabled === true, genres: cleanList(raw.genres) }
   if (raw.fromLists === true) {
     policy.fromLists = true
     policy.tags = cleanList(raw.tags)
+    policy.tagGroups = cleanGroups(raw.tagGroups)
   }
   return policy
 }
