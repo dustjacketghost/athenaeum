@@ -141,13 +141,13 @@ if [[ "$DRY_RUN" == "true" ]]; then
   exit 0
 fi
 
-# Prints the image's digest, or nothing when the registry says the tag does not exist. Any other
+# Prints the image's digest, or nothing when the registry says this exact tag does not exist. Any other
 # lookup error stops the run, so a failed lookup is never mistaken for a free tag.
 digest() {
   local out
   if out=$(docker buildx imagetools inspect "$1" --format '{{json .Manifest.Digest}}' 2>&1); then
     echo "$out"
-  elif [[ "$out" != *": not found"* ]]; then
+  elif [[ "$out" != "ERROR: $1: not found" ]]; then
     echo "::error::Could not look up $1: $out" >&2
     return 1
   fi
