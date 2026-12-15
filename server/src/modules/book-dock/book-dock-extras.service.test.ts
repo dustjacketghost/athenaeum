@@ -73,14 +73,17 @@ describe('BookDockExtrasService', () => {
     expect(locks.replaceLockedFields).toHaveBeenCalledWith(10, ['publisher', 'title']);
   });
 
-  it('never clears the explicit flag of a book the file joins', async () => {
+  it('marks a book not explicit only when it is new and the filer may edit its metadata', async () => {
     const { service, explicitContent } = makeService();
 
     await service.apply(10, 2, { explicit: false }, true);
     expect(explicitContent.setFromBookDock).not.toHaveBeenCalled();
 
     await service.apply(11, 2, { explicit: false }, false);
-    expect(explicitContent.setFromBookDock).toHaveBeenCalledWith(11, false);
+    expect(explicitContent.setFromBookDock).not.toHaveBeenCalled();
+
+    await service.apply(12, 2, { explicit: false }, false, true);
+    expect(explicitContent.setFromBookDock).toHaveBeenCalledWith(12, false);
   });
 
   it('skips a rating with no owner, and does nothing without extras', async () => {

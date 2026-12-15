@@ -31,7 +31,12 @@ export class BookDockExtrasService {
     private readonly locks: BookMetadataLockService,
   ) {}
 
-  async apply(bookId: number, libraryId: number, selected: unknown, joined: boolean): Promise<void> {
+  /**
+   * `mayEditMetadata`: the filer could have made these choices in the library editor. Without it, a
+   * new book can still be marked explicit, but not marked "not explicit", which would hold off the
+   * scan's own finding.
+   */
+  async apply(bookId: number, libraryId: number, selected: unknown, joined: boolean, mayEditMetadata = false): Promise<void> {
     const extras = normalizeBookDockMetadata(selected);
     if (!extras || !hasExtras(extras)) return;
     const event = 'book_dock.apply_extras';
@@ -50,7 +55,7 @@ export class BookDockExtrasService {
       }
     };
 
-    await run('explicit', () => this.applyExplicit(bookId, extras.explicit, joined));
+    await run('explicit', () => this.applyExplicit(bookId, extras.explicit, joined, mayEditMetadata));
     await run('age_group', () => this.applyAgeGroup(bookId, extras.ageGroupId, joined));
     await run('rating', () => this.applyRating(bookId, extras.rating, extras.ratingUserId, joined));
     await run('custom_metadata', () => this.applyCustomMetadata(bookId, libraryId, extras.customMetadata, joined));
@@ -62,8 +67,8 @@ export class BookDockExtrasService {
     );
   }
 
-  private async applyExplicit(bookId: number, explicit: boolean | null | undefined, joined: boolean): Promise<boolean> {
-    if (explicit == null || (joined && !explicit)) return false;
+  private async applyExplicit(bookId: number, explicit: boolean | null | undefined, joined: boolean, mayEditMetadata: boolean): Promise<boolean> {
+    if (explicit == null || (!explicit && (joined || !mayEditMetadata))) return false;
     await this.explicitContent.setFromBookDock(bookId, explicit);
     return true;
   }

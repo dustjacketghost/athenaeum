@@ -790,10 +790,11 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
             await this.applyJoinedMetadata(created, row, requestedCoverUrl, lookedUpCoverUrl ?? null);
           } else await this.applyMetadata(created, row, created === bookId, lookedUpCoverUrl ?? null, volume ?? null);
           // Fork: explicit, age group, rating, custom fields and locks set in the Book Dock. A book
-          // already on the shelf only takes them from someone who may edit that library.
+          // already on the shelf only takes them from someone who may edit its metadata.
           const joined = !written.createdBookIds.includes(created);
-          if (this.dockExtras && (!joined || (await this.mayEditLibrary(preparedAnalysis.filer, library.id)))) {
-            await this.dockExtras.apply(created, library.id, row.selectedMetadata, joined);
+          if (this.dockExtras) {
+            const mayEdit = await this.mayEditMetadata(preparedAnalysis.filer, library.id);
+            if (!joined || mayEdit) await this.dockExtras.apply(created, library.id, row.selectedMetadata, joined, mayEdit);
           }
         }
       } catch (err) {
@@ -1138,10 +1139,14 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     }
   }
 
-  private async mayEditLibrary(filer: FinalizeCandidateAnalysis['filer'], libraryId: number): Promise<boolean> {
+  /** Fork: what the library's own metadata editor asks for: the edit permission and editor access. */
+  private async mayEditMetadata(filer: FinalizeCandidateAnalysis['filer'], libraryId: number): Promise<boolean> {
     if (!filer) return false;
+    const user = 'permissions' in filer ? filer : await this.users.findByIdWithPermissions(filer.id);
+    if (!user?.active) return false;
+    if (!user.isSuperuser && !user.permissions.includes(Permission.LibraryEditMetadata)) return false;
     try {
-      await this.libraryService.verifyAccessLevel(filer, libraryId, 'editor');
+      await this.libraryService.verifyAccessLevel(user, libraryId, 'editor');
       return true;
     } catch (error) {
       if (error instanceof ForbiddenException || error instanceof NotFoundException) return false;

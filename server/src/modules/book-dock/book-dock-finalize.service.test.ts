@@ -1766,15 +1766,23 @@ describe('BookDockFinalizeService', () => {
         expect(metadataService.saveExtractedCoverBytes).not.toHaveBeenCalled();
       });
 
-      it('lets Book Dock extras change a book already on the shelf only for someone who may edit its library', async () => {
+      it('lets Book Dock extras change a book already on the shelf only for someone who may edit its metadata', async () => {
         const { service } = makeService();
         const libraryService = (service as any).libraryService as Record<string, unknown>;
         libraryService.verifyAccessLevel = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ForbiddenException());
+        const editor = makeUploader({ id: 1, permissions: [Permission.LibraryEditMetadata] });
+        const users = { findByIdWithPermissions: vi.fn().mockResolvedValue(makeUploader({ id: 3 })) };
+        (service as any).users = users;
 
-        await expect((service as any).mayEditLibrary({ id: 1, isSuperuser: false }, 5)).resolves.toBe(true);
-        await expect((service as any).mayEditLibrary({ id: 2, isSuperuser: false }, 5)).resolves.toBe(false);
-        await expect((service as any).mayEditLibrary(undefined, 5)).resolves.toBe(false);
-        expect(libraryService.verifyAccessLevel).toHaveBeenCalledWith({ id: 1, isSuperuser: false }, 5, 'editor');
+        await expect((service as any).mayEditMetadata(editor, 5)).resolves.toBe(true);
+        await expect((service as any).mayEditMetadata(makeUploader({ id: 2, permissions: [Permission.LibraryEditMetadata] }), 5)).resolves.toBe(
+          false,
+        );
+        await expect((service as any).mayEditMetadata({ id: 3, isSuperuser: false }, 5)).resolves.toBe(false);
+        await expect((service as any).mayEditMetadata(undefined, 5)).resolves.toBe(false);
+        expect(libraryService.verifyAccessLevel).toHaveBeenCalledWith(editor, 5, 'editor');
+        expect(libraryService.verifyAccessLevel).toHaveBeenCalledTimes(2);
+        expect(users.findByIdWithPermissions).toHaveBeenCalledWith(3);
       });
 
       /**
