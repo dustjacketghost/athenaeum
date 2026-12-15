@@ -5,6 +5,7 @@ import { api } from '@/lib/api'
 const ENDPOINT = '/api/v1/genre-policy'
 
 const policy = ref<GenrePolicy>({ enabled: false, genres: [] })
+/** True once a policy has been read or saved, so a settings form never edits an empty stand-in. */
 const loaded = ref(false)
 let inFlight: Promise<void> | null = null
 let latestLoad = 0
@@ -37,11 +38,11 @@ export function useGenrePolicy() {
       const res = await api(ENDPOINT)
       if (!res.ok) return
       const next = normalize(await res.json())
-      if (started === latestLoad) policy.value = next
+      if (started !== latestLoad) return
+      policy.value = next
+      loaded.value = true
     } catch {
       // Unknown leaves editors unrestricted; the server still drops genres outside the list.
-    } finally {
-      if (started === latestLoad) loaded.value = true
     }
   }
 
@@ -63,7 +64,9 @@ export function useGenrePolicy() {
         body: JSON.stringify(payload),
       })
       if (!res.ok) return false
+      latestLoad += 1
       policy.value = normalize(await res.json())
+      loaded.value = true
       return true
     } catch {
       return false

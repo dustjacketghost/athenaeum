@@ -74,4 +74,25 @@ describe('useGenrePolicy', () => {
     expect(policy.policy.value).toEqual({ enabled: false, genres: ['Horror'] })
     expect(api).toHaveBeenCalledTimes(2)
   })
+
+  it('keeps a saved policy when an older read answers afterwards', async () => {
+    let answerRead: (value: Response) => void = () => {}
+    api.mockImplementationOnce(() => new Promise<Response>((resolve) => (answerRead = resolve)))
+    api.mockResolvedValueOnce({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy', 'Horror'] }) } as Response)
+    const policy = useGenrePolicy()
+    const read = policy.load({ fresh: true })
+    await expect(policy.save({ genres: ['Fantasy', 'Horror'] })).resolves.toBe(true)
+    answerRead({ ok: true, json: async () => ({ enabled: true, genres: ['Fantasy'] }) } as Response)
+    await read
+    expect(policy.policy.value.genres).toEqual(['Fantasy', 'Horror'])
+  })
+
+  it('stays unloaded when the policy cannot be read, so the settings form stays locked', async () => {
+    vi.resetModules()
+    const { useGenrePolicy: freshPolicy } = await import('../useGenrePolicy')
+    api.mockResolvedValueOnce({ ok: false } as Response)
+    const policy = freshPolicy()
+    await policy.load()
+    expect(policy.loaded.value).toBe(false)
+  })
 })

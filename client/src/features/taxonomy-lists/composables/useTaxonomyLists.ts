@@ -50,6 +50,8 @@ export function useTaxonomyLists() {
   const ageGroups = ref<string[]>([])
   const waiting = ref<TaxonomyWaitingList>({ words: [], total: 0 })
   const loaded = ref(false)
+  /** The lists overview has been read, so `enabled` is the server's answer and not the default. */
+  const overviewLoaded = ref(false)
   const loadFailed = ref(false)
   let generation = 0
   let waitingRequest = 0
@@ -72,6 +74,7 @@ export function useTaxonomyLists() {
     ])
     if (started !== generation) return
     if (overview.ok) {
+      overviewLoaded.value = true
       enabled.value = overview.value.enabled
       words.value = overview.value.words
       translations.value = overview.value.translations
@@ -196,6 +199,7 @@ export function useTaxonomyLists() {
     canDecide,
     listChanges,
     loaded,
+    overviewLoaded,
     loadFailed,
     load,
     loadWaiting,
