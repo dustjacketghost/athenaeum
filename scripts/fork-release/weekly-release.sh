@@ -141,7 +141,17 @@ if [[ "$DRY_RUN" == "true" ]]; then
   exit 0
 fi
 
-digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest.Digest}}' 2>/dev/null || true; }
+# Prints the image's digest, or nothing when the registry says the tag does not exist. Any other
+# lookup error stops the run, so a failed lookup is never mistaken for a free tag.
+digest() {
+  local out
+  if out=$(docker buildx imagetools inspect "$1" --format '{{json .Manifest.Digest}}' 2>&1); then
+    echo "$out"
+  elif [[ "$out" != *": not found"* ]]; then
+    echo "::error::Could not look up $1: $out" >&2
+    return 1
+  fi
+}
 source_digest=$(digest "$image:sha-${target:0:12}")
 existing_digest=$(digest "$image:$tag")
 # A run that tagged the image but failed before the release was made leaves $tag behind. Re-using it
