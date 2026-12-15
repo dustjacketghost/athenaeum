@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BookDockMetadata } from '@bookorbit/types'
+import { MetadataProviderKey, type BookDockMetadata } from '@bookorbit/types'
 import { formFromMetadata, hasInvalidSeriesIndex, metadataFromForm } from '../dock-editor-form'
 
 const STORED: BookDockMetadata = {
@@ -14,7 +14,7 @@ const STORED: BookDockMetadata = {
   externalProviderIds: { storygraph: 'abc' },
   comicMetadata: { issueNumber: '3', pencillers: ['Someone'] },
   chapters: [{ title: 'Opening', startMs: 0 }],
-  communityRatings: [{ provider: 'goodreads', rating: 4.3, count: 100 }] as BookDockMetadata['communityRatings'],
+  communityRatings: [{ provider: MetadataProviderKey.GOODREADS, rating: 4.3, ratingCount: 100 }],
   coverUrl: 'https://example.test/cover.jpg',
   explicit: true,
   ageGroupId: 4,
