@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 import type { CheerioAPI } from 'cheerio';
 
+import { sanitizeDescriptionHtml } from '../../../../common/utils/description-html.utils';
 import { parsePublishedDateKey, parsePublishedYear, publishedYearFromDateKey } from '../../../../common/utils/published-date.utils';
 import { normalizeSeriesTotalBooks } from '../../../../common/utils/series-total-books.utils';
 
@@ -139,14 +140,17 @@ function extractAuthors($: CheerioAPI): string[] {
   return authors;
 }
 
+// Amazon marks bold and italic text with classes rather than tags.
+const AMAZON_STYLE_CLASSES = { b: 'a-text-bold', i: 'a-text-italic' };
+
 function extractDescription($: CheerioAPI): string | undefined {
   const expander = $('#bookDescription_feature_div .a-expander-content').first();
-  if (expander.length) return expander.text().trim() || undefined;
+  if (expander.length) return sanitizeDescriptionHtml(expander.html() ?? '', { styleClasses: AMAZON_STYLE_CLASSES });
 
   const noscript = $('#bookDescription_feature_div noscript').first();
   if (noscript.length) {
-    const inner = cheerio.load(noscript.html() ?? '');
-    return inner.root().text().trim() || undefined;
+    const inner = cheerio.load(noscript.html() ?? '', undefined, false);
+    return sanitizeDescriptionHtml(inner.html() ?? '', { styleClasses: AMAZON_STYLE_CLASSES });
   }
   return undefined;
 }

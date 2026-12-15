@@ -41,7 +41,7 @@ describe('mapLibroFmAudiobook', () => {
       subtitle: 'The Joseph Bridgeman Series, Book 1',
       authors: ['Nick Jones'],
       narrators: ['Ray Porter'],
-      description: 'He only looked away for a second.',
+      description: '<p>He only looked away for <strong>a second</strong>.</p>',
       publisher: 'Blackstone Publishing',
       publishedDate: '2021-04-03',
       publishedYear: 2021,

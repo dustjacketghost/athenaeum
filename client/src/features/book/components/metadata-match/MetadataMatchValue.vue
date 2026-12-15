@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { formatLanguageName } from '@/i18n/formatters'
+import { sanitizeDescriptionHtml } from '../../lib/description-html'
 import type { DiffField, FieldDecision } from '../../composables/useMetadataDiff'
 import { normalizeForMatch, type DiffFieldKey } from '../../lib/metadata-diff-fields'
 import { formatPublishedDate } from '../../lib/published-date'
@@ -79,6 +80,14 @@ const parts = computed<WordDiffPart[] | null>(() => {
   return props.side === 'current' ? diff.before : diff.after
 })
 
+/** A description with markup shows its formatting, unless a word diff is marking what changed. */
+const formattedHtml = computed(() => {
+  if (props.field.key !== 'description' || parts.value) return null
+  const raw = props.side === 'current' ? props.field.bookHtml : props.field.candidateHtml
+  if (!raw || !/<[a-z][^>]*>/i.test(raw)) return null
+  return sanitizeDescriptionHtml(raw) || null
+})
+
 const clampable = computed(() => props.field.key === 'description' && text.value.length > CLAMP_AFTER_CHARACTERS)
 const wordCount = computed(() => text.value.split(/\s+/).filter(Boolean).length)
 
@@ -109,7 +118,16 @@ function toggleExpanded() {
     </span>
   </span>
   <span v-else class="block">
+    <!-- eslint-disable-next-line vue/no-v-html -- sanitized by sanitizeDescriptionHtml -->
+    <div
+      v-if="formattedHtml"
+      class="description-content [overflow-wrap:anywhere]"
+      :class="clampable && !expanded ? 'line-clamp-4' : ''"
+      data-testid="metadata-match-description-html"
+      v-html="formattedHtml"
+    ></div>
     <span
+      v-else
       class="[overflow-wrap:anywhere]"
       :class="[isMono ? 'font-mono text-xs' : '', clampable && !expanded ? 'line-clamp-4' : 'block whitespace-pre-line']"
     >

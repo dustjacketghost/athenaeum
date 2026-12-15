@@ -6,7 +6,7 @@ import {
 } from '@bookorbit/types';
 
 import { parsePublishedDateKey, publishedYearFromDateKey } from '../../../../common/utils/published-date.utils';
-import { stripHtml } from '../provider-utils';
+import { sanitizeDescriptionHtml } from '../../../../common/utils/description-html.utils';
 import { AudibleProduct } from './audible.types';
 
 const GENERIC_CATEGORIES = new Set(['audible books & originals', 'books', 'kindle books', 'audible originals']);
@@ -70,7 +70,7 @@ export function mapAudibleProduct(product: AudibleProduct): MetadataCandidate {
   const publishedYear = publishedDate ? publishedYearFromDateKey(publishedDate) : undefined;
 
   const rawDescription = product.publisher_summary ?? product.merchandising_summary;
-  const description = rawDescription ? stripHtml(rawDescription) : undefined;
+  const description = rawDescription ? sanitizeDescriptionHtml(rawDescription) : undefined;
 
   const durationSeconds = product.runtime_length_min != null ? product.runtime_length_min * 60 : undefined;
 

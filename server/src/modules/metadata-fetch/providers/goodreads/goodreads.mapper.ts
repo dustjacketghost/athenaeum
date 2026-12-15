@@ -8,7 +8,7 @@ import {
   GoodreadsAutocompleteItem,
 } from './goodreads.types';
 import { parsePublishedDateFromEpochMillis, publishedYearFromDateKey } from '../../../../common/utils/published-date.utils';
-import { htmlToPlainText } from '../../../../common/utils/html-to-text.utils';
+import { sanitizeDescriptionHtml } from '../../../../common/utils/description-html.utils';
 
 export function mapGoodreadsApolloState(state: Record<string, unknown>, bookId: string): MetadataCandidate | null {
   const book = findBook(state, bookId);
@@ -37,6 +37,7 @@ export function mapGoodreadsApolloState(state: Record<string, unknown>, bookId: 
   const seriesIndex = seriesName ? (parseSeriesIndex(firstSeries?.userPosition) ?? titleSeries.seriesIndex) : undefined;
   const communityRating = normalizeCommunityRating(work?.stats?.averageRating);
   const communityRatingCount = normalizeCommunityRatingCount(work?.stats?.ratingsCount);
+  const rawDescription = normalize(book.description);
 
   return {
     provider: MetadataProviderKey.GOODREADS,
@@ -44,7 +45,7 @@ export function mapGoodreadsApolloState(state: Record<string, unknown>, bookId: 
     title,
     subtitle,
     authors: authorName ? [authorName] : undefined,
-    description: normalize(book.description),
+    description: rawDescription ? sanitizeDescriptionHtml(rawDescription) : undefined,
     publisher: normalize(details?.publisher),
     publishedDate,
     publishedYear,
@@ -113,8 +114,7 @@ function extractAutocompleteDescription(description: GoodreadsAutocompleteItem['
   if (typeof description === 'object' && description?.truncated) return undefined;
   const html = typeof description === 'string' ? description : description?.html;
   if (!html) return undefined;
-  const text = htmlToPlainText(html, { preserveLineBreaks: true });
-  return text || undefined;
+  return sanitizeDescriptionHtml(html);
 }
 
 function findByKeyPrefix<T>(state: Record<string, unknown>, prefix: string): T | undefined {

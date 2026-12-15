@@ -7,7 +7,7 @@ import {
 } from '@bookorbit/types';
 
 import { parsePublishedDateKey, publishedYearFromDateKey } from '../../../../common/utils/published-date.utils';
-import { stripHtml } from '../provider-utils';
+import { sanitizeDescriptionHtml } from '../../../../common/utils/description-html.utils';
 import { AudNexusBook, AudNexusChaptersResponse, AudNexusSeriesReference } from './audnexus.types';
 
 function parseSeriesIndex(value: string | number | undefined): string | undefined {
@@ -67,7 +67,8 @@ export function mapAudNexusBook(book: AudNexusBook, chaptersResponse?: AudNexusC
       }))
     : undefined;
 
-  const description = book.description?.trim() || (book.summary ? stripHtml(book.summary) : undefined);
+  // The summary is the publisher's full text with its formatting; description is a plain-text cut of it.
+  const description = (book.summary ? sanitizeDescriptionHtml(book.summary) : undefined) ?? (book.description?.trim() || undefined);
   const title = book.title ?? book.name ?? '';
 
   return {

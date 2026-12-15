@@ -59,6 +59,26 @@ describe('AmazonScraper', () => {
   });
 
   describe('parseBookPage', () => {
+    it('keeps the bold and italics Amazon marks with classes in the description', () => {
+      const html = `
+        <span id="productTitle">A Book</span>
+        <div id="bookDescription_feature_div">
+          <div class="a-expander-content"><span class="a-text-bold">A <span class="a-text-italic">New York Times</span> bestseller</span><br><br><span>The story begins.</span></div>
+        </div>
+      `;
+
+      expect(parseBookPage(html).description).toBe('<b>A <i>New York Times</i> bestseller</b><br><br>The story begins.');
+    });
+
+    it('keeps formatting from the no-script description', () => {
+      const html = `
+        <span id="productTitle">A Book</span>
+        <div id="bookDescription_feature_div"><noscript><div><p>An <i>odd</i> tale.</p></div></noscript></div>
+      `;
+
+      expect(parseBookPage(html).description).toBe('<p>An <i>odd</i> tale.</p>');
+    });
+
     it('should parse a complete book page', () => {
       const html = `
         <span id="productTitle">The Great Gatsby: A Novel</span>
