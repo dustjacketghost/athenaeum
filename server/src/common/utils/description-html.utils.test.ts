@@ -45,6 +45,21 @@ describe('sanitizeDescriptionHtml', () => {
     ).toBe('<b>Bold</b> and <i>italic</i>');
   });
 
+  it('keeps paragraphs and every style when classes stand for bold or italics', () => {
+    const styleClasses = { b: 'a-text-bold', i: 'a-text-italic' };
+    expect(sanitizeDescriptionHtml('<p class="a-text-bold">A</p><p class="a-text-bold">B</p>', { styleClasses })).toBe(
+      '<p><b>A</b></p><p><b>B</b></p>',
+    );
+    expect(sanitizeDescriptionHtml('<span class="a-text-bold a-text-italic">Both</span>', { styleClasses })).toBe('<i><b>Both</b></i>');
+  });
+
+  it('handles deeply nested markup and comments without running out of stack', () => {
+    const depth = 5000;
+    const html = `${'<b>'.repeat(depth)}<!-- note -->deep${'</b>'.repeat(depth)}`;
+    expect(sanitizeDescriptionHtml(html)).toContain('deep');
+    expect(sanitizeDescriptionHtml(html)).not.toContain('note');
+  });
+
   it('keeps entities escaped', () => {
     expect(sanitizeDescriptionHtml('<p>Fish &amp; Chips &lt;3</p>')).toBe('<p>Fish &amp; Chips &lt;3</p>');
   });

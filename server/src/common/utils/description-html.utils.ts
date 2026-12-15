@@ -87,21 +87,18 @@ function plainTextToHtml(text: string): string {
 }
 
 function removeComments($: CheerioAPI): void {
-  const walk = (nodes: ReturnType<CheerioAPI>) => {
-    nodes.each((_index, node) => {
-      if (node.nodeType === COMMENT_NODE) $(node).remove();
-      else walk($(node).contents());
-    });
-  };
-  walk($.root().contents());
+  const stack = $.root().contents().toArray();
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (node.nodeType === COMMENT_NODE) $(node).remove();
+    else stack.push(...$(node).contents().toArray());
+  }
 }
 
 function applyStyleClasses($: CheerioAPI, classes: DescriptionHtmlOptions['styleClasses']): void {
   if (!classes) return;
   for (const [tag, className] of Object.entries(classes)) {
-    $(`.${className}`).each((_index, element) => {
-      const node = $(element);
-      node.replaceWith($(`<${tag}></${tag}>`).append(node.contents()));
-    });
+    // Wrapping the inside keeps the element, so a paragraph stays a paragraph and a second class still applies.
+    $(`.${className}`).wrapInner(`<${tag}></${tag}>`);
   }
 }
