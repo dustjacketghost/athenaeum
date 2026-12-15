@@ -57,7 +57,7 @@ const baseHandlers: Record<string, Handler> = {
   'GET /api/v1/genre-policy': () => json({ enabled: true, genres: ['Paranormal', 'Romance'], tags: ['Witches', 'Cozy'], fromLists: true }),
 }
 
-async function setup(start: { genres?: string[]; tags?: string[] } = {}, extra: Record<string, Handler> = {}) {
+async function setup(start: { genres?: string[]; tags?: string[] } = {}, extra: Record<string, Handler> = {}, scope?: () => unknown) {
   const calls = route({ ...baseHandlers, ...extra })
   const genres = ref(start.genres ?? ['Paranormal', 'Witchy Romance'])
   const tags = ref(start.tags ?? ['Witches', 'Cozy Paranormal'])
@@ -65,7 +65,7 @@ async function setup(start: { genres?: string[]; tags?: string[] } = {}, extra: 
   mount(
     defineComponent({
       setup() {
-        quick = useTaxonomyQuickDecide(genres, tags)
+        quick = useTaxonomyQuickDecide(genres, tags, { scope })
         return () => null
       },
     }),
@@ -220,6 +220,9 @@ describe('useTaxonomyQuickDecide', () => {
     expect(quick.typed.value).toEqual({ word: 'Cottagecore', field: 'tag', state: 'unknown' })
 
     quick.handleRejected('Love', 'genre')
+    // A pasted list can refuse several words: they wait their turn.
+    expect(quick.typed.value?.word).toBe('Cottagecore')
+    quick.dismissTyped()
     expect(quick.typed.value).toEqual({ word: 'Love', field: 'genre', state: 'pick', targets: ['Romance', 'Relationships'] })
 
     quick.choosePick('Romance')
@@ -240,5 +243,70 @@ describe('useTaxonomyQuickDecide', () => {
 
     expect(tags.value).toEqual(['Cottagecore'])
     expect(quick.typed.value).toBeNull()
+  })
+
+  it('keeps a list word on undo while another decision still uses it', async () => {
+    let next = 40
+    const { quick, genres } = await setup(
+      { genres: ['Witchy Romance', 'Spooky Love'], tags: [] },
+      {
+        'PUT /api/v1/taxonomy-lists/translations': (body) => json({ id: next++, ...(body as object) }),
+        'DELETE /api/v1/taxonomy-lists/translations/40': () => new Response(null, { status: 204 }),
+      },
+    )
+
+    await quick.decide('Witchy Romance', 'genre', { action: 'same', targets: ['Romance'] })
+    const undoFirst = lastUndo()
+    await quick.decide('Spooky Love', 'genre', { action: 'same', targets: ['Romance'] })
+    expect(genres.value).toEqual(['Romance'])
+
+    undoFirst()
+    await flushPromises()
+
+    expect(genres.value).toEqual(['Witchy Romance', 'Romance'])
+  })
+
+  it('puts a word back in both boxes when it was in both', async () => {
+    const { quick, genres, tags } = await setup(
+      { genres: ['Paranormal', 'Hexes'], tags: ['Hexes', 'Witches'] },
+      {
+        'PUT /api/v1/taxonomy-lists/translations': () => json({ id: 50, word: 'Hexes', action: 'drop', targets: [] }),
+        'DELETE /api/v1/taxonomy-lists/translations/50': () => new Response(null, { status: 204 }),
+      },
+    )
+
+    await quick.decide('Hexes', 'genre', { action: 'drop' })
+    expect(genres.value).toEqual(['Paranormal'])
+    expect(tags.value).toEqual(['Witches'])
+
+    lastUndo()()
+    await flushPromises()
+
+    expect(genres.value).toEqual(['Paranormal', 'Hexes'])
+    expect(tags.value).toEqual(['Hexes', 'Witches'])
+  })
+
+  it('saves to the lists but leaves the boxes alone once another file is open', async () => {
+    const file = { id: 1 }
+    const { quick, genres, calls } = await setup(
+      {},
+      {
+        'POST /api/v1/taxonomy-lists/words': () => {
+          file.id = 2
+          return json({ id: 60, name: 'Witchy Romance', kind: 'genre' })
+        },
+        'DELETE /api/v1/taxonomy-lists/words/60': () => new Response(null, { status: 204 }),
+      },
+      () => file.id,
+    )
+
+    await quick.decide('Witchy Romance', 'genre', { action: 'genre' })
+    expect(genres.value).toEqual(['Paranormal', 'Witchy Romance'])
+
+    lastUndo()()
+    await flushPromises()
+
+    expect(calls.map((call) => call.key)).toContain('DELETE /api/v1/taxonomy-lists/words/60')
+    expect(genres.value).toEqual(['Paranormal', 'Witchy Romance'])
   })
 })

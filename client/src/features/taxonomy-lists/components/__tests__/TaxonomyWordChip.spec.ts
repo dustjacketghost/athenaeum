@@ -91,4 +91,12 @@ describe('TaxonomyTypedWordPrompt', () => {
 
     expect(wrapper.emitted('pick')).toEqual([['Romance']])
   })
+
+  it('lets you exclude a typed word', async () => {
+    wrapper = mount(TaxonomyTypedWordPrompt, { props: { typed: { word: 'Fix', field: 'tag', state: 'unknown' }, targets } })
+
+    await wrapper.get('[data-testid="taxonomy-typed-exclude"]').trigger('click')
+
+    expect(wrapper.emitted('decide')).toEqual([[{ action: 'drop' }]])
+  })
 })

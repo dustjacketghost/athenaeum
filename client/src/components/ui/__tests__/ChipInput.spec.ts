@@ -102,4 +102,22 @@ describe('ChipInput', () => {
 
     expect(wrapper.get('.custom').text()).toBe('Fantasy!')
   })
+
+  /** The owner may add to the list when told of a refusal, which must not be overwritten by the batch. */
+  it('reports refusals only after the accepted entries are in the list', async () => {
+    const normalize = (raw: string) => (/^\d+$/.test(raw) ? raw : null)
+    const order: string[] = []
+    const wrapper = mount(ChipInput, {
+      props: {
+        modelValue: [],
+        normalize,
+        'onUpdate:modelValue': () => order.push('update'),
+        onReject: () => order.push('reject'),
+      },
+    })
+
+    await typeInto(wrapper, 'x, 1,')
+
+    expect(order).toEqual(['update', 'reject'])
+  })
 })

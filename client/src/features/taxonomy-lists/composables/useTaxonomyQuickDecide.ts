@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Permission, type TaxonomyListKind, type TaxonomyTranslation } from '@bookorbit/types'
@@ -22,6 +22,20 @@ export interface TaxonomyTarget {
 /** A typed word the field turned away, and what the lists say about it. */
 export type TaxonomyTypedWord = { word: string; field: TaxonomyField } & ({ state: 'unknown' } | { state: 'pick'; targets: string[] })
 
+/** Where the word stood in each box before a decision moved it; -1 where it was absent. */
+interface WordPlaces {
+  genre: number
+  tag: number
+}
+
+export interface TaxonomyQuickDecideOptions {
+  /**
+   * Names what the boxes belong to, such as the file being edited. A decision or undo that finishes
+   * after it has changed still saves to the lists but leaves the boxes alone.
+   */
+  scope?: () => unknown
+}
+
 /** Same normalisation the server's lists use: lower case, single spaces. */
 function wordKey(word: string): string {
   return word.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -33,7 +47,7 @@ function wordKey(word: string): string {
  * once, applied to the two boxes, and can be undone from the toast. Only active for people who can
  * edit the lists while the lists are switched on.
  */
-export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]>) {
+export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]>, options: TaxonomyQuickDecideOptions = {}) {
   const { t } = useI18n()
   const { hasPermission } = usePermissions()
   const { policy, load: loadPolicy } = useGenrePolicy()
@@ -42,7 +56,21 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
   const canManage = computed(() => hasPermission(Permission.ManageMetadataConfig))
   const active = computed(() => canManage.value && policy.value.fromLists === true && lists.loaded.value && !lists.loadFailed.value)
   const busy = ref(false)
-  const typed = ref<TaxonomyTypedWord | null>(null)
+  /** Typed words waiting for a choice, first shown first; a pasted list can refuse several at once. */
+  const pending = ref<TaxonomyTypedWord[]>([])
+  const typed = computed<TaxonomyTypedWord | null>(() => pending.value[0] ?? null)
+  /** The list words each undoable decision put in the boxes, so an undo keeps the ones another still needs. */
+  const live = new Set<{ names: string[] }>()
+  let disposed = false
+  if (getCurrentScope()) onScopeDispose(() => (disposed = true))
+
+  function scopeKey(): unknown {
+    return options.scope?.()
+  }
+
+  function stillHere(key: unknown): boolean {
+    return !disposed && scopeKey() === key
+  }
 
   const listed = computed(() => {
     const map = new Map<string, TaxonomyTarget>()
@@ -91,18 +119,31 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
     return added
   }
 
-  /** Puts the word back where it was and takes away only what the decision added. */
-  function restore(word: string, field: TaxonomyField, index: number, added: string[]): void {
-    const addedKeys = new Set(added.map(wordKey))
+  function placesOf(word: string): WordPlaces {
+    const key = wordKey(word)
+    return { genre: genres.value.findIndex((entry) => wordKey(entry) === key), tag: tags.value.findIndex((entry) => wordKey(entry) === key) }
+  }
+
+  /** Puts the word back where it was and takes away what the decision added, unless another decision still needs it. */
+  function restore(word: string, places: WordPlaces, added: string[]): void {
+    const needed = new Set([...live].flatMap((decision) => decision.names.map(wordKey)))
+    const removable = new Set(added.map(wordKey).filter((key) => !needed.has(key)))
     for (const box of [genres, tags]) {
-      if (box.value.some((entry) => addedKeys.has(wordKey(entry)))) box.value = box.value.filter((entry) => !addedKeys.has(wordKey(entry)))
+      if (box.value.some((entry) => removable.has(wordKey(entry)))) box.value = box.value.filter((entry) => !removable.has(wordKey(entry)))
     }
-    if (index < 0) return
-    const box = boxFor(field)
-    if (box.value.some((entry) => wordKey(entry) === wordKey(word))) return
-    const next = [...box.value]
-    next.splice(Math.min(index, next.length), 0, word)
-    box.value = next
+    for (const field of ['genre', 'tag'] as const) {
+      const index = places[field]
+      const box = boxFor(field)
+      if (index < 0 || box.value.some((entry) => wordKey(entry) === wordKey(word))) continue
+      const next = [...box.value]
+      next.splice(Math.min(index, next.length), 0, word)
+      box.value = next
+    }
+  }
+
+  function forget(word: string): void {
+    const key = wordKey(word)
+    pending.value = pending.value.filter((entry) => wordKey(entry.word) !== key)
   }
 
   function targetsFor(names: readonly string[]): TaxonomyTarget[] {
@@ -121,7 +162,8 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
     if (busy.value) return false
     busy.value = true
     try {
-      const index = boxFor(field).value.findIndex((entry) => wordKey(entry) === wordKey(word))
+      const key = scopeKey()
+      const places = placesOf(word)
       let undo: () => Promise<boolean>
       let message: string
       let names: TaxonomyTarget[]
@@ -144,21 +186,35 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
             ? t('taxonomyLists.quick.done.same', { word, targets: joined(result.value.targets) })
             : t('taxonomyLists.quick.done.drop', { word })
       }
-      const added = place(word, names)
-      if (typed.value && wordKey(typed.value.word) === wordKey(word)) typed.value = null
-      toast.success(message, { action: { label: t('common.undo'), onClick: () => void undoDecision(undo, word, field, index, added) } })
+      const here = stillHere(key)
+      const added = here ? place(word, names) : []
+      const record = { names: names.map((target) => target.name) }
+      if (here) {
+        live.add(record)
+        forget(word)
+      }
+      toast.success(message, { action: { label: t('common.undo'), onClick: () => void undoDecision(undo, record, word, key, places, added) } })
       return true
     } finally {
       busy.value = false
     }
   }
 
-  async function undoDecision(undo: () => Promise<boolean>, word: string, field: TaxonomyField, index: number, added: string[]): Promise<void> {
+  async function undoDecision(
+    undo: () => Promise<boolean>,
+    record: { names: string[] },
+    word: string,
+    key: unknown,
+    places: WordPlaces,
+    added: string[],
+  ): Promise<void> {
     if (!(await undo())) {
       toast.error(t('taxonomyLists.quick.undoFailed'))
       return
     }
-    restore(word, field, index, added)
+    live.delete(record)
+    // The boxes now belong to another file, or are gone: the lists are put back, the boxes are left alone.
+    if (stillHere(key)) restore(word, places, added)
   }
 
   function failed(message: string | null): false {
@@ -188,23 +244,33 @@ export function useTaxonomyQuickDecide(genres: Ref<string[]>, tags: Ref<string[]
     } else if (translation?.action === 'drop') {
       toast.info(t('taxonomyLists.quick.autoDropped', { word }))
     } else if (translation?.action === 'pick') {
-      typed.value = { word, field, state: 'pick', targets: [...translation.targets] }
+      queue({ word, field, state: 'pick', targets: [...translation.targets] })
     } else {
-      typed.value = { word, field, state: 'unknown' }
+      queue({ word, field, state: 'unknown' })
     }
+  }
+
+  function queue(entry: TaxonomyTypedWord): void {
+    forget(entry.word)
+    pending.value = [...pending.value, entry]
   }
 
   /** Adds one of a 'pick' word's choices to this book only; the lists stay as they are. */
   function choosePick(name: string): void {
-    const pending = typed.value
-    if (pending?.state !== 'pick') return
-    place(pending.word, targetsFor([name]))
-    typed.value = null
+    const current = typed.value
+    if (current?.state !== 'pick') return
+    place(current.word, targetsFor([name]))
+    forget(current.word)
   }
 
+  /** Sets the first waiting word aside; the next one, if any, comes up. */
   function dismissTyped(): void {
-    typed.value = null
+    pending.value = pending.value.slice(1)
   }
 
-  return { canManage, active, busy, typed, targets, load, status, decide, handleRejected, choosePick, dismissTyped }
+  function clearTyped(): void {
+    pending.value = []
+  }
+
+  return { canManage, active, busy, typed, targets, load, status, decide, handleRejected, choosePick, dismissTyped, clearTyped }
 }

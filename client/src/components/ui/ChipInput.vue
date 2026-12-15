@@ -77,15 +77,18 @@ function commitSeparated() {
   const parts = query.value.split(SEPARATORS)
   const trailing = parts.pop() ?? ''
   const next = [...props.modelValue]
+  const rejected: string[] = []
   for (const part of parts) {
     const value = accept(part, next)
     if (value !== null) next.push(value)
-    else if (refused(part)) emit('reject', part.trim())
+    else if (refused(part)) rejected.push(part.trim())
   }
   if (next.length !== props.modelValue.length) emit('update:modelValue', next)
   query.value = trailing
   results.value = []
   showDropdown.value = false
+  // After the accepted entries, so a handler that adds to this list builds on them rather than being overwritten.
+  for (const part of rejected) emit('reject', part)
 }
 
 /** Null for anything the field will not take: blank, a duplicate, or rejected by `normalize`. */

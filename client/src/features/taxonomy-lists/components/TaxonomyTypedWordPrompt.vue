@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CircleHelp, Equal, Shapes, Tag, X } from '@lucide/vue'
+import { Ban, CircleHelp, Equal, Shapes, Tag, X } from '@lucide/vue'
 import type { TaxonomyQuickDecision, TaxonomyTarget, TaxonomyTypedWord } from '../composables/useTaxonomyQuickDecide'
 import TaxonomySameAsPicker from './TaxonomySameAsPicker.vue'
 
@@ -46,6 +46,10 @@ function handleSecond() {
 
 function handleSameToggle() {
   sameOpen.value = !sameOpen.value
+}
+
+function handleExclude() {
+  emit('decide', { action: 'drop' })
 }
 
 function handleSame(targets: string[]) {
@@ -96,6 +100,17 @@ function handleDismiss() {
         <button type="button" :class="SECONDARY" :disabled="busy" :aria-expanded="sameOpen" @click="handleSameToggle">
           <Equal class="size-3.5" />
           {{ t('taxonomyLists.quick.same') }}
+        </button>
+        <button
+          type="button"
+          :class="SECONDARY"
+          :disabled="busy"
+          :title="t('taxonomyLists.quick.excludeHint')"
+          data-testid="taxonomy-typed-exclude"
+          @click="handleExclude"
+        >
+          <Ban class="size-3.5" />
+          {{ t('taxonomyLists.quick.exclude') }}
         </button>
       </div>
       <div v-if="sameOpen" class="mt-2.5 rounded-md border border-border bg-background p-1.5">

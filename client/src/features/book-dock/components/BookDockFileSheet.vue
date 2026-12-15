@@ -145,9 +145,10 @@ const {
   handleRejected: handleTaxonomyRejected,
   choosePick: chooseTaxonomyPick,
   dismissTyped: dismissTypedTaxonomyWord,
-} = useTaxonomyQuickDecide(genreList, tagList)
+  clearTyped: clearTypedTaxonomyWords,
+} = useTaxonomyQuickDecide(genreList, tagList, { scope: () => props.file.id })
 onMounted(loadTaxonomy)
-watch(() => props.file.id, dismissTypedTaxonomyWord)
+watch(() => props.file.id, clearTypedTaxonomyWords)
 const router = useRouter()
 const genresAndTagsHref = computed(() => router.resolve({ name: 'settings-metadata-genres-and-tags' }).href)
 
