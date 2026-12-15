@@ -21,7 +21,15 @@ const props = defineProps<{
   removeLabel?: string
 }>()
 
-const emit = defineEmits<{ 'update:modelValue': [string[]] }>()
+const emit = defineEmits<{
+  'update:modelValue': [string[]]
+  /** An entry `normalize` refused, so the parent can explain why or offer another way in. */
+  reject: [string]
+}>()
+
+defineSlots<{
+  chip?: (props: { item: string; remove: () => void; disabled: boolean }) => unknown
+}>()
 
 const query = ref('')
 const results = ref<string[]>([])
@@ -52,7 +60,10 @@ async function onInput() {
   }
   const searchFn = props.searchFn
   debounceTimer = setTimeout(async () => {
-    const res = await searchFn(query.value)
+    const asked = query.value
+    const res = await searchFn(asked)
+    // An entry committed while the search ran has emptied the box, so its results no longer apply.
+    if (asked !== query.value || !asked.trim()) return
     results.value = res.filter((r) => !props.modelValue.includes(r))
     showDropdown.value = results.value.length > 0
   }, 200)
@@ -69,6 +80,7 @@ function commitSeparated() {
   for (const part of parts) {
     const value = accept(part, next)
     if (value !== null) next.push(value)
+    else if (refused(part)) emit('reject', part.trim())
   }
   if (next.length !== props.modelValue.length) emit('update:modelValue', next)
   query.value = trailing
@@ -85,10 +97,18 @@ function accept(raw: string, existing: readonly string[]): string | null {
   return value
 }
 
+/** True when `normalize` turned the entry away, as opposed to it being blank or already there. */
+function refused(raw: string): boolean {
+  const trimmed = raw.trim()
+  return !!trimmed && !!props.normalize && props.normalize(trimmed) === null
+}
+
 function addItem(item: string) {
   if (props.disabled) return
+  clearTimeout(debounceTimer)
   const value = accept(item, props.modelValue)
   if (value !== null) emit('update:modelValue', [...props.modelValue, value])
+  else if (refused(item)) emit('reject', item.trim())
   query.value = ''
   results.value = []
   showDropdown.value = false
@@ -134,18 +154,22 @@ onUnmounted(() => clearTimeout(debounceTimer))
       class="min-h-10 flex flex-wrap gap-1.5 rounded-md border bg-background px-3 py-2 text-sm focus-within:ring-1 focus-within:ring-ring transition-shadow"
       :class="[props.disabled ? 'cursor-not-allowed opacity-60' : '', props.invalid ? 'border-destructive' : 'border-input', props.controlClass]"
     >
-      <span v-for="item in modelValue" :key="item" class="flex items-center gap-1 bg-muted px-2 py-0.5 rounded-full text-xs">
-        {{ item }}
-        <button
-          type="button"
-          class="text-muted-foreground hover:text-foreground transition-colors disabled:pointer-events-none"
-          :disabled="props.disabled"
-          @click="removeItem(item)"
-        >
-          <X class="size-3" aria-hidden="true" />
-          <span class="sr-only">{{ removeLabel ?? t('components.ui.chipInput.remove', { value: item }) }}</span>
-        </button>
-      </span>
+      <template v-for="item in modelValue" :key="item">
+        <slot name="chip" :item="item" :remove="() => removeItem(item)" :disabled="!!props.disabled">
+          <span class="flex items-center gap-1 bg-muted px-2 py-0.5 rounded-full text-xs">
+            {{ item }}
+            <button
+              type="button"
+              class="text-muted-foreground hover:text-foreground transition-colors disabled:pointer-events-none"
+              :disabled="props.disabled"
+              @click="removeItem(item)"
+            >
+              <X class="size-3" aria-hidden="true" />
+              <span class="sr-only">{{ removeLabel ?? t('components.ui.chipInput.remove', { value: item }) }}</span>
+            </button>
+          </span>
+        </slot>
+      </template>
       <input
         :id="inputId"
         v-model="query"

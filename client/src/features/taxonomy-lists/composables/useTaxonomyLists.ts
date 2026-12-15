@@ -60,14 +60,16 @@ export function useTaxonomyLists() {
   /** Every word a translation may point at, in list spelling. */
   const targetNames = computed(() => [...ageGroups.value, ...genres.value.map((word) => word.name), ...tags.value.map((word) => word.name)])
 
-  async function load(): Promise<void> {
+  /** `waiting: false` skips the waiting words, for editors that only need the lists. */
+  async function load(options: { waiting?: boolean } = {}): Promise<void> {
+    const withWaiting = options.waiting !== false && canDecide.value
     const started = ++generation
     const waitingStarted = ++waitingRequest
     loadFailed.value = false
     const emptyQueue: TaxonomyResult<TaxonomyWaitingList> = { ok: true, value: { words: [], total: 0 } }
     const [overview, queue] = await Promise.all([
       send<TaxonomyListsOverview>(''),
-      canDecide.value ? send<TaxonomyWaitingList>('/waiting') : Promise.resolve(emptyQueue),
+      withWaiting ? send<TaxonomyWaitingList>('/waiting') : Promise.resolve(emptyQueue),
     ])
     if (started !== generation) return
     if (!overview.ok || !queue.ok) {
@@ -79,7 +81,7 @@ export function useTaxonomyLists() {
     words.value = overview.value.words
     translations.value = overview.value.translations
     ageGroups.value = overview.value.ageGroups
-    if (waitingStarted === waitingRequest) waiting.value = queue.value
+    if (withWaiting && waitingStarted === waitingRequest) waiting.value = queue.value
     loaded.value = true
   }
 

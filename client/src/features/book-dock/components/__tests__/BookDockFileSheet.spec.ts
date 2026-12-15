@@ -24,6 +24,21 @@ const mocks = vi.hoisted(() => ({
 
 const libraryOptions = ref<LibraryOption[]>([])
 
+const permissions = vi.hoisted(() => ({ manageMetadata: false }))
+vi.mock('@/features/auth/composables/usePermissions', () => ({
+  usePermissions: () => ({
+    hasPermission: () => permissions.manageMetadata,
+    hasExplicitPermission: () => permissions.manageMetadata,
+    isDemoRestrictedAccount: { value: false },
+    isSuperuser: { value: false },
+    userPermissions: { value: [] },
+  }),
+}))
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-router')>()),
+  useRouter: () => ({ resolve: () => ({ href: '/settings/metadata/genres-and-tags' }) }),
+}))
+
 vi.mock('../../composables/useBookDockDetail', () => ({
   useBookDockDetail: () => ({
     saved: ref(false),
@@ -283,6 +298,19 @@ describe('BookDockFileSheet', () => {
       expect(mocks.saveMetadata).toHaveBeenLastCalledWith(1, expect.objectContaining({ tags: ['Owned', 'Book Club'] }))
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it('links people who can edit the genre and tag lists to them in a new tab', async () => {
+    expect(mountSheet(makeFile()).find('[data-testid="book-dock-manage-genres-tags"]').exists()).toBe(false)
+
+    permissions.manageMetadata = true
+    try {
+      const link = mountSheet(makeFile()).get('[data-testid="book-dock-manage-genres-tags"]')
+      expect(link.attributes('href')).toBe('/settings/metadata/genres-and-tags')
+      expect(link.attributes('target')).toBe('_blank')
+    } finally {
+      permissions.manageMetadata = false
     }
   })
 

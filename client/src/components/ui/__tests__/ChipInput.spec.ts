@@ -81,4 +81,25 @@ describe('ChipInput', () => {
     expect(searchFn).toHaveBeenCalledWith('fic')
     vi.useRealTimers()
   })
+
+  /** A refused entry is reported so the field's owner can explain why or offer another way in. */
+  it('reports an entry the normalizer refuses, but not a blank or a duplicate', async () => {
+    const normalize = (raw: string) => (/^\d+$/.test(raw) ? raw : null)
+    const wrapper = mountInput({ modelValue: ['7'], normalize })
+
+    await typeInto(wrapper, 'abc')
+    await wrapper.find('input').trigger('keydown', { key: 'Enter' })
+    await typeInto(wrapper, '7, x1,')
+
+    expect(wrapper.emitted('reject')).toEqual([['abc'], ['x1']])
+  })
+
+  it('lets the owner draw each chip', () => {
+    const wrapper = mount(ChipInput, {
+      props: { modelValue: ['Fantasy'] },
+      slots: { chip: '<template #chip="{ item }"><b class="custom">{{ item }}!</b></template>' },
+    })
+
+    expect(wrapper.get('.custom').text()).toBe('Fantasy!')
+  })
 })
