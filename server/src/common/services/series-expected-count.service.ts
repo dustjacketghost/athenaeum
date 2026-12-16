@@ -56,7 +56,7 @@ const HIGHEST_OWNED_NOW = sql`(select max(${bookSeriesMemberships.seriesIndex}::
 function shouldFollowNow() {
   return and(
     isNotNull(bookSeries.expectedBookCount),
-    sql`${HIGHEST_OWNED_NOW} <= ${MAX_SERIES_TOTAL_BOOKS}`,
+    sql`${HIGHEST_OWNED_NOW} between 1 and ${MAX_SERIES_TOTAL_BOOKS}`,
     or(
       lt(bookSeries.expectedBookCount, HIGHEST_OWNED_NOW),
       and(eq(bookSeries.expectedBookCountSource, LIBRARY_SERIES_TOTAL_SOURCE), gt(bookSeries.expectedBookCount, HIGHEST_OWNED_NOW)),
