@@ -1,0 +1,19 @@
+# kepubify is an offline EPUB to KEPUB converter run on local files. These Go
+# standard library advisories are in its HTTP, proxy and hostname handling,
+# which it never uses. Each entry expires so a rebuilt kepubify gets checked.
+vulnerabilities:
+  - id: CVE-2026-97044
+    paths: ["app/bin/kepubify/*"]
+    expired_at: 2027-02-01
+  - id: CVE-2026-97047
+    paths: ["app/bin/kepubify/*"]
+    expired_at: 2027-02-01
+  - id: CVE-2026-97048
+    paths: ["app/bin/kepubify/*"]
+    expired_at: 2027-02-01
+  - id: CVE-2026-97049
+    paths: ["app/bin/kepubify/*"]
+    expired_at: 2027-02-01
+  - id: CVE-2026-97053
+    paths: ["app/bin/kepubify/*"]
+    expired_at: 2027-02-01
