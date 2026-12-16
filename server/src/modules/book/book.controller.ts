@@ -66,7 +66,7 @@ import { UpdateBookFileDto } from './dto/update-book-file.dto';
 import { SetStatusDto } from '../user-book-status/dto/set-status.dto';
 import { Permission, AuditAction, AuditResource } from '@bookorbit/types';
 import type { BookDeletionAuditMeta } from '@bookorbit/types';
-import type { BookIsbnCandidates, BookQuery } from '@bookorbit/types';
+import type { BookIsbnCandidates, BookMetadataScoreResponse, BookQuery } from '@bookorbit/types';
 import { UpdateBookMetadataLocksDto } from '../book-metadata-lock/dto/update-book-metadata-locks.dto';
 import { UpdateReadAloudSyncSettingsDto } from './dto/update-read-aloud-sync-settings.dto';
 
@@ -710,6 +710,13 @@ export class BookController {
   })
   refreshMetadata(@Param('id', ParseIntPipe) id: number, @Query('preview') preview: string | undefined, @CurrentUser() user: RequestUser) {
     return this.bookService.refreshMetadata(id, preview === 'true', user);
+  }
+
+  /** Fork: works one book's metadata score out again, for when the score popup finds the saved score out of date. */
+  @Post(':id/metadata-score')
+  @RequirePermission(Permission.LibraryEditMetadata)
+  recalculateMetadataScore(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: RequestUser): Promise<BookMetadataScoreResponse> {
+    return this.bookService.recalculateMetadataScore(id, user);
   }
 
   @Get(':id/metadata-from-file')

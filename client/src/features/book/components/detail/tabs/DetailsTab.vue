@@ -151,7 +151,14 @@ const MergeBooksSheet = defineAsyncComponent(() => import('@/features/book/compo
 const LinkBooksSheet = defineAsyncComponent(() => import('@/features/book/components/link/LinkBooksSheet.vue'))
 
 const props = defineProps<{ book: BookDetail & BookDetailReadAloudSyncDeferral }>()
-const emit = defineEmits<{ saved: [BookDetail]; moved: []; merged: [BookMergedEvent]; 'links-changed': []; refetch: [] }>()
+const emit = defineEmits<{
+  saved: [BookDetail]
+  moved: []
+  merged: [BookMergedEvent]
+  'links-changed': []
+  refetch: []
+  scoreChanged: [score: number]
+}>()
 const { t } = useI18n()
 const router = useRouter()
 const { user } = useAuth()
@@ -185,7 +192,7 @@ const personalReviewHeadingId = useId()
 const personalReviewEditor = ref<HTMLTextAreaElement | null>(null)
 const personalReviewEditButton = ref<HTMLButtonElement | null>(null)
 
-const { weights: scoreWeights, fetchWeights } = useMetadataScoreWeights()
+const { weights: scoreWeights, loaded: scoreWeightsLoaded, fetchWeights } = useMetadataScoreWeights()
 const { settings: providerLinkSettings, loadSettings: loadProviderLinkSettings } = useProviderLinkSettings()
 const {
   bookProgress: koreaderBookProgress,
@@ -980,6 +987,10 @@ function handleChooseSeries() {
 
 function handleEditGenresAndTags() {
   router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: 'edit' } })
+}
+
+function handleScoreRescored(score: number) {
+  emit('scoreChanged', score)
 }
 
 function handleEditMetadataFromScore() {
@@ -2090,7 +2101,13 @@ watch(
             </PopoverTrigger>
             <PopoverContent class="w-72 p-4" align="end">
               <p class="mb-3 text-sm font-semibold">{{ t('book.detail.details.metadataScore') }}</p>
-              <MetadataScoreBreakdown :book="book" :weights="scoreWeights" @edit-metadata="handleEditMetadataFromScore" />
+              <MetadataScoreBreakdown
+                :book="book"
+                :weights="scoreWeights"
+                :can-rescore="canEditMetadata && scoreWeightsLoaded"
+                @edit-metadata="handleEditMetadataFromScore"
+                @rescored="handleScoreRescored"
+              />
             </PopoverContent>
           </Popover>
         </div>

@@ -1,5 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { hasRealAudiobookChapters, isPositiveSeriesIndex, type MetadataScoreField, type MetadataScoreWeights } from '@bookorbit/types';
+import {
+  hasRealAudiobookChapters,
+  isPositiveSeriesIndex,
+  metadataScoreFromWeights,
+  type MetadataScoreField,
+  type MetadataScoreWeights,
+} from '@bookorbit/types';
+
+/**
+ * Fork. Raise this whenever a change alters what a book scores (a rule, a field, a rule's `applies`). On the next start
+ * the server sees stored scores were worked out with older rules and recalculates every book by itself.
+ */
+export const METADATA_SCORE_RULES_VERSION = 1;
 
 export type ScoreData = {
   title: string | null;
@@ -115,8 +127,7 @@ export class MetadataScoreScorer {
       }
     }
 
-    if (total === 0) return 0;
-    return Math.floor((earned / total) * 100);
+    return metadataScoreFromWeights(earned, total);
   }
 
   private hasValue(rule: ScoreRule, data: ScoreData): boolean {

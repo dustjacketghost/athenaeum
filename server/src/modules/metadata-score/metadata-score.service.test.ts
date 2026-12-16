@@ -1,6 +1,7 @@
 import type { MetadataScoreWeights } from '@bookorbit/types';
 
 import type { ScorePage } from './metadata-score.repository';
+import { METADATA_SCORE_RULES_VERSION } from './metadata-score.scorer';
 import { MetadataRecalculationTrigger, MetadataScoreService } from './metadata-score.service';
 
 function deferred<T>() {
@@ -54,6 +55,8 @@ function makeService() {
   const appSettings = {
     getMetadataScoreWeights: vi.fn(),
     setMetadataScoreWeights: vi.fn(),
+    getValue: vi.fn(),
+    setValue: vi.fn(),
   };
 
   const bookChanges = { notify: vi.fn() };
@@ -407,5 +410,59 @@ describe('MetadataScoreService', () => {
     await expect(service.updateWeights(weights)).resolves.toEqual(weights);
     expect(appSettings.setMetadataScoreWeights).toHaveBeenCalledWith(weights);
     expect(requestSpy).toHaveBeenCalledWith(MetadataRecalculationTrigger.WEIGHTS_UPDATE);
+  });
+
+  describe('score rules version', () => {
+    it('recalculates every book and saves the version when the stored scores used older rules', async () => {
+      const { service, repo, scorer, appSettings } = makeService();
+      appSettings.getValue.mockResolvedValue('0');
+      appSettings.getMetadataScoreWeights.mockResolvedValue(makeWeights());
+      repo.loadScoreDataPage
+        .mockResolvedValueOnce({ rows: [{ bookId: 1, data: {} }], nextCursor: 1 } as unknown as ScorePage)
+        .mockResolvedValueOnce({ rows: [], nextCursor: null } as ScorePage);
+      scorer.compute.mockReturnValue(100);
+
+      await service.recalculateIfRulesChanged();
+
+      expect(repo.updateMetadataScore).toHaveBeenCalledWith(1, 100);
+      expect(service.getRecalculationStatus().trigger).toBe(MetadataRecalculationTrigger.RULES_UPDATE);
+      expect(appSettings.setValue).toHaveBeenCalledWith('metadata_score_rules_version', String(METADATA_SCORE_RULES_VERSION));
+    });
+
+    it('does nothing when the stored scores already use the current rules', async () => {
+      const { service, repo, appSettings } = makeService();
+      appSettings.getValue.mockResolvedValue(String(METADATA_SCORE_RULES_VERSION));
+
+      await service.recalculateIfRulesChanged();
+
+      expect(repo.loadScoreDataPage).not.toHaveBeenCalled();
+      expect(appSettings.setValue).not.toHaveBeenCalled();
+    });
+
+    it('keeps the old version when the pass fails, so the next start tries again', async () => {
+      const { service, repo, appSettings } = makeService();
+      appSettings.getValue.mockResolvedValue(null);
+      appSettings.getMetadataScoreWeights.mockResolvedValue(makeWeights());
+      repo.loadScoreDataPage.mockRejectedValue(new Error('db down'));
+
+      await service.recalculateIfRulesChanged();
+
+      expect(service.getRecalculationStatus().state).toBe('failed');
+      expect(appSettings.setValue).not.toHaveBeenCalled();
+    });
+  });
+
+  it('scores one book and returns the saved score', async () => {
+    const { service, repo, scorer, appSettings, bookChanges } = makeService();
+    appSettings.getMetadataScoreWeights.mockResolvedValue(makeWeights());
+    repo.loadScoreData.mockResolvedValue({});
+    scorer.compute.mockReturnValue(100);
+
+    await expect(service.calculateSaveAndRead(12844)).resolves.toBe(100);
+    expect(repo.updateMetadataScore).toHaveBeenCalledWith(12844, 100);
+    expect(bookChanges.notify).toHaveBeenCalledWith({ bookIds: [12844] });
+
+    repo.loadScoreData.mockResolvedValue(null);
+    await expect(service.calculateSaveAndRead(99)).resolves.toBeNull();
   });
 });

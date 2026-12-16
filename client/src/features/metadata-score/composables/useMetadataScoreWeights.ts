@@ -4,6 +4,8 @@ import { DEFAULT_METADATA_SCORE_WEIGHTS } from '@bookorbit/types'
 import { api } from '@/lib/api'
 
 const weights = ref<MetadataScoreWeights>({ ...DEFAULT_METADATA_SCORE_WEIGHTS })
+/** Fork. True once the server's weights replaced the defaults, so a total worked out from them can be trusted. */
+const loaded = ref(false)
 let fetchPromise: Promise<void> | null = null
 
 export function useMetadataScoreWeights() {
@@ -14,6 +16,7 @@ export function useMetadataScoreWeights() {
         if (res.ok)
           return res.json().then((data: MetadataScoreWeights) => {
             weights.value = data
+            loaded.value = true
           })
       })
       .catch(() => undefined)
@@ -24,5 +27,5 @@ export function useMetadataScoreWeights() {
     fetchPromise = null
   }
 
-  return { weights, fetchWeights, resetFetchCache }
+  return { weights, loaded, fetchWeights, resetFetchCache }
 }

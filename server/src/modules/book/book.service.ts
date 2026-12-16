@@ -101,7 +101,7 @@ import type {
   WriteResult,
   EpubMediaOverlayCapability,
 } from '@bookorbit/types';
-import type { BookIsbnCandidates, ContentFilterRules, LinkedBookSummary } from '@bookorbit/types';
+import type { BookIsbnCandidates, BookMetadataScoreResponse, ContentFilterRules, LinkedBookSummary } from '@bookorbit/types';
 import { assembleBookCards, assembleCollapsedBookCards } from './utils/assemble-book-cards';
 import { isCacheableJumpSort, JumpBucketsCache, thinJumpBuckets } from './jump-buckets-cache.service';
 import type { RequestUser } from '../../common/types/request-user';
@@ -3657,6 +3657,12 @@ export class BookService {
    * An explicit refresh goes live (a provider that fails may still answer from the cache, and the
    * response says which did); the bulk refresh passes its own directive so it can use the cache.
    */
+  /** Fork: scores one book again and returns the saved score. Needs editor access to the book's library. */
+  async recalculateMetadataScore(id: number, user: RequestUser): Promise<BookMetadataScoreResponse> {
+    await this.verifyLibraryAccessForBookIds([id], user, 'editor');
+    return { metadataScore: await this.scoreService.calculateSaveAndRead(id) };
+  }
+
   /**
    * Fork: looks up only the community ratings for a book and stores what the providers return.
    * Runs for the server itself, on a schedule or from Tools, so no person's access is checked and
