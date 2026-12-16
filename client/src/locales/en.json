@@ -1744,7 +1744,9 @@
           "count": "Counts when at least one is set",
           "cover": "Counts when a cover image is stored",
           "providerId": "Counts when the ID is stored",
-          "seriesIndex": "Counts when above zero, so volume 0 never counts",
+          "seriesName": "Counts when it is not empty. Only counted for books in a series",
+          "seriesIndex": "Counts when above zero, so volume 0 never counts. Only counted for books in a series",
+          "seriesTotal": "Counts when the series has a total. Only counted for books in a series, not magazines",
           "audiobookChapters": "Counts only for books with an M4B file, when they have real chapters rather than none or bare track numbers",
           "pageCount": "Counts when it is above zero. Not counted for audiobooks with no ebook file",
           "narrators": "Counts when at least one is set. Only counted for books with an audiobook file"
@@ -2672,6 +2674,7 @@
         "communityRating": "Community rating",
         "seriesName": "Series name",
         "seriesIndex": "Series index",
+        "seriesTotal": "Series total",
         "genres": "Genres",
         "narrators": "Narrators",
         "duration": "Duration",
@@ -16815,7 +16818,9 @@
       "noRatingsYet": "no ratings yet",
       "audioOnly": "audiobook only",
       "noAudiobook": "no audiobook",
-      "noM4b": "no M4B file"
+      "noM4b": "no M4B file",
+      "noSeries": "not in a series",
+      "magazine": "magazine"
     }
   },
   "migration": {

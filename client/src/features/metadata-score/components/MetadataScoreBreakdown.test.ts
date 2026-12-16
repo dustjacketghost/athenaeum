@@ -103,6 +103,26 @@ describe('MetadataScoreBreakdown', () => {
     expect(filled(2)).toBe(true)
   })
 
+  it('counts the series fields only for a book in a series, and the total only outside magazines', () => {
+    const weights = { ...ONLY_RATING, rating: 0, seriesName: 1, seriesIndex: 1, seriesTotal: 1 }
+    const rows = (book: Partial<BookDetail>) => states(mount(MetadataScoreBreakdown, { props: { book: makeBook(book), weights } }))
+    const membership = (expectedBookCount: number | null, kind: 'books' | 'periodical' = 'books') =>
+      [{ seriesId: 7, seriesName: 'Us Duet', seriesIndex: '2', displayOrder: 0, expectedBookCount, kind }] as BookDetail['seriesMemberships']
+
+    expect(rows({ seriesName: null })).toEqual(['skipped', 'skipped', 'skipped'])
+    expect(rows({ seriesId: 7, seriesName: 'Us Duet', seriesIndex: '2', seriesMemberships: membership(null) })).toEqual([
+      'filled',
+      'filled',
+      'missing',
+    ])
+    expect(rows({ seriesId: 7, seriesName: 'Us Duet', seriesIndex: null, seriesMemberships: membership(2) })).toEqual(['filled', 'missing', 'filled'])
+    expect(rows({ seriesId: 7, seriesName: 'Wired', seriesIndex: '5', seriesMemberships: membership(null, 'periodical') })).toEqual([
+      'filled',
+      'filled',
+      'skipped',
+    ])
+  })
+
   it('lists a field that does not count for this book with the reason, and leaves it out of the missing count', () => {
     const wrapper = mount(MetadataScoreBreakdown, {
       props: {

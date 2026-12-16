@@ -19,6 +19,9 @@ type PendingCount = {
   provider: string;
 };
 
+/** Fork: told which series gained a total or lost one. */
+export type SeriesTotalsListener = (seriesIds: number[]) => void | Promise<void>;
+
 type CountEntry = {
   seriesName: string | null | undefined;
   totalBooks: unknown;
@@ -49,11 +52,37 @@ export const HIGHEST_SERIES_NUMBER = sql<string | null>`max(${bookSeriesMembersh
 @Injectable()
 export class SeriesExpectedCountService {
   private readonly logger = new Logger(SeriesExpectedCountService.name);
+  private readonly totalsListeners = new Set<SeriesTotalsListener>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly seriesIdentity: SeriesIdentityService,
   ) {}
+
+  /**
+   * Fork: whether a series has a total at all is part of every member book's metadata score, so the scorer listens here.
+   * Only a total appearing or being cleared is announced; raising one that exists changes no score.
+   */
+  onTotalsAppearedOrCleared(listener: SeriesTotalsListener): () => void {
+    this.totalsListeners.add(listener);
+    return () => this.totalsListeners.delete(listener);
+  }
+
+  /** Fork: call once the change is committed; a caller working in a transaction announces after it. */
+  announceTotalsAppearedOrCleared(seriesIds: Iterable<number>): void {
+    const ids = [...new Set(seriesIds)];
+    if (ids.length === 0) return;
+    for (const listener of this.totalsListeners) {
+      void Promise.resolve()
+        .then(() => listener(ids))
+        .catch((err: unknown) => {
+          const e = err instanceof Error ? err : new Error(String(err));
+          this.logger.warn(
+            `[series.expectedCount] [fail] seriesCount=${ids.length} errorClass=${e.name} error="${sanitizeLogValue(e.message)}" - series total listener failed`,
+          );
+        });
+    }
+  }
 
   /**
    * Records how many books each provider believes a series holds. Only annotates series that
@@ -115,23 +144,31 @@ export class SeriesExpectedCountService {
     seriesId: number,
     expectedBookCount: number | null,
     executor: ExpectedCountExecutor = this.db,
-    options: { previousSeriesIds?: ReadonlySet<number> } = {},
+    options: { previousSeriesIds?: ReadonlySet<number>; appearedOrCleared?: Set<number> } = {},
   ): Promise<boolean> {
     const total = expectedBookCount === null ? null : (normalizeSeriesTotalBooks(expectedBookCount) ?? null);
     if (total === null && options.previousSeriesIds && !options.previousSeriesIds.has(seriesId)) return true;
 
-    const changed =
-      total === null ? isNotNull(bookSeries.expectedBookCount) : or(isNull(bookSeries.expectedBookCount), ne(bookSeries.expectedBookCount, total));
-    await executor
+    const values = {
+      expectedBookCount: total,
+      expectedBookCountSource: total === null ? null : MANUAL_SERIES_TOTAL_SOURCE,
+      expectedBookCountUpdatedAt: new Date(),
+    };
+    // Fork: an empty total and a set one are written apart, so the scorer hears only of a total appearing or clearing.
+    const flipped = await executor
       .update(bookSeries)
-      .set({
-        expectedBookCount: total,
-        expectedBookCountSource: total === null ? null : MANUAL_SERIES_TOTAL_SOURCE,
-        expectedBookCountUpdatedAt: new Date(),
-      })
-      .where(and(eq(bookSeries.id, seriesId), changed));
+      .set(values)
+      .where(and(eq(bookSeries.id, seriesId), total === null ? isNotNull(bookSeries.expectedBookCount) : isNull(bookSeries.expectedBookCount)))
+      .returning({ id: bookSeries.id });
+    if (total !== null && flipped.length === 0) {
+      await executor
+        .update(bookSeries)
+        .set(values)
+        .where(and(eq(bookSeries.id, seriesId), ne(bookSeries.expectedBookCount, total)));
+    }
 
     if (total !== null) await this.followLibraryNumbers([seriesId], executor);
+    if (flipped.length > 0) this.reportAppearedOrCleared([seriesId], executor, options.appearedOrCleared);
     return true;
   }
 
@@ -191,6 +228,7 @@ export class SeriesExpectedCountService {
 
     let updated = 0;
     const touched: number[] = [];
+    const appeared: number[] = [];
     for (const entry of pending.values()) {
       const seriesId = await this.seriesIdentity.findIdByName(entry.displayName, executor, 'books');
       if (seriesId == null) continue;
@@ -199,23 +237,45 @@ export class SeriesExpectedCountService {
       // Without it the stored total depends on which file or provider was seen last: two comics
       // in one series tagged with different Counts would flip the value on every rescan.
       // Equality is excluded by the same comparison, so no-op writes still never churn updatedAt.
-      const rows = await executor
+      // Fork: a first total and a raise are written apart, so the scorer hears only of a first one.
+      const values = {
+        expectedBookCount: entry.total,
+        expectedBookCountSource: entry.provider,
+        expectedBookCountUpdatedAt: new Date(),
+      };
+      const first = await executor
         .update(bookSeries)
-        .set({
-          expectedBookCount: entry.total,
-          expectedBookCountSource: entry.provider,
-          expectedBookCountUpdatedAt: new Date(),
-        })
-        .where(and(eq(bookSeries.id, seriesId), or(isNull(bookSeries.expectedBookCount), lt(bookSeries.expectedBookCount, entry.total))))
+        .set(values)
+        .where(and(eq(bookSeries.id, seriesId), isNull(bookSeries.expectedBookCount)))
         .returning({ id: bookSeries.id });
+      const raised =
+        first.length > 0
+          ? []
+          : await executor
+              .update(bookSeries)
+              .set(values)
+              .where(and(eq(bookSeries.id, seriesId), lt(bookSeries.expectedBookCount, entry.total)))
+              .returning({ id: bookSeries.id });
 
-      updated += rows.length;
+      updated += first.length + raised.length;
+      if (first.length > 0) appeared.push(seriesId);
       // Even when the total was already stored: a follow-up that failed last time gets another go.
       touched.push(seriesId);
     }
 
     await this.followLibraryNumbers(touched, executor);
+    this.reportAppearedOrCleared(appeared, executor);
     return updated;
+  }
+
+  /** Fork: announced at once outside a transaction; inside one, collected for the caller to announce after commit. */
+  private reportAppearedOrCleared(seriesIds: readonly number[], executor: ExpectedCountExecutor, collector?: Set<number>): void {
+    if (seriesIds.length === 0) return;
+    if (executor === this.db) {
+      this.announceTotalsAppearedOrCleared(seriesIds);
+      return;
+    }
+    for (const id of seriesIds) collector?.add(id);
   }
 
   /**

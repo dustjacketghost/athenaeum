@@ -84,7 +84,15 @@ describe('rankedScoreFields', () => {
   it('sorts by weight and sinks switched-off fields to the bottom', () => {
     const ranked = rankedScoreFields(defaults())
     expect(ranked.slice(0, 3)).toEqual(['title', 'authors', 'coverSource'])
-    expect(ranked.slice(-6)).toEqual(['subtitle', 'editionName', 'originalPublishedYear', 'seriesName', 'seriesIndex', 'audiobookChapters'])
+    expect(ranked.slice(-7)).toEqual([
+      'subtitle',
+      'editionName',
+      'originalPublishedYear',
+      'seriesName',
+      'seriesIndex',
+      'seriesTotal',
+      'audiobookChapters',
+    ])
   })
 
   it('keeps every field exactly once', () => {

@@ -1,8 +1,9 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 
-import type { MetadataScoreRecalculationState, MetadataScoreWeights } from '@bookorbit/types';
+import { isMetadataScoreFieldScoring, type MetadataScoreRecalculationState, type MetadataScoreWeights } from '@bookorbit/types';
 import { APP_SETTING_KEYS } from '../../common/constants/app-settings.constants';
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
+import { SeriesExpectedCountService } from '../../common/services/series-expected-count.service';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { MetadataScoreRepository } from './metadata-score.repository';
 import { METADATA_SCORE_RULES_VERSION, MetadataScoreScorer, type ScoreData } from './metadata-score.scorer';
@@ -13,6 +14,8 @@ const ON_DEMAND_WRITE_CONCURRENCY = 25;
 const RECALCULATION_EVENT = 'metadata_score.recalculate_all';
 const RECALCULATION_BOOK_EVENT = 'metadata_score.recalculate_book';
 const RULES_CHECK_EVENT = 'metadata_score.rules_check';
+const SERIES_RESCORE_EVENT = 'metadata_score.series_total_rescore';
+const SERIES_RESCORE_PAGE_SIZE = 500;
 /** Left alone for a while after start, so a recalculation never competes with the server coming up. */
 const RULES_CHECK_DELAY_MS = 30_000;
 
@@ -36,9 +39,10 @@ export type MetadataRecalculationStatus = {
 };
 
 @Injectable()
-export class MetadataScoreService implements OnApplicationBootstrap, OnModuleDestroy {
+export class MetadataScoreService implements OnApplicationBootstrap, OnModuleDestroy, OnModuleInit {
   private readonly logger = new Logger(MetadataScoreService.name);
   private rulesCheckTimer: ReturnType<typeof setTimeout> | null = null;
+  private stopListeningToSeriesTotals: (() => void) | null = null;
   private readonly pendingBookCalculations = new Map<number, Promise<void>>();
   private runningPromise: Promise<void> | null = null;
   private status: MetadataRecalculationStatus = this.makeInitialStatus();
@@ -48,7 +52,12 @@ export class MetadataScoreService implements OnApplicationBootstrap, OnModuleDes
     private readonly scorer: MetadataScoreScorer,
     private readonly appSettings: AppSettingsService,
     private readonly bookChanges: BookChangesService,
+    @Optional() private readonly seriesExpectedCount?: SeriesExpectedCountService,
   ) {}
+
+  onModuleInit(): void {
+    this.stopListeningToSeriesTotals = this.seriesExpectedCount?.onTotalsAppearedOrCleared((seriesIds) => this.rescoreSeries(seriesIds)) ?? null;
+  }
 
   onApplicationBootstrap(): void {
     this.rulesCheckTimer = setTimeout(() => {
@@ -59,6 +68,8 @@ export class MetadataScoreService implements OnApplicationBootstrap, OnModuleDes
   }
 
   onModuleDestroy(): void {
+    this.stopListeningToSeriesTotals?.();
+    this.stopListeningToSeriesTotals = null;
     if (this.rulesCheckTimer) clearTimeout(this.rulesCheckTimer);
     this.rulesCheckTimer = null;
   }
@@ -166,6 +177,39 @@ export class MetadataScoreService implements OnApplicationBootstrap, OnModuleDes
       }
     } finally {
       this.bookChanges.notify({ bookIds: uniqueBookIds });
+    }
+  }
+
+  /**
+   * Fork. A series total is shared by every book in the series, so when one appears or is cleared each book whose main
+   * series it is gets scored again. Skipped while Series total carries no weight, since no score reads it then.
+   */
+  async rescoreSeries(seriesIds: readonly number[]): Promise<void> {
+    const ids = [...new Set(seriesIds)];
+    if (ids.length === 0) return;
+    const weights = await this.appSettings.getMetadataScoreWeights();
+    if (!isMetadataScoreFieldScoring(weights.seriesTotal)) return;
+
+    const startedAt = Date.now();
+    let rescored = 0;
+    this.logger.log(`[${SERIES_RESCORE_EVENT}] [start] seriesIds=${ids.join(',')} - rescoring books after a series total changed`);
+    try {
+      let cursor = 0;
+      while (true) {
+        const bookIds = await this.repo.findBookIdsInMainSeries(ids, cursor, SERIES_RESCORE_PAGE_SIZE);
+        if (bookIds.length === 0) break;
+        await this.calculateAndSaveMany(bookIds);
+        rescored += bookIds.length;
+        cursor = bookIds[bookIds.length - 1];
+      }
+      this.logger.log(
+        `[${SERIES_RESCORE_EVENT}] [end] seriesIds=${ids.join(',')} durationMs=${Date.now() - startedAt} rescored=${rescored} - series books rescored`,
+      );
+    } catch (err) {
+      const { errorClass, errorMessage } = this.parseError(err);
+      this.logger.warn(
+        `[${SERIES_RESCORE_EVENT}] [fail] seriesIds=${ids.join(',')} durationMs=${Date.now() - startedAt} rescored=${rescored} errorClass=${errorClass} error="${errorMessage}" - series books rescore failed`,
+      );
     }
   }
 

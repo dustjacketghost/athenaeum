@@ -17,6 +17,8 @@ function makeData(overrides: Partial<ScoreData> = {}): ScoreData {
     pageCount: null,
     seriesName: null,
     seriesIndex: null,
+    seriesTotal: null,
+    seriesKind: null,
     rating: null,
     coverSource: null,
     googleBooksId: null,
@@ -167,6 +169,37 @@ describe('MetadataScoreScorer', () => {
     });
   });
 
+  describe('series fields', () => {
+    const weights = {
+      ...Object.fromEntries(Object.keys(DEFAULT_METADATA_SCORE_WEIGHTS).map((key) => [key, 0])),
+      title: 10,
+      seriesName: 10,
+      seriesIndex: 10,
+      seriesTotal: 10,
+    } as MetadataScoreWeights;
+
+    it('are off by default', () => {
+      expect(DEFAULT_METADATA_SCORE_WEIGHTS.seriesName).toBe(0);
+      expect(DEFAULT_METADATA_SCORE_WEIGHTS.seriesIndex).toBe(0);
+      expect(DEFAULT_METADATA_SCORE_WEIGHTS.seriesTotal).toBe(0);
+    });
+
+    it('leave a book that is not in a series alone', () => {
+      expect(scorer.compute(makeData({ title: 'Piranesi' }), weights)).toBe(100);
+      expect(scorer.compute(makeData({ title: 'Piranesi', seriesName: '   ' }), weights)).toBe(100);
+    });
+
+    it('mark down a series book with no number or no series total', () => {
+      expect(scorer.compute(makeData({ title: 'Us', seriesName: 'Us Duet' }), weights)).toBe(50);
+      expect(scorer.compute(makeData({ title: 'Us', seriesName: 'Us Duet', seriesIndex: '2' }), weights)).toBe(75);
+      expect(scorer.compute(makeData({ title: 'Us', seriesName: 'Us Duet', seriesIndex: '2', seriesTotal: 2 }), weights)).toBe(100);
+    });
+
+    it('leave the series total out for a magazine issue', () => {
+      expect(scorer.compute(makeData({ title: 'May', seriesName: 'Wired', seriesIndex: '5', seriesKind: 'periodical' }), weights)).toBe(100);
+    });
+  });
+
   it('returns 0 when total weight is zero', () => {
     const zeroWeights = Object.fromEntries(Object.keys(DEFAULT_METADATA_SCORE_WEIGHTS).map((key) => [key, 0])) as MetadataScoreWeights;
 
@@ -187,6 +220,7 @@ describe('MetadataScoreScorer', () => {
       publishedYear: 2020,
       pageCount: 450,
       communityRatingCount: 2,
+      seriesName: 'Dune',
       seriesIndex: '1',
     });
     const weights: MetadataScoreWeights = {

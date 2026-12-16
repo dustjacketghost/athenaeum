@@ -3,6 +3,8 @@ import {
   hasRealAudiobookChapters,
   isPositiveSeriesIndex,
   metadataScoreFromWeights,
+  seriesFieldsApply,
+  seriesTotalApplies,
   type MetadataScoreField,
   type MetadataScoreWeights,
 } from '@bookorbit/types';
@@ -11,7 +13,7 @@ import {
  * Fork. Raise this whenever a change alters what a book scores (a rule, a field, a rule's `applies`). On the next start
  * the server sees stored scores were worked out with older rules and recalculates every book by itself.
  */
-export const METADATA_SCORE_RULES_VERSION = 1;
+export const METADATA_SCORE_RULES_VERSION = 2;
 
 export type ScoreData = {
   title: string | null;
@@ -28,6 +30,9 @@ export type ScoreData = {
   pageCount: number | null;
   seriesName: string | null;
   seriesIndex: string | null;
+  /** Fork. The main series' total (the "of" number) and kind; the total is shared by every book in the series. */
+  seriesTotal: number | null;
+  seriesKind: string | null;
   rating: number | null;
   coverSource: string | null;
   googleBooksId: string | null;
@@ -90,8 +95,13 @@ const SCORE_RULES: Record<MetadataScoreField, ScoreRule> = {
     value: (data) => data.communityRatingCount,
     applies: (data) => data.communityRatingCount > 0 || data.unratedCommunityRatingCount === 0,
   },
-  seriesName: { kind: 'string', value: (data) => data.seriesName },
-  seriesIndex: { kind: 'series-index', value: (data) => data.seriesIndex },
+  seriesName: { kind: 'string', value: (data) => data.seriesName, applies: (data) => seriesFieldsApply(data.seriesName) },
+  seriesIndex: { kind: 'series-index', value: (data) => data.seriesIndex, applies: (data) => seriesFieldsApply(data.seriesName) },
+  seriesTotal: {
+    kind: 'positive-number',
+    value: (data) => data.seriesTotal,
+    applies: (data) => seriesTotalApplies(data.seriesName, data.seriesKind),
+  },
   tags: { kind: 'count', value: (data) => data.tagCount },
   authors: { kind: 'count', value: (data) => data.authorCount },
   googleBooksId: { kind: 'string', value: (data) => data.googleBooksId },

@@ -28,6 +28,7 @@ const FIELD_LABEL_KEY: Record<MetadataScoreField, string> = {
   pageCount: 'pageCount',
   seriesName: 'seriesName',
   seriesIndex: 'seriesIndex',
+  seriesTotal: 'seriesTotal',
   rating: 'communityRating',
   isbn13: 'isbn13',
   isbn10: 'isbn10',

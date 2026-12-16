@@ -15,6 +15,7 @@ export type MetadataScoreField =
   | "rating"
   | "seriesName"
   | "seriesIndex"
+  | "seriesTotal"
   | "tags"
   | "authors"
   | "googleBooksId"
@@ -38,7 +39,17 @@ export type MetadataScoreGroup = "core" | "publishing" | "classification" | "enr
  * keeps the matching behaviour in SCORE_RULES. The two must stay in step.
  */
 export type MetadataScoreRule =
-  "text" | "positive" | "count" | "cover" | "providerId" | "seriesIndex" | "audiobookChapters" | "pageCount" | "narrators";
+  | "text"
+  | "positive"
+  | "count"
+  | "cover"
+  | "providerId"
+  | "seriesName"
+  | "seriesIndex"
+  | "seriesTotal"
+  | "audiobookChapters"
+  | "pageCount"
+  | "narrators";
 
 export interface MetadataScoreFieldMeta {
   group: MetadataScoreGroup;
@@ -67,8 +78,11 @@ export const METADATA_SCORE_FIELDS: Record<MetadataScoreField, MetadataScoreFiel
   originalPublishedYear: { group: "publishing", rule: "positive", defaultWeight: 0 },
   isbn13: { group: "classification", rule: "text", defaultWeight: 7 },
   isbn10: { group: "classification", rule: "text", defaultWeight: 2 },
-  seriesName: { group: "classification", rule: "text", defaultWeight: 0 },
+  // Fork. The three series fields are only scored for a book in a series, so a standalone book is never marked down.
+  seriesName: { group: "classification", rule: "seriesName", defaultWeight: 0 },
   seriesIndex: { group: "classification", rule: "seriesIndex", defaultWeight: 0 },
+  // Fork. The "of" number: how many books the book's main series holds. Not scored for a magazine issue.
+  seriesTotal: { group: "classification", rule: "seriesTotal", defaultWeight: 0 },
   tags: { group: "enrichment", rule: "count", defaultWeight: 2 },
   // Fork. Counts the ratings fetched from book sites (the "Community rating" label), not the file's own or a reader's.
   rating: { group: "enrichment", rule: "count", defaultWeight: 1 },
@@ -121,6 +135,19 @@ export function narratorsApply(files: readonly Pick<BookFileRef, "format" | "rol
  */
 export function communityRatingApplies(ratings: readonly { rating: number }[]): boolean {
   return ratings.some((entry) => entry.rating > 0) || !ratings.some((entry) => entry.rating <= 0);
+}
+
+/**
+ * Fork. Series name, index and total count only for a book in a series; for any other book they are left out of the
+ * score, denominator included. Nothing marks a book as standalone, so a book with no series name counts as one.
+ */
+export function seriesFieldsApply(seriesName: string | null | undefined): boolean {
+  return typeof seriesName === "string" && seriesName.trim().length > 0;
+}
+
+/** Fork. The series total also skips a magazine issue, since a magazine has no set number of issues. */
+export function seriesTotalApplies(seriesName: string | null | undefined, seriesKind: string | null | undefined): boolean {
+  return seriesFieldsApply(seriesName) && seriesKind !== "periodical";
 }
 
 /** A chapter title that is only a track number ("Track 3", "03", "Part 2 of 9"). Mirrors book_metadata.numbered_chapter_count. */

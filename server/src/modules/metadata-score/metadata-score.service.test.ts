@@ -30,6 +30,7 @@ function makeWeights(): MetadataScoreWeights {
     rating: 1,
     seriesName: 0,
     seriesIndex: 0,
+    seriesTotal: 0,
     tags: 2,
     authors: 10,
     googleBooksId: 1,
@@ -48,6 +49,7 @@ function makeService() {
     loadScoreData: vi.fn(),
     loadScoreDataPage: vi.fn(),
     updateMetadataScore: vi.fn(),
+    findBookIdsInMainSeries: vi.fn(),
   };
   const scorer = {
     compute: vi.fn(),
@@ -464,5 +466,46 @@ describe('MetadataScoreService', () => {
 
     repo.loadScoreData.mockResolvedValue(null);
     await expect(service.calculateSaveAndRead(99)).resolves.toBeNull();
+  });
+
+  describe('series totals', () => {
+    it('rescores every book of a series, page by page, when its total appears or is cleared', async () => {
+      const { service, repo, scorer, appSettings } = makeService();
+      appSettings.getMetadataScoreWeights.mockResolvedValue({ ...makeWeights(), seriesTotal: 3 });
+      repo.findBookIdsInMainSeries.mockResolvedValueOnce([4, 9]).mockResolvedValueOnce([]);
+      repo.loadScoreData.mockResolvedValue({});
+      scorer.compute.mockReturnValue(90);
+
+      await service.rescoreSeries([7, 7]);
+
+      expect(repo.findBookIdsInMainSeries).toHaveBeenNthCalledWith(1, [7], 0, 500);
+      expect(repo.findBookIdsInMainSeries).toHaveBeenNthCalledWith(2, [7], 9, 500);
+      expect(repo.updateMetadataScore).toHaveBeenCalledWith(4, 90);
+      expect(repo.updateMetadataScore).toHaveBeenCalledWith(9, 90);
+    });
+
+    it('does nothing while Series total carries no weight', async () => {
+      const { service, repo, appSettings } = makeService();
+      appSettings.getMetadataScoreWeights.mockResolvedValue(makeWeights());
+
+      await service.rescoreSeries([7]);
+
+      expect(repo.findBookIdsInMainSeries).not.toHaveBeenCalled();
+    });
+
+    it('listens for series totals from start until shutdown', () => {
+      const stop = vi.fn();
+      const seriesExpectedCount = { onTotalsAppearedOrCleared: vi.fn().mockReturnValue(stop) };
+      const service = new MetadataScoreService({} as never, {} as never, {} as never, {} as never, seriesExpectedCount as never);
+      const rescore = vi.spyOn(service, 'rescoreSeries').mockResolvedValue();
+
+      service.onModuleInit();
+      const listener = seriesExpectedCount.onTotalsAppearedOrCleared.mock.calls[0][0] as (ids: number[]) => void;
+      listener([3]);
+      expect(rescore).toHaveBeenCalledWith([3]);
+
+      service.onModuleDestroy();
+      expect(stop).toHaveBeenCalled();
+    });
   });
 });

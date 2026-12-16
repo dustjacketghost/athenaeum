@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AUDIO_FORMAT_LIST } from '@bookorbit/types';
-import { asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -29,6 +29,9 @@ export const METADATA_SCORE_BASE_SELECT = {
   pageCount: bookMetadata.pageCount,
   seriesName: bookMetadata.seriesName,
   seriesIndex: bookMetadata.seriesIndex,
+  // Fork: the main series' total and kind. Spelled out with its table for the same reason as hasM4b below.
+  seriesTotal: sql<number | null>`(select s.expected_book_count from book_series s where s.id = book_metadata.series_id)`.mapWith(Number),
+  seriesKind: sql<string | null>`(select s.kind from book_series s where s.id = book_metadata.series_id)`,
   rating: bookMetadata.rating,
   coverSource: bookMetadata.coverSource,
   googleBooksId: bookMetadata.googleBooksId,
@@ -162,6 +165,18 @@ export class MetadataScoreRepository {
       rows,
       nextCursor: rows[rows.length - 1]?.bookId ?? null,
     };
+  }
+
+  /** Fork. A page of the books whose main series is one of `seriesIds`, the books whose score reads that series' total. */
+  async findBookIdsInMainSeries(seriesIds: readonly number[], afterBookId: number, pageSize: number): Promise<number[]> {
+    if (seriesIds.length === 0) return [];
+    const rows = await this.db
+      .select({ bookId: bookMetadata.bookId })
+      .from(bookMetadata)
+      .where(and(inArray(bookMetadata.seriesId, [...seriesIds]), gt(bookMetadata.bookId, afterBookId)))
+      .orderBy(asc(bookMetadata.bookId))
+      .limit(pageSize);
+    return rows.map((row) => row.bookId);
   }
 
   async updateMetadataScore(bookId: number, score: number): Promise<void> {

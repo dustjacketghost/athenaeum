@@ -2295,7 +2295,13 @@ describe('BookService', () => {
           ]);
         }),
       };
-      const seriesExpectedCount = { setManualForSeries: vi.fn().mockResolvedValue(true) };
+      const seriesExpectedCount = {
+        setManualForSeries: vi.fn((seriesId: number, _total: number | null, _tx: unknown, options: { appearedOrCleared: Set<number> }) => {
+          if (seriesId === 31) options.appearedOrCleared.add(31);
+          return Promise.resolve(true);
+        }),
+        announceTotalsAppearedOrCleared: vi.fn(),
+      };
       const { service } = makeService({ seriesMemberships, seriesExpectedCount });
       const user = makeUser();
       vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
@@ -2313,10 +2319,12 @@ describe('BookService', () => {
       );
 
       expect(calls).toEqual(['find', 'replace']);
-      const options = { previousSeriesIds: new Set([31]) };
+      const options = { previousSeriesIds: new Set([31]), appearedOrCleared: expect.any(Set) };
       // Fork: by the exact series each row was saved to, since two series can share a name.
       expect(seriesExpectedCount.setManualForSeries).toHaveBeenNthCalledWith(1, 31, 7, expect.anything(), options);
       expect(seriesExpectedCount.setManualForSeries).toHaveBeenNthCalledWith(2, 32, null, expect.anything(), options);
+      // Fork: a total that appeared inside the save is announced once it is committed, so its series is scored again.
+      expect(seriesExpectedCount.announceTotalsAppearedOrCleared).toHaveBeenCalledWith(new Set([31]));
     });
 
     it('updateMetadata cleans chapters instead of rejecting them and records who changed them', async () => {
