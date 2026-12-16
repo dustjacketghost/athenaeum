@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import type { MetadataCandidate } from '@bookorbit/types';
@@ -7,7 +7,7 @@ import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookSeries, bookSeriesMemberships } from '../../db/schema';
 import { sanitizeLogValue } from '../utils/log-sanitize.utils';
-import { MAX_SERIES_TOTAL_BOOKS, normalizeSeriesTotalBooks } from '../utils/series-total-books.utils';
+import { normalizeSeriesTotalBooks } from '../utils/series-total-books.utils';
 import { SeriesIdentityService } from './series-identity.service';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -45,24 +45,6 @@ export const COUNTS_TOWARD_SERIES_TOTAL = and(
 
 /** Fork: the highest whole volume number among a series' memberships. */
 export const HIGHEST_SERIES_NUMBER = sql<string | null>`max(${bookSeriesMemberships.seriesIndex}::numeric)`;
-
-/**
- * Fork: the same highest number, read again inside the write. Another save can add or renumber a
- * book between the read in followLibraryNumbers and its update, so the update takes the number
- * as the library holds it then, never one read earlier that could lower a total below an owned book.
- */
-const HIGHEST_OWNED_NOW = sql`(select max(${bookSeriesMemberships.seriesIndex}::numeric) from ${bookSeriesMemberships} where ${bookSeriesMemberships.seriesId} = ${bookSeries.id} and ${COUNTS_TOWARD_SERIES_TOTAL})`;
-
-function shouldFollowNow() {
-  return and(
-    isNotNull(bookSeries.expectedBookCount),
-    sql`${HIGHEST_OWNED_NOW} between 1 and ${MAX_SERIES_TOTAL_BOOKS}`,
-    or(
-      lt(bookSeries.expectedBookCount, HIGHEST_OWNED_NOW),
-      and(eq(bookSeries.expectedBookCountSource, LIBRARY_SERIES_TOTAL_SOURCE), gt(bookSeries.expectedBookCount, HIGHEST_OWNED_NOW)),
-    ),
-  );
-}
 
 @Injectable()
 export class SeriesExpectedCountService {
@@ -156,9 +138,10 @@ export class SeriesExpectedCountService {
   /**
    * Fork: keeps a known series total at least as high as the highest book number the library
    * holds, so adding book 5 to a series a provider counted as 4 reads "5 of 5", not "5 of 4".
-   * A total this raised follows the library down too, so fixing a mistyped number (50 for 5)
-   * does not leave 45 phantom gaps behind. Series with no total are left alone: nothing claimed
-   * a length, and inventing one would mark every series as complete.
+   * Raise-only like the provider path: lowering would need the total it replaced, which is not
+   * kept, and a raise-only rule gives the same answer whatever order concurrent saves land in.
+   * A total raised by a mistyped number is corrected by typing the total. Series with no total
+   * are left alone: nothing claimed a length, and inventing one would mark every series complete.
    */
   async followLibraryNumbers(seriesIds: readonly number[], executor: ExpectedCountExecutor = this.db): Promise<number> {
     const ids = [...new Set(seriesIds)];
@@ -168,30 +151,22 @@ export class SeriesExpectedCountService {
       .select({
         seriesId: bookSeries.id,
         expected: bookSeries.expectedBookCount,
-        source: bookSeries.expectedBookCountSource,
         highest: HIGHEST_SERIES_NUMBER,
       })
       .from(bookSeries)
       .innerJoin(bookSeriesMemberships, and(eq(bookSeriesMemberships.seriesId, bookSeries.id), COUNTS_TOWARD_SERIES_TOTAL))
       .where(and(inArray(bookSeries.id, ids), isNotNull(bookSeries.expectedBookCount)))
-      .groupBy(bookSeries.id, bookSeries.expectedBookCount, bookSeries.expectedBookCountSource);
+      .groupBy(bookSeries.id, bookSeries.expectedBookCount);
 
     let updated = 0;
     for (const row of rows) {
       const highest = row.highest == null ? undefined : normalizeSeriesTotalBooks(Number(row.highest));
-      if (highest === undefined || row.expected == null) continue;
-      const raise = row.expected < highest;
-      const settle = row.source === LIBRARY_SERIES_TOTAL_SOURCE && row.expected > highest;
-      if (!raise && !settle) continue;
+      if (highest === undefined || row.expected == null || row.expected >= highest) continue;
 
       const written = await executor
         .update(bookSeries)
-        .set({
-          expectedBookCount: sql`${HIGHEST_OWNED_NOW}::integer`,
-          expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE,
-          expectedBookCountUpdatedAt: new Date(),
-        })
-        .where(and(eq(bookSeries.id, row.seriesId), shouldFollowNow()))
+        .set({ expectedBookCount: highest, expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE, expectedBookCountUpdatedAt: new Date() })
+        .where(and(eq(bookSeries.id, row.seriesId), lt(bookSeries.expectedBookCount, highest)))
         .returning({ id: bookSeries.id });
       updated += written.length;
     }

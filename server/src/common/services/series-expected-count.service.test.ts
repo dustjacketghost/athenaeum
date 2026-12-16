@@ -16,7 +16,7 @@ function makeSeriesIdentity(ids: Record<string, number>) {
   };
 }
 
-type HighestRow = { seriesId: number; expected: number | null; source: string | null; highest: string | null };
+type HighestRow = { seriesId: number; expected: number | null; source?: string | null; highest: string | null };
 
 /**
  * Reports one updated row per update by default, matching a series whose count actually changed.
@@ -394,13 +394,13 @@ describe('SeriesExpectedCountService', () => {
       expect(update).not.toHaveBeenCalled();
     });
 
-    it('lowers a total it raised itself once the library no longer holds that number, so a fixed typo leaves no gaps', async () => {
+    it('never lowers a total, even one it raised, since the total it replaced is not kept', async () => {
       const identity = makeSeriesIdentity({});
-      const { db, set } = makeDb(1, [{ seriesId: 7, expected: 50, source: LIBRARY_SERIES_TOTAL_SOURCE, highest: '5' }]);
+      const { db, update } = makeDb(1, [{ seriesId: 7, expected: 50, source: LIBRARY_SERIES_TOTAL_SOURCE, highest: '5' }]);
       const service = new SeriesExpectedCountService(db, identity as never);
 
-      await expect(service.followLibraryNumbers([7])).resolves.toBe(1);
-      expect(set).toHaveBeenCalledWith(expect.objectContaining({ expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
+      await expect(service.followLibraryNumbers([7])).resolves.toBe(0);
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('ignores a highest number past the series total ceiling', async () => {
