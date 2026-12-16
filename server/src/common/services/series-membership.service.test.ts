@@ -79,6 +79,20 @@ describe('SeriesMembershipService', () => {
     expect(updateSet).toHaveBeenNthCalledWith(2, { updatedAt: expect.any(Date) });
   });
 
+  it('lets the totals of the series the book joined and left follow its number', async () => {
+    const identity = makeSeriesIdentity({ dune: 101 });
+    const current = [
+      { bookId: 10, seriesId: 55, seriesName: 'Old', seriesIndex: '50', unit: null, volumeIndex: null, displayOrder: 0, expectedBookCount: 50 },
+    ];
+    const { db } = fakeDb([current]);
+    const followLibraryNumbers = vi.fn().mockResolvedValue(0);
+    const service = new SeriesMembershipService(db, identity as never, { followLibraryNumbers } as never);
+
+    await service.replaceForBook(10, [{ seriesName: 'Dune', seriesIndex: '5' }], db);
+
+    expect(followLibraryNumbers).toHaveBeenCalledWith([55, 101], db);
+  });
+
   it('does not insert membership rows when replacement normalizes to empty', async () => {
     const identity = makeSeriesIdentity({});
     const { db, raw, updateSet } = fakeDb();

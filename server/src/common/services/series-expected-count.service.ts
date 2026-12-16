@@ -1,11 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, isNotNull, isNull, lt, ne, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import type { MetadataCandidate } from '@bookorbit/types';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { bookSeries } from '../../db/schema';
+import { bookSeries, bookSeriesMemberships } from '../../db/schema';
 import { sanitizeLogValue } from '../utils/log-sanitize.utils';
 import { normalizeSeriesTotalBooks } from '../utils/series-total-books.utils';
 import { SeriesIdentityService } from './series-identity.service';
@@ -30,6 +30,21 @@ export const EMBEDDED_SERIES_TOTAL_SOURCE = 'embedded';
 
 /** Source marker for a total a person typed in the metadata editor. */
 export const MANUAL_SERIES_TOTAL_SOURCE = 'manual';
+
+/** Fork: source marker for a total raised to the highest book number the library holds. */
+export const LIBRARY_SERIES_TOTAL_SOURCE = 'library';
+
+/**
+ * Fork: a membership that counts toward a series total: a whole-numbered volume. Novellas (2.5),
+ * chapters and issues sit outside the count a provider reports.
+ */
+export const COUNTS_TOWARD_SERIES_TOTAL = and(
+  sql`${bookSeriesMemberships.seriesIndex} ~ '^[0-9]+$'`,
+  or(isNull(bookSeriesMemberships.seriesUnit), eq(bookSeriesMemberships.seriesUnit, 'volume')),
+);
+
+/** Fork: the highest whole volume number among a series' memberships. */
+export const HIGHEST_SERIES_NUMBER = sql<string | null>`max(${bookSeriesMemberships.seriesIndex}::numeric)`;
 
 @Injectable()
 export class SeriesExpectedCountService {
@@ -116,7 +131,46 @@ export class SeriesExpectedCountService {
       })
       .where(and(eq(bookSeries.id, seriesId), changed));
 
+    if (total !== null) await this.followLibraryNumbers([seriesId], executor);
     return true;
+  }
+
+  /**
+   * Fork: keeps a known series total at least as high as the highest book number the library
+   * holds, so adding book 5 to a series a provider counted as 4 reads "5 of 5", not "5 of 4".
+   * Raise-only like the provider path: lowering would need the total it replaced, which is not
+   * kept, and a raise-only rule gives the same answer whatever order concurrent saves land in.
+   * A total raised by a mistyped number is corrected by typing the total. Series with no total
+   * are left alone: nothing claimed a length, and inventing one would mark every series complete.
+   */
+  async followLibraryNumbers(seriesIds: readonly number[], executor: ExpectedCountExecutor = this.db): Promise<number> {
+    const ids = [...new Set(seriesIds)];
+    if (ids.length === 0) return 0;
+
+    const rows = await executor
+      .select({
+        seriesId: bookSeries.id,
+        expected: bookSeries.expectedBookCount,
+        highest: HIGHEST_SERIES_NUMBER,
+      })
+      .from(bookSeries)
+      .innerJoin(bookSeriesMemberships, and(eq(bookSeriesMemberships.seriesId, bookSeries.id), COUNTS_TOWARD_SERIES_TOTAL))
+      .where(and(inArray(bookSeries.id, ids), isNotNull(bookSeries.expectedBookCount)))
+      .groupBy(bookSeries.id, bookSeries.expectedBookCount);
+
+    let updated = 0;
+    for (const row of rows) {
+      const highest = row.highest == null ? undefined : normalizeSeriesTotalBooks(Number(row.highest));
+      if (highest === undefined || row.expected == null || row.expected >= highest) continue;
+
+      const written = await executor
+        .update(bookSeries)
+        .set({ expectedBookCount: highest, expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE, expectedBookCountUpdatedAt: new Date() })
+        .where(and(eq(bookSeries.id, row.seriesId), lt(bookSeries.expectedBookCount, highest)))
+        .returning({ id: bookSeries.id });
+      updated += written.length;
+    }
+    return updated;
   }
 
   private async recordEntries(entries: readonly CountEntry[], executor: ExpectedCountExecutor): Promise<number> {
@@ -136,6 +190,7 @@ export class SeriesExpectedCountService {
     if (pending.size === 0) return 0;
 
     let updated = 0;
+    const touched: number[] = [];
     for (const entry of pending.values()) {
       const seriesId = await this.seriesIdentity.findIdByName(entry.displayName, executor);
       if (seriesId == null) continue;
@@ -155,8 +210,11 @@ export class SeriesExpectedCountService {
         .returning({ id: bookSeries.id });
 
       updated += rows.length;
+      // Even when the total was already stored: a follow-up that failed last time gets another go.
+      touched.push(seriesId);
     }
 
+    await this.followLibraryNumbers(touched, executor);
     return updated;
   }
 

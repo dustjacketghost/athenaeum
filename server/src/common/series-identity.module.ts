@@ -5,11 +5,18 @@ import { SeriesExpectedCountResetService } from './services/series-expected-coun
 import { SeriesExpectedCountService } from './services/series-expected-count.service';
 import { SeriesIdentityService } from './services/series-identity.service';
 import { SeriesMembershipService } from './services/series-membership.service';
+import { SeriesTotalLibraryRepairService } from './services/series-total-library-repair.service';
 
 @Global()
 @Module({
   imports: [DbModule],
-  providers: [SeriesIdentityService, SeriesMembershipService, SeriesExpectedCountService, SeriesExpectedCountResetService],
+  providers: [
+    SeriesIdentityService,
+    SeriesMembershipService,
+    SeriesExpectedCountService,
+    SeriesExpectedCountResetService,
+    SeriesTotalLibraryRepairService,
+  ],
   exports: [SeriesIdentityService, SeriesMembershipService, SeriesExpectedCountService],
 })
 export class SeriesIdentityModule {}

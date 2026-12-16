@@ -1,6 +1,11 @@
 import { MetadataProviderKey, type MetadataCandidate } from '@bookorbit/types';
 
-import { EMBEDDED_SERIES_TOTAL_SOURCE, MANUAL_SERIES_TOTAL_SOURCE, SeriesExpectedCountService } from './series-expected-count.service';
+import {
+  EMBEDDED_SERIES_TOTAL_SOURCE,
+  LIBRARY_SERIES_TOTAL_SOURCE,
+  MANUAL_SERIES_TOTAL_SOURCE,
+  SeriesExpectedCountService,
+} from './series-expected-count.service';
 import { normalizeMetadataText, normalizeMetadataTextKey } from '../utils/metadata-text-normalize.utils';
 
 function makeSeriesIdentity(ids: Record<string, number>) {
@@ -11,13 +16,24 @@ function makeSeriesIdentity(ids: Record<string, number>) {
   };
 }
 
-/** Reports one updated row per update by default, matching a series whose count actually changed. */
-function makeDb(updatedRowsPerCall: number = 1) {
+type HighestRow = { seriesId: number; expected: number | null; source?: string | null; highest: string | null };
+
+/**
+ * Reports one updated row per update by default, matching a series whose count actually changed.
+ * `highestRows` is what the highest-owned-number lookup returns; empty means no series needs following.
+ */
+function makeDb(updatedRowsPerCall: number = 1, highestRows: HighestRow[] = []) {
   const returning = vi.fn(() => Promise.resolve(Array.from({ length: updatedRowsPerCall }, (_, i) => ({ id: i + 1 }))));
   const where = vi.fn().mockReturnValue({ returning });
   const set = vi.fn().mockReturnValue({ where });
   const update = vi.fn().mockReturnValue({ set });
-  return { db: { update, select: vi.fn() } as never, update, set, where, returning };
+  const selectWhere = vi.fn();
+  const query: Record<string, unknown> = {};
+  for (const method of ['from', 'innerJoin']) query[method] = vi.fn(() => query);
+  query.where = selectWhere.mockImplementation(() => query);
+  query.groupBy = vi.fn(() => Promise.resolve(highestRows));
+  const select = vi.fn(() => query);
+  return { db: { update, select } as never, update, set, where, returning, select, selectWhere };
 }
 
 /**
@@ -354,6 +370,84 @@ describe('SeriesExpectedCountService', () => {
       const service = new SeriesExpectedCountService({ update, select: vi.fn() } as never, identity as never);
 
       await expect(service.setManual('Dune', 6)).rejects.toThrow('connection terminated');
+    });
+  });
+
+  describe('followLibraryNumbers', () => {
+    it('raises a total below the highest book number the library holds, so book 5 of 4 reads 5 of 5', async () => {
+      const identity = makeSeriesIdentity({});
+      const { db, set, where } = makeDb(1, [{ seriesId: 7, expected: 4, source: MetadataProviderKey.HARDCOVER, highest: '5' }]);
+      const service = new SeriesExpectedCountService(db, identity as never);
+
+      await expect(service.followLibraryNumbers([7])).resolves.toBe(1);
+
+      expect(set).toHaveBeenCalledWith(expect.objectContaining({ expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
+      expect(sqlOperators(where.mock.calls[0]?.[0])).toContain(' < ');
+    });
+
+    it('leaves a provider total above the library alone, since the library is just missing books', async () => {
+      const identity = makeSeriesIdentity({});
+      const { db, update } = makeDb(1, [{ seriesId: 7, expected: 9, source: MetadataProviderKey.HARDCOVER, highest: '5' }]);
+      const service = new SeriesExpectedCountService(db, identity as never);
+
+      await expect(service.followLibraryNumbers([7])).resolves.toBe(0);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('never lowers a total, even one it raised, since the total it replaced is not kept', async () => {
+      const identity = makeSeriesIdentity({});
+      const { db, update } = makeDb(1, [{ seriesId: 7, expected: 50, source: LIBRARY_SERIES_TOTAL_SOURCE, highest: '5' }]);
+      const service = new SeriesExpectedCountService(db, identity as never);
+
+      await expect(service.followLibraryNumbers([7])).resolves.toBe(0);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('ignores a highest number past the series total ceiling', async () => {
+      const identity = makeSeriesIdentity({});
+      const { db, update } = makeDb(1, [{ seriesId: 7, expected: 4, source: MANUAL_SERIES_TOTAL_SOURCE, highest: '20190' }]);
+      const service = new SeriesExpectedCountService(db, identity as never);
+
+      await expect(service.followLibraryNumbers([7])).resolves.toBe(0);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('does not query for an empty list', async () => {
+      const identity = makeSeriesIdentity({});
+      const { db, select } = makeDb();
+      const service = new SeriesExpectedCountService(db, identity as never);
+
+      await expect(service.followLibraryNumbers([])).resolves.toBe(0);
+      expect(select).not.toHaveBeenCalled();
+    });
+
+    it('runs after a provider total is recorded, so a stale provider count cannot undercut owned books', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db, set } = makeDb(1, [{ seriesId: 101, expected: 4, source: MetadataProviderKey.HARDCOVER, highest: '5' }]);
+      const service = new SeriesExpectedCountService(db, identity as never);
+
+      await service.recordFromCandidates([candidate({ seriesName: 'Dune', seriesTotalBooks: 4 })]);
+
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
+    });
+
+    it('runs after a typed total, so a total below an owned book number is raised to it', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db, set } = makeDb(1, [{ seriesId: 101, expected: 4, source: MANUAL_SERIES_TOTAL_SOURCE, highest: '5' }]);
+      const service = new SeriesExpectedCountService(db, identity as never);
+
+      await service.setManual('Dune', 4);
+
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
+    });
+
+    it('does not follow after a total is cleared, since a series with no total stays without one', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db, select } = makeDb();
+      const service = new SeriesExpectedCountService(db, identity as never);
+
+      await service.setManual('Dune', null);
+      expect(select).not.toHaveBeenCalled();
     });
   });
 });

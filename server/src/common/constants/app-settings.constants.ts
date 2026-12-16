@@ -31,6 +31,7 @@ export const APP_SETTING_KEYS = {
   AUDIT_RETENTION_DAYS: 'audit_retention_days',
   AUDIT_TARGET_LABELS_BACKFILLED: 'audit_target_labels_backfilled',
   SERIES_HARDCOVER_TOTALS_RESET: 'series_hardcover_totals_reset_v1',
+  SERIES_TOTALS_FOLLOW_LIBRARY: 'series_totals_follow_library_v1',
   // v2 runs again where v1 already ran, to pick up the run a volume folder names (#2043).
   SERIES_UNITS_BACKFILLED: 'series_units_backfilled_v2',
   INITIAL_SETUP_COMPLETED_AT: 'initial_setup_completed_at',

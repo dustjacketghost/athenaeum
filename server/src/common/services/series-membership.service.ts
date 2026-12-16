@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { type SeriesUnit, seriesUnitClass } from '@bookorbit/types';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -6,6 +6,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookMetadata, bookSeries, bookSeriesMemberships, bookSeriesPending, books } from '../../db/schema';
+import { SeriesExpectedCountService } from './series-expected-count.service';
 import { SeriesIdentityService } from './series-identity.service';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -56,6 +57,7 @@ export class SeriesMembershipService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly seriesIdentity: SeriesIdentityService,
+    @Optional() private readonly seriesExpectedCount?: SeriesExpectedCountService,
   ) {}
 
   async replaceForBook(
@@ -96,6 +98,11 @@ export class SeriesMembershipService {
     }
 
     await this.syncPrimaryMetadata(bookId, resolved, executor, pending);
+    // Fork: the series the book left too, so a total raised for this book's old number can settle.
+    await this.seriesExpectedCount?.followLibraryNumbers(
+      [...current, ...resolved].map((membership) => membership.seriesId),
+      executor,
+    );
     return resolved;
   }
 
