@@ -97,6 +97,15 @@ export interface RevertBookChaptersRequest {
   baseRevision: string;
 }
 
+/** Fork: protect or unprotect the stored list without saving a new version. */
+export interface SetBookChaptersProtectionRequest {
+  locked: boolean;
+}
+
+export interface BookChaptersProtection {
+  locked: boolean;
+}
+
 export interface EmbeddedBookChapters {
   chapters: AudiobookChapter[];
 }

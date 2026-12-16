@@ -78,4 +78,45 @@ describe('ChaptersHeroBar', () => {
     expect(wrapper.text()).not.toContain('Protected')
     expect(wrapper.find('button').exists()).toBe(false)
   })
+  it('lets an editor switch protection on from the badge', async () => {
+    await mountHero(book({}))
+    const toggle = wrapper!.find('[data-testid="chapters-protection-toggle"]')
+
+    expect(toggle.text()).toContain('Not protected')
+    expect(toggle.attributes('aria-pressed')).toBe('false')
+    expect(toggle.attributes('title')).toContain('Click to protect them.')
+    await toggle.trigger('click')
+
+    expect(wrapper!.emitted('toggle-protected')).toEqual([[true]])
+  })
+
+  it('lets an editor switch protection off from the badge', async () => {
+    await setI18nLocale('en')
+    const state = { ...STATE, locked: true } as unknown as BookChaptersState
+    wrapper = mount(ChaptersHeroBar, { props: { book: book({}), state, editing: false, canEdit: true, chapterCount: 1 } })
+    await flushPromises()
+    const toggle = wrapper.find('[data-testid="chapters-protection-toggle"]')
+
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    await toggle.trigger('click')
+
+    expect(wrapper.emitted('toggle-protected')).toEqual([[false]])
+  })
+
+  it('keeps the badge read only for someone who may not edit', async () => {
+    await setI18nLocale('en')
+    wrapper = mount(ChaptersHeroBar, { props: { book: book({}), state: STATE, editing: false, canEdit: false, chapterCount: 1 } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="chapters-protection-toggle"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Not protected')
+  })
+
+  it('holds the badge while a change is on its way', async () => {
+    await setI18nLocale('en')
+    wrapper = mount(ChaptersHeroBar, { props: { book: book({}), state: STATE, editing: false, canEdit: true, chapterCount: 1, protecting: true } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="chapters-protection-toggle"]').attributes('disabled')).toBeDefined()
+  })
 })

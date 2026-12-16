@@ -15,9 +15,10 @@ const props = defineProps<{
   editing: boolean
   canEdit: boolean
   chapterCount: number
+  protecting?: boolean
 }>()
 
-const emit = defineEmits<{ edit: []; done: [] }>()
+const emit = defineEmits<{ edit: []; done: []; 'toggle-protected': [locked: boolean] }>()
 
 const SOURCE_KEYS: Record<Exclude<AudiobookChapterSource, 'manual'>, string> = {
   embedded: 'book.detail.chapters.source.embedded',
@@ -64,6 +65,13 @@ const runtimeLabel = computed(() => (props.state.totalDurationMs ? formatChapter
 const averageLabel = computed(() =>
   props.state.totalDurationMs && props.chapterCount > 0 ? formatChapterLength(props.state.totalDurationMs / props.chapterCount) : null,
 )
+
+const protectionHint = computed(() => (props.state.locked ? t('book.detail.chapters.protectedHint') : t('book.detail.chapters.unprotectedHint')))
+const protectionAction = computed(() => (props.state.locked ? t('book.detail.chapters.unprotectAction') : t('book.detail.chapters.protectAction')))
+
+function handleToggleProtected() {
+  emit('toggle-protected', !props.state.locked)
+}
 
 function handleEdit() {
   emit('edit')
@@ -113,11 +121,30 @@ function handleDone() {
     </dl>
 
     <div class="hero-actions flex shrink-0 items-center gap-2 border-s border-border ps-4">
+      <button
+        v-if="!state.readAlong && canEdit"
+        type="button"
+        data-testid="chapters-protection-toggle"
+        class="inline-flex h-[18px] items-center gap-1 rounded px-1.5 text-[9.5px] font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+        :class="
+          state.locked
+            ? 'bg-primary/15 text-primary hover:bg-primary/25'
+            : 'bg-muted text-muted-foreground hover:bg-muted-foreground/15 hover:text-foreground'
+        "
+        :title="`${protectionHint} ${protectionAction}`"
+        :aria-pressed="state.locked"
+        :disabled="protecting"
+        @click="handleToggleProtected"
+      >
+        <Lock v-if="state.locked" class="size-2.5" aria-hidden="true" />
+        <LockOpen v-else class="size-2.5" aria-hidden="true" />
+        {{ state.locked ? t('book.detail.chapters.protected') : t('book.detail.chapters.unprotected') }}
+      </button>
       <span
-        v-if="!state.readAlong"
+        v-else-if="!state.readAlong"
         class="inline-flex h-[18px] items-center gap-1 rounded px-1.5 text-[9.5px] font-bold uppercase tracking-wider"
         :class="state.locked ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'"
-        :title="state.locked ? t('book.detail.chapters.protectedHint') : t('book.detail.chapters.unprotectedHint')"
+        :title="protectionHint"
       >
         <Lock v-if="state.locked" class="size-2.5" aria-hidden="true" />
         <LockOpen v-else class="size-2.5" aria-hidden="true" />

@@ -146,6 +146,11 @@ export class AudiobookChaptersService {
     await this.locks.withLock(bookOperationLockKey(bookId), () => this.saveVersioned(bookId, chapters, 'manual', userId, options));
   }
 
+  /** Fork: the chapter editor's Protected badge. Held under the book's lock so it lands between saves, never inside one. */
+  async setChaptersLocked(bookId: number, locked: boolean): Promise<void> {
+    await this.locks.withLock(bookOperationLockKey(bookId), () => this.repo.setChaptersLocked(bookId, locked));
+  }
+
   /** Stores a list a bulk lookup applied on someone's behalf, versioned like an edit so it can be undone. */
   async saveLookedUpChapters(
     bookId: number,

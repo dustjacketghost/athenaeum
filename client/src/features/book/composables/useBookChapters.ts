@@ -15,6 +15,8 @@ import type {
   BookChapterVersionSummary,
   EmbeddedBookChapters,
   SaveBookChaptersRequest,
+  BookChaptersProtection,
+  SetBookChaptersProtectionRequest,
   WriteBookChaptersResult,
 } from '@bookorbit/types'
 import { apiJson, apiError, errorMessage, jsonBody } from '@/lib/api-json'
@@ -25,6 +27,7 @@ export function useBookChapters(bookId: Ref<number>) {
   const loading = ref(false)
   const loadError = ref<string | null>(null)
   const busy = ref<'saving' | 'reverting' | 'writing' | null>(null)
+  const protecting = ref(false)
 
   const operation = ref<BookChapterJobState | null>(null)
   const lifetime = new AbortController()
@@ -36,6 +39,7 @@ export function useBookChapters(bookId: Ref<number>) {
     state.value = null
     operation.value = null
     busy.value = null
+    protecting.value = false
   })
   onScopeDispose(() => lifetime.abort())
 
@@ -150,6 +154,26 @@ export function useBookChapters(bookId: Ref<number>) {
     }
   }
 
+  /** Fork: protects or unprotects the stored list without saving it again; the draft and its revision stay valid. */
+  async function setProtection(locked: boolean): Promise<void> {
+    if (!state.value) throw new Error('Chapters are not loaded')
+    const id = bookId.value
+    const payload: SetBookChaptersProtectionRequest = { locked }
+    protecting.value = true
+    try {
+      const result = await apiJson<BookChaptersProtection>(
+        `${base()}/protection`,
+        { ...jsonBody('PUT', payload), signal: lifetime.signal },
+        'book.detail.chapters.errors.protection',
+      )
+      lifetime.signal.throwIfAborted()
+      if (id !== bookId.value || !state.value) throw new DOMException('Book changed', 'AbortError')
+      state.value = { ...state.value, locked: result.locked }
+    } finally {
+      if (id === bookId.value) protecting.value = false
+    }
+  }
+
   async function revert(): Promise<BookChaptersState> {
     if (!state.value) throw new Error('Chapters are not loaded')
     busy.value = 'reverting'
@@ -217,8 +241,10 @@ export function useBookChapters(bookId: Ref<number>) {
     loading,
     loadError,
     busy,
+    protecting,
     load,
     save,
+    setProtection,
     revert,
     writeToFiles,
     readEmbedded,

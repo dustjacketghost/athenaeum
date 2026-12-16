@@ -15,6 +15,7 @@ import { LookupBookChaptersDto } from './dto/lookup-book-chapters.dto';
 import { RevertBookChaptersDto } from './dto/revert-book-chapters.dto';
 import { WaveformBookChaptersDto } from './dto/waveform-book-chapters.dto';
 import { SaveBookChaptersDto } from './dto/save-book-chapters.dto';
+import { SetBookChaptersProtectionDto } from './dto/set-book-chapters-protection.dto';
 import { StartChapterJobDto } from './dto/start-chapter-job.dto';
 import { WriteBookChaptersDto } from './dto/write-book-chapters.dto';
 
@@ -82,6 +83,19 @@ export class ChapterEditorController {
   })
   save(@Param('bookId', ParseIntPipe) bookId: number, @Body() dto: SaveBookChaptersDto, @CurrentUser() user: RequestUser) {
     return this.service.save(bookId, dto, user);
+  }
+
+  @Put('protection')
+  @RequirePermission(Permission.LibraryEditMetadata)
+  @Auditable({
+    action: AuditAction.BookMetadataUpdate,
+    resource: AuditResource.Book,
+    getResourceId: (req) => parseInt(req.params['bookId'] as string, 10),
+    description: (req) =>
+      `${(req.body as { locked?: unknown } | undefined)?.locked === true ? 'Protected' : 'Unprotected'} chapters for book #${req.params['bookId']}`,
+  })
+  setProtection(@Param('bookId', ParseIntPipe) bookId: number, @Body() dto: SetBookChaptersProtectionDto, @CurrentUser() user: RequestUser) {
+    return this.service.setProtection(bookId, dto, user);
   }
 
   @Post('revert')

@@ -152,6 +152,34 @@ describe('Audiobook chapter changes and manifest revisions (e2e)', { timeout: 60
     expect(versions.some((version) => version.source === 'embedded')).toBe(true);
   });
 
+  it('protects and unprotects chapters without a new version or a stale draft', async () => {
+    const seeded = await seedAudiobook('Protect as is');
+    const load = () => ctx.app.inject({ method: 'GET', url: `/api/v1/books/${seeded.bookId}/chapters`, headers: authHeader(ctx.adminToken) });
+    const setProtection = (locked: boolean, token = ctx.adminToken) =>
+      ctx.app.inject({ method: 'PUT', url: `/api/v1/books/${seeded.bookId}/chapters/protection`, headers: authHeader(token), payload: { locked } });
+    const before = (await load()).json<BookChaptersState>();
+    expect(before.locked).toBe(false);
+
+    const protect = await setProtection(true);
+    expect(protect.statusCode).toBe(200);
+    expect(protect.json()).toEqual({ locked: true });
+    const after = (await load()).json<BookChaptersState>();
+    expect(after.locked).toBe(true);
+    expect(after.revision).toBe(before.revision);
+    expect(after.chapters).toEqual(before.chapters);
+    expect(await ctx.db.select().from(schema.bookChapterVersions).where(eq(schema.bookChapterVersions.bookId, seeded.bookId))).toHaveLength(0);
+    expect((await setProtection(true)).json()).toEqual({ locked: true });
+    const [row] = await ctx.db
+      .select({ lockedFields: schema.bookMetadata.lockedFields })
+      .from(schema.bookMetadata)
+      .where(eq(schema.bookMetadata.bookId, seeded.bookId));
+    expect(row!.lockedFields.filter((field) => field === 'chapters')).toHaveLength(1);
+
+    expect((await setProtection(false, listener.accessToken)).statusCode).toBe(403);
+    expect((await setProtection(false)).json()).toEqual({ locked: false });
+    expect((await load()).json<BookChaptersState>().locked).toBe(false);
+  });
+
   it('invalidates editor drafts when track order changes', async () => {
     const seeded = await seedAudiobook('Reordered audio');
     const load = () => ctx.app.inject({ method: 'GET', url: `/api/v1/books/${seeded.bookId}/chapters`, headers: authHeader(ctx.adminToken) });

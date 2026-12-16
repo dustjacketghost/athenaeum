@@ -111,4 +111,33 @@ describe('useBookChapters asynchronous operations', () => {
     await expect(read).rejects.toMatchObject({ name: 'AbortError' })
     expect(store.operation.value).toBeNull()
   })
+
+  it('protects the list in place and keeps the revision the draft was built on', async () => {
+    vi.mocked(apiJson)
+      .mockResolvedValueOnce({ ...loaded, locked: false })
+      .mockResolvedValueOnce({ locked: true })
+    const { store } = setup()
+    await store.load()
+
+    await store.setProtection(true)
+
+    expect(vi.mocked(apiJson).mock.calls[1]?.[0]).toBe('/api/v1/books/1/chapters/protection')
+    expect(vi.mocked(apiJson).mock.calls[1]?.[1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ locked: true }) })
+    expect(store.state.value?.locked).toBe(true)
+    expect(store.state.value?.revision).toBe(loaded.revision)
+    expect(store.protecting.value).toBe(false)
+  })
+
+  it('leaves the badge as it was when the change fails', async () => {
+    vi.mocked(apiJson)
+      .mockResolvedValueOnce({ ...loaded, locked: false })
+      .mockRejectedValueOnce(new Error('nope'))
+    const { store } = setup()
+    await store.load()
+
+    await expect(store.setProtection(true)).rejects.toThrow('nope')
+
+    expect(store.state.value?.locked).toBe(false)
+    expect(store.protecting.value).toBe(false)
+  })
 })
