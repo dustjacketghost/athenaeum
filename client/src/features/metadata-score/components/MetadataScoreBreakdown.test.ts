@@ -61,4 +61,35 @@ describe('MetadataScoreBreakdown', () => {
     expect(rows([{ format: 'epub', role: 'primary' }])).toBe(1)
     expect(rows([])).toBe(1)
   })
+
+  it('shows Narrators only for a book with an audiobook file, ticked once one is set', () => {
+    const weights = { ...ONLY_RATING, rating: 0, narrators: 5 }
+    const mountWith = (files: { format: string; role: string }[], narrators: { id: number; name: string }[]) =>
+      mount(MetadataScoreBreakdown, {
+        props: { book: makeBook({ files, audioMetadata: { narrators } } as unknown as Partial<BookDetail>), weights },
+      })
+
+    expect(mountWith([{ format: 'epub', role: 'content' }], []).findAll('.text-sm').length).toBe(0)
+    expect(
+      mountWith([{ format: 'm4b', role: 'content' }], [])
+        .find('.text-green-500')
+        .exists(),
+    ).toBe(false)
+    expect(
+      mountWith([{ format: 'm4b', role: 'content' }], [{ id: 1, name: 'Ray Porter' }])
+        .find('.text-green-500')
+        .exists(),
+    ).toBe(true)
+  })
+
+  it('ticks Age group once the book has one', () => {
+    const weights = { ...ONLY_RATING, rating: 0, ageGroup: 5 }
+    const filled = (ageGroupId: number | null) =>
+      mount(MetadataScoreBreakdown, { props: { book: makeBook({ ageGroupId }), weights } })
+        .find('.text-green-500')
+        .exists()
+
+    expect(filled(null)).toBe(false)
+    expect(filled(2)).toBe(true)
+  })
 })

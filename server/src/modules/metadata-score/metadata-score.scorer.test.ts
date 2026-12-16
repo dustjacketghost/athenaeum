@@ -37,6 +37,9 @@ function makeData(overrides: Partial<ScoreData> = {}): ScoreData {
     chaptersSource: null,
     hasM4b: false,
     audioOnly: false,
+    hasAudio: false,
+    narratorCount: 0,
+    hasAgeGroup: false,
     ...overrides,
   };
 }
@@ -132,6 +135,38 @@ describe('MetadataScoreScorer', () => {
     });
   });
 
+  describe('age group', () => {
+    const weights = {
+      ...Object.fromEntries(Object.keys(DEFAULT_METADATA_SCORE_WEIGHTS).map((key) => [key, 0])),
+      title: 10,
+      ageGroup: 10,
+    } as MetadataScoreWeights;
+
+    it('counts once the book has an age group', () => {
+      expect(DEFAULT_METADATA_SCORE_WEIGHTS.ageGroup).toBeGreaterThan(0);
+      expect(scorer.compute(makeData({ title: 'Dune', hasAgeGroup: false }), weights)).toBe(50);
+      expect(scorer.compute(makeData({ title: 'Dune', hasAgeGroup: true }), weights)).toBe(100);
+    });
+  });
+
+  describe('narrators', () => {
+    const weights = {
+      ...Object.fromEntries(Object.keys(DEFAULT_METADATA_SCORE_WEIGHTS).map((key) => [key, 0])),
+      title: 10,
+      narrators: 10,
+    } as MetadataScoreWeights;
+
+    it('marks down an audiobook with no narrator', () => {
+      expect(scorer.compute(makeData({ title: 'Dune', hasAudio: true, narratorCount: 0 }), weights)).toBe(50);
+      expect(scorer.compute(makeData({ title: 'Dune', hasAudio: true, narratorCount: 2 }), weights)).toBe(100);
+    });
+
+    it('leaves narrators out of the score for a book with no audiobook file', () => {
+      expect(scorer.compute(makeData({ title: 'Dune', hasAudio: false }), weights)).toBe(100);
+      expect(scorer.compute(makeData({ title: null, hasAudio: false }), weights)).toBe(0);
+    });
+  });
+
   it('returns 0 when total weight is zero', () => {
     const zeroWeights = Object.fromEntries(Object.keys(DEFAULT_METADATA_SCORE_WEIGHTS).map((key) => [key, 0])) as MetadataScoreWeights;
 
@@ -180,6 +215,7 @@ describe('MetadataScoreScorer', () => {
       itunesId: 0,
       koboId: 0,
       aladinId: 0,
+      ageGroup: 0,
     };
 
     expect(scorer.compute(data, weights)).toBe(100);
@@ -231,6 +267,8 @@ describe('MetadataScoreScorer', () => {
       itunesId: 0,
       koboId: 0,
       aladinId: 0,
+      ageGroup: 0,
+      narrators: 0,
     };
 
     expect(scorer.compute(makeData({ title: 'Dune', coverSource: 'extracted', authorCount: 10 }), weights)).toBe(100);

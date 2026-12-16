@@ -27,7 +27,9 @@ export type MetadataScoreField =
   | "aladinId"
   | "audiobookChapters"
   | "editionName"
-  | "originalPublishedYear";
+  | "originalPublishedYear"
+  | "ageGroup"
+  | "narrators";
 
 export type MetadataScoreGroup = "core" | "publishing" | "classification" | "enrichment" | "providers";
 
@@ -35,7 +37,8 @@ export type MetadataScoreGroup = "core" | "publishing" | "classification" | "enr
  * How the scorer decides a field is present. The client shows this to explain a row; the server
  * keeps the matching behaviour in SCORE_RULES. The two must stay in step.
  */
-export type MetadataScoreRule = "text" | "positive" | "count" | "cover" | "providerId" | "seriesIndex" | "audiobookChapters" | "pageCount";
+export type MetadataScoreRule =
+  "text" | "positive" | "count" | "cover" | "providerId" | "seriesIndex" | "audiobookChapters" | "pageCount" | "narrators";
 
 export interface MetadataScoreFieldMeta {
   group: MetadataScoreGroup;
@@ -49,6 +52,10 @@ export const METADATA_SCORE_FIELDS: Record<MetadataScoreField, MetadataScoreFiel
   coverSource: { group: "core", rule: "cover", defaultWeight: 10 },
   description: { group: "core", rule: "text", defaultWeight: 8 },
   genres: { group: "core", rule: "count", defaultWeight: 6 },
+  // Fork. Choosing "None" removes the age group, so a book set to None counts as missing it.
+  ageGroup: { group: "core", rule: "text", defaultWeight: 5 },
+  // Fork. Only scored for a book with an audiobook file, so an ebook alone is never marked down.
+  narrators: { group: "core", rule: "narrators", defaultWeight: 5 },
   subtitle: { group: "core", rule: "text", defaultWeight: 0 },
   publisher: { group: "publishing", rule: "text", defaultWeight: 4 },
   publishedYear: { group: "publishing", rule: "positive", defaultWeight: 4 },
@@ -97,6 +104,14 @@ export function audiobookChaptersApply(fileFormats: readonly (string | null | un
 export function pageCountApplies(files: readonly Pick<BookFileRef, "format" | "role">[]): boolean {
   const media = getBookMediaProfile(files);
   return !media.hasAudio || media.hasEbook || media.hasComic;
+}
+
+/**
+ * Fork. Narrators count only for a book with an audiobook file; for any other book the field is left out of the
+ * score, denominator included. Mirrors `hasAudio` in METADATA_SCORE_BASE_SELECT.
+ */
+export function narratorsApply(files: readonly Pick<BookFileRef, "format" | "role">[]): boolean {
+  return getBookMediaProfile(files).hasAudio;
 }
 
 /**

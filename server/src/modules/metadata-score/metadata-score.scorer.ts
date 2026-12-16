@@ -42,6 +42,11 @@ export type ScoreData = {
   hasM4b: boolean;
   /** Fork. Whether the book has an audio file and no ebook or comic file; page count is not scored when it does. */
   audioOnly: boolean;
+  /** Fork. Whether the book has an audiobook file; narrators are only scored when it does. */
+  hasAudio: boolean;
+  narratorCount: number;
+  /** Fork. Whether the book has an age group. */
+  hasAgeGroup: boolean;
 };
 
 type ScoreRuleKind = 'string' | 'positive-number' | 'count' | 'series-index' | 'flag';
@@ -58,6 +63,8 @@ const SCORE_RULES: Record<MetadataScoreField, ScoreRule> = {
   description: { kind: 'string', value: (data) => data.description },
   coverSource: { kind: 'string', value: (data) => data.coverSource },
   genres: { kind: 'count', value: (data) => data.genreCount },
+  ageGroup: { kind: 'flag', value: (data) => data.hasAgeGroup },
+  narrators: { kind: 'count', value: (data) => data.narratorCount, applies: (data) => data.hasAudio },
   isbn13: { kind: 'string', value: (data) => data.isbn13 },
   publisher: { kind: 'string', value: (data) => data.publisher },
   publishedYear: { kind: 'positive-number', value: (data) => data.publishedYear },

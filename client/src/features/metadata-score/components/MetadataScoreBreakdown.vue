@@ -12,6 +12,7 @@ import {
   isPositiveSeriesIndex,
   pageCountApplies,
   communityRatingApplies,
+  narratorsApply,
   type MetadataScoreField,
   type MetadataScoreGroup,
 } from '@bookorbit/types'
@@ -51,6 +52,10 @@ function isFieldFilled(field: MetadataScoreField): boolean {
       return b.genres.length > 0
     case 'tags':
       return b.tags.length > 0
+    case 'ageGroup':
+      return b.ageGroupId != null
+    case 'narrators':
+      return (b.audioMetadata?.narrators ?? []).length > 0
     case 'isbn13':
       return !!b.isbn13?.trim()
     case 'isbn10':
@@ -127,6 +132,8 @@ const groups = computed<GroupEntry[]>(() => {
     if (field === 'pageCount' && !pageCountApplies(props.book.files)) continue
     // Fork. Community rating does not count when the book sites list the book but nobody has rated it yet, as on the server.
     if (field === 'rating' && !communityRatingApplies(props.book.communityRatings ?? [])) continue
+    // Fork. Narrators only count for a book with an audiobook file, as on the server.
+    if (field === 'narrators' && !narratorsApply(props.book.files)) continue
     const entry: FieldEntry = { field, label: t(scoreFieldLabelKey(field)), weight, filled: isFieldFilled(field) }
     const list = map.get(meta.group) ?? []
     list.push(entry)

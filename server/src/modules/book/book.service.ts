@@ -2056,6 +2056,12 @@ export class BookService {
         await this.bookRepo.updateBookPrimaryFile(file.bookId, newPrimary?.id ?? null);
       }
       void this.coverReconciler?.enqueue([file.bookId], { filesChanged: true });
+      // Which fields count (page count, narrators, chapters) depends on the book's files.
+      await this.scoreService.calculateAndSave(file.bookId).catch((error: unknown) => {
+        this.logger.warn(
+          `[${event}] [fail] fileId=${fileId} bookId=${file.bookId} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - metadata score not updated after file delete`,
+        );
+      });
       this.bookChanges?.notify({ bookIds: [file.bookId] });
 
       this.logger.log(`[${event}] [end] fileId=${fileId} durationMs=${Date.now() - startedAt} - delete file completed`);

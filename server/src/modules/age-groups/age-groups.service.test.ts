@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BookChangesService } from '../../common/book-changes/book-changes.service';
 import type { RequestUser } from '../../common/types/request-user';
 import type { BookService } from '../book/book.service';
+import type { MetadataScoreService } from '../metadata-score/metadata-score.service';
 import type { AgeGroupsRepository } from './age-groups.repository';
 import { AgeGroupsService, DEFAULT_AGE_GROUPS, planFromGenres } from './age-groups.service';
 
@@ -28,6 +29,7 @@ function setup() {
     create: vi.fn().mockImplementation((values: { name: string }) => Promise.resolve(row(3, values.name))),
     update: vi.fn().mockImplementation((id: number, values: { name?: string }) => Promise.resolve(row(id, values.name ?? 'Kept'))),
     remove: vi.fn().mockResolvedValue(true),
+    bookIdsWith: vi.fn().mockResolvedValue([7, 8]),
     reorder: vi.fn().mockResolvedValue(undefined),
     setForBooks: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(ids)),
     visibleIds: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(new Set(ids))),
@@ -50,12 +52,14 @@ function setup() {
     bulkEditMetadata: vi.fn().mockResolvedValue({ updatedBooks: 2, fields: { genres: { updated: 2, skippedLocked: 0 } } }),
   };
   const changes = { notify: vi.fn() };
+  const scores = { calculateAndSaveMany: vi.fn().mockResolvedValue(undefined) };
   const service = new AgeGroupsService(
     repository as unknown as AgeGroupsRepository,
     books as unknown as BookService,
     changes as unknown as BookChangesService,
+    scores as unknown as MetadataScoreService,
   );
-  return { service, repository, books, changes };
+  return { service, repository, books, changes, scores };
 }
 
 describe('AgeGroupsService', () => {
@@ -134,7 +138,7 @@ describe('AgeGroupsService', () => {
     await expect(ctx.service.setForBook(5, 1, editor)).resolves.toEqual({ ageGroupId: 1 });
     expect(ctx.books.verifyBookAccess).toHaveBeenCalledWith(5, editor, 'editor');
     expect(ctx.repository.setForBooks).toHaveBeenCalledWith([5], 1);
-    expect(ctx.changes.notify).toHaveBeenCalledWith({ bookIds: [5] });
+    expect(ctx.scores.calculateAndSaveMany).toHaveBeenCalledWith([5]);
     ctx.repository.find.mockResolvedValue(null);
     await expect(ctx.service.setForBook(5, 99, editor)).rejects.toBeInstanceOf(NotFoundException);
   });
@@ -143,12 +147,23 @@ describe('AgeGroupsService', () => {
     ctx.repository.setForBooks.mockResolvedValue([]);
     await expect(ctx.service.setForBook(5, null, editor)).resolves.toEqual({ ageGroupId: null });
     expect(ctx.repository.find).not.toHaveBeenCalled();
-    expect(ctx.changes.notify).not.toHaveBeenCalled();
+    expect(ctx.scores.calculateAndSaveMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps a saved age group when its score update fails', async () => {
+    ctx.scores.calculateAndSaveMany.mockRejectedValue(new Error('score down'));
+    await expect(ctx.service.setForBook(5, 1, editor)).resolves.toEqual({ ageGroupId: 1 });
+  });
+
+  it('rescores the books of a deleted age group', async () => {
+    await ctx.service.remove(1);
+    expect(ctx.repository.bookIdsWith).toHaveBeenCalledWith(1);
+    expect(ctx.scores.calculateAndSaveMany).toHaveBeenCalledWith([7, 8]);
   });
 
   it('sets many books, refusing when one is hidden from the person', async () => {
     await expect(ctx.service.setMany({ bookIds: [5, 6] }, 2, editor)).resolves.toEqual({ changed: 2 });
-    expect(ctx.changes.notify).toHaveBeenCalledWith({ bookIds: [5, 6] });
+    expect(ctx.scores.calculateAndSaveMany).toHaveBeenCalledWith([5, 6]);
     ctx.repository.visibleIds.mockResolvedValue(new Set([5]));
     await expect(ctx.service.setMany({ bookIds: [5, 6] }, 2, editor)).rejects.toBeInstanceOf(NotFoundException);
   });

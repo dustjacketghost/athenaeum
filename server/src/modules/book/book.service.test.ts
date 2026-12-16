@@ -8333,6 +8333,19 @@ describe('BookService', () => {
       expect(bookRepo.deleteBookFile).toHaveBeenCalledWith(100);
     });
 
+    it('rescores the book, since which score fields count depends on its files', async () => {
+      const { service, bookRepo, libraryService, scoreService } = makeService();
+      bookRepo.findFileById = vi.fn().mockResolvedValue({ absolutePath: '/lib/Dune/dune.m4b', bookId: 10, libraryId: 1, libraryFolderPath: '/lib' });
+      libraryService.checkLibraryAccess = vi.fn().mockResolvedValue(true);
+      bookRepo.deleteBookFile = vi.fn().mockResolvedValue(undefined);
+      bookRepo.findFilesForBook = vi.fn().mockResolvedValue([{ id: 101, role: 'content' }]);
+      bookRepo.findBookBase = vi.fn().mockResolvedValue({ id: 10, primaryFileId: 101 });
+      scoreService.calculateAndSave.mockRejectedValueOnce(new Error('score down'));
+
+      await expect(service.deleteFile(100, makeUser())).resolves.toBeUndefined();
+      expect(scoreService.calculateAndSave).toHaveBeenCalledWith(10);
+    });
+
     it('leaves the file and its record intact when editor access is denied', async () => {
       const { service, bookRepo, libraryService } = makeService();
       const user = makeUser();
