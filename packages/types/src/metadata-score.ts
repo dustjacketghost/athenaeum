@@ -154,6 +154,12 @@ export function isMetadataScoreFieldScoring(weight: number | null | undefined): 
   return typeof weight === "number" && Number.isFinite(weight) && weight > 0;
 }
 
+/** Fork. The score for earned weight out of total weight, rounded down. Shared so the popup adds up exactly as the server does. */
+export function metadataScoreFromWeights(earned: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.floor((earned / total) * 100);
+}
+
 /** Sum of every scoring weight. This is the denominator the server divides by. */
 export function totalMetadataScoreWeight(weights: MetadataScoreWeights): number {
   return Object.values(weights).reduce((sum, weight) => (isMetadataScoreFieldScoring(weight) ? sum + weight : sum), 0);
@@ -161,7 +167,13 @@ export function totalMetadataScoreWeight(weights: MetadataScoreWeights): number 
 
 export type MetadataScoreRecalculationState = "idle" | "running" | "completed" | "failed";
 
-export type MetadataScoreRecalculationTrigger = "manual" | "weights_update";
+/** Fork. `rules_update`: the server recalculates every book by itself when a release changes how the score is worked out. */
+export type MetadataScoreRecalculationTrigger = "manual" | "weights_update" | "rules_update";
+
+/** Fork. Wire shape of POST /books/:id/metadata-score: the book's score, worked out again and saved. */
+export interface BookMetadataScoreResponse {
+  metadataScore: number | null;
+}
 
 /**
  * Wire shape of GET /metadata-score/recalculate/status. Timestamps are ISO strings here; the

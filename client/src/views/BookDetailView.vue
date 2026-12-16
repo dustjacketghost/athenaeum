@@ -200,6 +200,11 @@ function handleMovedToLibrary() {
   void fetch(bookId.value)
 }
 
+// In place, like the locks: the edit form starts over when it is handed a new book, which would drop unsaved edits.
+function onScoreChanged(score: number) {
+  if (detail.value) detail.value.metadataScore = score
+}
+
 function onLocksChanged(lockedFields: BookMetadataLockField[]) {
   if (detail.value) detail.value.lockedFields = lockedFields
 }
@@ -243,6 +248,7 @@ function onChaptersChanged() {
             @merged="handleBookMerged"
             @links-changed="refreshLinks"
             @refetch="handleBookRefetch"
+            @score-changed="onScoreChanged"
           />
           <EditMetadataTab
             v-else-if="tab === 'edit' && canEditMetadata"
@@ -250,6 +256,7 @@ function onChaptersChanged() {
             @saved="onMetadataSaved"
             @locks-changed="onLocksChanged"
             @cover-changed="onCoverChanged"
+            @score-changed="onScoreChanged"
           />
           <FilesTab v-else-if="tab === 'files'" :book="detail" @refetch="fetch(detail.id)" />
           <ChaptersTab v-else-if="tab === 'chapters' && hasChapters" :book="detail" @changed="onChaptersChanged" />

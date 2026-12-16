@@ -1,20 +1,25 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 
 import type { MetadataScoreRecalculationState, MetadataScoreWeights } from '@bookorbit/types';
+import { APP_SETTING_KEYS } from '../../common/constants/app-settings.constants';
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { MetadataScoreRepository } from './metadata-score.repository';
-import { MetadataScoreScorer, type ScoreData } from './metadata-score.scorer';
+import { METADATA_SCORE_RULES_VERSION, MetadataScoreScorer, type ScoreData } from './metadata-score.scorer';
 
 const RECALCULATION_PAGE_SIZE = 200;
 const RECALCULATION_WRITE_CONCURRENCY = 25;
 const ON_DEMAND_WRITE_CONCURRENCY = 25;
 const RECALCULATION_EVENT = 'metadata_score.recalculate_all';
 const RECALCULATION_BOOK_EVENT = 'metadata_score.recalculate_book';
+const RULES_CHECK_EVENT = 'metadata_score.rules_check';
+/** Left alone for a while after start, so a recalculation never competes with the server coming up. */
+const RULES_CHECK_DELAY_MS = 30_000;
 
 export enum MetadataRecalculationTrigger {
   MANUAL = 'manual',
   WEIGHTS_UPDATE = 'weights_update',
+  RULES_UPDATE = 'rules_update',
 }
 
 export type MetadataRecalculationState = MetadataScoreRecalculationState;
@@ -31,8 +36,9 @@ export type MetadataRecalculationStatus = {
 };
 
 @Injectable()
-export class MetadataScoreService {
+export class MetadataScoreService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(MetadataScoreService.name);
+  private rulesCheckTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly pendingBookCalculations = new Map<number, Promise<void>>();
   private runningPromise: Promise<void> | null = null;
   private status: MetadataRecalculationStatus = this.makeInitialStatus();
@@ -43,6 +49,47 @@ export class MetadataScoreService {
     private readonly appSettings: AppSettingsService,
     private readonly bookChanges: BookChangesService,
   ) {}
+
+  onApplicationBootstrap(): void {
+    this.rulesCheckTimer = setTimeout(() => {
+      this.rulesCheckTimer = null;
+      void this.recalculateIfRulesChanged();
+    }, RULES_CHECK_DELAY_MS);
+    this.rulesCheckTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.rulesCheckTimer) clearTimeout(this.rulesCheckTimer);
+    this.rulesCheckTimer = null;
+  }
+
+  /**
+   * Fork. Stored scores only change when a book is scored again, so a release that changes the rules would leave every
+   * score worked out the old way until someone pressed Recalculate all. The version is saved once a pass completes, so
+   * an interrupted pass runs again on the next start.
+   */
+  async recalculateIfRulesChanged(): Promise<void> {
+    const startedAt = Date.now();
+    try {
+      const stored = await this.appSettings.getValue(APP_SETTING_KEYS.METADATA_SCORE_RULES_VERSION);
+      if (stored === String(METADATA_SCORE_RULES_VERSION)) return;
+      this.logger.log(
+        `[${RULES_CHECK_EVENT}] [start] storedVersion=${stored ?? 'none'} currentVersion=${METADATA_SCORE_RULES_VERSION} - score rules changed, recalculating every book`,
+      );
+      const { started } = this.requestRecalculation(MetadataRecalculationTrigger.RULES_UPDATE);
+      await this.runningPromise;
+      const completed = started && this.status.state === 'completed';
+      if (completed) await this.appSettings.setValue(APP_SETTING_KEYS.METADATA_SCORE_RULES_VERSION, String(METADATA_SCORE_RULES_VERSION));
+      this.logger.log(
+        `[${RULES_CHECK_EVENT}] [end] currentVersion=${METADATA_SCORE_RULES_VERSION} durationMs=${Date.now() - startedAt} started=${started} saved=${completed} - score rules check finished`,
+      );
+    } catch (err) {
+      const { errorClass, errorMessage } = this.parseError(err);
+      this.logger.warn(
+        `[${RULES_CHECK_EVENT}] [fail] currentVersion=${METADATA_SCORE_RULES_VERSION} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - score rules check failed`,
+      );
+    }
+  }
 
   async getWeights(): Promise<MetadataScoreWeights> {
     return this.appSettings.getMetadataScoreWeights();
@@ -86,6 +133,20 @@ export class MetadataScoreService {
     }
   }
 
+  /** Fork. {@link calculateAndSave}, then the score it saved, or null for a book with no metadata row. */
+  async calculateSaveAndRead(bookId: number): Promise<number | null> {
+    let score: number | null = null;
+    try {
+      await this.enqueueBookCalculation(bookId, async () => {
+        const weights = await this.appSettings.getMetadataScoreWeights();
+        score = await this.calculateAndSaveWithWeights(bookId, weights);
+      });
+    } finally {
+      this.bookChanges.notify({ bookIds: [bookId] });
+    }
+    return score;
+  }
+
   /** {@link calculateAndSave} for many books, announced as one change. */
   async calculateAndSaveMany(bookIds: number[]): Promise<void> {
     const uniqueBookIds = [...new Set(bookIds)].filter((bookId) => Number.isInteger(bookId) && bookId > 0);
@@ -95,18 +156,25 @@ export class MetadataScoreService {
       const weights = await this.appSettings.getMetadataScoreWeights();
       for (let index = 0; index < uniqueBookIds.length; index += ON_DEMAND_WRITE_CONCURRENCY) {
         const chunk = uniqueBookIds.slice(index, index + ON_DEMAND_WRITE_CONCURRENCY);
-        await Promise.all(chunk.map((bookId) => this.enqueueBookCalculation(bookId, () => this.calculateAndSaveWithWeights(bookId, weights))));
+        await Promise.all(
+          chunk.map((bookId) =>
+            this.enqueueBookCalculation(bookId, async () => {
+              await this.calculateAndSaveWithWeights(bookId, weights);
+            }),
+          ),
+        );
       }
     } finally {
       this.bookChanges.notify({ bookIds: uniqueBookIds });
     }
   }
 
-  private async calculateAndSaveWithWeights(bookId: number, weights: MetadataScoreWeights): Promise<void> {
+  private async calculateAndSaveWithWeights(bookId: number, weights: MetadataScoreWeights): Promise<number | null> {
     const data = await this.repo.loadScoreData(bookId);
-    if (!data) return;
+    if (!data) return null;
     const score = this.scorer.compute(data, weights);
     await this.repo.updateMetadataScore(bookId, score);
+    return score;
   }
 
   private enqueueBookCalculation(bookId: number, calculate: () => Promise<void>): Promise<void> {

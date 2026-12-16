@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Minus } from '@lucide/vue'
-import type { BookDetail, MetadataScoreWeights } from '@bookorbit/types'
+import { Check, Minus, X } from '@lucide/vue'
+import type { BookDetail, BookMetadataScoreResponse, MetadataScoreWeights } from '@bookorbit/types'
 import {
   METADATA_SCORE_FIELDS,
   METADATA_SCORE_GROUPS,
@@ -10,6 +10,7 @@ import {
   hasRealAudiobookChapters,
   isNumberedChapterTitle,
   isPositiveSeriesIndex,
+  metadataScoreFromWeights,
   pageCountApplies,
   communityRatingApplies,
   narratorsApply,
@@ -17,16 +18,20 @@ import {
   type MetadataScoreGroup,
 } from '@bookorbit/types'
 import { scoreFieldLabelKey } from '@/features/settings/metadata-score/lib/score-weights'
+import { api } from '@/lib/api'
 
 const props = defineProps<{
   book: BookDetail
   weights: MetadataScoreWeights
   /** Already on the Edit Metadata page: the missing count is shown as text instead of a link there. */
   inEditor?: boolean
+  /** Fork. May save the book's score again when the rows here add up to something else. Needs edit access and the server's weights. */
+  canRescore?: boolean
 }>()
 
 const emit = defineEmits<{
   editMetadata: []
+  rescored: [score: number]
 }>()
 
 const { t } = useI18n()
@@ -107,11 +112,15 @@ function isFieldFilled(field: MetadataScoreField): boolean {
   }
 }
 
+type SkipReason = 'noRatingsYet' | 'audioOnly' | 'noAudiobook' | 'noM4b'
+
 type FieldEntry = {
   field: MetadataScoreField
   label: string
   weight: number
   filled: boolean
+  /** Fork. Set when the field does not count for this book, as on the server; the row is still listed, dimmed. */
+  skipped: SkipReason | null
 }
 
 type GroupEntry = {
@@ -120,21 +129,24 @@ type GroupEntry = {
   fields: FieldEntry[]
 }
 
+/** Fork. Why a field is left out of this book's score, denominator included, mirroring each rule's `applies` on the server. */
+function skipReason(field: MetadataScoreField): SkipReason | null {
+  const b = props.book
+  if (field === 'audiobookChapters' && !audiobookChaptersApply(b.files.map((file) => file.format))) return 'noM4b'
+  if (field === 'pageCount' && !pageCountApplies(b.files)) return 'audioOnly'
+  if (field === 'rating' && !communityRatingApplies(b.communityRatings ?? [])) return 'noRatingsYet'
+  if (field === 'narrators' && !narratorsApply(b.files)) return 'noAudiobook'
+  return null
+}
+
 const groups = computed<GroupEntry[]>(() => {
   const map = new Map<MetadataScoreGroup, FieldEntry[]>()
 
   for (const [field, meta] of Object.entries(METADATA_SCORE_FIELDS) as [MetadataScoreField, (typeof METADATA_SCORE_FIELDS)[MetadataScoreField]][]) {
     const weight = props.weights[field]
     if (weight === 0) continue
-    // Fork. Audiobook chapters only count for a book with an M4B file, as on the server.
-    if (field === 'audiobookChapters' && !audiobookChaptersApply(props.book.files.map((file) => file.format))) continue
-    // Fork. Page count does not count for an audiobook with no ebook or comic file, as on the server.
-    if (field === 'pageCount' && !pageCountApplies(props.book.files)) continue
-    // Fork. Community rating does not count when the book sites list the book but nobody has rated it yet, as on the server.
-    if (field === 'rating' && !communityRatingApplies(props.book.communityRatings ?? [])) continue
-    // Fork. Narrators only count for a book with an audiobook file, as on the server.
-    if (field === 'narrators' && !narratorsApply(props.book.files)) continue
-    const entry: FieldEntry = { field, label: t(scoreFieldLabelKey(field)), weight, filled: isFieldFilled(field) }
+    const skipped = skipReason(field)
+    const entry: FieldEntry = { field, label: t(scoreFieldLabelKey(field)), weight, filled: skipped === null && isFieldFilled(field), skipped }
     const list = map.get(meta.group) ?? []
     list.push(entry)
     map.set(meta.group, list)
@@ -147,7 +159,34 @@ const groups = computed<GroupEntry[]>(() => {
   }))
 })
 
-const missingCount = computed(() => groups.value.flatMap((g) => g.fields).filter((f) => !f.filled).length)
+const scoredFields = computed(() => groups.value.flatMap((g) => g.fields).filter((f) => f.skipped === null))
+const missingCount = computed(() => scoredFields.value.filter((f) => !f.filled).length)
+
+const liveScore = computed(() => {
+  const fields = scoredFields.value
+  const total = fields.reduce((sum, f) => sum + f.weight, 0)
+  const earned = fields.reduce((sum, f) => (f.filled ? sum + f.weight : sum), 0)
+  return metadataScoreFromWeights(earned, total)
+})
+
+// Fork. A saved score only changes when the book is scored again, so it can fall behind its own rows (a rating site
+// answering later, a rule change). Once per opening, the book is scored again so the badge and the rows agree.
+const rescoreAsked = ref(false)
+
+async function rescoreIfOutOfDate() {
+  if (!props.canRescore || rescoreAsked.value || props.book.metadataScore == null || liveScore.value === props.book.metadataScore) return
+  rescoreAsked.value = true
+  try {
+    const res = await api(`/api/v1/books/${props.book.id}/metadata-score`, { method: 'POST' })
+    if (!res.ok) return
+    const body = (await res.json()) as BookMetadataScoreResponse
+    if (body.metadataScore != null && body.metadataScore !== props.book.metadataScore) emit('rescored', body.metadataScore)
+  } catch {
+    // The saved score stays as it was; nothing here depends on it.
+  }
+}
+
+watch([liveScore, () => props.canRescore], rescoreIfOutOfDate, { immediate: true })
 </script>
 
 <template>
@@ -155,13 +194,22 @@ const missingCount = computed(() => groups.value.flatMap((g) => g.fields).filter
     <div v-for="group in groups" :key="group.group">
       <p class="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">{{ group.label }}</p>
       <div class="space-y-1">
-        <div v-for="entry in group.fields" :key="entry.field" class="flex items-center justify-between gap-2 text-sm">
+        <div
+          v-for="entry in group.fields"
+          :key="entry.field"
+          class="flex items-center justify-between gap-2 text-sm"
+          :data-state="entry.skipped ? 'skipped' : entry.filled ? 'filled' : 'missing'"
+        >
           <div class="flex items-center gap-1.5 min-w-0">
-            <Check v-if="entry.filled" class="size-3.5 text-green-500 shrink-0" />
-            <Minus v-else class="size-3.5 text-muted-foreground shrink-0" />
-            <span :class="entry.filled ? 'text-foreground' : 'text-muted-foreground'">{{ entry.label }}</span>
+            <Minus v-if="entry.skipped" class="size-3.5 text-muted-foreground shrink-0" />
+            <Check v-else-if="entry.filled" class="size-3.5 text-green-500 shrink-0" />
+            <X v-else class="size-3.5 text-destructive shrink-0" />
+            <span :class="entry.skipped ? 'text-muted-foreground' : 'text-foreground'">{{ entry.label }}</span>
           </div>
-          <span class="text-xs text-muted-foreground shrink-0">{{ entry.weight }}</span>
+          <span v-if="entry.skipped" class="text-xs text-muted-foreground shrink-0 text-end">{{
+            t(`metadataScore.notCounted.${entry.skipped}`)
+          }}</span>
+          <span v-else class="text-xs text-muted-foreground shrink-0">{{ entry.weight }}</span>
         </div>
       </div>
     </div>

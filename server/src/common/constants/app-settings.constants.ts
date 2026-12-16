@@ -28,6 +28,8 @@ export const APP_SETTING_KEYS = {
   DOWNLOAD_FILE_PATTERN: 'download_file_pattern',
   CROSS_PLATFORM_PATH_SANITIZATION_ENABLED: 'cross_platform_path_sanitization_enabled',
   METADATA_SCORE_WEIGHTS: 'metadata_score_weights',
+  // Fork: the score rules version every stored score was last worked out with.
+  METADATA_SCORE_RULES_VERSION: 'metadata_score_rules_version',
   AUDIT_RETENTION_DAYS: 'audit_retention_days',
   AUDIT_TARGET_LABELS_BACKFILLED: 'audit_target_labels_backfilled',
   EPUB_OVERLAY_AUDIO_RECHECK_BEFORE: 'epub_overlay_audio_recheck_before',

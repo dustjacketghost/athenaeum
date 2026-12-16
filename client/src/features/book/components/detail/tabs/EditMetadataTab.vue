@@ -93,6 +93,7 @@ const emit = defineEmits<{
   locksChanged: [BookMetadataLockField[]]
   coverChanged: [medium: CoverMedium | null]
   fileRenamed: []
+  scoreChanged: [score: number]
 }>()
 
 const { t } = useI18n()
@@ -382,7 +383,11 @@ async function restoreReminderFocus() {
 const metadataScore = computed(() => props.book.metadataScore)
 const metadataScoreColour = computed(() => (metadataScore.value == null ? null : metadataScoreColor(metadataScore.value)))
 const scoreBreakdownOpen = ref(false)
-const { weights: scoreWeights, fetchWeights: fetchScoreWeights } = useMetadataScoreWeights()
+const { weights: scoreWeights, loaded: scoreWeightsLoaded, fetchWeights: fetchScoreWeights } = useMetadataScoreWeights()
+
+function handleScoreRescored(score: number) {
+  emit('scoreChanged', score)
+}
 
 function handleScoreBreakdownOpen(open: boolean) {
   scoreBreakdownOpen.value = open
@@ -1098,7 +1103,13 @@ function handleCoverChanged(medium: CoverMedium | null) {
           </PopoverTrigger>
           <PopoverContent class="w-72 p-4" align="start">
             <p class="mb-3 text-sm font-semibold">{{ t('book.detail.details.metadataScore') }}</p>
-            <MetadataScoreBreakdown :book="book" :weights="scoreWeights" in-editor />
+            <MetadataScoreBreakdown
+              :book="book"
+              :weights="scoreWeights"
+              in-editor
+              :can-rescore="scoreWeightsLoaded"
+              @rescored="handleScoreRescored"
+            />
           </PopoverContent>
         </Popover>
 

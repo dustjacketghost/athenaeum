@@ -109,7 +109,7 @@ async function createContext(role: AccessLevel | null = 'viewer') {
     findLibraryWriteSettingsForBook: vi.fn().mockResolvedValue({ fileWriteEnabled: false, fileRenameEnabled: false }),
   };
   const fileRename = { scheduleRename: vi.fn(), cancelPendingRename: vi.fn(), performRename: vi.fn() };
-  const score = { calculateAndSave: vi.fn(), calculateAndSaveMany: vi.fn() };
+  const score = { calculateAndSave: vi.fn(), calculateAndSaveMany: vi.fn(), calculateSaveAndRead: vi.fn().mockResolvedValue(100) };
   const mocks = new Map<unknown, unknown>([
     [BookEmbedderService, { embedBook: vi.fn().mockResolvedValue(undefined) }],
     [MetadataScoreService, score],
@@ -166,6 +166,7 @@ const singleWrites: { name: string; run: (ctx: Context, caller: RequestUser) => 
   { name: 'cover upload', run: ({ covers }, caller) => covers.uploadCover(1, Buffer.from('image'), 'image/png', caller) },
   { name: 'cover URL upload', run: ({ covers }, caller) => covers.uploadCoverFromUrl(1, 'https://example.com/cover.png', caller) },
   { name: 'cover deletion', run: ({ covers }, caller) => covers.deleteCover(1, caller) },
+  { name: 'score recalculation', run: ({ service }, caller) => service.recalculateMetadataScore(1, caller) },
 ];
 
 const bulkWrites: { name: string; run: (ctx: Context, ids: number[]) => Promise<unknown> }[] = [
@@ -230,6 +231,13 @@ describe('library roles for book metadata writes', () => {
     const ctx = await context();
     await expect(run(ctx, user)).rejects.toThrow(ForbiddenException);
     expectNoWrites(ctx);
+    expect(ctx.score.calculateSaveAndRead).not.toHaveBeenCalled();
+  });
+
+  it('scores a book again for an editor and returns the saved score', async () => {
+    const ctx = await context('editor');
+    await expect(ctx.service.recalculateMetadataScore(1, user)).resolves.toEqual({ metadataScore: 100 });
+    expect(ctx.score.calculateSaveAndRead).toHaveBeenCalledWith(1);
   });
 
   it.each([

@@ -16810,7 +16810,13 @@
   "metadataScore": {
     "missingFields": "{count, plural, =0 {no fields missing - edit metadata} one {# field missing - edit metadata} other {# fields missing - edit metadata}}",
     "chipLabel": "Metadata",
-    "chipAria": "Metadata score: {score}"
+    "chipAria": "Metadata score: {score}",
+    "notCounted": {
+      "noRatingsYet": "no ratings yet",
+      "audioOnly": "audiobook only",
+      "noAudiobook": "no audiobook",
+      "noM4b": "no M4B file"
+    }
   },
   "migration": {
     "sidebarTitle": "Booklore Import",
