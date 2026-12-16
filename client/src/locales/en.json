@@ -22930,6 +22930,14 @@
       "ageGroup": "\"{word}\" is an age group: it fills the book's Age group when the book is saved",
       "failed": "Could not save that change to your lists.",
       "undoFailed": "Could not undo that change. You can fix it in Genres & Tags."
+    },
+    "matchPicks": {
+      "agree": "Pick words 2+ sites agree on ({count})",
+      "pickOne": "Pick one",
+      "notOnLists": "Not on your lists",
+      "leftOut": "Left out by your translations",
+      "yourPicks": "Your picks",
+      "from": "From {words}"
     }
   },
   "magazines": {

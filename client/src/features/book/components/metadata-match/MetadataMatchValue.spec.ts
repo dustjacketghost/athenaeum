@@ -20,6 +20,7 @@ function descriptionField(bookHtml: string, candidateHtml: string, kind: DiffFie
     pickedFromActive: false,
     pickedCandidate: null,
     pickedProvider: null,
+    pickedWords: null,
     isLocked: false,
     mergeable: false,
     otherValues: [],

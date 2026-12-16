@@ -45,6 +45,12 @@ export function useAgeGroups() {
 
   const byId = computed(() => new Map(groups.value.map((group) => [group.id, group])))
 
+  /** The age group with this name, any case, or null. */
+  function idOf(name: string): number | null {
+    const key = name.trim().toLowerCase()
+    return groups.value.find((group) => group.name.toLowerCase() === key)?.id ?? null
+  }
+
   /** Which colour slot an age group wears: its place in the list. */
   function tintOf(id: number): number {
     const index = groups.value.findIndex((group) => group.id === id)
@@ -57,5 +63,5 @@ export function useAgeGroups() {
     loaded.value = true
   }
 
-  return { ageGroups: computed(() => groups.value), loaded: computed(() => loaded.value), byId, ensureLoaded, refresh, tintOf, setGroups }
+  return { ageGroups: computed(() => groups.value), loaded: computed(() => loaded.value), byId, idOf, ensureLoaded, refresh, tintOf, setGroups }
 }

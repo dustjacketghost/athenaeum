@@ -83,6 +83,7 @@ import ExplicitReviewPanel from './ExplicitReviewPanel.vue'
 import { useBookExplicit } from '@/features/book/composables/useBookExplicit'
 import AgeGroupPicker from '@/features/age-groups/components/AgeGroupPicker.vue'
 import { useBookAgeGroup } from '@/features/age-groups/composables/useBookAgeGroup'
+import { useAgeGroups } from '@/features/age-groups/composables/useAgeGroups'
 
 const AUTO_FILL_EMPTY_TOAST_DURATION_MS = 10_000
 
@@ -192,6 +193,7 @@ const { form, saving, error, isDirty, includeAudioMetadata, includeNarrators, is
 const explicit = useBookExplicit(computed(() => props.book.id))
 const ageGroup = useBookAgeGroup(computed(() => props.book))
 const { draft: ageGroupDraft, saving: ageGroupSaving } = ageGroup
+const { idOf: ageGroupIdOf } = useAgeGroups()
 const {
   info: explicitInfo,
   draft: explicitDraft,
@@ -825,9 +827,11 @@ function showApplyResult(skippedFields: BookMetadataLockField[], updatedCount: n
   toast.info(t('book.detail.editMetadata.applyResult', { skipped: skippedPart, updated: updatedPart }))
 }
 
-function handleApply({ formPatch, coverUrl, audioCoverUrl }: MetadataDiffApply) {
+function handleApply({ formPatch, coverUrl, audioCoverUrl, ageGroup: pickedAgeGroup }: MetadataDiffApply) {
   if (formDisabled.value) return
   const { skippedFields, updatedCount } = applyPatchToForm(formPatch, { ebook: coverUrl, audio: audioCoverUrl })
+  const ageGroupId = pickedAgeGroup ? ageGroupIdOf(pickedAgeGroup) : null
+  if (ageGroupId !== null) ageGroupDraft.value = ageGroupId
   showApplyResult(skippedFields, updatedCount)
 }
 

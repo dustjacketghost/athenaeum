@@ -3,10 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, ChevronUp, Layers, Lock } from '@lucide/vue'
 import type { MetadataCandidate, MetadataProviderInfo } from '@bookorbit/types'
-import type { DiffField, FieldDecision, OtherValue } from '../../composables/useMetadataDiff'
+import { isWordPickField, type DiffField, type FieldDecision, type OtherValue } from '../../composables/useMetadataDiff'
 import { isActionable, type DiffFieldKey } from '../../lib/metadata-diff-fields'
 import { getProviderLabel, providerBadgeStyle } from '../../lib/metadata-fetch'
 import MetadataMatchValue from './MetadataMatchValue.vue'
+import TaxonomyMatchWordPicks from '@/features/taxonomy-lists/components/match/TaxonomyMatchWordPicks.vue'
 
 const props = defineProps<{
   field: DiffField
@@ -36,7 +37,10 @@ watch(
 const label = computed(() => t(props.field.labelKey, props.field.labelParams ?? {}))
 const actionable = computed(() => isActionable(props.field.kind))
 const otherCandidate = computed(() => (props.field.isPicked && !props.field.pickedFromActive ? props.field.pickedCandidate : null))
-const showControl = computed(() => actionable.value || otherCandidate.value !== null)
+// Fork: genre and tag rows pick single words from every result instead of a whole other result.
+const wordField = computed(() => isWordPickField(props.field.key))
+const wordMode = computed(() => props.field.pickedWords !== null)
+const showControl = computed(() => actionable.value || otherCandidate.value !== null || wordMode.value)
 const kindLabel = computed(() => {
   if (props.field.kind === 'minor' && props.field.minorReason) return t(`book.detail.editMetadata.match.minor.${props.field.minorReason}`)
   return t(`book.detail.editMetadata.match.kind.${props.field.kind === 'minor' ? 'change' : props.field.kind}`)
@@ -59,10 +63,11 @@ const options = computed<{ value: FieldDecision; label: string }[]>(() => {
 })
 /** The option shown as chosen: a value staged from another result still reads as not kept. */
 const shown = computed<FieldDecision>(() => {
+  if (wordMode.value && !props.field.mergeable) return 'use'
   if (props.decision !== 'keep' || !otherCandidate.value) return props.decision
   return props.field.mergeable ? 'merge' : 'use'
 })
-const using = computed(() => shown.value !== 'keep' && props.field.pickedFromActive)
+const using = computed(() => shown.value !== 'keep' && (props.field.pickedFromActive || wordMode.value))
 const currentReplaced = computed(() => using.value && (shown.value === 'use' || shown.value === 'replace') && props.field.kind !== 'fill')
 const activeLabel = computed(() => getProviderLabel(props.candidate.provider, props.providers))
 
@@ -80,12 +85,16 @@ function choose(value: FieldDecision) {
   emit('decide', props.field.key, value)
 }
 
+function optionEnabled(value: string): boolean {
+  return value === 'keep' || actionable.value || !!otherCandidate.value || wordMode.value
+}
+
 function handleOptionKeydown(event: KeyboardEvent) {
   const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
   if (!step) return
   event.preventDefault()
   event.stopPropagation()
-  const enabled = options.value.filter((option) => option.value === 'keep' || actionable.value)
+  const enabled = options.value.filter((option) => optionEnabled(option.value))
   const index = enabled.findIndex((option) => option.value === shown.value)
   const next = enabled[(index + step + enabled.length) % enabled.length]
   if (!next) return
@@ -158,7 +167,7 @@ function toggleOthers() {
               :data-option="option.value"
               :aria-checked="shown === option.value"
               :tabindex="shown === option.value ? 0 : -1"
-              :disabled="field.isLocked || (option.value !== 'keep' && !actionable && !otherCandidate)"
+              :disabled="field.isLocked || !optionEnabled(option.value)"
               class="inline-flex min-h-[26px] flex-auto items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:text-muted-foreground"
               :class="
                 shown === option.value
@@ -220,9 +229,22 @@ function toggleOthers() {
       class="min-w-0 rounded-lg border px-2.5 py-[7px] text-[13px] leading-normal"
       :class="using ? 'border-primary/50 bg-primary/10' : 'border-transparent bg-muted/55'"
     >
-      <span class="mb-0.5 block text-[9.5px] font-bold tracking-[0.1em] text-muted-foreground uppercase @2xl/compare:hidden">{{ activeLabel }}</span>
-      <MetadataMatchValue :field="field" side="incoming" :decision="shown" />
-      <div v-if="field.otherValues.length" class="mt-1.5">
+      <span
+        v-if="!field.pickedWords"
+        class="mb-0.5 block text-[9.5px] font-bold tracking-[0.1em] text-muted-foreground uppercase @2xl/compare:hidden"
+        >{{ activeLabel }}</span
+      >
+      <div v-if="field.pickedWords" class="flex flex-wrap gap-1">
+        <span class="w-full text-[10.5px] font-semibold text-primary">{{ t('taxonomyLists.matchPicks.yourPicks') }}</span>
+        <span
+          v-for="pick in field.pickedWords"
+          :key="`${pick.field}:${pick.word}`"
+          class="inline-flex h-6 items-center rounded-md bg-background/60 px-2 text-[12.5px]"
+          >{{ pick.word }}</span
+        >
+      </div>
+      <MetadataMatchValue v-else :field="field" side="incoming" :decision="shown" />
+      <div v-if="field.otherValues.length && !wordField" class="mt-1.5">
         <button
           type="button"
           class="-mx-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[11.5px] font-medium text-foreground hover:bg-muted"
@@ -237,7 +259,11 @@ function toggleOthers() {
       </div>
     </div>
 
-    <div v-if="othersOpen && field.otherValues.length" class="overflow-hidden rounded-[10px] border border-border bg-card @2xl/compare:col-span-2">
+    <TaxonomyMatchWordPicks v-if="wordField" :field="field" :candidate="candidate" :providers="providers" />
+    <div
+      v-if="othersOpen && field.otherValues.length && !wordField"
+      class="overflow-hidden rounded-[10px] border border-border bg-card @2xl/compare:col-span-2"
+    >
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-2.5 py-[7px]">
         <span class="text-[10.5px] font-bold tracking-[0.12em] text-muted-foreground uppercase">{{
           t('book.detail.editMetadata.match.value.otherValuesHeading', { field: label })

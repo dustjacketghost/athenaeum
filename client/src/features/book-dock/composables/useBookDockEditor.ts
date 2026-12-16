@@ -134,7 +134,7 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
   // ── Search results, the file's own details, covers and chapters ─────────
 
   /** A search or compare result. Locked fields keep their value, as on a book page. */
-  function applyPatch(patch: MetadataPatch, covers: { coverUrl?: string; otherCoverUrl?: string }) {
+  function applyPatch(patch: MetadataPatch, covers: { coverUrl?: string; otherCoverUrl?: string; ageGroupId?: number }) {
     const current = metadataFromForm(form, base.value)
     const incoming: Partial<BookDockMetadata> = { ...patch, customMetadata: undefined }
     for (const field of form.lockedFields) delete (incoming as Record<string, unknown>)[field]
@@ -153,6 +153,7 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
       next.otherFormatCoverPicked = true
     }
     if ('seriesName' in incoming && !('seriesMemberships' in incoming)) next.seriesMemberships = undefined
+    if (covers.ageGroupId !== undefined) next.ageGroupId = covers.ageGroupId
     load(next)
     return saveNow()
   }
