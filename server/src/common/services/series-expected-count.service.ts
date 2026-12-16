@@ -167,8 +167,8 @@ export class SeriesExpectedCountService {
         .where(and(eq(bookSeries.id, seriesId), ne(bookSeries.expectedBookCount, total)));
     }
 
-    if (total !== null) await this.followLibraryNumbers([seriesId], executor);
     if (flipped.length > 0) this.reportAppearedOrCleared([seriesId], executor, options.appearedOrCleared);
+    if (total !== null) await this.followLibraryNumbers([seriesId], executor);
     return true;
   }
 
@@ -228,7 +228,6 @@ export class SeriesExpectedCountService {
 
     let updated = 0;
     const touched: number[] = [];
-    const appeared: number[] = [];
     for (const entry of pending.values()) {
       const seriesId = await this.seriesIdentity.findIdByName(entry.displayName, executor, 'books');
       if (seriesId == null) continue;
@@ -258,13 +257,13 @@ export class SeriesExpectedCountService {
               .returning({ id: bookSeries.id });
 
       updated += first.length + raised.length;
-      if (first.length > 0) appeared.push(seriesId);
+      // Announced as soon as it is written: a later failure in this call must not lose it, and a retry finds the total set.
+      if (first.length > 0) this.reportAppearedOrCleared([seriesId], executor);
       // Even when the total was already stored: a follow-up that failed last time gets another go.
       touched.push(seriesId);
     }
 
     await this.followLibraryNumbers(touched, executor);
-    this.reportAppearedOrCleared(appeared, executor);
     return updated;
   }
 

@@ -158,23 +158,27 @@ export class MetadataScoreService implements OnApplicationBootstrap, OnModuleDes
     return score;
   }
 
-  /** {@link calculateAndSave} for many books, announced as one change. */
+  /** {@link calculateAndSave} for many books, announced as one change. Fork: one failing book no longer stops the rest; the first failure is thrown once all were tried. */
   async calculateAndSaveMany(bookIds: number[]): Promise<void> {
     const uniqueBookIds = [...new Set(bookIds)].filter((bookId) => Number.isInteger(bookId) && bookId > 0);
     if (uniqueBookIds.length === 0) return;
 
     try {
       const weights = await this.appSettings.getMetadataScoreWeights();
+      let firstFailure: { reason: unknown } | null = null;
       for (let index = 0; index < uniqueBookIds.length; index += ON_DEMAND_WRITE_CONCURRENCY) {
         const chunk = uniqueBookIds.slice(index, index + ON_DEMAND_WRITE_CONCURRENCY);
-        await Promise.all(
+        const outcomes = await Promise.allSettled(
           chunk.map((bookId) =>
             this.enqueueBookCalculation(bookId, async () => {
               await this.calculateAndSaveWithWeights(bookId, weights);
             }),
           ),
         );
+        const failed = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
+        if (failed && !firstFailure) firstFailure = { reason: failed.reason };
       }
+      if (firstFailure) throw firstFailure.reason;
     } finally {
       this.bookChanges.notify({ bookIds: uniqueBookIds });
     }
@@ -192,18 +196,22 @@ export class MetadataScoreService implements OnApplicationBootstrap, OnModuleDes
 
     const startedAt = Date.now();
     let rescored = 0;
+    let failedPages = 0;
     this.logger.log(`[${SERIES_RESCORE_EVENT}] [start] seriesIds=${ids.join(',')} - rescoring books after a series total changed`);
     try {
       let cursor = 0;
       while (true) {
         const bookIds = await this.repo.findBookIdsInMainSeries(ids, cursor, SERIES_RESCORE_PAGE_SIZE);
         if (bookIds.length === 0) break;
-        await this.calculateAndSaveMany(bookIds);
+        // A book that fails keeps its old score until it is next saved or recalculated; the rest of the series still moves on.
+        await this.calculateAndSaveMany(bookIds).catch(() => {
+          failedPages += 1;
+        });
         rescored += bookIds.length;
         cursor = bookIds[bookIds.length - 1];
       }
       this.logger.log(
-        `[${SERIES_RESCORE_EVENT}] [end] seriesIds=${ids.join(',')} durationMs=${Date.now() - startedAt} rescored=${rescored} - series books rescored`,
+        `[${SERIES_RESCORE_EVENT}] [end] seriesIds=${ids.join(',')} durationMs=${Date.now() - startedAt} rescored=${rescored} failedPages=${failedPages} - series books rescored`,
       );
     } catch (err) {
       const { errorClass, errorMessage } = this.parseError(err);

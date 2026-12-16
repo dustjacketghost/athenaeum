@@ -121,6 +121,12 @@ describe('MetadataScoreBreakdown', () => {
       'filled',
       'skipped',
     ])
+    // The main series waits for a pick, so another series' total must not stand in for it, as on the server.
+    expect(rows({ seriesId: null, seriesName: 'Us Duet', seriesIndex: '2', seriesMemberships: membership(2) })).toEqual([
+      'filled',
+      'filled',
+      'missing',
+    ])
   })
 
   it('lists a field that does not count for this book with the reason, and leaves it out of the missing count', () => {

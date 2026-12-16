@@ -118,10 +118,10 @@ function isFieldFilled(field: MetadataScoreField): boolean {
 
 type SkipReason = 'noRatingsYet' | 'audioOnly' | 'noAudiobook' | 'noM4b' | 'noSeries' | 'magazine'
 
-/** Fork. The series the book's series fields describe: its main one, the one the server scores. */
+/** Fork. The book's main series, the one the server scores. None while the main series waits for a pick. */
 const mainSeries = computed(() => {
-  const memberships = props.book.seriesMemberships ?? []
-  return memberships.find((membership) => membership.seriesId === props.book.seriesId) ?? memberships[0] ?? null
+  if (props.book.seriesId == null) return null
+  return (props.book.seriesMemberships ?? []).find((membership) => membership.seriesId === props.book.seriesId) ?? null
 })
 
 type FieldEntry = {

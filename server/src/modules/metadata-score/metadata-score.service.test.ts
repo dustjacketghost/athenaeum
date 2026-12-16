@@ -484,6 +484,19 @@ describe('MetadataScoreService', () => {
       expect(repo.updateMetadataScore).toHaveBeenCalledWith(9, 90);
     });
 
+    it('keeps scoring the other books when one fails', async () => {
+      const { service, repo, scorer, appSettings } = makeService();
+      appSettings.getMetadataScoreWeights.mockResolvedValue({ ...makeWeights(), seriesTotal: 3 });
+      repo.findBookIdsInMainSeries.mockResolvedValueOnce([4, 9]).mockResolvedValueOnce([12]).mockResolvedValueOnce([]);
+      repo.loadScoreData.mockImplementation((bookId: number) => (bookId === 4 ? Promise.reject(new Error('db hiccup')) : Promise.resolve({})));
+      scorer.compute.mockReturnValue(90);
+
+      await service.rescoreSeries([7]);
+
+      expect(repo.updateMetadataScore).toHaveBeenCalledWith(9, 90);
+      expect(repo.updateMetadataScore).toHaveBeenCalledWith(12, 90);
+    });
+
     it('does nothing while Series total carries no weight', async () => {
       const { service, repo, appSettings } = makeService();
       appSettings.getMetadataScoreWeights.mockResolvedValue(makeWeights());

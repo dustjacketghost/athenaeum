@@ -464,6 +464,22 @@ describe('SeriesExpectedCountService', () => {
       expect(listener).toHaveBeenCalledWith([101]);
     });
 
+    it('still announces a first total when a later step fails', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db, select } = makeDb(1);
+      select.mockImplementation(() => {
+        throw new Error('connection terminated');
+      });
+      const service = new SeriesExpectedCountService(db, identity as never);
+      const listener = vi.fn();
+      service.onTotalsAppearedOrCleared(listener);
+
+      await service.recordFromCandidates([candidate({ seriesName: 'Dune', seriesTotalBooks: 6 })]);
+      await Promise.resolve();
+
+      expect(listener).toHaveBeenCalledWith([101]);
+    });
+
     it('stays quiet when a total that exists is only raised', async () => {
       const identity = makeSeriesIdentity({ dune: 101 });
       const { db, returning } = makeDb(0);
