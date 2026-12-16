@@ -2462,6 +2462,7 @@ export class BookService {
     let normalizedLockedFields: BookMetadataLockField[] | undefined;
     let write: WriteResult | null = null;
     let libraryAutoWriteEnabled = false;
+    const seriesTotalsAppearedOrCleared = new Set<number>();
 
     await this.bookRepo.withTransaction(async (tx) => {
       if (scalarFieldCount > 0) {
@@ -2476,7 +2477,10 @@ export class BookService {
 
       if (dto.seriesMemberships !== undefined) {
         const previous = (await this.seriesMemberships?.findByBookId(id, tx)) ?? [];
-        const totalOptions = { previousSeriesIds: new Set(previous.map((membership) => membership.seriesId)) };
+        const totalOptions = {
+          previousSeriesIds: new Set(previous.map((membership) => membership.seriesId)),
+          appearedOrCleared: seriesTotalsAppearedOrCleared,
+        };
         const saved = (await this.seriesMemberships?.replaceForBook(id, dto.seriesMemberships, tx, { joinMagazines: true })) ?? [];
         // After replaceForBook, because it is what creates any series row the editor named. Fork: by
         // the series each row was saved to, since two series can share a name; a row still waiting
@@ -2538,6 +2542,7 @@ export class BookService {
       this.throwIfMetadataUpdateFailpoint('beforeTransactionCommit');
     });
 
+    if (seriesTotalsAppearedOrCleared.size > 0) this.seriesExpectedCount?.announceTotalsAppearedOrCleared(seriesTotalsAppearedOrCleared);
     if (externalIds) await this.providerIdStore?.write(id, externalIds.ids, externalIds.links);
 
     if (dto.authors !== undefined) {

@@ -14,6 +14,8 @@ import {
   pageCountApplies,
   communityRatingApplies,
   narratorsApply,
+  seriesFieldsApply,
+  seriesTotalApplies,
   type MetadataScoreField,
   type MetadataScoreGroup,
 } from '@bookorbit/types'
@@ -83,6 +85,8 @@ function isFieldFilled(field: MetadataScoreField): boolean {
       return !!b.seriesName?.trim()
     case 'seriesIndex':
       return b.seriesIndex != null && isPositiveSeriesIndex(b.seriesIndex)
+    case 'seriesTotal':
+      return (mainSeries.value?.expectedBookCount ?? 0) > 0
     case 'googleBooksId':
       return !!b.providerIds.google?.trim()
     case 'goodreadsId':
@@ -112,7 +116,13 @@ function isFieldFilled(field: MetadataScoreField): boolean {
   }
 }
 
-type SkipReason = 'noRatingsYet' | 'audioOnly' | 'noAudiobook' | 'noM4b'
+type SkipReason = 'noRatingsYet' | 'audioOnly' | 'noAudiobook' | 'noM4b' | 'noSeries' | 'magazine'
+
+/** Fork. The book's main series, the one the server scores. None while the main series waits for a pick. */
+const mainSeries = computed(() => {
+  if (props.book.seriesId == null) return null
+  return (props.book.seriesMemberships ?? []).find((membership) => membership.seriesId === props.book.seriesId) ?? null
+})
 
 type FieldEntry = {
   field: MetadataScoreField
@@ -136,6 +146,8 @@ function skipReason(field: MetadataScoreField): SkipReason | null {
   if (field === 'pageCount' && !pageCountApplies(b.files)) return 'audioOnly'
   if (field === 'rating' && !communityRatingApplies(b.communityRatings ?? [])) return 'noRatingsYet'
   if (field === 'narrators' && !narratorsApply(b.files)) return 'noAudiobook'
+  if ((field === 'seriesName' || field === 'seriesIndex' || field === 'seriesTotal') && !seriesFieldsApply(b.seriesName)) return 'noSeries'
+  if (field === 'seriesTotal' && !seriesTotalApplies(b.seriesName, mainSeries.value?.kind)) return 'magazine'
   return null
 }
 

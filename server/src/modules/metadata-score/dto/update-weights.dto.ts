@@ -15,6 +15,8 @@ export class UpdateWeightsDto {
   @IsInt() @Min(0) rating!: number;
   @IsInt() @Min(0) seriesName!: number;
   @IsInt() @Min(0) seriesIndex!: number;
+  /** Fork. Scored only for a book in a series that is not a magazine. */
+  @IsInt() @Min(0) seriesTotal!: number;
   @IsInt() @Min(0) tags!: number;
   @IsInt() @Min(0) authors!: number;
   @IsInt() @Min(0) googleBooksId!: number;

@@ -96,25 +96,25 @@ describe('SeriesExpectedCountService', () => {
 
     it('only raises the stored total, so the result cannot depend on scan order', async () => {
       const identity = makeSeriesIdentity({ dune: 101 });
-      const { db, where } = makeDb();
+      const { db, where } = makeDb(0);
       const service = new SeriesExpectedCountService(db, identity as never);
 
       await service.recordFromCandidates([candidate({ seriesName: 'Dune', seriesTotalBooks: 6 })]);
 
-      const operators = sqlOperators(where.mock.calls[0]?.[0]);
+      expect(sqlOperators(where.mock.calls[0]?.[0])).toContain(' is null');
+      const operators = sqlOperators(where.mock.calls[1]?.[0]);
       expect(operators).toContain(' < ');
       expect(operators).not.toContain(' <> ');
-      expect(operators).toContain(' is null');
     });
 
     it('applies the same raise-only guard to totals read from a file', async () => {
       const identity = makeSeriesIdentity({ batman: 101 });
-      const { db, where } = makeDb();
+      const { db, where } = makeDb(0);
       const service = new SeriesExpectedCountService(db, identity as never);
 
       await service.record('Batman', 7);
 
-      expect(sqlOperators(where.mock.calls[0]?.[0])).toContain(' < ');
+      expect(sqlOperators(where.mock.calls[1]?.[0])).toContain(' < ');
     });
 
     it('reports zero updates when the stored count already matches', async () => {
@@ -125,7 +125,7 @@ describe('SeriesExpectedCountService', () => {
       const updated = await service.recordFromCandidates([candidate({ seriesName: 'Dune', seriesTotalBooks: 6 })]);
 
       expect(updated).toBe(0);
-      expect(update).toHaveBeenCalledTimes(1);
+      expect(update).toHaveBeenCalledTimes(2);
     });
 
     it('skips candidates with no series name', async () => {
@@ -309,16 +309,15 @@ describe('SeriesExpectedCountService', () => {
 
     it('leaves an unchanged total alone, so re-saving a provider total keeps its source', async () => {
       const identity = makeSeriesIdentity({ dune: 101 });
-      const { db, where } = makeDb();
+      const { db, where } = makeDb(0);
       const service = new SeriesExpectedCountService(db, identity as never);
 
       await service.setManual('Dune', 6);
       await service.setManual('Dune', null);
 
-      const setOperators = sqlOperators(where.mock.calls[0]?.[0]);
-      expect(setOperators).toContain(' <> ');
-      expect(setOperators).toContain(' is null');
-      expect(sqlOperators(where.mock.calls[1]?.[0])).toContain(' is not null');
+      expect(sqlOperators(where.mock.calls[0]?.[0])).toContain(' is null');
+      expect(sqlOperators(where.mock.calls[1]?.[0])).toContain(' <> ');
+      expect(sqlOperators(where.mock.calls[2]?.[0])).toContain(' is not null');
     });
 
     it('ignores an empty total on a series the book was not already in, since no total was shown for it', async () => {
@@ -448,6 +447,91 @@ describe('SeriesExpectedCountService', () => {
 
       await service.setManual('Dune', null);
       expect(select).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('announcing totals that appear or clear', () => {
+    it('announces a first total for a series, so its books are scored again', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db } = makeDb(1);
+      const service = new SeriesExpectedCountService(db, identity as never);
+      const listener = vi.fn();
+      service.onTotalsAppearedOrCleared(listener);
+
+      await service.recordFromCandidates([candidate({ seriesName: 'Dune', seriesTotalBooks: 6 })]);
+      await Promise.resolve();
+
+      expect(listener).toHaveBeenCalledWith([101]);
+    });
+
+    it('still announces a first total when a later step fails', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db, select } = makeDb(1);
+      select.mockImplementation(() => {
+        throw new Error('connection terminated');
+      });
+      const service = new SeriesExpectedCountService(db, identity as never);
+      const listener = vi.fn();
+      service.onTotalsAppearedOrCleared(listener);
+
+      await service.recordFromCandidates([candidate({ seriesName: 'Dune', seriesTotalBooks: 6 })]);
+      await Promise.resolve();
+
+      expect(listener).toHaveBeenCalledWith([101]);
+    });
+
+    it('stays quiet when a total that exists is only raised', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db, returning } = makeDb(0);
+      returning.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 101 }]);
+      const service = new SeriesExpectedCountService(db, identity as never);
+      const listener = vi.fn();
+      service.onTotalsAppearedOrCleared(listener);
+
+      const updated = await service.recordFromCandidates([candidate({ seriesName: 'Dune', seriesTotalBooks: 6 })]);
+      await Promise.resolve();
+
+      expect(updated).toBe(1);
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('announces a typed or cleared total at once outside a transaction', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db } = makeDb(1);
+      const service = new SeriesExpectedCountService(db, identity as never);
+      const listener = vi.fn();
+      service.onTotalsAppearedOrCleared(listener);
+
+      await service.setManualForSeries(101, null);
+      await Promise.resolve();
+
+      expect(listener).toHaveBeenCalledWith([101]);
+    });
+
+    it('collects a typed total inside a transaction for the caller to announce after commit', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db } = makeDb(1);
+      const tx = makeDb(1).db;
+      const service = new SeriesExpectedCountService(db, identity as never);
+      const listener = vi.fn();
+      service.onTotalsAppearedOrCleared(listener);
+      const appearedOrCleared = new Set<number>();
+
+      await service.setManualForSeries(101, 4, tx, { appearedOrCleared });
+      await Promise.resolve();
+
+      expect(listener).not.toHaveBeenCalled();
+      expect([...appearedOrCleared]).toEqual([101]);
+    });
+
+    it('keeps a failing listener from breaking the save', async () => {
+      const identity = makeSeriesIdentity({ dune: 101 });
+      const { db } = makeDb(1);
+      const service = new SeriesExpectedCountService(db, identity as never);
+      service.onTotalsAppearedOrCleared(() => Promise.reject(new Error('boom')));
+
+      expect(() => service.announceTotalsAppearedOrCleared([101])).not.toThrow();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
   });
 });
