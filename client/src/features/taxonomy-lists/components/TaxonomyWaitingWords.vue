@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ChevronRight, X } from '@lucide/vue'
+import { Check, ChevronDown, ChevronRight, X } from '@lucide/vue'
+import { MAX_TAXONOMY_TRANSLATION_TARGETS } from '@bookorbit/types'
 import type { TaxonomyWaitingBook, TaxonomyWaitingDecision, TaxonomyWaitingList, TaxonomyWaitingWord } from '@bookorbit/types'
 import ChipInput from '@/components/ui/ChipInput.vue'
 import { formatNumber } from '@/i18n/formatters'
@@ -26,7 +27,8 @@ const openKey = ref<string | null>(null)
 const books = ref<TaxonomyWaitingBook[] | null>(null)
 const booksFailed = ref(false)
 const sameKey = ref<string | null>(null)
-const sameTargets = ref<string[]>([])
+const picked = ref<Record<string, string[]>>({})
+const noTargets: string[] = []
 const sameInput = ref<InstanceType<typeof ChipInput> | null>(null)
 
 // The input sits inside the row v-for, where a string ref would collect an array.
@@ -46,6 +48,9 @@ async function refreshBooks(wordKey: string) {
 watch(
   () => props.waiting,
   (next) => {
+    const live = new Set(next.words.map((word) => word.wordKey))
+    picked.value = Object.fromEntries(Object.entries(picked.value).filter(([wordKey]) => live.has(wordKey)))
+    if (sameKey.value !== null && !live.has(sameKey.value)) sameKey.value = null
     const key = openKey.value
     if (key === null) return
     if (next.words.some((word) => word.wordKey === key)) void refreshBooks(key)
@@ -66,6 +71,7 @@ function toggleBooks(word: TaxonomyWaitingWord) {
 function decide(word: TaxonomyWaitingWord, decision: TaxonomyWaitingDecision) {
   emit('decide', word.wordKey, decision, () => {
     if (sameKey.value === word.wordKey) sameKey.value = null
+    clearPicked(word)
   })
 }
 
@@ -81,19 +87,66 @@ function leaveOut(word: TaxonomyWaitingWord) {
   decide(word, { action: 'drop' })
 }
 
-function useChoice(word: TaxonomyWaitingWord, choice: string) {
-  decide(word, { action: 'same', targets: [choice] })
+function pickedFor(word: TaxonomyWaitingWord): string[] {
+  return picked.value[word.wordKey] ?? []
+}
+
+function isPicked(word: TaxonomyWaitingWord, name: string): boolean {
+  return pickedFor(word).includes(name)
+}
+
+function isFull(word: TaxonomyWaitingWord): boolean {
+  return pickedFor(word).length >= MAX_TAXONOMY_TRANSLATION_TARGETS
+}
+
+/** Words picked through the search box, shown after the suggested choices. */
+function extraPicks(word: TaxonomyWaitingWord): string[] {
+  const choices = word.choices ?? []
+  return pickedFor(word).filter((name) => !choices.includes(name))
+}
+
+function setPicked(word: TaxonomyWaitingWord, names: string[]) {
+  picked.value = { ...picked.value, [word.wordKey]: names }
+}
+
+function clearPicked(word: TaxonomyWaitingWord) {
+  const rest = { ...picked.value }
+  delete rest[word.wordKey]
+  picked.value = rest
+}
+
+function togglePick(word: TaxonomyWaitingWord, name: string) {
+  const current = pickedFor(word)
+  if (current.includes(name))
+    setPicked(
+      word,
+      current.filter((entry) => entry !== name),
+    )
+  else if (!isFull(word)) setPicked(word, [...current, name])
 }
 
 function startSame(word: TaxonomyWaitingWord) {
   sameKey.value = sameKey.value === word.wordKey ? null : word.wordKey
-  sameTargets.value = []
 }
 
-function saveSame(word: TaxonomyWaitingWord) {
-  sameInput.value?.commitPending()
-  if (sameTargets.value.length === 0) return
-  decide(word, { action: 'same', targets: sameTargets.value })
+// The search box only finds words; what it finds joins the row's picks, which the row shows as pills.
+function addSearched(word: TaxonomyWaitingWord, names: string[]) {
+  const current = pickedFor(word)
+  const added = names.filter((name) => !current.includes(name))
+  setPicked(word, [...current, ...added].slice(0, MAX_TAXONOMY_TRANSLATION_TARGETS))
+}
+
+async function searchSame(query: string): Promise<string[]> {
+  const key = sameKey.value
+  const taken = key === null ? [] : (picked.value[key] ?? [])
+  return (await searchTargets(query)).filter((name) => !taken.includes(name))
+}
+
+function savePicked(word: TaxonomyWaitingWord) {
+  if (sameKey.value === word.wordKey) sameInput.value?.commitPending()
+  const targets = pickedFor(word)
+  if (targets.length === 0) return
+  decide(word, { action: 'same', targets })
 }
 
 function skipBook(word: TaxonomyWaitingWord, book: TaxonomyWaitingBook) {
@@ -112,7 +165,8 @@ function skipBook(word: TaxonomyWaitingWord, book: TaxonomyWaitingBook) {
     <p v-if="waiting.words.length === 0" class="text-sm text-muted-foreground">
       {{ enabled ? t('taxonomyLists.waiting.none') : t('taxonomyLists.waiting.noneWhileOff') }}
     </p>
-    <ul v-else class="divide-y divide-border overflow-hidden rounded-md border border-border">
+    <!-- No overflow-hidden here: the Same as... search results open below the row and must not be cut off. -->
+    <ul v-else class="divide-y divide-border rounded-md border border-border">
       <li v-for="word in waiting.words" :key="word.wordKey" class="space-y-2 px-3 py-2.5" data-testid="taxonomy-waiting-row">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span class="min-w-0 flex-1 basis-32 text-sm font-medium">{{ word.word }}</span>
@@ -126,16 +180,45 @@ function skipBook(word: TaxonomyWaitingWord, book: TaxonomyWaitingBook) {
             <ChevronRight v-else :size="14" aria-hidden="true" />
             {{ t('taxonomyLists.waiting.books', { count: word.books, shown: formatNumber(word.books) }) }}
           </button>
-          <span class="flex flex-wrap gap-1.5">
+          <span class="flex flex-wrap items-center gap-1.5">
             <button
               v-for="choice in word.choices ?? []"
               :key="choice"
               type="button"
-              class="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-              :disabled="busy"
-              @click="useChoice(word, choice)"
+              class="flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+              :class="
+                isPicked(word, choice) ? 'border-primary bg-primary text-primary-foreground' : 'border-primary/60 text-foreground hover:bg-primary/10'
+              "
+              :aria-pressed="isPicked(word, choice)"
+              :disabled="busy || (!isPicked(word, choice) && isFull(word))"
+              data-testid="taxonomy-waiting-pick"
+              @click="togglePick(word, choice)"
             >
+              <Check v-if="isPicked(word, choice)" :size="12" aria-hidden="true" />
               {{ t('taxonomyLists.waiting.use', { name: choice }) }}
+            </button>
+            <button
+              v-for="name in extraPicks(word)"
+              :key="name"
+              type="button"
+              class="flex items-center gap-1 rounded-md border border-primary bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+              aria-pressed="true"
+              :disabled="busy"
+              data-testid="taxonomy-waiting-pick"
+              @click="togglePick(word, name)"
+            >
+              <Check :size="12" aria-hidden="true" />
+              {{ t('taxonomyLists.waiting.use', { name }) }}
+            </button>
+            <button
+              v-if="pickedFor(word).length > 0"
+              type="button"
+              class="rounded-md bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+              :disabled="busy"
+              data-testid="taxonomy-waiting-save"
+              @click="savePicked(word)"
+            >
+              {{ t('taxonomyLists.waiting.savePicked') }}
             </button>
             <button type="button" class="rounded-md border border-border px-2.5 py-1 text-xs font-semibold" :disabled="busy" @click="makeGenre(word)">
               {{ t('taxonomyLists.waiting.genre') }}
@@ -143,7 +226,13 @@ function skipBook(word: TaxonomyWaitingWord, book: TaxonomyWaitingBook) {
             <button type="button" class="rounded-md border border-border px-2.5 py-1 text-xs font-semibold" :disabled="busy" @click="makeTag(word)">
               {{ t('taxonomyLists.waiting.tag') }}
             </button>
-            <button type="button" class="rounded-md border border-border px-2.5 py-1 text-xs font-semibold" :disabled="busy" @click="startSame(word)">
+            <button
+              type="button"
+              class="rounded-md border border-border px-2.5 py-1 text-xs font-semibold"
+              :aria-expanded="sameKey === word.wordKey"
+              :disabled="busy"
+              @click="startSame(word)"
+            >
               {{ t('taxonomyLists.waiting.same') }}
             </button>
             <button
@@ -156,24 +245,19 @@ function skipBook(word: TaxonomyWaitingWord, book: TaxonomyWaitingBook) {
             </button>
           </span>
         </div>
-        <form v-if="sameKey === word.wordKey" class="flex flex-wrap items-start gap-2" @submit.prevent="saveSame(word)">
-          <div class="min-w-0 flex-1 basis-60">
-            <ChipInput
-              :ref="setSameInput"
-              v-model="sameTargets"
-              :search-fn="searchTargets"
-              :normalize="acceptTarget"
-              :placeholder="t('taxonomyLists.waiting.samePlaceholder', { word: word.word })"
-              :remove-label="t('taxonomyLists.translations.removeTarget')"
-            />
-          </div>
-          <button
-            type="submit"
-            class="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-            :disabled="busy || sameTargets.length === 0"
-          >
-            {{ t('taxonomyLists.waiting.sameSave') }}
-          </button>
+        <form v-if="sameKey === word.wordKey" class="space-y-1" @submit.prevent="savePicked(word)">
+          <ChipInput
+            :ref="setSameInput"
+            :model-value="noTargets"
+            :search-fn="searchSame"
+            :normalize="acceptTarget"
+            :disabled="busy || isFull(word)"
+            :placeholder="t('taxonomyLists.waiting.samePlaceholder', { word: word.word })"
+            @update:model-value="addSearched(word, $event)"
+          />
+          <p class="text-xs text-muted-foreground">
+            {{ isFull(word) ? t('taxonomyLists.waiting.pickFull', { max: MAX_TAXONOMY_TRANSLATION_TARGETS }) : t('taxonomyLists.waiting.sameHint') }}
+          </p>
         </form>
         <div v-if="openKey === word.wordKey" class="rounded-md bg-muted/40 px-3 py-2 text-xs">
           <p v-if="booksFailed" class="text-destructive">{{ t('taxonomyLists.waiting.booksFailed') }}</p>

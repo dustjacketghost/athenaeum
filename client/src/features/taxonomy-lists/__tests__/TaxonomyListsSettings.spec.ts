@@ -183,19 +183,78 @@ describe('TaxonomyListsSettings', () => {
     expect(toast.success).toHaveBeenCalledWith('Saved. 4 books updated.')
   })
 
-  it('offers the choices of a pick-per-book word', async () => {
+  it('saves the picked choices of a pick-per-book word together', async () => {
     const { wrapper, calls } = await mountPage({
       'POST /api/v1/taxonomy-lists/waiting/love/decision': () => json({ booksUpdated: 2, cleared: 2 }, 201),
     })
 
-    const row = wrapper.findAll('[data-testid="taxonomy-waiting-row"]')[1]!
-    await row
+    const row = () => wrapper.findAll('[data-testid="taxonomy-waiting-row"]')[1]!
+    const choice = (name: string) =>
+      row()
+        .findAll('button')
+        .find((button) => button.text() === `Use ${name}`)!
+    expect(row().find('[data-testid="taxonomy-waiting-save"]').exists()).toBe(false)
+
+    await choice('Romance').trigger('click')
+    await choice('Relationships').trigger('click')
+    expect(choice('Romance').attributes('aria-pressed')).toBe('true')
+    expect(calls.some((call) => call.key.startsWith('POST'))).toBe(false)
+
+    await row().get('[data-testid="taxonomy-waiting-save"]').trigger('click')
+    await flushPromises()
+
+    expect(calls.find((call) => call.key.startsWith('POST'))?.body).toEqual({ action: 'same', targets: ['Romance', 'Relationships'] })
+  })
+
+  it('unpicks a choice when it is pressed again', async () => {
+    const { wrapper, calls } = await mountPage({
+      'POST /api/v1/taxonomy-lists/waiting/love/decision': () => json({ booksUpdated: 2, cleared: 2 }, 201),
+    })
+
+    const row = () => wrapper.findAll('[data-testid="taxonomy-waiting-row"]')[1]!
+    const choice = (name: string) =>
+      row()
+        .findAll('button')
+        .find((button) => button.text() === `Use ${name}`)!
+    await choice('Romance').trigger('click')
+    await choice('Relationships').trigger('click')
+    await choice('Romance').trigger('click')
+    expect(choice('Romance').attributes('aria-pressed')).toBe('false')
+
+    await row().get('[data-testid="taxonomy-waiting-save"]').trigger('click')
+    await flushPromises()
+
+    expect(calls.find((call) => call.key.startsWith('POST'))?.body).toEqual({ action: 'same', targets: ['Relationships'] })
+  })
+
+  it('adds searched list words to the suggested choices before saving', async () => {
+    const { wrapper, calls } = await mountPage({
+      'POST /api/v1/taxonomy-lists/waiting/love/decision': () => json({ booksUpdated: 2, cleared: 2 }, 201),
+    })
+
+    const row = () => wrapper.findAll('[data-testid="taxonomy-waiting-row"]')[1]!
+    await row()
       .findAll('button')
       .find((button) => button.text() === 'Use Romance')!
       .trigger('click')
+    await row()
+      .findAll('button')
+      .find((button) => button.text() === 'Same as...')!
+      .trigger('click')
+    const input = row().get('form input')
+    await input.setValue('Witches')
+    await input.trigger('keydown', { key: 'Enter' })
+
+    expect(
+      row()
+        .findAll('[data-testid="taxonomy-waiting-pick"]')
+        .map((pill) => pill.text()),
+    ).toContain('Use Witches')
+
+    await row().get('[data-testid="taxonomy-waiting-save"]').trigger('click')
     await flushPromises()
 
-    expect(calls.find((call) => call.key.startsWith('POST'))?.body).toEqual({ action: 'same', targets: ['Romance'] })
+    expect(calls.find((call) => call.key.startsWith('POST'))?.body).toEqual({ action: 'same', targets: ['Romance', 'Witches'] })
   })
 
   it('adds a genre and shows the server reason when a word is refused', async () => {
