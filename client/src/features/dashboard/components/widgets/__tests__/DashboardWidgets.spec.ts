@@ -368,6 +368,33 @@ describe('PickForMeWidget', () => {
     await button(wrapper, 'Again').trigger('click')
     expect(wrapper.get('h3').text()).toBe('Book 1')
   })
+
+  it('offers Listen and Read for a book with both, and only the one it has otherwise', async () => {
+    api.fetchPickForMe.mockResolvedValue({
+      books: [
+        pick(1, { audioFileId: 11, audioFileFormat: 'm4b', ebookFileId: 12, ebookFileFormat: 'epub' }),
+        pick(2, { audioFileId: 21, audioFileFormat: 'mp3', ebookFileId: null, ebookFileFormat: null }),
+      ],
+    })
+    const wrapper = await show(PickForMeWidget)
+    const shown = () => (wrapper.get('h3').text() === 'Book 1' ? 1 : 2)
+    const labels = () =>
+      wrapper
+        .findAllComponents(RouterLinkStub)
+        .map((link) => link.attributes('aria-label'))
+        .filter((label) => label === 'Listen' || label === 'Read')
+
+    const both = shown()
+    if (both !== 1) await button(wrapper, 'Again').trigger('click')
+    expect(labels()).toEqual(['Listen', 'Read'])
+    expect(links(wrapper)).toContainEqual({ name: 'reader', params: { bookId: 1, fileId: 11 }, query: { format: 'm4b' } })
+    expect(links(wrapper)).toContainEqual({ name: 'reader', params: { bookId: 1, fileId: 12 }, query: { format: 'epub' } })
+
+    await button(wrapper, 'Again').trigger('click')
+    expect(labels()).toEqual(['Listen'])
+    expect(links(wrapper)).toContainEqual({ name: 'reader', params: { bookId: 2, fileId: 21 }, query: { format: 'mp3' } })
+    expect(wrapper.text()).not.toContain('Start')
+  })
 })
 
 describe('YourWeekWidget', () => {

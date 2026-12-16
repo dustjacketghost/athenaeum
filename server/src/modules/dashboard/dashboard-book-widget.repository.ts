@@ -1,7 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, exists, gt, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { AUDIO_FORMAT_LIST, COMIC_FORMAT_LIST, type ContentFilterRules, type ReadStatus, type WidgetBook } from '@bookorbit/types';
+import {
+  AUDIO_FORMAT_LIST,
+  COMIC_FORMAT_LIST,
+  READER_OPENABLE_FORMATS,
+  type ContentFilterRules,
+  type ReadStatus,
+  type WidgetBook,
+} from '@bookorbit/types';
 
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { magazineIssue, magazineIssueColumns } from '../../common/utils/published-date-precision.utils';
@@ -31,6 +38,10 @@ import {
 } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
+
+const AUDIO_FORMATS: ReadonlySet<string> = new Set(AUDIO_FORMAT_LIST);
+/** Formats the reader opens as pages rather than sound. */
+const READABLE_TEXT_FORMATS = [...READER_OPENABLE_FORMATS].filter((format) => !AUDIO_FORMATS.has(format));
 
 /** The books one reader may be shown: their libraries in scope, under their content filters. */
 export interface WidgetScope {
@@ -221,6 +232,17 @@ export class DashboardBookWidgetRepository {
     return new Map(rows.flatMap((row) => (row.format === null ? [] : [[row.bookId, { fileId: row.fileId, format: row.format }] as const])));
   }
 
+  /** Each book's first file the reader opens as text (an EPUB before any other), by book id. */
+  async getEbookFiles(bookIds: readonly number[]): Promise<Map<number, { fileId: number; format: string }>> {
+    if (bookIds.length === 0) return new Map();
+    const rows = await this.db
+      .selectDistinctOn([bookFiles.bookId], { bookId: bookFiles.bookId, fileId: bookFiles.id, format: bookFiles.format })
+      .from(bookFiles)
+      .where(and(inArray(bookFiles.bookId, [...bookIds]), eq(bookFiles.role, 'content'), inArray(bookFiles.format, READABLE_TEXT_FORMATS)))
+      .orderBy(bookFiles.bookId, sql`(${bookFiles.format} = 'epub') desc`, asc(bookFiles.sortOrder), asc(bookFiles.id));
+    return new Map(rows.flatMap((row) => (row.format === null ? [] : [[row.bookId, { fileId: row.fileId, format: row.format }] as const])));
+  }
+
   /**
    * Seconds the reader takes over a page of prose, over sessions that turned pages. Null before
    * there are any. Comics are left out: their pages are read several times as fast.
@@ -294,6 +316,61 @@ export class DashboardBookWidgetRepository {
       .orderBy(sql`coalesce(${userBookStatus.startedAt}, ${userBookStatus.updatedAt}) asc`, asc(books.id))
       .limit(limit);
     return rows.map((row) => row.bookId);
+  }
+
+  /**
+   * Want to Read books to pick from, the one marked most recently first, one edition per work. A book
+   * in a series is only offered as its first book while nothing in the series has been opened, or
+   * when its work is one of `nextInSeries`.
+   */
+  async getWantToReadPicks(scope: WidgetScope, nextInSeries: readonly number[], limit: number): Promise<WidgetCandidate[]> {
+    if (scope.libraryIds.length === 0 || limit <= 0) return [];
+    const workKey = workKeySql(books.id);
+    const next =
+      nextInSeries.length > 0
+        ? sql`${workKey} in (select ${workKeySql(sql`next_book.id`)} from unnest(${sql.param([...nextInSeries])}::int[]) as next_book(id))`
+        : sql`false`;
+    const eligible = this.db
+      .select({
+        bookId: sql<number>`${books.id}`.as('book_id'),
+        workKey: sql<string>`${workKey}`.as('work_key'),
+        markedAt: sql<Date>`${userBookStatus.updatedAt}`.as('marked_at'),
+        workRank: sql<number>`row_number() over (partition by ${workKey} order by ${userBookStatus.updatedAt} desc, ${books.id} desc)`.as(
+          'work_rank',
+        ),
+      })
+      .from(userBookStatus)
+      .innerJoin(books, eq(books.id, userBookStatus.bookId))
+      .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .leftJoin(bookSeries, eq(bookSeries.id, bookMetadata.seriesId))
+      .where(
+        and(
+          eq(userBookStatus.userId, scope.userId),
+          eq(userBookStatus.status, 'want_to_read'),
+          this.inScope(scope),
+          or(
+            sql`${bookMetadata.seriesId} is null`,
+            next,
+            and(
+              eq(bookSeries.kind, 'books'),
+              sql`${bookMetadata.seriesIndex} ~ '^0*1(\\.0*)?$'`,
+              sql`not exists (
+                select 1 from ${bookMetadata} sibling
+                inner join ${userBookStatus} opened on opened.book_id = sibling.book_id and opened.user_id = ${scope.userId}
+                where sibling.series_id = ${bookMetadata.seriesId} and opened.status in ${OPENED_STATUSES}
+              )`,
+            ),
+          ),
+        ),
+      )
+      .as('eligible');
+    const rows = await this.db
+      .select({ bookId: eligible.bookId, workKey: eligible.workKey })
+      .from(eligible)
+      .where(sql`${eligible.workRank} = 1`)
+      .orderBy(desc(eligible.markedAt), desc(eligible.bookId))
+      .limit(limit * 2);
+    return rows.map((row) => ({ bookId: Number(row.bookId), workKey: row.workKey ?? String(row.bookId) }));
   }
 
   /**

@@ -397,6 +397,12 @@ export interface PickForMeBook extends WidgetBook {
   /** How long the whole book takes, null when its length is unknown. */
   secondsTotal: number | null;
   seriesIndex: string | null;
+  /** The book's audiobook file, for Listen. Null when it has none. */
+  audioFileId?: number | null;
+  audioFileFormat?: string | null;
+  /** The book's file the reader opens as pages, for Read. Null when it has none. */
+  ebookFileId?: number | null;
+  ebookFileFormat?: string | null;
 }
 
 export interface PickForMeWidgetData {

@@ -37,9 +37,11 @@ function makeService(rows: WidgetBookRow[] = []) {
       Promise.resolve(new Map(rows.filter((r) => ids.includes(r.book.bookId)).map((r) => [r.book.bookId, r]))),
     ),
     getAudioFiles: vi.fn().mockResolvedValue(new Map()),
+    getEbookFiles: vi.fn().mockResolvedValue(new Map()),
     getSecondsPerPage: vi.fn().mockResolvedValue(60),
     getOldestOpenBookIds: vi.fn().mockResolvedValue([]),
     getUnreadSuggestions: vi.fn().mockResolvedValue([]),
+    getWantToReadPicks: vi.fn().mockResolvedValue([]),
     getBooksReadByDay: vi.fn().mockResolvedValue([]),
     getActiveSeriesIds: vi.fn().mockResolvedValue([]),
     getLargestSeriesIds: vi.fn().mockResolvedValue([]),
@@ -47,7 +49,7 @@ function makeService(rows: WidgetBookRow[] = []) {
     getMostOwnedAuthors: vi.fn().mockResolvedValue([]),
     getAuthorBooks: vi.fn().mockResolvedValue([]),
   };
-  const shelves = { findUpNextInSeriesBookIds: vi.fn().mockResolvedValue([]), findWantToReadBookIds: vi.fn().mockResolvedValue([]) };
+  const shelves = { findUpNextInSeriesBookIds: vi.fn().mockResolvedValue([]) };
   const widgets = {
     getReadingGoal: vi.fn().mockResolvedValue({ goalBooks: 12, completedBooks: 3, year: 2026 }),
     getYearProjection: vi.fn().mockResolvedValue({ projectedBooks: 9 }),
@@ -206,7 +208,10 @@ describe('DashboardBookWidgetService', () => {
     it('gives each book the first reason found for it', async () => {
       const { service, repository, shelves } = makeService([row(1, { seriesName: 'Dune', seriesIndex: '2' }), row(2), row(3, { rating: 5 })]);
       shelves.findUpNextInSeriesBookIds.mockResolvedValue([1]);
-      shelves.findWantToReadBookIds.mockResolvedValue([1, 2]);
+      repository.getWantToReadPicks.mockResolvedValue([
+        { bookId: 1, workKey: 'b1' },
+        { bookId: 2, workKey: 'b2' },
+      ]);
       repository.getUnreadSuggestions.mockImplementation((_scope: unknown, suggestion: { kind: string }) =>
         Promise.resolve(suggestion.kind === 'rated' ? [{ bookId: 3, workKey: 'b3' }] : []),
       );
@@ -222,6 +227,59 @@ describe('DashboardBookWidgetService', () => {
         ]),
       );
       expect(books.find((book) => book.bookId === 1)).toMatchObject({ seriesName: 'Dune', seriesIndex: '2', waitingDays: 10, secondsTotal: 6_000 });
+    });
+
+    it('lets a Want to Read book in a series through only as its start or as the next book due', async () => {
+      const { service, repository, shelves } = makeService([row(1), row(2), row(3), row(4)]);
+      shelves.findUpNextInSeriesBookIds.mockResolvedValue([1, 2, 3]);
+      repository.getWantToReadPicks.mockResolvedValue([{ bookId: 3, workKey: 'b3' }]);
+
+      const { books } = await service.getPickForMe(user);
+
+      expect(shelves.findUpNextInSeriesBookIds.mock.calls[0]?.[2]).toBe(200);
+      expect(repository.getWantToReadPicks).toHaveBeenCalledWith(expect.anything(), [3], 2);
+      const reasons = new Map(books.map((book) => [book.bookId, book.reason]));
+      expect(reasons).toEqual(
+        new Map([
+          [1, 'next-in-series'],
+          [2, 'next-in-series'],
+          [3, 'want-to-read'],
+        ]),
+      );
+    });
+
+    it('names the audiobook and the ebook file each pick can open', async () => {
+      const { service, repository } = makeService([row(1), row(2)]);
+      repository.getWantToReadPicks.mockResolvedValue([
+        { bookId: 1, workKey: 'b1' },
+        { bookId: 2, workKey: 'b2' },
+      ]);
+      repository.getAudioFiles.mockResolvedValue(new Map([[1, { fileId: 11, format: 'm4b' }]]));
+      repository.getEbookFiles.mockResolvedValue(
+        new Map([
+          [1, { fileId: 12, format: 'epub' }],
+          [2, { fileId: 22, format: 'pdf' }],
+        ]),
+      );
+
+      const { books } = await service.getPickForMe(user);
+
+      const byId = new Map(books.map((book) => [book.bookId, book]));
+      expect(byId.get(1)).toMatchObject({ audioFileId: 11, audioFileFormat: 'm4b', ebookFileId: 12, ebookFileFormat: 'epub' });
+      expect(byId.get(2)).toMatchObject({ audioFileId: null, audioFileFormat: null, ebookFileId: 22, ebookFileFormat: 'pdf' });
+    });
+
+    it('picks one edition of a work on the Want to Read list', async () => {
+      const { service, repository } = makeService([row(1), row(2), row(3)]);
+      repository.getWantToReadPicks.mockResolvedValue([
+        { bookId: 1, workKey: 'w1' },
+        { bookId: 2, workKey: 'w1' },
+        { bookId: 3, workKey: 'b3' },
+      ]);
+
+      const { books } = await service.getPickForMe(user);
+
+      expect(books.map((book) => book.bookId).sort()).toEqual([1, 3]);
     });
 
     it('never picks two editions of one work', async () => {
