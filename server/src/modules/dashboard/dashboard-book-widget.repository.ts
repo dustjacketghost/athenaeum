@@ -319,14 +319,26 @@ export class DashboardBookWidgetRepository {
   }
 
   /**
-   * Want to Read books to pick from, the one marked most recently first. A book in a series is only
-   * offered as its first book while nothing in the series has been opened, or as one of `nextInSeries`.
+   * Want to Read books to pick from, the one marked most recently first, one edition per work. A book
+   * in a series is only offered as its first book while nothing in the series has been opened, or
+   * when its work is one of `nextInSeries`.
    */
   async getWantToReadPicks(scope: WidgetScope, nextInSeries: readonly number[], limit: number): Promise<WidgetCandidate[]> {
     if (scope.libraryIds.length === 0 || limit <= 0) return [];
-    const next = nextInSeries.length > 0 ? inArray(books.id, [...nextInSeries]) : sql`false`;
-    const rows = await this.db
-      .select({ bookId: books.id, workKey: workKeySql(books.id) })
+    const workKey = workKeySql(books.id);
+    const next =
+      nextInSeries.length > 0
+        ? sql`${workKey} in (select ${workKeySql(sql`next_book.id`)} from unnest(${sql.param([...nextInSeries])}::int[]) as next_book(id))`
+        : sql`false`;
+    const eligible = this.db
+      .select({
+        bookId: sql<number>`${books.id}`.as('book_id'),
+        workKey: sql<string>`${workKey}`.as('work_key'),
+        markedAt: sql<Date>`${userBookStatus.updatedAt}`.as('marked_at'),
+        workRank: sql<number>`row_number() over (partition by ${workKey} order by ${userBookStatus.updatedAt} desc, ${books.id} desc)`.as(
+          'work_rank',
+        ),
+      })
       .from(userBookStatus)
       .innerJoin(books, eq(books.id, userBookStatus.bookId))
       .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
@@ -341,7 +353,7 @@ export class DashboardBookWidgetRepository {
             next,
             and(
               eq(bookSeries.kind, 'books'),
-              eq(bookMetadata.seriesIndex, '1'),
+              sql`${bookMetadata.seriesIndex} ~ '^0*1(\\.0*)?$'`,
               sql`not exists (
                 select 1 from ${bookMetadata} sibling
                 inner join ${userBookStatus} opened on opened.book_id = sibling.book_id and opened.user_id = ${scope.userId}
@@ -351,9 +363,14 @@ export class DashboardBookWidgetRepository {
           ),
         ),
       )
-      .orderBy(desc(userBookStatus.updatedAt), desc(books.id))
+      .as('eligible');
+    const rows = await this.db
+      .select({ bookId: eligible.bookId, workKey: eligible.workKey })
+      .from(eligible)
+      .where(sql`${eligible.workRank} = 1`)
+      .orderBy(desc(eligible.markedAt), desc(eligible.bookId))
       .limit(limit * 2);
-    return rows.map((row) => ({ bookId: row.bookId, workKey: row.workKey ?? String(row.bookId) }));
+    return rows.map((row) => ({ bookId: Number(row.bookId), workKey: row.workKey ?? String(row.bookId) }));
   }
 
   /**
