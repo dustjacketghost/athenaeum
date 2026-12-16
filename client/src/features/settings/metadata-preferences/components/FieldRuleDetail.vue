@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, ChevronDown, ChevronUp, RotateCcw, TriangleAlert, X } from '@lucide/vue'
+import { LIST_MERGE_FIELDS } from '@bookorbit/types'
 import type { FieldPreference, MetadataField, MetadataMergeStrategy, MetadataProviderKey, ProviderStatus } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { providerChipStyle, providerShortLabel } from '@/lib/provider-colors'
@@ -49,7 +50,7 @@ const skipped = computed(() => skippedProviders(props.preference.providers, prop
 const providerLabel = (key: MetadataProviderKey) => props.statuses.find((entry) => entry.key === key)?.label ?? key
 
 const mergeOptions = computed(() =>
-  (props.field === 'genres' ? GENRE_MERGE_ORDER : STANDARD_MERGE_ORDER).map((value) => ({
+  (LIST_MERGE_FIELDS.includes(props.field) ? GENRE_MERGE_ORDER : STANDARD_MERGE_ORDER).map((value) => ({
     value,
     label: t(`settings.metadata.mergeStrategy.${value}.label`),
     description: t(`settings.metadata.mergeStrategy.${value}.description`),

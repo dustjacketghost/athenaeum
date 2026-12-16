@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AUDIO_FORMAT_LIST } from '@bookorbit/types';
-import { and, asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
+import { asc, count, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -53,6 +53,12 @@ export const METADATA_SCORE_BASE_SELECT = {
     ),
 } as const;
 
+// Fork: a stored 0 means the site lists the book but nobody has rated it yet; those are counted apart so the score can skip the field.
+const COMMUNITY_RATING_COUNTS = {
+  rated: sql<number>`count(*) filter (where ${bookCommunityRatings.rating} > 0)`.mapWith(Number),
+  unrated: sql<number>`count(*) filter (where ${bookCommunityRatings.rating} <= 0)`.mapWith(Number),
+};
+
 export type ScorePage = {
   rows: { bookId: number; data: ScoreData }[];
   nextCursor: number | null;
@@ -66,14 +72,11 @@ export class MetadataScoreRepository {
     const [metaRow] = await this.db.select(METADATA_SCORE_BASE_SELECT).from(bookMetadata).where(eq(bookMetadata.bookId, bookId)).limit(1);
     if (!metaRow) return null;
 
-    const [[{ authorCount }], [{ genreCount }], [{ tagCount }], [{ communityRatingCount }]] = await Promise.all([
+    const [[{ authorCount }], [{ genreCount }], [{ tagCount }], [communityRatings]] = await Promise.all([
       this.db.select({ authorCount: count() }).from(bookAuthors).where(eq(bookAuthors.bookId, bookId)),
       this.db.select({ genreCount: count() }).from(bookGenres).where(eq(bookGenres.bookId, bookId)),
       this.db.select({ tagCount: count() }).from(bookTags).where(eq(bookTags.bookId, bookId)),
-      this.db
-        .select({ communityRatingCount: count() })
-        .from(bookCommunityRatings)
-        .where(and(eq(bookCommunityRatings.bookId, bookId), gt(bookCommunityRatings.rating, 0))),
+      this.db.select(COMMUNITY_RATING_COUNTS).from(bookCommunityRatings).where(eq(bookCommunityRatings.bookId, bookId)),
     ]);
 
     return {
@@ -81,7 +84,8 @@ export class MetadataScoreRepository {
       authorCount: Number(authorCount),
       genreCount: Number(genreCount),
       tagCount: Number(tagCount),
-      communityRatingCount: Number(communityRatingCount),
+      communityRatingCount: communityRatings?.rated ?? 0,
+      unratedCommunityRatingCount: communityRatings?.unrated ?? 0,
     };
   }
 
@@ -115,16 +119,16 @@ export class MetadataScoreRepository {
         .groupBy(bookGenres.bookId),
       this.db.select({ bookId: bookTags.bookId, cnt: count() }).from(bookTags).where(inArray(bookTags.bookId, bookIds)).groupBy(bookTags.bookId),
       this.db
-        .select({ bookId: bookCommunityRatings.bookId, cnt: count() })
+        .select({ bookId: bookCommunityRatings.bookId, ...COMMUNITY_RATING_COUNTS })
         .from(bookCommunityRatings)
-        .where(and(inArray(bookCommunityRatings.bookId, bookIds), gt(bookCommunityRatings.rating, 0)))
+        .where(inArray(bookCommunityRatings.bookId, bookIds))
         .groupBy(bookCommunityRatings.bookId),
     ]);
 
     const authorMap = new Map(authorCounts.map((row) => [row.bookId, Number(row.cnt)]));
     const genreMap = new Map(genreCounts.map((row) => [row.bookId, Number(row.cnt)]));
     const tagMap = new Map(tagCounts.map((row) => [row.bookId, Number(row.cnt)]));
-    const communityRatingMap = new Map(communityRatingCounts.map((row) => [row.bookId, Number(row.cnt)]));
+    const communityRatingMap = new Map(communityRatingCounts.map((row) => [row.bookId, row]));
 
     const rows = metaRows.map((row) => ({
       bookId: row.bookId,
@@ -133,7 +137,8 @@ export class MetadataScoreRepository {
         authorCount: authorMap.get(row.bookId) ?? 0,
         genreCount: genreMap.get(row.bookId) ?? 0,
         tagCount: tagMap.get(row.bookId) ?? 0,
-        communityRatingCount: communityRatingMap.get(row.bookId) ?? 0,
+        communityRatingCount: communityRatingMap.get(row.bookId)?.rated ?? 0,
+        unratedCommunityRatingCount: communityRatingMap.get(row.bookId)?.unrated ?? 0,
       },
     }));
 

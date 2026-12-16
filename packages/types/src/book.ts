@@ -487,6 +487,8 @@ export type BookMetadataRefreshPreviewFields = {
   description?: string | null;
   authors?: string[];
   genres?: string[];
+  /** Fork: absent from servers without the Tags field rule. */
+  tags?: string[];
   publisher?: string | null;
   publishedDate?: string | null;
   publishedYear?: number | null;

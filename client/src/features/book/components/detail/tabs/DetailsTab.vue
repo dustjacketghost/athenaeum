@@ -452,7 +452,7 @@ const { labels: providerLabels } = useMetadataProviderLabels()
 const communityRatingByProvider = computed(() => {
   const map: Record<string, { score: string; tooltip: string }> = {}
   for (const rating of props.book.communityRatings) {
-    if (rating.rating == null || !Number.isFinite(rating.rating)) continue
+    if (rating.rating == null || !Number.isFinite(rating.rating) || rating.rating <= 0) continue
     const score = Number.isInteger(rating.rating) ? rating.rating.toFixed(0) : rating.rating.toFixed(1)
     const label = providerShortLabel(rating.provider, providerLabels.value[rating.provider])
     const value = formatCommunityRatingValue(rating.rating, rating.ratingCount)
@@ -791,7 +791,7 @@ const providerLinks = computed(() => [
 const communityRatingBadges = computed(() => {
   const linkByKey = new Map(providerLinks.value.map((link) => [link.key, link]))
   return props.book.communityRatings
-    .filter((rating) => rating.rating != null && Number.isFinite(rating.rating))
+    .filter((rating) => rating.rating != null && Number.isFinite(rating.rating) && rating.rating > 0)
     .map((rating) => {
       const link = linkByKey.get(rating.provider)
       const meta = communityRatingByProvider.value[rating.provider]

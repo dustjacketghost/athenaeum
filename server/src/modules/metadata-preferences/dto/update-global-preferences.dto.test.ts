@@ -31,12 +31,17 @@ describe('UpdateGlobalPreferencesDto', () => {
     expect(errors).toHaveLength(0);
   });
 
-  it('accepts merge-with-existing for genres only', async () => {
+  it('accepts merge-with-existing for genres and tags only', async () => {
     const genreResult = await validateInput({
       fields: {
         genres: {
           enabled: true,
           providers: [MetadataProviderKey.GOOGLE],
+          mergeStrategy: 'mergeExisting',
+        },
+        tags: {
+          enabled: true,
+          providers: [MetadataProviderKey.HARDCOVER, 'romanceio'],
           mergeStrategy: 'mergeExisting',
         },
       },

@@ -16,7 +16,14 @@ import {
   validateSync,
 } from 'class-validator';
 import { plainToInstance, Type } from 'class-transformer';
-import { ALL_METADATA_FIELDS, GENRE_MERGE_MODES, GENRE_MERGE_STRATEGIES, MAX_METADATA_GENRE_COUNT, PROVIDER_ID_FETCH_MODES } from '@bookorbit/types';
+import {
+  ALL_METADATA_FIELDS,
+  GENRE_MERGE_MODES,
+  GENRE_MERGE_STRATEGIES,
+  LIST_MERGE_FIELDS,
+  MAX_METADATA_GENRE_COUNT,
+  PROVIDER_ID_FETCH_MODES,
+} from '@bookorbit/types';
 import type { GenreMergeMode, MetadataField, MetadataMergeStrategy, MetadataProviderKey, ProviderIdFetchMode } from '@bookorbit/types';
 
 import { IsMetadataProviderKey } from '../../../common/decorators/is-metadata-provider-key.decorator';
@@ -77,7 +84,7 @@ export class IsFieldPreferencesMapConstraint implements ValidatorConstraintInter
       if (!knownFields.has(field)) return false;
       const instance = plainToInstance(FieldPreferenceDto, v);
       if (validateSync(instance).length > 0) return false;
-      if (field !== 'genres' && instance.mergeStrategy === 'mergeExisting') return false;
+      if (!LIST_MERGE_FIELDS.includes(field as MetadataField) && instance.mergeStrategy === 'mergeExisting') return false;
     }
     return true;
   }

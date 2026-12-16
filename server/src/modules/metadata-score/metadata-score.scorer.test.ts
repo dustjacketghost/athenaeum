@@ -31,6 +31,7 @@ function makeData(overrides: Partial<ScoreData> = {}): ScoreData {
     genreCount: 0,
     tagCount: 0,
     communityRatingCount: 0,
+    unratedCommunityRatingCount: 0,
     chapterCount: 0,
     numberedChapterCount: 0,
     chaptersSource: null,
@@ -191,6 +192,16 @@ describe('MetadataScoreScorer', () => {
 
     expect(scorer.compute(makeData({ rating: 8, communityRatingCount: 0 }), weights)).toBe(0);
     expect(scorer.compute(makeData({ rating: null, communityRatingCount: 1 }), weights)).toBe(100);
+  });
+
+  it('leaves Community rating out when book sites list the book but nobody has rated it yet', () => {
+    const weights = Object.fromEntries(Object.keys(DEFAULT_METADATA_SCORE_WEIGHTS).map((field) => [field, 0])) as MetadataScoreWeights;
+    weights.rating = 1;
+    weights.title = 1;
+
+    expect(scorer.compute(makeData({ title: 'T', communityRatingCount: 0, unratedCommunityRatingCount: 1 }), weights)).toBe(100);
+    expect(scorer.compute(makeData({ title: 'T', communityRatingCount: 0, unratedCommunityRatingCount: 0 }), weights)).toBe(50);
+    expect(scorer.compute(makeData({ title: 'T', communityRatingCount: 1, unratedCommunityRatingCount: 1 }), weights)).toBe(100);
   });
 
   it('ignores non-finite and non-positive weights while computing total', () => {

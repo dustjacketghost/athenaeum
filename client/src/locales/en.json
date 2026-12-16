@@ -2845,6 +2845,7 @@
             "seriesName": "No series name",
             "seriesIndex": "No series index",
             "genres": "No genres",
+            "tags": "No tags",
             "narrators": "No narrators",
             "duration": "No duration",
             "abridged": "Abridged not set"
@@ -9103,6 +9104,7 @@
             "isbn13": "ISBN-13",
             "isbn10": "ISBN-10",
             "genres": "Genres",
+            "tags": "Tags",
             "narrators": "Narrators",
             "durationSeconds": "Duration (seconds)",
             "abridged": "Abridged",
@@ -9258,7 +9260,7 @@
             "description": "Description",
             "publication": "Publication",
             "series": "Series",
-            "genres": "Genres",
+            "genres": "Genres & tags",
             "comics": "Comic credits",
             "identifiers": "Identifiers",
             "ratings": "Community rating"

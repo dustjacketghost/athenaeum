@@ -6,6 +6,7 @@ import {
   FieldPreferenceOverrides,
   GENRE_MERGE_STRATEGIES,
   GENRE_MERGE_MODES,
+  LIST_MERGE_FIELDS,
   MAX_METADATA_GENRE_COUNT,
   MetadataFetchPreferences,
   MetadataFetchOptions,
@@ -27,6 +28,8 @@ const DEFAULT_PROVIDER_ORDER: MetadataProviderKey[] = [
   MetadataProviderKey.KOBO,
   MetadataProviderKey.OPEN_LIBRARY,
 ];
+
+const ROMANCE_IO_PROVIDER_KEY: MetadataProviderKey = 'romanceio';
 
 const DEFAULT_MERGE_STRATEGY: MergeStrategy = 'overwriteIfProvided';
 const MERGE_STRATEGY_SET = new Set<MetadataMergeStrategy>(MERGE_STRATEGIES);
@@ -85,6 +88,8 @@ const FIELD_DEFAULTS: Partial<Record<MetadataField, Partial<FieldPreference>>> =
     mergeStrategy: 'mergeExisting',
     providers: [MetadataProviderKey.GOODREADS, MetadataProviderKey.GOOGLE, MetadataProviderKey.ITUNES, MetadataProviderKey.KOBO],
   },
+  // Fork: Romance.io is an add-on, so its key only stays in the rule once it is registered.
+  tags: { mergeStrategy: 'mergeExisting', providers: [MetadataProviderKey.HARDCOVER, ROMANCE_IO_PROVIDER_KEY] },
   communityRating: { providers: [...COMMUNITY_RATING_PROVIDER_KEYS] },
   // Google and Open Library carry no series.
   seriesName: { providers: [MetadataProviderKey.GOODREADS, MetadataProviderKey.AMAZON, MetadataProviderKey.KOBO] },
@@ -197,7 +202,7 @@ export class MetadataPreferenceResolver {
       Array.isArray(candidate.providers) && candidate.providers.every((p) => typeof p === 'string')
         ? [...candidate.providers]
         : [...fallback.providers];
-    const mergeStrategySet = field === 'genres' ? GENRE_MERGE_STRATEGY_SET : MERGE_STRATEGY_SET;
+    const mergeStrategySet = LIST_MERGE_FIELDS.includes(field) ? GENRE_MERGE_STRATEGY_SET : MERGE_STRATEGY_SET;
     const mergeStrategy = mergeStrategySet.has(candidate.mergeStrategy as MetadataMergeStrategy)
       ? (candidate.mergeStrategy as MetadataMergeStrategy)
       : fallback.mergeStrategy;

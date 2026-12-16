@@ -239,6 +239,8 @@ export interface MetadataCandidate {
   seriesTotalBooks?: number;
   seriesMemberships?: MetadataSeriesMembership[];
   genres?: string[];
+  /** Fork: the provider's tags, tropes and moods. Absent from servers without the Tags field rule. */
+  tags?: string[];
   coverUrl?: string;
   coverShape?: MetadataCoverShape;
   /** Pixel size of the cover when the provider states it, so a shape can be checked without a download. */
@@ -364,6 +366,8 @@ export interface MetadataSource {
   isbn13: string | null;
   authors: string[];
   genres: string[];
+  /** Fork: absent where the source has no tags. */
+  tags?: string[];
   narrators: string[];
   durationSeconds: number | null;
   abridged: boolean | null;

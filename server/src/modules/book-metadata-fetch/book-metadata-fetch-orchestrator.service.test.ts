@@ -269,6 +269,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       book: { books: { libraryId: 2, status: 'present' }, book_metadata: { title: 'Gone' } },
       authorRows: [],
       genreRows: [],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
     });
@@ -288,6 +289,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       book: { books: { libraryId: 2, status: 'present' }, book_metadata: { title: 'Both media' } },
       authorRows: [],
       genreRows: [],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
     });
@@ -340,7 +342,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       skippedFields: [],
     });
 
-    await (service as any).persistResolved(88, {}, {}, [{ name: 'Old A' }], [{ name: 'Old G' }], [{ name: 'Old N' }]);
+    await (service as any).persistResolved(88, {}, {}, [{ name: 'Old A' }], [{ name: 'Old G' }], [{ name: 'Old T' }], [{ name: 'Old N' }]);
 
     expect(bookReadService.updateMetadataFields).toHaveBeenCalledWith(
       88,
@@ -368,7 +370,12 @@ describe('BookMetadataFetchOrchestratorService', () => {
       { provider: MetadataProviderKey.HARDCOVER, rating: 4.25, ratingCount: 12345 },
     ]);
     expect(metadataService.replaceAuthors).toHaveBeenCalledWith(88, [{ name: 'Author A', sortName: null }]);
-    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(88, { genres: ['Genre A'], keptGenres: ['Old G'] });
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(88, {
+      genres: ['Genre A'],
+      tags: undefined,
+      keptGenres: ['Old G'],
+      keptTags: ['Old T'],
+    });
     expect(metadataService.replaceNarrators).toHaveBeenCalledWith(88, [{ name: 'Narrator A', sortName: null }]);
     expect(metadataService.upsertComicMetadata).toHaveBeenCalledWith(88, { issueNumber: '12' });
     expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://cover' }], 88, 'ebook');
@@ -387,8 +394,8 @@ describe('BookMetadataFetchOrchestratorService', () => {
       skippedFields: [],
     });
 
-    await (service as any).persistResolved(88, {}, {}, [], [], []);
-    await (service as any).persistResolved(89, {}, {}, [], [], []);
+    await (service as any).persistResolved(88, {}, {}, [], [], [], []);
+    await (service as any).persistResolved(89, {}, {}, [], [], [], []);
 
     expect(bookReadService.updateMetadataFields).toHaveBeenCalledWith(
       88,
@@ -422,6 +429,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       },
       authorRows: [],
       genreRows: [],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
     });
@@ -621,6 +629,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       book: { books: { libraryId: 2, status: 'present', primaryFileId: null }, book_metadata: { title: 'Fresh' } },
       authorRows: [],
       genreRows: [],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
       fileRows: [],
@@ -658,6 +667,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       },
       authorRows: [],
       genreRows: [],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
     });
@@ -679,6 +689,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       },
       authorRows: [],
       genreRows: [],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
     });
@@ -707,6 +718,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       },
       authorRows: [{ name: 'Katsuhiro Otomo' }],
       genreRows: [{ name: 'Manga' }],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
     });
@@ -740,6 +752,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       },
       authorRows: [{ name: 'Author' }],
       genreRows: [{ name: 'Genre' }],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
     });
@@ -887,6 +900,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       },
       authorRows: [],
       genreRows: [],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
     });
@@ -947,6 +961,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       },
       authorRows: [],
       genreRows: [],
+      tagRows: [],
       narratorRows: [],
       communityRatingRows: [],
     });
@@ -980,7 +995,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
       skippedFields: ['title', 'cover'],
     });
 
-    await (service as any).persistResolved(93, {}, {}, [], [], []);
+    await (service as any).persistResolved(93, {}, {}, [], [], [], []);
 
     const fields = bookReadService.updateMetadataFields.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(fields).toEqual({
@@ -994,22 +1009,41 @@ describe('BookMetadataFetchOrchestratorService', () => {
     expect(metadataService.downloadAndSaveCover).not.toHaveBeenCalled();
   });
 
+  it('persistResolved sends fetched tags through the lists with the tags the book already had', async () => {
+    const { service, bookMetadataLockService, metadataService } = makeService();
+    bookMetadataLockService.filterResolvedMetadata.mockResolvedValue({
+      resolved: { tags: ['Old T', 'Enemies to Lovers'] },
+      providerIds: {},
+      skippedFields: [],
+    });
+
+    await (service as any).persistResolved(95, {}, {}, [], [], [{ name: 'Old T' }], []);
+
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(95, {
+      genres: undefined,
+      tags: ['Old T', 'Enemies to Lovers'],
+      keptGenres: [],
+      keptTags: ['Old T'],
+    });
+  });
+
   it('persistResolved clears existing related rows when providers return empty lists', async () => {
     const { service, bookMetadataLockService, metadataService } = makeService();
     bookMetadataLockService.filterResolvedMetadata.mockResolvedValue({
       resolved: {
         authors: [],
         genres: [],
+        tags: [],
         narrators: [],
       },
       providerIds: {},
       skippedFields: [],
     });
 
-    await (service as any).persistResolved(94, {}, {}, [{ name: 'Old A' }], [{ name: 'Old G' }], [{ name: 'Old N' }]);
+    await (service as any).persistResolved(94, {}, {}, [{ name: 'Old A' }], [{ name: 'Old G' }], [{ name: 'Old T' }], [{ name: 'Old N' }]);
 
     expect(metadataService.replaceAuthors).toHaveBeenCalledWith(94, []);
-    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(94, { genres: [], keptGenres: ['Old G'] });
+    expect(metadataService.writeIncomingGenresAndTags).toHaveBeenCalledWith(94, { genres: [], tags: [], keptGenres: ['Old G'], keptTags: ['Old T'] });
     expect(metadataService.replaceNarrators).toHaveBeenCalledWith(94, []);
   });
 

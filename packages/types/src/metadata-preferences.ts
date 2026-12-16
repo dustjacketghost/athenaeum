@@ -17,6 +17,7 @@ export type MetadataField =
   | "seriesName"
   | "seriesIndex"
   | "genres"
+  | "tags"
   | "narrators"
   | "duration"
   | "abridged";
@@ -38,10 +39,14 @@ export const ALL_METADATA_FIELDS: MetadataField[] = [
   "seriesName",
   "seriesIndex",
   "genres",
+  "tags",
   "narrators",
   "duration",
   "abridged",
 ];
+
+/** Fork: list fields a fetch can add to as well as replace. */
+export const LIST_MERGE_FIELDS: readonly MetadataField[] = ["genres", "tags"];
 
 export type MergeStrategy = "fillMissing" | "overwrite" | "overwriteIfProvided";
 export type MetadataMergeStrategy = MergeStrategy | "mergeExisting";
@@ -277,6 +282,7 @@ export const METADATA_PROVIDER_SUPPORTED_FIELDS: Record<BuiltInMetadataProviderK
     "seriesName",
     "seriesIndex",
     "genres",
+    "tags",
   ],
   [MetadataProviderKey.OPEN_LIBRARY]: [
     "title",
@@ -402,6 +408,8 @@ export function providerFieldSupport(
   const fields = declaredFields ?? (isBuiltInMetadataProviderKey(provider) ? METADATA_PROVIDER_SUPPORTED_FIELDS[provider] : undefined);
   // An unknown key, or a provider that did not say, would only get a guess.
   if (!fields || fields.includes(field)) return "supplies";
+  // Fork: the provider spec has no tags, so an external provider's genres (Romance.io's topics) serve as its tags.
+  if (field === "tags" && declaredFields && fields.includes("genres")) return "supplies";
   if (field === "cover" || field === "audioCover") return "otherShape";
   return "never";
 }
