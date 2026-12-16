@@ -165,6 +165,24 @@ describe('pattern-tokens.utils', () => {
       expect(tokens['library']).toBe('Science Fiction');
     });
 
+    it('fills the edition name token and drops its optional block when the book has none', () => {
+      const pattern = '{authors} - {title}< ({editionName})>< ({year})>';
+      const named = buildPatternTokens({
+        metadata: { ...metadata, editionName: ' Full Cast, 25th Anniversary ' },
+        authors: ['Frank Herbert'],
+        originalStem: 'dune',
+        format: 'm4b',
+      });
+      expect(named['editionName']).toBe('Full Cast, 25th Anniversary');
+      expect(resolveUploadPath(pattern, named, 'm4b')).toBe('Frank Herbert - Dune (Full Cast, 25th Anniversary) (1965).m4b');
+
+      for (const editionName of [null, '', '   ']) {
+        const plain = buildPatternTokens({ metadata: { ...metadata, editionName }, authors: ['Frank Herbert'], originalStem: 'dune', format: 'm4b' });
+        expect(plain['editionName']).toBeUndefined();
+        expect(resolveUploadPath(pattern, plain, 'm4b')).toBe('Frank Herbert - Dune (1965).m4b');
+      }
+    });
+
     it('omits the library token when no library name is given', () => {
       expect(buildPatternTokens({ metadata, originalStem: 'dune', format: 'epub' })['library']).toBeUndefined();
       expect(buildPatternTokens({ metadata, originalStem: 'dune', format: 'epub', libraryName: '' })['library']).toBeUndefined();

@@ -74,6 +74,7 @@ export class FileRenameRepository {
         bookFolderPath: books.folderPath,
         title: bookMetadata.title,
         subtitle: bookMetadata.subtitle,
+        editionName: bookMetadata.editionName,
         publisher: bookMetadata.publisher,
         language: bookMetadata.language,
         isbn10: bookMetadata.isbn10,
@@ -130,6 +131,7 @@ export class FileRenameRepository {
       metadata: {
         title: row.title,
         subtitle: row.subtitle,
+        editionName: row.editionName,
         publisher: row.publisher,
         language: row.language,
         isbn10: row.isbn10,

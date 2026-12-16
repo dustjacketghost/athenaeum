@@ -6,6 +6,7 @@ import { PATTERN_MODIFIERS, type PatternModifier } from './pattern-highlight'
 export const TOKEN_DESCRIPTION_KEYS: Record<PatternToken, string> = {
   title: 'settings.reader.fileNaming.tokenTitle',
   subtitle: 'settings.reader.fileNaming.tokenSubtitle',
+  editionName: 'settings.reader.fileNaming.tokenEditionName',
   authors: 'settings.reader.fileNaming.tokenAuthors',
   narrators: 'settings.reader.fileNaming.tokenNarrators',
   year: 'settings.reader.fileNaming.tokenYear',

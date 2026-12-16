@@ -4054,6 +4054,7 @@
         "resetLibraryPattern": "Reset {name} to the default pattern",
         "tokenTitle": "Book title",
         "tokenSubtitle": "Book subtitle",
+        "tokenEditionName": "Edition name, e.g. Full Cast or 25th Anniversary",
         "tokenAuthors": "Author(s), comma-separated",
         "tokenNarrators": "Narrator(s), comma-separated",
         "tokenFirstPublishedYear": "Year the work was first published",
@@ -4160,6 +4161,7 @@
         "example": {
           "seriesOrStandalone": "Series, or a Standalone folder",
           "optionalSubtitle": "Optional subtitle",
+          "optionalEdition": "Optional edition name",
           "languageFolder": "Language folder",
           "publisherFolder": "Publisher folder",
           "stackedOptional": "Stacked optional folders",
@@ -4169,6 +4171,7 @@
           "complete": "Complete",
           "noSeries": "No series",
           "noSubtitle": "No subtitle",
+          "noEditionName": "No edition name",
           "noLanguage": "No language",
           "noPublisher": "No publisher"
         },

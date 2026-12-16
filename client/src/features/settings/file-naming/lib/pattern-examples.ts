@@ -40,6 +40,15 @@ export const PATTERN_EXAMPLES: PatternExample[] = [
     cases: [COMPLETE, { labelKey: 'settings.reader.fileNaming.exampleCase.noSubtitle', omit: ['subtitle'] }],
   },
   {
+    id: 'optionalEdition',
+    labelKey: 'settings.reader.fileNaming.example.optionalEdition',
+    patterns: {
+      book_per_file: `<{authors:first} - >${BOOK_STEM}< ({editionName})>`,
+      book_per_folder: `<{authors:first} - >${BOOK_STEM}< ({editionName})>/${BOOK_STEM}< ({editionName})>`,
+    },
+    cases: [COMPLETE, { labelKey: 'settings.reader.fileNaming.exampleCase.noEditionName', omit: ['editionName'] }],
+  },
+  {
     id: 'languageFolder',
     labelKey: 'settings.reader.fileNaming.example.languageFolder',
     patterns: {

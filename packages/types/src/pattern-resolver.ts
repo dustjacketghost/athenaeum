@@ -10,6 +10,7 @@ export const DEFAULT_KOREADER_DEVICE_PATTERN = "<Series/{series}/|Standalone/{au
 export const EXAMPLE_PATTERN_METADATA: Record<string, string> = {
   title: "Neuromancer",
   subtitle: "20th Anniversary Edition",
+  editionName: "Annotated",
   authors: "William Gibson",
   narrators: "Robertson Dean",
   year: "1984",
@@ -28,6 +29,7 @@ export const EXAMPLE_PATTERN_METADATA: Record<string, string> = {
 export const PATTERN_TOKENS = [
   { token: "title", description: "Book title" },
   { token: "subtitle", description: "Book subtitle" },
+  { token: "editionName", description: "Edition name, e.g. Full Cast or 25th Anniversary" },
   { token: "authors", description: "Author(s), comma-separated" },
   { token: "narrators", description: "Narrator(s), comma-separated" },
   { token: "year", description: "Publication year" },

@@ -272,6 +272,7 @@ export interface OpdsManifestBookRow {
   libraryName: string;
   title: string;
   subtitle: string | null;
+  editionName: string | null;
   authors: string[];
   seriesName: string | null;
   seriesIndex: string | null;
@@ -483,6 +484,7 @@ export class OpdsBookService {
           libraryName: libraries.name,
           title: bookMetadata.title,
           subtitle: bookMetadata.subtitle,
+          editionName: bookMetadata.editionName,
           seriesName: bookMetadata.seriesName,
           seriesIndex: bookMetadata.seriesIndex,
           language: bookMetadata.language,
@@ -550,6 +552,7 @@ export class OpdsBookService {
         libraryName: row.libraryName,
         title: row.title ?? row.folderPath.split('/').pop() ?? 'Untitled',
         subtitle: row.subtitle,
+        editionName: row.editionName,
         authors: authorsByBook.get(row.id) ?? [],
         seriesName: row.seriesName,
         seriesIndex: row.seriesIndex,
