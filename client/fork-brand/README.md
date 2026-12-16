@@ -15,9 +15,12 @@ Dockerfile runs `rebrand.mjs` on the build's copy of `client/` just before `vite
   "Athenaeum Wordmark");
 - puts the transparent temple logo (`public/athenaeum-sidebar-logo.png`: temple, crescent moon,
   laurels and open book) in the sidebar in place of upstream's galaxy wordmark;
-- puts Hads' picture (`public/athenaeum-sign-in.webp`) behind the sign-in pages in place of
-  upstream's drawn galaxy (dimmed in dark mode), with the form on a card so it stays readable, and
-  drops upstream's galaxy `favicon.svg` link so the temple favicon shows;
+- keeps the sign-in pages as they were before BookOrbit's Dec 2026 galaxy redesign (Hads' choice):
+  the "Ex Libris" bookplate card over Hads' picture (`public/athenaeum-sign-in.webp`, dimmed in
+  dark mode). The old pages live in `old-sign-in/` and are copied over upstream's at build time.
+  `OLD_SIGN_IN` in `rebrand.mjs` pins each upstream file it replaces by hash: when a sync changes
+  one, the check fails; carry the upstream change into the old copy, then update the hash;
+- drops upstream's galaxy `favicon.svg` link so the temple favicon shows;
 - copies the icons in `public/` over `client/public/`.
 
 Icons: Hads' temple logo (temple, crescent moon, laurels, open book) is the sidebar logo
@@ -30,4 +33,5 @@ the laurels.
 
 `rebrand.spec.mjs` runs with the client tests and fails when an upstream change moves something
 the script edits. To see the renamed app locally, run `node client/fork-brand/rebrand.mjs client`,
-then `git checkout -- client` to undo it before committing.
+then commit any `fork-brand` changes first and run `git checkout -- client` and
+`git clean -fd client/public client/src/features/auth` to undo it.

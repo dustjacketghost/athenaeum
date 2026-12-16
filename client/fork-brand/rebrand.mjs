@@ -8,7 +8,8 @@
 // fork-brand/rebrand.spec.ts fails on the PR that brings the change in, before it can break a
 // build.
 
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -73,10 +74,6 @@ export function renameCatalog(catalog, modifiedOn) {
 
 // Upstream's sidebar shows its galaxy wordmark, and its galaxy sign alone when the sidebar is folded.
 const SIDEBAR_BRAND = /<BrandWordmark :height="[^"]*" class="([^"]*)" \/>\s*<BrandMark :size="[^"]*" class="[^"]*" \/>/
-const SIGN_IN_WORDMARK = /<span class="sr-only">BookOrbit<\/span>\s*<BrandWordmark :height="[^"]*" \/>/
-// The sign-in picture stands behind the whole page in place of upstream's drawn galaxy.
-const SIGN_IN_GALAXY = /<AuthGalaxy :split="split" :clear="\[form, notices\]" class="-z-10" \/>/
-const SIGN_IN_FORM = /ref="form"\s+class="relative w-full"/
 
 /** Source edits outside the locale catalogs. Each `find` must match. */
 export const SOURCE_EDITS = [
@@ -100,22 +97,28 @@ export const SOURCE_EDITS = [
     replace: `<img src="${SIDEBAR_LOGO_SRC}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 object-contain" />
           <span class="truncate leading-none text-sidebar-foreground athenaeum-wordmark athenaeum-wordmark-sidebar group-data-[collapsible=icon]:hidden">${NEW_NAME}</span>`,
   },
-  {
-    file: 'src/features/auth/components/AuthShell.vue',
-    find: SIGN_IN_WORDMARK,
-    replace: `<span class="athenaeum-wordmark athenaeum-wordmark-sign-in">${NEW_NAME}</span>`,
-  },
-  {
-    file: 'src/features/auth/components/AuthShell.vue',
-    find: SIGN_IN_GALAXY,
-    replace: '<div class="athenaeum-backdrop pointer-events-none fixed inset-0 -z-10" aria-hidden="true" />',
-  },
-  {
-    file: 'src/features/auth/components/AuthShell.vue',
-    find: SIGN_IN_FORM,
-    replace: 'ref="form"\n      class="athenaeum-sign-in-panel relative w-full"',
-  },
 ]
+
+/**
+ * Hads keeps the sign-in pages as they were before BookOrbit's Dec 2026 galaxy redesign: the
+ * bookplate card over the sign-in picture. The old files in fork-brand/old-sign-in are copied over
+ * upstream's at build time. Each replaced upstream file is pinned by the start of its sha256, so
+ * when upstream changes one the check fails and the old copy gets the same change by hand before
+ * the hash is updated. AuthPlate.vue is fork-only and replaces nothing.
+ */
+export const OLD_SIGN_IN = {
+  'src/features/auth/ForgotPasswordPage.vue': '661264643fc18f63',
+  'src/features/auth/LoginPage.vue': 'c5c2d8c999e3262e',
+  'src/features/auth/MagicLinkLoginView.vue': '3f6689a1c5f7e6e9',
+  'src/features/auth/OidcCallbackPage.vue': 'd9c8a0fc2aa62f1f',
+  'src/features/auth/RegisterPage.vue': '3f6bf4662d174e6a',
+  'src/features/auth/ResetPasswordPage.vue': '80f875eb3b28a2a7',
+  'src/features/auth/SetupPage.vue': 'f13871501350210c',
+  'src/features/auth/components/AuthField.vue': 'b424dfb5b9b14a5d',
+  'src/features/auth/components/AuthSubmit.vue': '9026bce68d2cb267',
+  'src/features/auth/components/AuthAlert.vue': 'b5fd95943ed54d5e',
+  'src/features/auth/components/AuthPlate.vue': null,
+}
 
 /** The icon files in fork-brand/public, copied over client/public. */
 export const BRAND_ASSETS = [
@@ -160,6 +163,20 @@ export function rebrand(clientDir, { write = true, modifiedOn } = {}) {
     const catalog = JSON.parse(read(file))
     if (name === 'en.json' && !JSON.stringify(catalog).includes(OLD_NAME)) problems.push(`${file}: no ${OLD_NAME} to rename`)
     files.set(file, `${JSON.stringify(renameCatalog(catalog, name === 'en.json' ? modifiedOn : undefined), null, 2)}\n`)
+  }
+
+  const oldSignInDir = join(dirname(fileURLToPath(import.meta.url)), 'old-sign-in')
+  for (const [file, pinned] of Object.entries(OLD_SIGN_IN)) {
+    const target = join(clientDir, file)
+    if (pinned === null) {
+      if (existsSync(target)) problems.push(`${file}: upstream now has this file, so the fork's old copy would replace it`)
+    } else if (!existsSync(target)) {
+      problems.push(`${file}: upstream removed this file`)
+    } else {
+      const hash = createHash('sha256').update(readFileSync(target)).digest('hex').slice(0, 16)
+      if (hash !== pinned) problems.push(`${file}: upstream changed it (sha256 ${hash}), carry the change into fork-brand/old-sign-in`)
+    }
+    files.set(file, readFileSync(join(oldSignInDir, file.replace(/^src\//, '')), 'utf8'))
   }
 
   const brandDir = join(dirname(fileURLToPath(import.meta.url)), 'public')

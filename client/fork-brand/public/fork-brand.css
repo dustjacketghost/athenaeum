@@ -34,7 +34,7 @@
   margin-inline-end: -0.25em;
 }
 
-/* The sign-in background picture replaces upstream's drawn galaxy. */
+/* The sign-in picture behind the bookplate. */
 .athenaeum-backdrop {
   background: url('/athenaeum-sign-in.webp') center / cover no-repeat;
 }
@@ -45,10 +45,13 @@
     url('/athenaeum-sign-in.webp') center / cover no-repeat;
 }
 
-/* Upstream's form stands on the open sky; over the picture it needs a card to stay readable. */
-.athenaeum-sign-in-panel {
-  padding: 1.5rem;
-  border-radius: 1rem;
-  background: color-mix(in oklch, var(--background) 90%, transparent);
-  box-shadow: 0 26px 50px -24px rgb(0 0 0 / 0.45);
+/* BookOrbit's bookplate colours, removed upstream with the old sign-in pages the fork keeps. */
+:root {
+  --plate: oklch(0.975 0.012 84);
+  --plate-rule: color-mix(in oklch, var(--foreground) 42%, transparent);
+}
+
+.dark {
+  --plate: var(--card);
+  --plate-rule: color-mix(in oklch, var(--foreground) 34%, transparent);
 }
