@@ -163,7 +163,11 @@ const diff = useMetadataDiff({
 })
 const { fields, cover, genreWriteMode, tagWriteMode, fillEmptyCount, takeAllCount, stagedByCandidate } = diff
 // Fork: the genre and tag rows pick single words from every likely match.
-provide(MATCH_WORD_PICKS, { alternatives, setWordPicks: diff.setWordPicks })
+function setWordPicks(...args: Parameters<typeof diff.setWordPicks>) {
+  settled.value = true
+  diff.setWordPicks(...args)
+}
+provide(MATCH_WORD_PICKS, { alternatives, setWordPicks })
 
 const secondLocked = computed(() => !!props.secondCover && (props.lockedFields ?? []).includes(coverLockField(props.secondCover.medium)))
 const second = useSecondCoverRow(

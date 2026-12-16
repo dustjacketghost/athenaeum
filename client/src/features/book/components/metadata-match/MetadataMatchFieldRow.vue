@@ -85,12 +85,16 @@ function choose(value: FieldDecision) {
   emit('decide', props.field.key, value)
 }
 
+function optionEnabled(value: string): boolean {
+  return value === 'keep' || actionable.value || !!otherCandidate.value || wordMode.value
+}
+
 function handleOptionKeydown(event: KeyboardEvent) {
   const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
   if (!step) return
   event.preventDefault()
   event.stopPropagation()
-  const enabled = options.value.filter((option) => option.value === 'keep' || actionable.value)
+  const enabled = options.value.filter((option) => optionEnabled(option.value))
   const index = enabled.findIndex((option) => option.value === shown.value)
   const next = enabled[(index + step + enabled.length) % enabled.length]
   if (!next) return
@@ -163,7 +167,7 @@ function toggleOthers() {
               :data-option="option.value"
               :aria-checked="shown === option.value"
               :tabindex="shown === option.value ? 0 : -1"
-              :disabled="field.isLocked || (option.value !== 'keep' && !actionable && !otherCandidate && !wordMode)"
+              :disabled="field.isLocked || !optionEnabled(option.value)"
               class="inline-flex min-h-[26px] flex-auto items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:text-muted-foreground"
               :class="
                 shown === option.value

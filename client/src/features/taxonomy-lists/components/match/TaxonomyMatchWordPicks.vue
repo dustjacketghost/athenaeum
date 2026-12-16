@@ -178,7 +178,7 @@ function handleAgreeRelease() {
 
 <template>
   <div
-    v-if="hasWords"
+    v-if="hasWords && landing.ready.value"
     class="grid min-w-0 gap-2.5 rounded-[10px] border border-border bg-card px-2.5 py-2 @2xl/compare:col-span-2"
     data-testid="match-word-picks"
   >

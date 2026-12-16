@@ -307,6 +307,40 @@ describe('useMetadataDiff', () => {
       expect(diff.hasCopied.value).toBe(false)
     })
 
+    it('keeps one age group across both rows', () => {
+      const diff = setup(goodreads)
+      diff.setWordPicks('genres', [
+        { word: 'Romance', field: 'genres', from: [hardcover] },
+        { word: 'Adult', field: 'ageGroup', from: [amazon] },
+      ])
+      diff.setWordPicks('tags', [{ word: 'Young Adult', field: 'ageGroup', from: [hardcover] }])
+
+      expect(field(diff, 'genres')?.pickedWords?.map((pick) => pick.word)).toEqual(['Romance'])
+      expect(diff.buildPatch().ageGroup).toBe('Young Adult')
+    })
+
+    it('empties the field on Replace when every picked word went to the other field', () => {
+      const diff = setup(goodreads)
+      diff.setWordPicks('genres', [{ word: 'Vampires', field: 'tags', from: [hardcover] }])
+      diff.setField('genres', 'replace')
+      const { formPatch } = diff.buildPatch()
+      expect(formPatch.genres).toEqual([])
+      expect(formPatch.tags).toEqual(['Vampires'])
+    })
+
+    it('skips words bound for a locked field and does not link their result', () => {
+      const diff = setup(goodreads, { lockedFields: ['tags'] })
+      diff.setWordPicks('genres', [
+        { word: 'Fantasy', field: 'genres', from: [amazon] },
+        { word: 'Vampires', field: 'tags', from: [hardcover] },
+      ])
+      const { formPatch } = diff.buildPatch()
+      expect(formPatch.genres).toEqual(['Genre 1', 'Fantasy'])
+      expect(formPatch.tags).toBeUndefined()
+      expect(formPatch.hardcoverId).toBeUndefined()
+      expect(formPatch.amazonId).toBe('am1')
+    })
+
     it('leaves a locked field alone', () => {
       const diff = setup(goodreads, { lockedFields: ['genres'] })
       diff.setWordPicks('genres', [{ word: 'Fantasy', field: 'genres', from: [amazon] }])

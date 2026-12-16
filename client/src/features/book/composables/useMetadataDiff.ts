@@ -505,6 +505,14 @@ export function useMetadataDiff(input: MetadataDiffInput) {
   function setWordPicks(key: WordPickField, words: readonly MatchWordPick[]) {
     if (isLocked(key)) return
     picks.delete(key)
+    // One age group per book: a new one picked in this row drops the other row's.
+    const other: WordPickField = key === 'genres' ? 'tags' : 'genres'
+    const otherWords = wordPicks.get(other)
+    if (otherWords && words.some((pick) => pick.field === 'ageGroup') && otherWords.some((pick) => pick.field === 'ageGroup')) {
+      const kept = otherWords.filter((pick) => pick.field !== 'ageGroup')
+      if (kept.length) wordPicks.set(other, kept)
+      else wordPicks.delete(other)
+    }
     if (words.length)
       wordPicks.set(
         key,
@@ -824,16 +832,18 @@ export function useMetadataDiff(input: MetadataDiffInput) {
     for (const [key, words] of wordPicks) {
       if (isLocked(key)) continue
       for (const pick of words) {
+        if (pick.field !== 'ageGroup' && isLocked(pick.field)) continue
         pick.from.forEach(contribute)
         if (pick.field === 'ageGroup') ageGroup ??= pick.word
         else routed[pick.field].push(pick.word)
       }
     }
     for (const field of ['genres', 'tags'] as const) {
-      if (!routed[field].length || isLocked(field)) continue
+      if (isLocked(field)) continue
       const mode = field === 'genres' ? genreWriteMode.value : tagWriteMode.value
       // Words sent over from the other row join this field without replacing it.
       const replaces = wordPicks.has(field) && mode === 'replace'
+      if (!routed[field].length && !replaces) continue
       const base = formPatch[field] ?? (replaces ? [] : field === 'genres' ? current.genres : (current.tags ?? []))
       formPatch[field] = mergeGenreLists(base, routed[field])
     }

@@ -21,8 +21,15 @@ export function useMatchWordLanding() {
   const known = computed(() => new Map(quick.targets.value.map((target) => [wordKey(target.name), target])))
   const ageNames = computed(() => ageGroups.ageGroups.value.map((group) => group.name))
 
+  // Until the lists load, every word would look approved as offered.
+  const ready = ref(false)
+
   async function load(): Promise<void> {
-    await Promise.all([loadPolicy().then(() => quick.load()), ageGroups.ensureLoaded()])
+    try {
+      await Promise.all([loadPolicy().then(() => quick.load()), ageGroups.ensureLoaded()])
+    } finally {
+      ready.value = true
+    }
   }
 
   function target(name: string, fallback: WordTargetKind): WordTarget {
@@ -55,5 +62,5 @@ export function useMatchWordLanding() {
     return { state: 'listed', targets: [{ name: word, kind: rowKind }] }
   }
 
-  return { quick, listsOn, canDecide, load, classify }
+  return { quick, listsOn, canDecide, ready, load, classify }
 }
