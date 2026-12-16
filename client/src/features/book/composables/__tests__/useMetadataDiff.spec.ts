@@ -261,6 +261,59 @@ describe('useMetadataDiff', () => {
     })
   })
 
+  describe('words picked one by one (fork)', () => {
+    const hardcover: MetadataCandidate = { provider: 'hardcover', providerId: 'hc1', title: 'Hardcover Title', genres: ['Romance', 'Vampires'] }
+    const amazon: MetadataCandidate = { provider: 'amazon', providerId: 'am1', title: 'Amazon Title', genres: ['Fantasy'] }
+
+    it('writes each picked word to the field the lists send it to, linking every result it came from', () => {
+      const diff = setup(goodreads, { current: { ...mockCurrent, tags: ['Cozy'] } })
+      diff.setWordPicks('genres', [
+        { word: 'Romance', field: 'genres', from: [hardcover] },
+        { word: 'Vampires', field: 'tags', from: [hardcover, amazon] },
+        { word: 'Adult', field: 'ageGroup', from: [amazon] },
+      ])
+
+      expect(field(diff, 'genres')).toMatchObject({ isPicked: true, pickedFromActive: false })
+      expect(diff.decisionOf(field(diff, 'genres')!)).toBe('merge')
+      const { formPatch, ageGroup } = diff.buildPatch()
+      expect(formPatch.genres).toEqual(['Genre 1', 'Romance'])
+      expect(formPatch.tags).toEqual(['Cozy', 'Vampires'])
+      expect(ageGroup).toBe('Adult')
+      expect(formPatch).toMatchObject({ hardcoverId: 'hc1', amazonId: 'am1' })
+      expect(diff.staged.value.find((change) => change.key === 'genres')).toMatchObject({ after: 'Romance, Vampires, Adult', merged: true })
+    })
+
+    it('replaces the field with the picked words when the row says Replace, and Keep drops them', () => {
+      const diff = setup(goodreads)
+      diff.setWordPicks('genres', [{ word: 'Fantasy', field: 'genres', from: [amazon] }])
+      diff.setField('genres', 'replace')
+      expect(diff.buildPatch().formPatch.genres).toEqual(['Fantasy'])
+
+      diff.setField('genres', 'use', goodreads)
+      expect(field(diff, 'genres')?.pickedWords).toHaveLength(1)
+
+      diff.setField('genres', 'keep')
+      expect(field(diff, 'genres')).toMatchObject({ isPicked: false, pickedWords: null })
+      expect(diff.buildPatch().formPatch.genres).toBeUndefined()
+    })
+
+    it('takes the place of a whole result, and an empty pick clears the row', () => {
+      const diff = setup(goodreads)
+      diff.toggleField('genres')
+      diff.setWordPicks('genres', [{ word: 'Fantasy', field: 'genres', from: [amazon] }])
+      expect(field(diff, 'genres')?.pickedFromActive).toBe(false)
+
+      diff.setWordPicks('genres', [])
+      expect(diff.hasCopied.value).toBe(false)
+    })
+
+    it('leaves a locked field alone', () => {
+      const diff = setup(goodreads, { lockedFields: ['genres'] })
+      diff.setWordPicks('genres', [{ word: 'Fantasy', field: 'genres', from: [amazon] }])
+      expect(field(diff, 'genres')?.pickedWords).toBeNull()
+    })
+  })
+
   it('shows and applies the Libro.fm ISBN as a provider ID', () => {
     const diff = setup(
       { provider: 'librofm', providerId: '9781234567890', title: 'Libro.fm Title' },

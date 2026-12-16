@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Ban, ChevronRight, CircleHelp, Equal, MoveRight, Shapes, Tag, X } from '@lucide/vue'
+import { CircleHelp, MoveRight, X } from '@lucide/vue'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { TaxonomyQuickDecision, TaxonomyTarget, TaxonomyWordStatus } from '../composables/useTaxonomyQuickDecide'
-import TaxonomySameAsPicker from './TaxonomySameAsPicker.vue'
-
-const MENU_ROW = 'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-sm text-left hover:bg-muted disabled:opacity-50'
+import TaxonomyDecideMenu from './TaxonomyDecideMenu.vue'
 
 const props = defineProps<{
   item: string
@@ -20,12 +18,6 @@ const emit = defineEmits<{ remove: []; decide: [word: string, decision: Taxonomy
 
 const { t } = useI18n()
 const open = ref(false)
-const step = ref<'menu' | 'same'>('menu')
-
-watch(open, (isOpen) => {
-  if (!isOpen) step.value = 'menu'
-})
-
 const translationNote = computed(() => {
   if (props.status.state !== 'translated') return undefined
   const { action, targets } = props.status.translation
@@ -42,30 +34,6 @@ function handleRemove() {
 function choose(decision: TaxonomyQuickDecision) {
   emit('decide', props.item, decision)
   open.value = false
-}
-
-function handleGenre() {
-  choose({ action: 'genre' })
-}
-
-function handleTag() {
-  choose({ action: 'tag' })
-}
-
-function handleDrop() {
-  choose({ action: 'drop' })
-}
-
-function handleSameStep() {
-  step.value = 'same'
-}
-
-function handleMenuStep() {
-  step.value = 'menu'
-}
-
-function handleSame(targets: string[]) {
-  choose({ action: 'same', targets })
 }
 </script>
 
@@ -98,43 +66,7 @@ function handleSame(targets: string[]) {
       </button>
     </span>
     <PopoverContent align="start" class="w-72 p-1.5">
-      <template v-if="step === 'menu'">
-        <div class="px-2.5 pt-1.5 pb-2 border-b border-border mb-1">
-          <div class="text-sm font-semibold break-words">&ldquo;{{ item }}&rdquo;</div>
-          <div class="text-xs text-muted-foreground">{{ t('taxonomyLists.quick.notOnLists') }}</div>
-        </div>
-        <button type="button" :class="MENU_ROW" :disabled="busy" data-testid="taxonomy-add-genre" @click="handleGenre">
-          <Shapes class="size-4 text-muted-foreground shrink-0" />
-          <span class="flex-1">
-            <span class="block">{{ t('taxonomyLists.quick.addGenre') }}</span>
-            <span class="block text-xs text-muted-foreground">{{ t('taxonomyLists.quick.addGenreHint') }}</span>
-          </span>
-        </button>
-        <button type="button" :class="MENU_ROW" :disabled="busy" data-testid="taxonomy-add-tag" @click="handleTag">
-          <Tag class="size-4 text-muted-foreground shrink-0" />
-          <span class="flex-1">
-            <span class="block">{{ t('taxonomyLists.quick.addTag') }}</span>
-            <span class="block text-xs text-muted-foreground">{{ t('taxonomyLists.quick.addTagHint') }}</span>
-          </span>
-        </button>
-        <button type="button" :class="MENU_ROW" :disabled="busy" data-testid="taxonomy-same" @click="handleSameStep">
-          <Equal class="size-4 text-muted-foreground shrink-0" />
-          <span class="flex-1">
-            <span class="block">{{ t('taxonomyLists.quick.same') }}</span>
-            <span class="block text-xs text-muted-foreground">{{ t('taxonomyLists.quick.sameHint') }}</span>
-          </span>
-          <ChevronRight class="size-4 text-muted-foreground shrink-0" />
-        </button>
-        <button type="button" :class="MENU_ROW" :disabled="busy" data-testid="taxonomy-exclude" @click="handleDrop">
-          <Ban class="size-4 text-muted-foreground shrink-0" />
-          <span class="flex-1">
-            <span class="block">{{ t('taxonomyLists.quick.exclude') }}</span>
-            <span class="block text-xs text-muted-foreground">{{ t('taxonomyLists.quick.excludeHint') }}</span>
-          </span>
-        </button>
-        <p class="mt-1 border-t border-border px-2.5 pt-2 pb-1 text-[11px] text-muted-foreground">{{ t('taxonomyLists.quick.savesNote') }}</p>
-      </template>
-      <TaxonomySameAsPicker v-else :word="item" :targets="targets" :busy="busy" @save="handleSame" @back="handleMenuStep" />
+      <TaxonomyDecideMenu :item="item" :targets="targets" :busy="busy" @decide="choose" />
     </PopoverContent>
   </Popover>
   <span v-else class="flex items-center gap-1 bg-muted px-2 py-0.5 rounded-full text-xs" :title="translationNote">

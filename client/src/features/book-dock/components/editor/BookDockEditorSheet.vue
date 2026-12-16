@@ -22,6 +22,7 @@ import type { MetadataDiffApply } from '@/features/book/composables/useMetadataD
 import type { SecondCoverInput } from '@/features/book/composables/useSecondCoverRow'
 import { toDisplayCoverUrl } from '@/features/book/lib/metadata-fetch'
 import { useBookDestination } from '@/features/library/composables/useBookDestination'
+import { useAgeGroups } from '@/features/age-groups/composables/useAgeGroups'
 import BookDockStatusBadge from '../BookDockStatusBadge.vue'
 import BookDockDetailsPanel from './BookDockDetailsPanel.vue'
 import BookDockChaptersPanel from './BookDockChaptersPanel.vue'
@@ -48,6 +49,7 @@ function emitUpdated(updated: BookDockFile) {
 }
 
 const editor = useBookDockEditor(toRef(props, 'file'), emitUpdated)
+const { idOf: ageGroupIdOf } = useAgeGroups()
 provideBookDockEditor(editor)
 const { form, base, awaitingExtraction, saved, saveError } = editor
 
@@ -322,7 +324,12 @@ async function handleApply(patch: MetadataDiffApply) {
   const own = fileCoverMedium.value === 'audio' ? patch.audioCoverUrl : patch.coverUrl
   const other = fileCoverMedium.value === 'audio' ? patch.coverUrl : patch.audioCoverUrl
   const coverUrl = otherCoverMedium.value ? own : (patch.coverUrl ?? patch.audioCoverUrl)
-  await editor.applyPatch(patch.formPatch, { coverUrl, otherCoverUrl: otherCoverMedium.value ? other : undefined })
+  const ageGroupId = patch.ageGroup ? ageGroupIdOf(patch.ageGroup) : null
+  await editor.applyPatch(patch.formPatch, {
+    coverUrl,
+    otherCoverUrl: otherCoverMedium.value ? other : undefined,
+    ...(ageGroupId !== null ? { ageGroupId } : {}),
+  })
   backToEditor()
 }
 

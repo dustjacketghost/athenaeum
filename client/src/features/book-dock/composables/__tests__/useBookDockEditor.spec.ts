@@ -100,4 +100,16 @@ describe('useBookDockEditor saves', () => {
     await expect(retry).resolves.toBe('saved')
     wrapper.unmount()
   })
+
+  it("takes an age group picked among a search result's genre words", async () => {
+    pending.length = 0
+    const { editor, wrapper } = setup()
+    await flushPromises()
+
+    void editor.applyPatch({ genres: ['Romance'] }, { ageGroupId: 4 })
+    await flushPromises()
+    expect(pending.at(-1)!.record).toMatchObject({ genres: ['Romance'], ageGroupId: 4 })
+    for (const entry of pending) entry.resolve({ ...FILE })
+    wrapper.unmount()
+  })
 })

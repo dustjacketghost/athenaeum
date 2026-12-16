@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
   BookMetadataLockField,
@@ -31,6 +31,7 @@ import MetadataMatchCompare, { type CoverCardModel, type RowFilter } from './Met
 import MetadataMatchFooter from './MetadataMatchFooter.vue'
 import type { MetadataQuery } from './MetadataMatchQuery.vue'
 import type { MetadataCacheSummary } from '@/features/metadata-cache/lib/metadata-cache'
+import { MATCH_WORD_PICKS } from '@/features/taxonomy-lists/lib/match-word-picks'
 
 const props = defineProps<{
   current: MetadataSource
@@ -161,6 +162,8 @@ const diff = useMetadataDiff({
   coverSizeOf: sizeOf,
 })
 const { fields, cover, genreWriteMode, tagWriteMode, fillEmptyCount, takeAllCount, stagedByCandidate } = diff
+// Fork: the genre and tag rows pick single words from every likely match.
+provide(MATCH_WORD_PICKS, { alternatives, setWordPicks: diff.setWordPicks })
 
 const secondLocked = computed(() => !!props.secondCover && (props.lockedFields ?? []).includes(coverLockField(props.secondCover.medium)))
 const second = useSecondCoverRow(
@@ -307,7 +310,7 @@ function clearAll() {
 }
 
 function apply() {
-  const { formPatch, coverUrl } = diff.buildPatch()
+  const { formPatch, coverUrl, ageGroup } = diff.buildPatch()
   const slots: Partial<Record<CoverMedium, string>> = {}
   if (coverUrl) slots[props.coverMedium] = coverUrl
   const secondUrl = second.pickedCoverUrl.value
@@ -316,6 +319,7 @@ function apply() {
     formPatch,
     ...(slots.ebook ? { coverUrl: slots.ebook } : {}),
     ...(slots.audio ? { audioCoverUrl: slots.audio } : {}),
+    ...(ageGroup ? { ageGroup } : {}),
   })
 }
 

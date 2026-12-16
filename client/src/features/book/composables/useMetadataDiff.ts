@@ -73,6 +73,23 @@ export interface OtherValue {
   isPicked: boolean
 }
 
+/**
+ * Fork. One word picked on its own from the genre or tag words the results offer, already sorted by
+ * the approved lists: `field` is where it is written, whichever row it was picked in.
+ */
+export interface MatchWordPick {
+  word: string
+  field: 'genres' | 'tags' | 'ageGroup'
+  /** Every result that offered it, so their ids are linked like a whole pick's. */
+  from: MetadataCandidate[]
+}
+
+export type WordPickField = 'genres' | 'tags'
+
+export function isWordPickField(key: DiffFieldKey): key is WordPickField {
+  return key === 'genres' || key === 'tags'
+}
+
 export interface DiffField {
   key: DiffFieldKey
   /** An i18n key; the row translates it with `labelParams`. */
@@ -98,6 +115,8 @@ export interface DiffField {
   /** Genres can merge into the book's list as well as replace it. */
   mergeable: boolean
   otherValues: OtherValue[]
+  /** Fork. Words picked one by one for this row, in place of a whole result's list. */
+  pickedWords: MatchWordPick[] | null
 }
 
 export interface CoverChoice {
@@ -189,6 +208,8 @@ export interface MetadataDiffApply {
   coverUrl?: string
   /** For the audio slot. */
   audioCoverUrl?: string
+  /** Fork. An age group picked among the genre words, by name. */
+  ageGroup?: string
 }
 
 export type GenreWriteMode = 'merge' | 'replace'
@@ -245,6 +266,8 @@ export function useMetadataDiff(input: MetadataDiffInput) {
   const ratingPicks = shallowReactive(new Map<MetadataProviderKey, MetadataCandidate>())
   const genreWriteMode = ref<GenreWriteMode>('merge')
   const tagWriteMode = ref<GenreWriteMode>('merge')
+  // Fork: a row holds either a whole result's list (in `picks`) or words picked one by one, never both.
+  const wordPicks = shallowReactive(new Map<WordPickField, MatchWordPick[]>())
 
   /** The decision a list field that can merge takes when picked, or `use` for any other field. */
   function pickDecision(key: DiffFieldKey): FieldDecision {
@@ -320,6 +343,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
     const cls = classifyField(key, current, active)
     const pickedCandidate = pickFor(key, active.provider)
     const isList = LIST_FIELD_KEYS.has(key)
+    const pickedWords = isWordPickField(key) ? (wordPicks.get(key) ?? null) : null
     return {
       key,
       labelKey: key === 'communityRating' ? RATING_LABEL_KEY : labelKey,
@@ -332,13 +356,14 @@ export function useMetadataDiff(input: MetadataDiffInput) {
       kind: cls.kind,
       ...(cls.reason ? { minorReason: cls.reason } : {}),
       hasDiff: isActionable(cls.kind),
-      isPicked: pickedCandidate !== null,
+      isPicked: pickedCandidate !== null || pickedWords !== null,
       pickedFromActive: sameCandidate(pickedCandidate, active),
       pickedCandidate,
       pickedProvider: pickedCandidate?.provider ?? null,
       isLocked: isLocked(key),
       mergeable: (key === 'genres' && current.genres.length > 0) || (key === 'tags' && (current.tags?.length ?? 0) > 0),
       otherValues: key === 'communityRating' ? [] : otherValuesFor(key, active, current, pickedCandidate),
+      pickedWords,
     }
   }
 
@@ -384,6 +409,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
         isLocked: lockedFieldSet.value.has(idField),
         mergeable: false,
         otherValues: [],
+        pickedWords: null,
       })
     }
 
@@ -431,6 +457,12 @@ export function useMetadataDiff(input: MetadataDiffInput) {
       setSeriesField(key, decision, candidate)
       return
     }
+    if (isWordPickField(key) && wordPicks.has(key)) {
+      // Picked words stay picked: the row's control only switches between merging and replacing, or drops them.
+      if (decision === 'keep') wordPicks.delete(key)
+      else if (decision === 'merge' || decision === 'replace') (key === 'genres' ? genreWriteMode : tagWriteMode).value = decision
+      return
+    }
     if (key === 'communityRating') {
       if (!candidate) return
       if (decision === 'keep') ratingPicks.delete(candidate.provider)
@@ -469,8 +501,21 @@ export function useMetadataDiff(input: MetadataDiffInput) {
     picks.set(key, toRaw(candidate))
   }
 
+  /** Fork. Puts words picked one by one in place of whatever the row held; none drops the row's pick. */
+  function setWordPicks(key: WordPickField, words: readonly MatchWordPick[]) {
+    if (isLocked(key)) return
+    picks.delete(key)
+    if (words.length)
+      wordPicks.set(
+        key,
+        words.map((pick) => ({ ...pick, from: pick.from.map((candidate) => toRaw(candidate)) })),
+      )
+    else wordPicks.delete(key)
+  }
+
   /** The decision a field's control shows for the active result. */
   function decisionOf(field: DiffField): FieldDecision {
+    if (field.pickedWords) return pickDecision(field.key)
     if (!field.pickedFromActive) return 'keep'
     return pickDecision(field.key)
   }
@@ -526,6 +571,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
   function clearAll() {
     picks.clear()
     ratingPicks.clear()
+    wordPicks.clear()
   }
 
   function unstage(key: string) {
@@ -538,6 +584,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
       return
     }
     picks.delete(key as DiffFieldKey)
+    if (key === 'genres' || key === 'tags') wordPicks.delete(key)
   }
 
   const staged = computed<StagedChange[]>(() => {
@@ -586,6 +633,22 @@ export function useMetadataDiff(input: MetadataDiffInput) {
         isCover: false,
       })
     }
+    for (const [key, words] of wordPicks) {
+      const first = words[0]?.from[0]
+      if (!first) continue
+      const merged = (key === 'genres' ? genreWriteMode.value : tagWriteMode.value) === 'merge'
+      const names = words.map((pick) => pick.word)
+      out.push({
+        key,
+        field: key,
+        labelKey: FIELD_LABELS.get(key) ?? key,
+        candidate: first,
+        before: getSourceValue(current, key, first.provider),
+        after: names.join(', '),
+        merged,
+        isCover: false,
+      })
+    }
     for (const [provider, candidate] of ratingPicks) {
       out.push({
         key: `rating:${provider}`,
@@ -612,9 +675,9 @@ export function useMetadataDiff(input: MetadataDiffInput) {
     return counts
   })
 
-  const hasCopied = computed(() => picks.size > 0 || ratingPicks.size > 0)
+  const hasCopied = computed(() => picks.size > 0 || ratingPicks.size > 0 || wordPicks.size > 0)
 
-  function buildPatch(): { formPatch: MetadataPatch; coverUrl?: string } {
+  function buildPatch(): { formPatch: MetadataPatch; coverUrl?: string; ageGroup?: string } {
     const formPatch: MetadataPatch = {}
     let coverUrl: string | undefined
     const comicPatch: Partial<ComicMetadataFields> = {}
@@ -701,6 +764,8 @@ export function useMetadataDiff(input: MetadataDiffInput) {
       }
     }
 
+    const ageGroup = applyWordPicks(formPatch, current, contribute)
+
     const seriesName = picks.get('seriesName')
     if (seriesName && sameCandidate(seriesName, picks.get('seriesIndex')) && !isLocked('seriesName')) {
       const memberships = normalizeSeriesMemberships(seriesName.seriesMemberships)
@@ -746,7 +811,33 @@ export function useMetadataDiff(input: MetadataDiffInput) {
       }
     }
 
-    return { formPatch, coverUrl }
+    return ageGroup ? { formPatch, coverUrl, ageGroup } : { formPatch, coverUrl }
+  }
+
+  /**
+   * Fork. Writes the words picked one by one into the fields the lists send them to, on top of any
+   * whole list already in the patch. Returns the age group picked among them, if any.
+   */
+  function applyWordPicks(formPatch: MetadataPatch, current: MetadataSource, contribute: (candidate: MetadataCandidate) => void): string | undefined {
+    const routed: Record<WordPickField, string[]> = { genres: [], tags: [] }
+    let ageGroup: string | undefined
+    for (const [key, words] of wordPicks) {
+      if (isLocked(key)) continue
+      for (const pick of words) {
+        pick.from.forEach(contribute)
+        if (pick.field === 'ageGroup') ageGroup ??= pick.word
+        else routed[pick.field].push(pick.word)
+      }
+    }
+    for (const field of ['genres', 'tags'] as const) {
+      if (!routed[field].length || isLocked(field)) continue
+      const mode = field === 'genres' ? genreWriteMode.value : tagWriteMode.value
+      // Words sent over from the other row join this field without replacing it.
+      const replaces = wordPicks.has(field) && mode === 'replace'
+      const base = formPatch[field] ?? (replaces ? [] : field === 'genres' ? current.genres : (current.tags ?? []))
+      formPatch[field] = mergeGenreLists(base, routed[field])
+    }
+    return ageGroup
   }
 
   function setGenreWriteMode(mode: GenreWriteMode) {
@@ -768,6 +859,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
     tagWriteMode,
     setTagWriteMode,
     setField,
+    setWordPicks,
     decisionOf,
     toggleField,
     pickCover,

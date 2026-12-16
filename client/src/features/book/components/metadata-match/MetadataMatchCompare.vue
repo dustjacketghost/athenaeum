@@ -132,7 +132,7 @@ const sections = computed(() =>
 const rowIndex = computed(() => new Map(visibleFields.value.map((field, index) => [field.key, index])))
 
 function decisionOf(field: DiffField): FieldDecision {
-  if (!field.pickedFromActive) return 'keep'
+  if (!field.pickedFromActive && !field.pickedWords) return 'keep'
   if (field.key === 'genres') return props.genreMode
   if (field.key === 'tags') return props.tagMode ?? 'merge'
   return 'use'
