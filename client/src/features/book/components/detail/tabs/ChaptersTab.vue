@@ -409,6 +409,18 @@ onDeactivated(() => {
   waveform.clear()
 })
 
+async function handleToggleProtected(locked: boolean) {
+  if (busy.value) return
+  try {
+    await store.setProtection(locked)
+    // An open draft's save follows the badge, so a later Save does not quietly undo it.
+    lockOnSave.value = locked
+    emit('changed')
+  } catch (reason) {
+    toast.error(errorMessage(reason, 'book.detail.chapters.errors.protection'))
+  }
+}
+
 const revertOpen = ref(false)
 
 function handleRevertRequest() {
@@ -993,8 +1005,10 @@ function handleKeydown(event: KeyboardEvent) {
         :editing="editing"
         :can-edit="canEdit"
         :chapter-count="rows.length"
+        :protecting="busy !== null"
         @edit="startEditing"
         @done="finishEditing"
+        @toggle-protected="handleToggleProtected"
       />
 
       <div class="chapters-body" :class="showRail ? 'with-rail @min-[62.5rem]/chapterstab:flex-1' : 'lg:flex-1'">

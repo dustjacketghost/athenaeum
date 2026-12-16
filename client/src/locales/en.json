@@ -9879,6 +9879,8 @@
         "unprotected": "Not protected",
         "protectedHint": "Rescans and metadata refreshes leave these chapters alone.",
         "unprotectedHint": "A rescan or a metadata refresh can replace these chapters.",
+        "protectAction": "Click to protect them.",
+        "unprotectAction": "Click to stop protecting them.",
         "stats": {
           "chapters": "Chapters",
           "runtime": "Runtime",
@@ -10186,6 +10188,7 @@
           "readEbook": "The ebook could not be read.",
           "analyze": "The audio could not be analyzed.",
           "writeFiles": "The chapters could not be written into the files.",
+          "protection": "Chapter protection could not be changed.",
           "versions": "The chapter history could not be loaded.",
           "preview": "The preview could not start.",
           "stale": "Someone else changed these chapters. Reload to see their version; your edits are kept until you do."

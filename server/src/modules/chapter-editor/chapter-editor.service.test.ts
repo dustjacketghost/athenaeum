@@ -115,6 +115,7 @@ function makeService(
     saveEditedChapters: vi.fn().mockResolvedValue(undefined),
     saveLookedUpChapters: vi.fn().mockResolvedValue(undefined),
     restoreFileChapters: vi.fn().mockResolvedValue(undefined),
+    setChaptersLocked: vi.fn().mockResolvedValue(undefined),
   };
   const metadataService = { readEmbeddedChapters: vi.fn().mockResolvedValue([]) };
   const lockedFields = options.lockedFields ?? [];
@@ -138,6 +139,7 @@ function makeService(
     writeChapters: vi.fn().mockResolvedValue({ status: 'success', filesWritten: 2, filesTotal: 2 }),
     scheduleFolderFiles: vi.fn(),
   };
+  const bookChanges = { notify: vi.fn() };
   const service = new ChapterEditorService(
     repo as never,
     bookService as never,
@@ -150,6 +152,7 @@ function makeService(
     pauseService as never,
     fileWriteService as never,
     { findByIdWithPermissions: vi.fn().mockResolvedValue({ ...USER, permissions: [Permission.LibraryEditMetadata] }) } as never,
+    bookChanges as never,
   );
   return {
     service,
@@ -163,6 +166,7 @@ function makeService(
     providerConfig,
     pauseService,
     fileWriteService,
+    bookChanges,
   };
 }
 
@@ -499,6 +503,46 @@ describe('ChapterEditorService.save', () => {
 
     await expect(service.save(BOOK_ID, { chapters: EDITED, baseRevision }, USER)).rejects.toThrow(NotFoundException);
     expect(audiobookChapters.saveEditedChapters).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChapterEditorService.setProtection', () => {
+  it('protects the list as it stands without saving a new version', async () => {
+    const { service, audiobookChapters, lockService, bookService, fileWriteService, bookChanges } = makeService();
+    lockService.isFieldLocked.mockResolvedValueOnce(true);
+
+    await expect(service.setProtection(BOOK_ID, { locked: true }, USER)).resolves.toEqual({ locked: true });
+
+    expect(bookService.verifyBookAccess).toHaveBeenCalledWith(BOOK_ID, USER, 'editor');
+    expect(audiobookChapters.setChaptersLocked).toHaveBeenCalledWith(BOOK_ID, true);
+    expect(audiobookChapters.saveEditedChapters).not.toHaveBeenCalled();
+    expect(fileWriteService.scheduleFolderFiles).not.toHaveBeenCalled();
+    expect(bookChanges.notify).toHaveBeenCalledWith({ bookIds: [BOOK_ID] });
+  });
+
+  it('unprotects a protected list', async () => {
+    const { service, audiobookChapters } = makeService({ lockedFields: ['title'] });
+
+    await expect(service.setProtection(BOOK_ID, { locked: false }, USER)).resolves.toEqual({ locked: false });
+
+    expect(audiobookChapters.setChaptersLocked).toHaveBeenCalledWith(BOOK_ID, false);
+  });
+
+  it('refuses a book without audio tracks', async () => {
+    const { service, audiobookChapters } = makeService({ tracks: [], ebookFiles: [ebookFile(31, true)] });
+
+    await expect(service.setProtection(BOOK_ID, { locked: true }, USER)).rejects.toThrow(NotFoundException);
+
+    expect(audiobookChapters.setChaptersLocked).not.toHaveBeenCalled();
+  });
+
+  it('refuses someone who may not edit the book', async () => {
+    const { service, audiobookChapters, bookService } = makeService();
+    bookService.verifyBookAccess.mockRejectedValueOnce(new NotFoundException('Book 9 not found'));
+
+    await expect(service.setProtection(BOOK_ID, { locked: true }, USER)).rejects.toThrow(NotFoundException);
+
+    expect(audiobookChapters.setChaptersLocked).not.toHaveBeenCalled();
   });
 });
 

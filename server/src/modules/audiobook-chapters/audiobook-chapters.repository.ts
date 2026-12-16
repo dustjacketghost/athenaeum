@@ -101,6 +101,20 @@ export class AudiobookChaptersRepository {
     return row !== undefined;
   }
 
+  /** Fork: protects or unprotects the stored list as it stands, leaving the list and its revision alone. */
+  async setChaptersLocked(bookId: number, locked: boolean): Promise<void> {
+    await this.db.insert(bookMetadata).values({ bookId }).onConflictDoNothing();
+    await this.db
+      .update(bookMetadata)
+      .set({
+        lockedFields: locked
+          ? sql`CASE WHEN 'chapters' = ANY(${bookMetadata.lockedFields}) THEN ${bookMetadata.lockedFields} ELSE array_append(${bookMetadata.lockedFields}, 'chapters') END`
+          : sql`array_remove(${bookMetadata.lockedFields}, 'chapters')`,
+        updatedAt: new Date(),
+      })
+      .where(eq(bookMetadata.bookId, bookId));
+  }
+
   /** Writes the list and records each version in one transaction, then trims the oldest versions. */
   async writeChaptersWithVersions(
     bookId: number,

@@ -8,6 +8,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
@@ -31,6 +32,7 @@ import {
   type BookChapterEditor,
   type BookChaptersErrorCode,
   type BookChaptersState,
+  type BookChaptersProtection,
   type BookChapterTrack,
   type BookChapterVersion,
   type BookChapterVersionSummary,
@@ -38,6 +40,7 @@ import {
   type EpubMediaOverlayPlaylist,
 } from '@bookorbit/types';
 
+import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import {
@@ -60,6 +63,7 @@ import type { LookupBookChaptersDto } from './dto/lookup-book-chapters.dto';
 import { audibleRegionForDomain, ChapterLookupService } from './chapter-lookup.service';
 import { AudioToolMissingError, ChapterPauseService, type PauseSegment } from './chapter-pause.service';
 import type { SaveBookChaptersDto } from './dto/save-book-chapters.dto';
+import type { SetBookChaptersProtectionDto } from './dto/set-book-chapters-protection.dto';
 import type { WaveformBookChaptersDto } from './dto/waveform-book-chapters.dto';
 import { flattenLookupTree, planAutoApply } from './chapter-auto-apply';
 import type { WriteBookChaptersDto } from './dto/write-book-chapters.dto';
@@ -117,6 +121,7 @@ export class ChapterEditorService {
     private readonly pauseService: ChapterPauseService,
     private readonly fileWriteService: FileWriteService,
     private readonly userService: UserService,
+    @Optional() private readonly bookChanges?: BookChangesService,
   ) {}
 
   async getState(bookId: number, user: RequestUser): Promise<BookChaptersState> {
@@ -141,6 +146,26 @@ export class ChapterEditorService {
 
       this.logger.log(`[${event}] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} chapters=${chapters.length} - chapters saved`);
       return this.buildState(bookId, await this.loadContext(bookId));
+    } catch (error) {
+      this.logFailure(event, bookId, startedAt, error);
+      throw error;
+    }
+  }
+
+  /** Fork: the Protected badge. Protects or unprotects the list as it stands, so a list that needs no edit can still be kept. */
+  async setProtection(bookId: number, dto: SetBookChaptersProtectionDto, user: RequestUser): Promise<BookChaptersProtection> {
+    const event = 'chapter_editor.set_protection';
+    const startedAt = Date.now();
+    this.logger.log(`[${event}] [start] bookId=${bookId} userId=${user.id} locked=${dto.locked} - chapter protection change started`);
+    try {
+      await this.bookService.verifyBookAccess(bookId, user, 'editor');
+      await this.loadContext(bookId);
+      await this.audiobookChapters.setChaptersLocked(bookId, dto.locked);
+      // Lock filters (smart scopes, the library's lock status) count chapters too.
+      this.bookChanges?.notify({ bookIds: [bookId] });
+      const locked = await this.lockService.isFieldLocked(bookId, 'chapters');
+      this.logger.log(`[${event}] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} locked=${locked} - chapter protection changed`);
+      return { locked };
     } catch (error) {
       this.logFailure(event, bookId, startedAt, error);
       throw error;
