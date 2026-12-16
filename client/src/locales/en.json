@@ -1742,7 +1742,8 @@
           "providerId": "Counts when the ID is stored",
           "seriesIndex": "Counts when above zero, so volume 0 never counts",
           "audiobookChapters": "Counts only for books with an M4B file, when they have real chapters rather than none or bare track numbers",
-          "pageCount": "Counts when it is above zero. Not counted for audiobooks with no ebook file"
+          "pageCount": "Counts when it is above zero. Not counted for audiobooks with no ebook file",
+          "narrators": "Counts when at least one is set. Only counted for books with an audiobook file"
         },
         "rail": {
           "title": "Where your books land",
@@ -2682,7 +2683,8 @@
         "itunesId": "iTunes ID",
         "koboId": "Kobo ID",
         "aladinId": "Aladin ID",
-        "audiobookChapters": "Audiobook Chapters"
+        "audiobookChapters": "Audiobook Chapters",
+        "ageGroup": "Age group"
       },
       "mergeStrategy": {
         "fillMissing": {

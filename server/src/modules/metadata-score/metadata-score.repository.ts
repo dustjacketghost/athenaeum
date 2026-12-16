@@ -5,7 +5,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { bookAuthors, bookCommunityRatings, bookGenres, bookMetadata, bookTags } from '../../db/schema';
+import { bookAuthors, bookCommunityRatings, bookGenres, bookMetadata, bookNarrators, bookTags } from '../../db/schema';
 import type { ScoreData } from './metadata-score.scorer';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -51,6 +51,13 @@ export const METADATA_SCORE_BASE_SELECT = {
     sql<boolean>`(exists (select 1 from book_files f where f.book_id = book_metadata.book_id and f.role = 'content' and lower(trim(f.format)) in (${AUDIO_FORMATS_SQL})) and not exists (select 1 from book_files f where f.book_id = book_metadata.book_id and f.role = 'content' and coalesce(trim(f.format), '') <> '' and lower(trim(f.format)) not in (${AUDIO_FORMATS_SQL})))`.mapWith(
       Boolean,
     ),
+  // Fork: narrators are scored only for a book with an audiobook file. Mirrors narratorsApply.
+  hasAudio:
+    sql<boolean>`exists (select 1 from book_files f where f.book_id = book_metadata.book_id and f.role = 'content' and lower(trim(f.format)) in (${AUDIO_FORMATS_SQL}))`.mapWith(
+      Boolean,
+    ),
+  // Fork: a book has at most one age group.
+  hasAgeGroup: sql<boolean>`exists (select 1 from book_age_groups a where a.book_id = book_metadata.book_id)`.mapWith(Boolean),
 } as const;
 
 // Fork: a stored 0 means the site lists the book but nobody has rated it yet; those are counted apart so the score can skip the field.
@@ -72,11 +79,12 @@ export class MetadataScoreRepository {
     const [metaRow] = await this.db.select(METADATA_SCORE_BASE_SELECT).from(bookMetadata).where(eq(bookMetadata.bookId, bookId)).limit(1);
     if (!metaRow) return null;
 
-    const [[{ authorCount }], [{ genreCount }], [{ tagCount }], [communityRatings]] = await Promise.all([
+    const [[{ authorCount }], [{ genreCount }], [{ tagCount }], [communityRatings], [{ narratorCount }]] = await Promise.all([
       this.db.select({ authorCount: count() }).from(bookAuthors).where(eq(bookAuthors.bookId, bookId)),
       this.db.select({ genreCount: count() }).from(bookGenres).where(eq(bookGenres.bookId, bookId)),
       this.db.select({ tagCount: count() }).from(bookTags).where(eq(bookTags.bookId, bookId)),
       this.db.select(COMMUNITY_RATING_COUNTS).from(bookCommunityRatings).where(eq(bookCommunityRatings.bookId, bookId)),
+      this.db.select({ narratorCount: count() }).from(bookNarrators).where(eq(bookNarrators.bookId, bookId)),
     ]);
 
     return {
@@ -86,6 +94,7 @@ export class MetadataScoreRepository {
       tagCount: Number(tagCount),
       communityRatingCount: communityRatings?.rated ?? 0,
       unratedCommunityRatingCount: communityRatings?.unrated ?? 0,
+      narratorCount: Number(narratorCount),
     };
   }
 
@@ -106,7 +115,7 @@ export class MetadataScoreRepository {
     }
 
     const bookIds = metaRows.map((row) => row.bookId);
-    const [authorCounts, genreCounts, tagCounts, communityRatingCounts] = await Promise.all([
+    const [authorCounts, genreCounts, tagCounts, communityRatingCounts, narratorCounts] = await Promise.all([
       this.db
         .select({ bookId: bookAuthors.bookId, cnt: count() })
         .from(bookAuthors)
@@ -123,12 +132,18 @@ export class MetadataScoreRepository {
         .from(bookCommunityRatings)
         .where(inArray(bookCommunityRatings.bookId, bookIds))
         .groupBy(bookCommunityRatings.bookId),
+      this.db
+        .select({ bookId: bookNarrators.bookId, cnt: count() })
+        .from(bookNarrators)
+        .where(inArray(bookNarrators.bookId, bookIds))
+        .groupBy(bookNarrators.bookId),
     ]);
 
     const authorMap = new Map(authorCounts.map((row) => [row.bookId, Number(row.cnt)]));
     const genreMap = new Map(genreCounts.map((row) => [row.bookId, Number(row.cnt)]));
     const tagMap = new Map(tagCounts.map((row) => [row.bookId, Number(row.cnt)]));
     const communityRatingMap = new Map(communityRatingCounts.map((row) => [row.bookId, row]));
+    const narratorMap = new Map(narratorCounts.map((row) => [row.bookId, Number(row.cnt)]));
 
     const rows = metaRows.map((row) => ({
       bookId: row.bookId,
@@ -139,6 +154,7 @@ export class MetadataScoreRepository {
         tagCount: tagMap.get(row.bookId) ?? 0,
         communityRatingCount: communityRatingMap.get(row.bookId)?.rated ?? 0,
         unratedCommunityRatingCount: communityRatingMap.get(row.bookId)?.unrated ?? 0,
+        narratorCount: narratorMap.get(row.bookId) ?? 0,
       },
     }));
 

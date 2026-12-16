@@ -43,6 +43,8 @@ const FIELD_LABEL_KEY: Record<MetadataScoreField, string> = {
   audiobookChapters: 'audiobookChapters',
   editionName: 'editionName',
   originalPublishedYear: 'originalPublishedYear',
+  ageGroup: 'ageGroup',
+  narrators: 'narrators',
 }
 
 export function scoreFieldLabelKey(field: MetadataScoreField): string {

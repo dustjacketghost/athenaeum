@@ -96,7 +96,7 @@ describe('useScoreWeightsDraft', () => {
     const draft = await setup()
     draft.setGroupScoring('providers', false)
     for (const field of fieldsInGroup('providers')) expect(draft.draft.value[field]).toBe(0)
-    expect(draft.scoringCount.value).toBe(21 - 8)
+    expect(draft.scoringCount.value).toBe(23 - 8)
   })
 
   it('restores the weights a group had rather than the shipped defaults', async () => {

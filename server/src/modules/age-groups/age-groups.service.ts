@@ -23,6 +23,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { AgeGroupRow } from '../../db/schema';
 import { BookService } from '../book/book.service';
 import { BulkEditFieldsDto } from '../book/dto/bulk-edit-metadata.dto';
+import { MetadataScoreService } from '../metadata-score/metadata-score.service';
 import { AgeGroupsRepository, type GenreAgeGroupMatch } from './age-groups.repository';
 
 /** The list a new server starts with. */
@@ -70,6 +71,7 @@ export class AgeGroupsService implements OnApplicationBootstrap {
     private readonly repository: AgeGroupsRepository,
     private readonly books: BookService,
     private readonly bookChanges: BookChangesService,
+    private readonly scores: MetadataScoreService,
   ) {}
 
   /** Fills the list on a server that has none yet. */
@@ -139,7 +141,7 @@ export class AgeGroupsService implements OnApplicationBootstrap {
     await this.books.verifyBookAccess(bookId, user, 'editor');
     await this.assertExists(ageGroupId);
     const changed = await this.repository.setForBooks([bookId], ageGroupId);
-    if (changed.length > 0) this.bookChanges.notify({ bookIds: changed });
+    await this.scores.calculateAndSaveMany(changed);
     this.logger.log(
       `[age_groups.set_book] [end] bookId=${bookId} userId=${user.id} ageGroupId=${ageGroupId ?? 'none'} changed=${changed.length} - book age group set`,
     );
@@ -153,7 +155,7 @@ export class AgeGroupsService implements OnApplicationBootstrap {
   async setFromBookDock(bookId: number, ageGroupId: number, onlyIfUnset: boolean): Promise<void> {
     if (!(await this.repository.find(ageGroupId))) return;
     const changed = onlyIfUnset ? await this.repository.assignIfUnset([bookId], ageGroupId) : await this.repository.setForBooks([bookId], ageGroupId);
-    if (changed.length > 0) this.bookChanges.notify({ bookIds: changed });
+    await this.scores.calculateAndSaveMany(changed);
   }
 
   /** The same age group for every selected book the person can edit. */
@@ -168,7 +170,7 @@ export class AgeGroupsService implements OnApplicationBootstrap {
     );
     try {
       const changed = await this.repository.setForBooks(bookIds, ageGroupId);
-      if (changed.length > 0) this.bookChanges.notify({ bookIds: changed });
+      await this.scores.calculateAndSaveMany(changed);
       this.logger.log(
         `[age_groups.bulk_set] [end] userId=${user.id} books=${bookIds.length} ageGroupId=${ageGroupId ?? 'none'} durationMs=${Date.now() - startedAt} changed=${changed.length} - bulk age group change completed`,
       );
@@ -215,7 +217,7 @@ export class AgeGroupsService implements OnApplicationBootstrap {
       for (const [ageGroupId, bookIds] of plan.assign) {
         const changed = await this.repository.assignIfUnset(bookIds, ageGroupId);
         assigned += changed.length;
-        if (changed.length > 0) this.bookChanges.notify({ bookIds: changed });
+        await this.scores.calculateAndSaveMany(changed);
       }
       let genresRemoved = 0;
       if (removeGenres) {

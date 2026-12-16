@@ -30,4 +30,8 @@ export class UpdateWeightsDto {
   /** Fork. */
   @IsInt() @Min(0) editionName!: number;
   @IsInt() @Min(0) originalPublishedYear!: number;
+  /** Fork. */
+  @IsInt() @Min(0) ageGroup!: number;
+  /** Fork. Scored only for a book with an audiobook file. */
+  @IsInt() @Min(0) narrators!: number;
 }
