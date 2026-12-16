@@ -23,6 +23,8 @@ export interface BookEligibilityData {
   hasAudioCover: boolean;
   hasAuthors: boolean;
   hasGenres: boolean;
+  /** Absent where the caller did not read tags; the book then never counts as missing them. */
+  hasTags?: boolean;
   hasNarrators: boolean;
   durationSeconds: number | null;
   abridged: boolean | null;
@@ -59,6 +61,8 @@ export class BookMetadataFetchEligibilityService {
         return !book.hasAuthors;
       case 'genres':
         return !book.hasGenres;
+      case 'tags':
+        return book.hasTags === false;
       // Only a book with audio can be missing these; an ebook has nothing for them to describe, and
       // counting them sent every ebook back into the queue on every pass.
       case 'narrators':

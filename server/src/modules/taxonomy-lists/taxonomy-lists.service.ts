@@ -133,6 +133,16 @@ export class TaxonomyListsService implements OnApplicationBootstrap {
     return resolveTaxonomy(words, await this.snapshot());
   }
 
+  /**
+   * Sorts many books' words against one read of the lists, for a stream that cannot wait on each
+   * one. Null while the lists are off.
+   */
+  async sorter(): Promise<((words: readonly string[]) => TaxonomyResolution) | null> {
+    if (!(await this.isEnabled())) return null;
+    const lists = await this.snapshot();
+    return (words) => resolveTaxonomy(words, lists);
+  }
+
   async recordWaiting(bookId: number, words: readonly WaitingWord[], executor?: Executor): Promise<void> {
     await this.repository.recordWaiting(bookId, words, executor);
   }

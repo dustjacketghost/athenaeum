@@ -28,6 +28,9 @@ export interface HardcoverSearchDocument {
   release_date?: string;
   release_year?: number;
   genres?: string[];
+  /** Fork: reader tags and moods, most voted first. */
+  tags?: string[];
+  moods?: string[];
   rating?: number;
   ratings_count?: number;
   featured_series?: {

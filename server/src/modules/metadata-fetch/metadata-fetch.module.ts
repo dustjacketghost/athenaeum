@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { MetadataCacheModule } from '../metadata-cache/metadata-cache.module';
 import { MetadataHttpProviderModule } from '../metadata-http-provider/metadata-http-provider.module';
 import { MetadataPreferencesModule } from '../metadata-preferences/metadata-preferences.module';
+import { TaxonomyListsCoreModule } from '../taxonomy-lists/taxonomy-lists-core.module';
 import { BookProviderCacheRegistrar } from './book-provider-cache.registrar';
 import { METADATA_PROVIDERS } from './constants';
 import { MetadataFetchController } from './metadata-fetch.controller';
@@ -49,7 +50,7 @@ const PROVIDER_CLASSES = [
 ];
 
 @Module({
-  imports: [MetadataPreferencesModule, MetadataCacheModule, MetadataHttpProviderModule],
+  imports: [MetadataPreferencesModule, MetadataCacheModule, MetadataHttpProviderModule, TaxonomyListsCoreModule],
   providers: [
     ...PROVIDER_CLASSES,
     {

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, ChevronRight, TriangleAlert } from '@lucide/vue'
+import { LIST_MERGE_FIELDS } from '@bookorbit/types'
 import type { FieldPreference, MetadataField, MetadataMergeStrategy, MetadataProviderKey, ProviderStatus } from '@bookorbit/types'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { providerChipStyle, providerShortLabel as shortLabelFor } from '@/lib/provider-colors'
@@ -41,6 +42,7 @@ const hasNoUsableProvider = computed(() => props.preference.enabled && resolved.
 const MOBILE_PREVIEW_LIMIT = 2
 const previewProviders = computed(() => resolved.value.slice(0, MOBILE_PREVIEW_LIMIT))
 const hiddenPreviewCount = computed(() => Math.max(0, resolved.value.length - MOBILE_PREVIEW_LIMIT))
+const allowsMergeExisting = computed(() => LIST_MERGE_FIELDS.includes(props.field))
 const detailId = computed(() => `field-rule-detail-${props.field}`)
 
 const mergeSummary = computed(() => t(`settings.metadata.mergeStrategy.${props.preference.mergeStrategy}.label`))
@@ -130,7 +132,7 @@ function collapse() {
       <MergeStrategySegmented
         :model-value="preference.mergeStrategy"
         :disabled="!preference.enabled || saving"
-        :allow-merge-existing="field === 'genres'"
+        :allow-merge-existing="allowsMergeExisting"
         @update:model-value="onMergeChange"
       />
 
