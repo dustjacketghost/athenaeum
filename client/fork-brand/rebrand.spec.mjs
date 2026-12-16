@@ -40,19 +40,23 @@ describe('fork rebrand', () => {
     expect(out.directionToBookOrbit).toBe('Kobo -> Athenaeum')
   })
 
-  it('shows the temple logo without a colored tile in the sidebar', () => {
+  it('shows the temple logo and the name in the sidebar', () => {
     const sidebar = rebrand(clientDir, { write: false }).files.get('src/components/AppSidebar.vue')
     expect(sidebar).toContain('<img src="/athenaeum-sidebar-logo.png"')
-    expect(sidebar).not.toContain('<Orbit')
-    expect(sidebar).not.toContain('Book<span')
-    expect(sidebar).toMatch(/<span class="[^"]*\bathenaeum-wordmark athenaeum-wordmark-sidebar\b[^"]*">Athenaeum/)
-    expect(sidebar).not.toContain('font-serif')
+    expect(sidebar).not.toContain('<BrandWordmark')
+    expect(sidebar).not.toContain('<BrandMark')
+    expect(sidebar).toMatch(/<span class="[^"]*\bathenaeum-wordmark athenaeum-wordmark-sidebar\b[^"]*">Athenaeum<\/span>/)
   })
 
-  it('writes the sign-in name like the app does', () => {
-    const plate = rebrand(clientDir, { write: false }).files.get('src/features/auth/components/AuthPlate.vue')
-    expect(plate).toContain('<span class="athenaeum-wordmark athenaeum-wordmark-sign-in">Athenaeum</span>')
-    expect(rebrand(clientDir, { write: false }).files.get('index.html')).toContain('href="/fork-brand.css"')
-    expect(plate).toContain('class="athenaeum-backdrop ')
+  it('writes the sign-in name like the app does, over the sign-in picture', () => {
+    const files = rebrand(clientDir, { write: false }).files
+    const shell = files.get('src/features/auth/components/AuthShell.vue')
+    expect(shell).toContain('<span class="athenaeum-wordmark athenaeum-wordmark-sign-in">Athenaeum</span>')
+    expect(shell).not.toContain('<BrandWordmark')
+    expect(shell).not.toContain('<AuthGalaxy')
+    expect(shell).toContain('class="athenaeum-backdrop ')
+    expect(shell).toContain('class="athenaeum-sign-in-panel ')
+    expect(files.get('index.html')).toContain('href="/fork-brand.css"')
+    expect(files.get('index.html')).not.toContain('favicon.svg')
   })
 })

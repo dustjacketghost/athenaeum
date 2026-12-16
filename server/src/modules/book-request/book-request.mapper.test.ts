@@ -19,6 +19,7 @@ describe('mapBookRequestRow tracking status', () => {
       [],
       null,
       false,
+      false,
       '2026-12-01',
     );
     expect(item).toMatchObject({ trackingStatus: 'grabbed', trackingStatusAuto: false });
@@ -30,6 +31,7 @@ describe('mapBookRequestRow tracking status', () => {
       [],
       null,
       false,
+      false,
       '2026-12-01',
     );
     expect(item).toMatchObject({ trackingStatus: null, trackingStatusAuto: true });
@@ -40,6 +42,7 @@ describe('mapBookRequestRow tracking status', () => {
       row({ status: 'available', trackingStatus: 'missing', trackingStatusSource: null }),
       [],
       null,
+      false,
       false,
       '2026-12-01',
     );

@@ -14,9 +14,10 @@ Dockerfile runs `rebrand.mjs` on the build's copy of `client/` just before `vite
   (`public/fonts/roboto-latin.woff2`, SIL OFL, loaded by `fork-brand.css` under the name
   "Athenaeum Wordmark");
 - puts the transparent temple logo (`public/athenaeum-sidebar-logo.png`: temple, crescent moon,
-  laurels and open book) in the sidebar in place of the colored tile;
-- puts Hads' picture (`public/athenaeum-sign-in.webp`) behind the sign-in pages in place of the
-  endpaper patterns (dimmed in dark mode) and hides the pattern picker;
+  laurels and open book) in the sidebar in place of upstream's galaxy wordmark;
+- puts Hads' picture (`public/athenaeum-sign-in.webp`) behind the sign-in pages in place of
+  upstream's drawn galaxy (dimmed in dark mode), with the form on a card so it stays readable, and
+  drops upstream's galaxy `favicon.svg` link so the temple favicon shows;
 - copies the icons in `public/` over `client/public/`.
 
 Icons: Hads' temple logo (temple, crescent moon, laurels, open book) is the sidebar logo

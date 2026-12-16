@@ -563,8 +563,7 @@ async function handleApply(patch: MetadataDiffApply) {
   const p = patch.formPatch
   const bookDockPatch = { ...p }
   delete bookDockPatch.customMetadata
-  // Fork: links are shown on a book page only; the Book Dock keeps the ids, and its save refuses unknown fields.
-  delete bookDockPatch.externalProviderLinks
+  if (p.externalProviderIds && !p.externalProviderLinks) delete passthroughMetadata.value.externalProviderLinks
   passthroughMetadata.value = { ...passthroughMetadata.value, ...bookDockPatch }
   if ('title' in p) form.title = p.title ?? ''
   if ('subtitle' in p) form.subtitle = p.subtitle ?? ''

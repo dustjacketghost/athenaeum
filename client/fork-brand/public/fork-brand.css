@@ -20,7 +20,7 @@
 
 .athenaeum-wordmark-sign-in {
   display: inline-block;
-  font-size: 0.8em;
+  font-size: 1.875rem;
   font-weight: 200;
   line-height: 1.25;
 }
@@ -34,17 +34,21 @@
   margin-inline-end: -0.25em;
 }
 
-/* The sign-in background picture replaces upstream's endpaper patterns. */
+/* The sign-in background picture replaces upstream's drawn galaxy. */
 .athenaeum-backdrop {
-  background: url('/athenaeum-sign-in.webp') center / cover no-repeat !important;
+  background: url('/athenaeum-sign-in.webp') center / cover no-repeat;
 }
 
 :root.dark .athenaeum-backdrop {
   background:
     linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)),
-    url('/athenaeum-sign-in.webp') center / cover no-repeat !important;
+    url('/athenaeum-sign-in.webp') center / cover no-repeat;
 }
 
-.athenaeum-backdrop > .auth-tile {
-  display: none;
+/* Upstream's form stands on the open sky; over the picture it needs a card to stay readable. */
+.athenaeum-sign-in-panel {
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: color-mix(in oklch, var(--background) 90%, transparent);
+  box-shadow: 0 26px 50px -24px rgb(0 0 0 / 0.45);
 }

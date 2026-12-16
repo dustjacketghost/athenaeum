@@ -78,7 +78,8 @@ describe('UpcomingReleasesWidget', () => {
     const wrapper = mount(UpcomingReleasesWidget)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="upcoming-empty"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="upcoming-list"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('None of your requests come out this Tuesday.')
   })
 
   it('refreshes on its own so the list stays current', async () => {

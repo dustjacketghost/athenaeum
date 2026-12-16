@@ -1,23 +1,28 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { type SeriesUnit, seriesUnitClass } from '@bookorbit/types';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { isComicFormat, isMagazinesRegexMetadata, type SeriesKind, type SeriesUnit, seriesUnitClass } from '@bookorbit/types';
+import { and, asc, eq, exists, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { bookMetadata, bookSeries, bookSeriesMemberships, bookSeriesPending, books } from '../../db/schema';
+import { bookFiles, bookMetadata, bookSeries, bookSeriesMemberships, bookSeriesPending, books, libraries } from '../../db/schema';
+import { carryMagazineNaming } from '../../db/magazine-naming-sql';
+import { syncIssueOrderDates } from '../../db/series-order-date-sql';
+import { issueNumberEndBeside } from '../utils/published-date-precision.utils';
 import { SeriesExpectedCountService } from './series-expected-count.service';
 import { SeriesIdentityService } from './series-identity.service';
 
 type Db = NodePgDatabase<typeof schema>;
 type DbTransaction = Parameters<Parameters<Db['transaction']>[0]>[0];
-type SeriesMembershipExecutor = Pick<Db, 'delete' | 'insert' | 'select' | 'update'> | DbTransaction;
+type SeriesMembershipExecutor = Pick<Db, 'delete' | 'execute' | 'insert' | 'select' | 'update'> | DbTransaction;
 type SeriesResolveExecutor = Pick<Db, 'insert' | 'select'> | DbTransaction;
 type SeriesMembershipReadExecutor = Pick<Db, 'select'> | DbTransaction;
 
 export type SeriesMembershipInput = {
   seriesName: string | null;
   seriesIndex?: string | null;
+  /** The end of a double issue's number, kept for the primary magazine. Omitted keeps the stored one while its number stays. */
+  seriesIndexEnd?: string | null;
   /** Omitted keeps the unit this book already has in that series; null clears it. */
   unit?: SeriesUnit | null;
   /** Omitted keeps the stored one. Only a chapter or issue keeps a volume index. */
@@ -26,6 +31,8 @@ export type SeriesMembershipInput = {
   seriesId?: number | null;
   /** Fork: start a new series of this name beside any that already have it. */
   newSeries?: boolean;
+  /** Omitted keeps a book in the kind of series it is in: see `resolveKind`. */
+  kind?: SeriesKind;
 };
 
 /** Fork: a series the book names that could not be told apart from another of the same name. */
@@ -42,11 +49,24 @@ export type SeriesMembershipRef = {
   seriesId: number;
   seriesName: string;
   seriesIndex: string | null;
+  /** Only while it is being written. */
+  seriesIndexEnd?: string | null;
   unit: SeriesUnit | null;
   volumeIndex: string | null;
   displayOrder: number;
   expectedBookCount: number | null;
+  kind: SeriesKind;
 };
+
+export type SeriesMembershipOptions = {
+  /** A person named the series: a name only a magazine has means that magazine, for a book that can be one of its issues. */
+  joinMagazines?: boolean;
+};
+
+function numberEndOf({ seriesIndex, seriesIndexEnd }: SeriesMembershipRef) {
+  if (seriesIndexEnd === undefined) return issueNumberEndBeside(seriesIndex);
+  return seriesIndex !== null && seriesIndexEnd !== null && Number(seriesIndexEnd) > Number(seriesIndex) ? seriesIndexEnd : null;
+}
 
 type CurrentUnit = { unit: SeriesUnit | null; volumeIndex: string | null };
 type CurrentUnits = { bySeries: Map<number, CurrentUnit>; primary: CurrentUnit | undefined };
@@ -64,10 +84,11 @@ export class SeriesMembershipService {
     bookId: number,
     memberships: readonly SeriesMembershipInput[] | null | undefined,
     executor: SeriesMembershipExecutor = this.db,
+    options: SeriesMembershipOptions = {},
   ): Promise<SeriesMembershipRef[]> {
     const current = await this.findByBookId(bookId, executor);
     const currentPending = await this.findPendingByBookId(bookId, executor);
-    const { resolved, pending } = await this.resolveMemberships(bookId, memberships ?? [], current, currentPending, executor);
+    const { resolved, pending } = await this.resolveMemberships(bookId, memberships ?? [], current, currentPending, executor, options);
 
     await executor.delete(bookSeriesMemberships).where(eq(bookSeriesMemberships.bookId, bookId));
     await executor.delete(bookSeriesPending).where(eq(bookSeriesPending.bookId, bookId));
@@ -98,6 +119,12 @@ export class SeriesMembershipService {
     }
 
     await this.syncPrimaryMetadata(bookId, resolved, executor, pending);
+    const primary = pending.some((entry) => entry.displayOrder === 0) ? undefined : resolved[0];
+    const currentPrimary = current.find((membership) => membership.displayOrder === 0);
+    if (primary?.kind === 'periodical' && currentPrimary?.kind === 'periodical' && currentPrimary.seriesId !== primary.seriesId) {
+      await this.carryNamingOfEmptiedMagazine(currentPrimary.seriesId, primary.seriesId, executor);
+    }
+    if (resolved.some((membership) => membership.kind === 'periodical')) await syncIssueOrderDates(executor, [bookId]);
     // Fork: the series the book left too, so a total raised for this book's old number can settle.
     await this.seriesExpectedCount?.followLibraryNumbers(
       [...current, ...resolved].map((membership) => membership.seriesId),
@@ -106,7 +133,17 @@ export class SeriesMembershipService {
     return resolved;
   }
 
-  async syncPrimaryFromMetadata(bookId: number, executor: SeriesMembershipExecutor = this.db): Promise<SeriesMembershipRef[]> {
+  /** Call after writing a published date without touching the series: a magazine issue sits at its date. */
+  async syncOrderDates(bookIds: readonly number[], executor: Pick<Db, 'execute'> = this.db): Promise<void> {
+    await syncIssueOrderDates(executor, bookIds);
+  }
+
+  /** `primaryKind` is the kind the source of the series name established; without it the book keeps the kind it has. */
+  async syncPrimaryFromMetadata(
+    bookId: number,
+    executor: SeriesMembershipExecutor = this.db,
+    primaryKind?: SeriesKind,
+  ): Promise<SeriesMembershipRef[]> {
     const [metadata] = await executor
       .select({
         seriesId: bookMetadata.seriesId,
@@ -133,6 +170,7 @@ export class SeriesMembershipService {
             seriesIndex: membership.seriesIndex,
             unit: membership.unit,
             volumeIndex: membership.volumeIndex,
+            kind: membership.kind,
           },
         })),
       ...pendingNow
@@ -153,6 +191,7 @@ export class SeriesMembershipService {
           seriesIndex: metadata?.seriesIndex ?? null,
           unit: metadata?.seriesUnit ?? null,
           volumeIndex: metadata?.seriesVolumeIndex ?? null,
+          kind: primaryKind ?? this.keptKind(displayName, current),
         },
         ...rest,
       ],
@@ -185,6 +224,7 @@ export class SeriesMembershipService {
         volumeIndex: bookSeriesMemberships.seriesVolumeIndex,
         displayOrder: bookSeriesMemberships.displayOrder,
         expectedBookCount: bookSeries.expectedBookCount,
+        kind: bookSeries.kind,
       })
       .from(bookSeriesMemberships)
       .innerJoin(bookSeries, eq(bookSeries.id, bookSeriesMemberships.seriesId))
@@ -201,6 +241,7 @@ export class SeriesMembershipService {
         volumeIndex: row.volumeIndex ?? null,
         displayOrder: row.displayOrder,
         expectedBookCount: row.expectedBookCount ?? null,
+        kind: row.kind,
       });
       result.set(row.bookId, list);
     }
@@ -268,10 +309,78 @@ export class SeriesMembershipService {
         seriesIndex: primary?.seriesIndex ?? pendingPrimary?.seriesIndex ?? null,
         seriesUnit: primary?.unit ?? pendingPrimary?.unit ?? null,
         seriesVolumeIndex: primary?.volumeIndex ?? pendingPrimary?.volumeIndex ?? null,
+        issueNumberEnd: primary?.kind === 'periodical' ? numberEndOf(primary) : null,
+        // Set by the sync that follows for a magazine issue, and empty for every other book.
+        ...(primary?.kind === 'periodical' ? {} : { seriesOrderDate: null }),
         updatedAt: new Date(),
       })
       .where(eq(bookMetadata.bookId, bookId));
     await executor.update(books).set({ updatedAt: new Date() }).where(eq(books.id, bookId));
+  }
+
+  /**
+   * The kind a name means for a book that says none: the one the book is already in under that name,
+   * else its primary's, because naming the primary anew renames the magazine the issue is in.
+   */
+  private keptKind(displayName: string, current: readonly SeriesMembershipRef[]): SeriesKind {
+    const key = this.seriesIdentity.normalizeName(displayName);
+    const held = current.find((membership) => this.seriesIdentity.normalizeName(membership.seriesName) === key);
+    return (held ?? current.find((membership) => membership.displayOrder === 0))?.kind ?? 'books';
+  }
+
+  private async resolveKind(
+    bookId: number,
+    membership: SeriesMembershipInput,
+    normalizedName: string,
+    isPrimary: boolean,
+    current: readonly SeriesMembershipRef[],
+    executor: SeriesMembershipReadExecutor,
+    options: SeriesMembershipOptions,
+  ): Promise<SeriesKind> {
+    if (membership.kind) return membership.kind;
+    const held = current.find((row) => this.seriesIdentity.normalizeName(row.seriesName) === normalizedName);
+    if (held) return held.kind;
+    const primary = current.find((row) => row.displayOrder === 0);
+    if (isPrimary && primary?.kind === 'periodical') return 'periodical';
+    if (!options.joinMagazines) return 'books';
+    const rows = await executor
+      .select({ kind: bookSeries.kind })
+      .from(bookSeries)
+      .where(
+        and(
+          eq(bookSeries.normalizedName, normalizedName),
+          exists(
+            executor
+              .select({ one: sql`1` })
+              .from(bookSeriesMemberships)
+              .where(eq(bookSeriesMemberships.seriesId, bookSeries.id)),
+          ),
+        ),
+      );
+    if (rows.length !== 1 || rows[0]!.kind === 'books') return 'books';
+    return (await this.canBeIssue(bookId, executor)) ? 'periodical' : 'books';
+  }
+
+  /** Novels share names with magazines ("Dragon"), so outside a library of magazines only a file with fixed pages joins one by name. */
+  private async canBeIssue(bookId: number, executor: SeriesMembershipReadExecutor): Promise<boolean> {
+    const [book] = await executor
+      .select({ rules: libraries.regexMetadata, format: bookFiles.format })
+      .from(books)
+      .innerJoin(libraries, eq(libraries.id, books.libraryId))
+      .leftJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .where(eq(books.id, bookId))
+      .limit(1);
+    return !!book && (isMagazinesRegexMetadata(book.rules) || ['pdf', 'djvu'].includes(book.format ?? '') || isComicFormat(book.format ?? ''));
+  }
+
+  /** Issues that moved one by one until none was left were a rename, and the new name takes the old one's file naming. */
+  private async carryNamingOfEmptiedMagazine(fromSeriesId: number, toSeriesId: number, executor: Pick<Db, 'select' | 'update'>): Promise<void> {
+    const [left] = await executor
+      .select({ bookId: bookSeriesMemberships.bookId })
+      .from(bookSeriesMemberships)
+      .where(eq(bookSeriesMemberships.seriesId, fromSeriesId))
+      .limit(1);
+    if (!left) await carryMagazineNaming(executor, [fromSeriesId], toSeriesId);
   }
 
   /**
@@ -284,6 +393,7 @@ export class SeriesMembershipService {
     current: readonly SeriesMembershipRef[],
     currentPending: readonly SeriesPendingRef[],
     executor: SeriesResolveExecutor,
+    options: SeriesMembershipOptions,
   ): Promise<{ resolved: SeriesMembershipRef[]; pending: PendingMembership[] }> {
     const units = this.currentUnits(current);
     const waitingUnits = new Map(
@@ -302,11 +412,14 @@ export class SeriesMembershipService {
       if (!displayName || !normalizedName) continue;
       const seriesIndex = membership.seriesIndex ?? null;
 
-      const seriesId = await this.pickSeriesId(bookId, membership, displayName, normalizedName, currentSeriesIds, executor);
+      const picked = await this.findPickedSeries(membership, normalizedName, executor);
+      const kind = picked?.kind ?? (await this.resolveKind(bookId, membership, normalizedName, position === 0, current, executor, options));
+      const seriesId = picked ? picked.id : await this.pickSeriesId(bookId, membership, displayName, currentSeriesIds, kind, executor);
+      const asFiled = kind === 'periodical' ? { ...membership, unit: 'issue' as const } : membership;
       if (seriesId === 'pending') {
         if (seenPending.has(normalizedName)) continue;
         seenPending.add(normalizedName);
-        const pendingUnits = this.pickUnits(membership, waitingUnits.get(normalizedName) ?? (position === 0 ? units.primary : undefined));
+        const pendingUnits = this.pickUnits(asFiled, waitingUnits.get(normalizedName) ?? (position === 0 ? units.primary : undefined));
         pending.push({ seriesName: displayName, seriesIndex, displayOrder: position, ...pendingUnits });
         position += 1;
         continue;
@@ -320,9 +433,11 @@ export class SeriesMembershipService {
         seriesId,
         seriesName: displayName,
         seriesIndex,
-        ...this.pickUnits(membership, kept),
+        ...(membership.seriesIndexEnd !== undefined ? { seriesIndexEnd: membership.seriesIndexEnd } : {}),
+        ...this.pickUnits(asFiled, kept),
         displayOrder: resolved.length,
         expectedBookCount: null,
+        kind,
       });
       position += 1;
     }
@@ -342,25 +457,38 @@ export class SeriesMembershipService {
     return { unit, volumeIndex: seriesUnitClass(unit) === 'chapter' ? volumeIndex : null };
   }
 
+  /** Fork: the exact series a person picked, while it still carries this name (and the kind asked for, if any). */
+  private async findPickedSeries(
+    membership: SeriesMembershipInput,
+    normalizedName: string,
+    executor: SeriesMembershipReadExecutor,
+  ): Promise<{ id: number; kind: SeriesKind } | null> {
+    if (membership.seriesId == null) return null;
+    const [row] = await executor
+      .select({ id: bookSeries.id, kind: bookSeries.kind })
+      .from(bookSeries)
+      .where(
+        and(
+          eq(bookSeries.id, membership.seriesId),
+          eq(bookSeries.normalizedName, normalizedName),
+          membership.kind ? eq(bookSeries.kind, membership.kind) : undefined,
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
   private async pickSeriesId(
     bookId: number,
     membership: SeriesMembershipInput,
     displayName: string,
-    normalizedName: string,
     currentSeriesIds: ReadonlySet<number>,
+    kind: SeriesKind,
     executor: SeriesResolveExecutor,
   ): Promise<number | 'pending' | null> {
-    if (membership.seriesId != null) {
-      const [row] = await executor
-        .select({ id: bookSeries.id })
-        .from(bookSeries)
-        .where(and(eq(bookSeries.id, membership.seriesId), eq(bookSeries.normalizedName, normalizedName)))
-        .limit(1);
-      if (row) return row.id;
-    }
-    if (membership.newSeries) return this.seriesIdentity.createSeriesVariant(displayName, executor);
+    if (membership.newSeries) return this.seriesIdentity.createSeriesVariant(displayName, executor, kind);
 
-    const match = await this.seriesIdentity.resolveForBook(displayName, { bookId, currentSeriesIds }, executor);
+    const match = await this.seriesIdentity.resolveForBook(displayName, { bookId, currentSeriesIds }, executor, kind);
     if (!match) return null;
     return match.kind === 'series' ? match.seriesId : 'pending';
   }

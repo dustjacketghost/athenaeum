@@ -71,10 +71,12 @@ export function renameCatalog(catalog, modifiedOn) {
   return walk(catalog, '')
 }
 
-const SIDEBAR_LOGO = /<div\s+class="[^"]*\bbg-primary\b[^"]*"\s+aria-hidden="true"\s*>\s*<Orbit\b[^>]*\/>\s*<\/div>/
-const SPLIT_WORDMARK = /Book<span class="text-primary"> Orbit<\/span>/
-// The sidebar name is set like the Android app's: light spaced capitals in Roboto (fork-brand.css).
-const SIDEBAR_WORDMARK = /<span class="([^"]*)\bfont-serif\b([^"]*)">\s*Book<span class="text-primary"> Orbit<\/span>/
+// Upstream's sidebar shows its galaxy wordmark, and its galaxy sign alone when the sidebar is folded.
+const SIDEBAR_BRAND = /<BrandWordmark :height="[^"]*" class="([^"]*)" \/>\s*<BrandMark :size="[^"]*" class="[^"]*" \/>/
+const SIGN_IN_WORDMARK = /<span class="sr-only">BookOrbit<\/span>\s*<BrandWordmark :height="[^"]*" \/>/
+// The sign-in picture stands behind the whole page in place of upstream's drawn galaxy.
+const SIGN_IN_GALAXY = /<AuthGalaxy :split="split" :clear="\[form, notices\]" class="-z-10" \/>/
+const SIGN_IN_FORM = /ref="form"\s+class="relative w-full"/
 
 /** Source edits outside the locale catalogs. Each `find` must match. */
 export const SOURCE_EDITS = [
@@ -89,31 +91,29 @@ export const SOURCE_EDITS = [
   { file: 'vite.config.ts', find: /short_name: 'BookOrbit',/, replace: `short_name: '${NEW_NAME}',` },
   { file: 'src/lib/page-title.ts', find: /APP_TITLE = 'BookOrbit'/, replace: `APP_TITLE = '${NEW_NAME}'` },
   { file: 'src/features/tts/composables/useTtsMediaSession.ts', find: /album: 'BookOrbit'/, replace: `album: '${NEW_NAME}'` },
+  // The SVG icon would win over the temple favicon.ico in browsers that read both.
+  { file: 'index.html', find: /\s*<link rel="icon" href="\/favicon\.svg" sizes="any" type="image\/svg\+xml" \/>/, replace: '' },
   {
+    // The sidebar name is set like the Android app's: light spaced capitals in Roboto (fork-brand.css).
     file: 'src/components/AppSidebar.vue',
-    find: SIDEBAR_LOGO,
-    replace: `<img src="${SIDEBAR_LOGO_SRC}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 object-contain" />`,
+    find: SIDEBAR_BRAND,
+    replace: `<img src="${SIDEBAR_LOGO_SRC}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 object-contain" />
+          <span class="truncate leading-none text-sidebar-foreground athenaeum-wordmark athenaeum-wordmark-sidebar group-data-[collapsible=icon]:hidden">${NEW_NAME}</span>`,
   },
   {
-    file: 'src/components/AppSidebar.vue',
-    find: SIDEBAR_WORDMARK,
-    replace: `<span class="$1athenaeum-wordmark athenaeum-wordmark-sidebar$2">${NEW_NAME}`,
-  },
-  {
-    file: 'src/features/auth/components/AuthPlate.vue',
-    find: SPLIT_WORDMARK,
+    file: 'src/features/auth/components/AuthShell.vue',
+    find: SIGN_IN_WORDMARK,
     replace: `<span class="athenaeum-wordmark athenaeum-wordmark-sign-in">${NEW_NAME}</span>`,
   },
   {
-    file: 'src/features/auth/components/AuthPlate.vue',
-    find: /<AuthEndpaper :pattern="endpaper" class="/,
-    replace: '<AuthEndpaper :pattern="endpaper" class="athenaeum-backdrop ',
+    file: 'src/features/auth/components/AuthShell.vue',
+    find: SIGN_IN_GALAXY,
+    replace: '<div class="athenaeum-backdrop pointer-events-none fixed inset-0 -z-10" aria-hidden="true" />',
   },
   {
-    // The picture replaces the patterns, so their picker would change nothing.
-    file: 'src/features/auth/components/AuthAppearanceToolbar.vue',
-    find: /<button type="button" class="auth-appearance-button" :aria-label="t\('auth\.endpaper\.change'\)"/,
-    replace: `<button type="button" class="auth-appearance-button" style="display: none" :aria-label="t('auth.endpaper.change')"`,
+    file: 'src/features/auth/components/AuthShell.vue',
+    find: SIGN_IN_FORM,
+    replace: 'ref="form"\n      class="athenaeum-sign-in-panel relative w-full"',
   },
 ]
 

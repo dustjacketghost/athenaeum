@@ -105,7 +105,7 @@ export class SeriesExpectedCountService {
     const displayName = this.seriesIdentity.normalizeDisplayName(seriesName);
     if (!displayName) return false;
 
-    const seriesId = await this.seriesIdentity.findIdByName(displayName, executor);
+    const seriesId = await this.seriesIdentity.findIdByName(displayName, executor, 'books');
     if (seriesId == null) return false;
     return this.setManualForSeries(seriesId, expectedBookCount, executor, options);
   }
@@ -192,7 +192,7 @@ export class SeriesExpectedCountService {
     let updated = 0;
     const touched: number[] = [];
     for (const entry of pending.values()) {
-      const seriesId = await this.seriesIdentity.findIdByName(entry.displayName, executor);
+      const seriesId = await this.seriesIdentity.findIdByName(entry.displayName, executor, 'books');
       if (seriesId == null) continue;
 
       // Raise-only, evaluated in SQL so concurrent scans cannot race a read-then-write.

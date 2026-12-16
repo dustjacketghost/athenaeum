@@ -22,6 +22,11 @@ export interface RequestNotification {
  * flow cannot drift on who hears about what. A failed notification never fails the operation that
  * triggered it: a book that landed has landed whether or not the mail went out.
  */
+/** Opens one request, over the list it sits in for whoever is being told about it. */
+export function requestLink(requestId: number, selfServe: boolean): string {
+  return `/requests/${requestId}?tab=${selfServe ? 'mine' : 'all'}`;
+}
+
 @Injectable()
 export class BookRequestNotifier {
   private readonly logger = new Logger(BookRequestNotifier.name);
@@ -55,7 +60,7 @@ export class BookRequestNotifier {
       title: approved ? 'New book request (approved automatically)' : 'New book request',
       message: `${requester.name} requested "${bookTitle}"${both}`,
       actionUrl: '/requests?tab=all',
-      meta: { requestId },
+      meta: { requestId, bookTitle, requesterName: requester.name, bothFormats: mediaKinds.length > 1, approved },
       scope: { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds: [...new Set([requester.id, ...askers])] },
     });
   }

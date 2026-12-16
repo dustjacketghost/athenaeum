@@ -1,6 +1,6 @@
 import { NotificationType, Permission } from '@bookorbit/types';
 
-import { BookRequestNotifier } from './book-request-notifier.service';
+import { BookRequestNotifier, requestLink } from './book-request-notifier.service';
 
 function makeNotifier(
   interested: number[] = [3, 4],
@@ -187,5 +187,12 @@ describe('BookRequestNotifier own requests', () => {
     await notifier.notifyInterested(7, NotificationType.BookRequestApproved, payload);
 
     expect(notifications.notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scope: { kind: 'user', userId: 3 } }));
+  });
+});
+
+describe('requestLink', () => {
+  it('opens the request over the list it sits in for whoever is told', () => {
+    expect(requestLink(7, false)).toBe('/requests/7?tab=all');
+    expect(requestLink(7, true)).toBe('/requests/7?tab=mine');
   });
 });

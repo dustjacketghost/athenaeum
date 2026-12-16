@@ -14,6 +14,8 @@ import { ComicMetadataRepository } from './comic-metadata.repository';
 import { CoverSlotReconciler } from './cover-slot-reconciler.service';
 import { MetadataExtractionService } from './metadata-extraction.service';
 import { MetadataEventsService } from './metadata-events.service';
+import { IssueNamingRepository } from './issue-naming/issue-naming.repository';
+import { IssueNamingService } from './issue-naming/issue-naming.service';
 import { MetadataService } from './metadata.service';
 import { PersonNameBackfillRepository } from './person-name-backfill.repository';
 import { PersonNameBackfillService } from './person-name-backfill.service';
@@ -32,6 +34,8 @@ import { PersonNameBackfillService } from './person-name-backfill.service';
   ],
   providers: [
     RegexMetadataService,
+    IssueNamingRepository,
+    IssueNamingService,
     MetadataService,
     PersonNameBackfillService,
     PersonNameBackfillRepository,
@@ -40,6 +44,15 @@ import { PersonNameBackfillService } from './person-name-backfill.service';
     ComicMetadataRepository,
     CoverSlotReconciler,
   ],
-  exports: [RegexMetadataService, MetadataService, MetadataExtractionService, MetadataEventsService, ComicMetadataRepository, CoverSlotReconciler],
+  exports: [
+    RegexMetadataService,
+    IssueNamingRepository,
+    IssueNamingService,
+    MetadataService,
+    MetadataExtractionService,
+    MetadataEventsService,
+    ComicMetadataRepository,
+    CoverSlotReconciler,
+  ],
 })
 export class MetadataModule {}

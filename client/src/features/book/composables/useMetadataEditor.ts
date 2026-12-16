@@ -9,13 +9,18 @@ import {
   type BookMetadataSaveResult,
   type CustomMetadataBookValue,
   type CustomMetadataBookValueInput,
+  type IssueDate,
   type SeriesIndex,
+  type SeriesKind,
   type SeriesUnit,
 } from '@bookorbit/types'
+import { issueDateOf } from '@/features/series/lib/issue-date-input'
 
 export type EditableSeriesMembership = {
   seriesName: string
   seriesIndex: string | null
+  /** The last number of a double issue, the 8 of "7-8". Only for the magazine the book is first in. */
+  seriesIndexEnd?: SeriesIndex | null
   /** Series-level: saving it changes the total for every book in the series and every user. */
   expectedBookCount: number | null
   /**
@@ -32,6 +37,8 @@ export type EditableSeriesMembership = {
   seriesId?: number | null
   /** Fork: start a new series with this name instead of joining one. */
   newSeries?: boolean
+  /** A magazine or a series of books. Undefined where a person has said neither, so the server goes by the name. */
+  kind?: SeriesKind
 }
 
 const ROOT_FIELDS = [
@@ -104,6 +111,8 @@ export function normalizeSeriesMemberships(values: readonly EditableSeriesMember
       seriesName,
       seriesIndex: value.seriesIndex ?? null,
       expectedBookCount: value.expectedBookCount ?? null,
+      ...(value.kind ? { kind: value.kind } : {}),
+      ...(value.kind === 'periodical' && value.seriesIndexEnd !== undefined ? { seriesIndexEnd: value.seriesIndexEnd } : {}),
       ...(value.unit !== undefined ? { unit: value.unit } : {}),
       ...(value.volumeIndex !== undefined ? { volumeIndex: value.unit === 'chapter' || value.unit === 'issue' ? value.volumeIndex : null } : {}),
     }
@@ -119,7 +128,7 @@ function seriesMembershipsFromBook(book: BookDetail): EditableSeriesMembership[]
   const pending = book.pendingSeries ?? []
   if (memberships.length > 0 || pending.length > 0) {
     const rows = [
-      ...memberships.map((membership) => ({
+      ...memberships.map((membership, index) => ({
         order: membership.displayOrder,
         row: {
           seriesName: membership.seriesName,
@@ -128,6 +137,8 @@ function seriesMembershipsFromBook(book: BookDetail): EditableSeriesMembership[]
           unit: membership.unit ?? null,
           volumeIndex: membership.volumeIndex ?? null,
           seriesId: membership.seriesId,
+          ...(membership.kind === 'periodical' ? { kind: membership.kind } : {}),
+          ...(index === 0 && book.issue ? { seriesIndexEnd: book.issue.numberEnd } : {}),
         },
       })),
       ...pending.map((entry) => ({
@@ -201,6 +212,7 @@ export function useMetadataEditor() {
     publisher: null as string | null,
     publishedDate: null as string | null,
     publishedYear: null as number | null,
+    issueDate: null as IssueDate | null,
     editionName: null as string | null,
     originalPublishedYear: null as number | null,
     language: null as string | null,
@@ -252,6 +264,8 @@ export function useMetadataEditor() {
   const snapshot = ref(JSON.stringify(form))
   const includeAudioMetadata = ref(false)
   const includeNarrators = ref(false)
+  /** A magazine issue has one date, as exact as it is known, in place of a day and a year. */
+  const isIssue = ref(false)
   let loadedBookId: number | null = null
 
   const isDirty = computed(() => JSON.stringify(form) !== snapshot.value)
@@ -263,6 +277,7 @@ export function useMetadataEditor() {
     form.publisher = book.publisher
     form.publishedDate = book.publishedDate
     form.publishedYear = book.publishedYear
+    form.issueDate = book.issue ? issueDateOf(book.issue) : null
     form.editionName = book.editionName ?? null
     form.originalPublishedYear = book.originalPublishedYear ?? null
     form.language = book.language
@@ -312,6 +327,7 @@ export function useMetadataEditor() {
     form.comicLocations = cm?.locations ?? []
     form.customMetadata = (book.customMetadata ?? []).map((field) => ({ ...field }))
     // Narrators, duration and abridged are editable on every book: they can be known before the audiobook arrives.
+    isIssue.value = Boolean(book.issue)
     includeAudioMetadata.value = true
     includeNarrators.value = true
     snapshot.value = JSON.stringify(form)
@@ -336,11 +352,14 @@ export function useMetadataEditor() {
     const payload: Record<string, unknown> = {}
 
     for (const field of ROOT_FIELDS) {
+      if (isIssue.value && (field === 'publishedDate' || field === 'publishedYear')) continue
       const current = field === 'pageCount' ? normalizePageCount(form.pageCount) : form[field]
       if (JSON.stringify(current) !== JSON.stringify(previous[field])) {
         payload[field] = current
       }
     }
+
+    if (isIssue.value && JSON.stringify(form.issueDate) !== JSON.stringify(previous.issueDate)) payload.issueDate = form.issueDate
 
     const currentSeriesMemberships = normalizeSeriesMemberships(form.seriesMemberships)
     const previousSeriesMemberships = normalizeSeriesMemberships(previous.seriesMemberships)
@@ -432,6 +451,7 @@ export function useMetadataEditor() {
     isDirty,
     includeAudioMetadata: readonly(includeAudioMetadata),
     includeNarrators: readonly(includeNarrators),
+    isIssue: readonly(isIssue),
     load,
     syncFromBook,
     reset,

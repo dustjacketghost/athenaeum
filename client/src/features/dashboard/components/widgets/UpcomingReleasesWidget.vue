@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { BookOpen, CalendarClock, Headphones } from '@lucide/vue'
+import { BookOpen, Headphones } from '@lucide/vue'
 import type { UpcomingReleaseWidgetItem } from '@bookorbit/types'
 
 import { hideOnError } from '@/features/book/lib/metadata-fetch'
 import { useUpcomingReleasesWidget } from '../../composables/useUpcomingReleasesWidget'
+import WidgetCard from '../WidgetCard.vue'
 
-const { data, loading, error } = useUpcomingReleasesWidget()
+const { data, loading, error, refresh } = useUpcomingReleasesWidget()
 const { t, locale } = useI18n()
 const router = useRouter()
 
@@ -26,6 +27,12 @@ const dayLabel = computed(() => {
 
 const moreCount = computed(() => (data.value ? Math.max(0, data.value.total - data.value.items.length) : 0))
 
+const emptyText = computed(() => {
+  if (loading.value || error.value) return null
+  if (!data.value) return t('dashboard.widgets.upcomingReleases.noAccess')
+  return data.value.items.length === 0 ? t('dashboard.widgets.upcomingReleases.empty') : null
+})
+
 function authorLine(item: UpcomingReleaseWidgetItem): string {
   const series = item.seriesName ? (item.seriesIndex === null ? item.seriesName : `${item.seriesName} #${item.seriesIndex}`) : null
   return [item.authors.join(', '), series].filter(Boolean).join(' · ')
@@ -41,42 +48,29 @@ function openRequests() {
 function openRequest(item: UpcomingReleaseWidgetItem) {
   void router.push({ name: 'book-request-detail', params: { id: item.id }, query: { tab: 'mine' } })
 }
+
+function handleRetry() {
+  void refresh()
+}
 </script>
 
 <template>
-  <div class="flex h-full flex-col p-3">
-    <div class="mb-2 flex items-center gap-2 self-start pr-6">
-      <CalendarClock :size="16" class="shrink-0 text-primary" />
-      <span class="text-[15px] font-semibold text-foreground">{{ t('dashboard.widgets.upcomingReleases.title') }}</span>
+  <WidgetCard
+    type="upcoming-releases"
+    :title="t('dashboard.widgets.upcomingReleases.title')"
+    :loading="loading && !data"
+    :error="error && !data"
+    :empty="emptyText"
+    skeleton="rows"
+    @retry="handleRetry"
+  >
+    <template #side>
       <span v-if="dayLabel" class="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary" data-testid="upcoming-day">{{
         dayLabel
       }}</span>
-    </div>
+    </template>
 
-    <div v-if="loading && !data" class="flex flex-1 flex-col gap-2">
-      <div v-for="row in 3" :key="row" class="h-10 animate-pulse rounded-md bg-muted" />
-    </div>
-
-    <div v-else-if="error && !data" class="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-      {{ t('dashboard.common.failedToLoad') }}
-    </div>
-
-    <div
-      v-else-if="!data"
-      class="flex flex-1 items-center justify-center px-2 text-center text-xs text-muted-foreground"
-      data-testid="upcoming-no-access"
-    >
-      {{ t('dashboard.widgets.upcomingReleases.noAccess') }}
-    </div>
-
-    <div v-else-if="data.items.length === 0" class="flex flex-1 flex-col items-center justify-center gap-2" data-testid="upcoming-empty">
-      <div class="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-        <CalendarClock :size="16" class="text-muted-foreground" />
-      </div>
-      <p class="text-center text-xs text-muted-foreground">{{ t('dashboard.widgets.upcomingReleases.empty') }}</p>
-    </div>
-
-    <template v-else>
+    <template v-if="data">
       <ul class="-mx-1 flex-1 space-y-1 overflow-y-auto px-1 [scrollbar-width:thin]" data-testid="upcoming-list">
         <li v-for="item in data.items" :key="item.id">
           <button
@@ -110,5 +104,5 @@ function openRequest(item: UpcomingReleaseWidgetItem) {
         {{ moreCount > 0 ? t('dashboard.widgets.upcomingReleases.more', { count: moreCount }) : t('dashboard.widgets.upcomingReleases.open') }}
       </button>
     </template>
-  </div>
+  </WidgetCard>
 </template>
