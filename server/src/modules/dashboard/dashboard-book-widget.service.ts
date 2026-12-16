@@ -232,10 +232,12 @@ export class DashboardBookWidgetService extends DashboardWidgetSource {
       } as const;
       add('short', await this.suggest(scope, short, taken, PICKS_PER_REASON));
 
-      const rows = await this.repository.getBooks(
-        scope,
-        picks.map((pick) => pick.bookId),
-      );
+      const pickedIds = picks.map((pick) => pick.bookId);
+      const [rows, audioFiles, ebookFiles] = await Promise.all([
+        this.repository.getBooks(scope, pickedIds),
+        this.repository.getAudioFiles(pickedIds),
+        this.repository.getEbookFiles(pickedIds),
+      ]);
       const now = Date.now();
       const seen = new Set<number>();
       const described = picks.flatMap(({ bookId, reason }): PickForMeBook[] => {
@@ -252,6 +254,10 @@ export class DashboardBookWidgetService extends DashboardWidgetSource {
             pageCount: row.pageCount,
             secondsTotal: estimateBookSeconds(lengthOf(row), pace),
             seriesIndex: row.seriesIndex,
+            audioFileId: audioFiles.get(bookId)?.fileId ?? null,
+            audioFileFormat: audioFiles.get(bookId)?.format ?? null,
+            ebookFileId: ebookFiles.get(bookId)?.fileId ?? null,
+            ebookFileFormat: ebookFiles.get(bookId)?.format ?? null,
           },
         ];
       });

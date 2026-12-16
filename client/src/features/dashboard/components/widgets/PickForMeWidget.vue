@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { Dices } from '@lucide/vue'
+import { BookOpen, Dices, Headphones } from '@lucide/vue'
 
 import { formatNumber } from '@/i18n/formatters'
 import { creditText } from '@/features/series/lib/series-place-label'
@@ -54,6 +54,18 @@ const length = computed(() => {
   return time ? t('dashboard.widgets.pickForMe.time', { time }) : ''
 })
 
+const listenFile = computed(() => {
+  const picked = book.value
+  if (!picked?.audioFileId) return null
+  return { bookId: picked.bookId, fileId: picked.audioFileId, fileFormat: picked.audioFileFormat ?? null }
+})
+const readFile = computed(() => {
+  const picked = book.value
+  if (!picked?.ebookFileId) return null
+  return { bookId: picked.bookId, fileId: picked.ebookFileId, fileFormat: picked.ebookFileFormat ?? null }
+})
+const bothFormats = computed(() => listenFile.value !== null && readFile.value !== null)
+
 function handleAgain() {
   at.value += 1
 }
@@ -92,7 +104,27 @@ function handleAgain() {
           <p v-if="length" class="mt-0.5 truncate text-[13px] leading-[1.4] text-muted-foreground">{{ length }}</p>
         </div>
         <div class="mt-2 flex shrink-0 gap-2">
-          <RouterLink :to="readLocation(book)" :class="WIDGET_MAIN_ACTION">{{ t('dashboard.widgets.pickForMe.start') }}</RouterLink>
+          <RouterLink
+            v-if="listenFile"
+            :to="readLocation(listenFile)"
+            :aria-label="t('book.actions.listen')"
+            :class="[WIDGET_MAIN_ACTION, bothFormats && '@max-[330px]:px-2.5']"
+          >
+            <Headphones :size="14" aria-hidden="true" />
+            <span :class="bothFormats && '@max-[330px]:hidden'">{{ t('book.actions.listen') }}</span>
+          </RouterLink>
+          <RouterLink
+            v-if="readFile"
+            :to="readLocation(readFile)"
+            :aria-label="t('book.actions.read')"
+            :class="[listenFile ? WIDGET_ACTION : WIDGET_MAIN_ACTION, bothFormats && '@max-[330px]:px-2.5']"
+          >
+            <BookOpen :size="14" aria-hidden="true" />
+            <span :class="bothFormats && '@max-[330px]:hidden'">{{ t('book.actions.read') }}</span>
+          </RouterLink>
+          <RouterLink v-if="!listenFile && !readFile" :to="readLocation(book)" :class="WIDGET_MAIN_ACTION">{{
+            t('dashboard.widgets.pickForMe.start')
+          }}</RouterLink>
           <button
             v-if="books.length > 1"
             type="button"

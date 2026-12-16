@@ -37,6 +37,7 @@ function makeService(rows: WidgetBookRow[] = []) {
       Promise.resolve(new Map(rows.filter((r) => ids.includes(r.book.bookId)).map((r) => [r.book.bookId, r]))),
     ),
     getAudioFiles: vi.fn().mockResolvedValue(new Map()),
+    getEbookFiles: vi.fn().mockResolvedValue(new Map()),
     getSecondsPerPage: vi.fn().mockResolvedValue(60),
     getOldestOpenBookIds: vi.fn().mockResolvedValue([]),
     getUnreadSuggestions: vi.fn().mockResolvedValue([]),
@@ -245,6 +246,27 @@ describe('DashboardBookWidgetService', () => {
           [3, 'want-to-read'],
         ]),
       );
+    });
+
+    it('names the audiobook and the ebook file each pick can open', async () => {
+      const { service, repository } = makeService([row(1), row(2)]);
+      repository.getWantToReadPicks.mockResolvedValue([
+        { bookId: 1, workKey: 'b1' },
+        { bookId: 2, workKey: 'b2' },
+      ]);
+      repository.getAudioFiles.mockResolvedValue(new Map([[1, { fileId: 11, format: 'm4b' }]]));
+      repository.getEbookFiles.mockResolvedValue(
+        new Map([
+          [1, { fileId: 12, format: 'epub' }],
+          [2, { fileId: 22, format: 'pdf' }],
+        ]),
+      );
+
+      const { books } = await service.getPickForMe(user);
+
+      const byId = new Map(books.map((book) => [book.bookId, book]));
+      expect(byId.get(1)).toMatchObject({ audioFileId: 11, audioFileFormat: 'm4b', ebookFileId: 12, ebookFileFormat: 'epub' });
+      expect(byId.get(2)).toMatchObject({ audioFileId: null, audioFileFormat: null, ebookFileId: 22, ebookFileFormat: 'pdf' });
     });
 
     it('picks one edition of a work on the Want to Read list', async () => {

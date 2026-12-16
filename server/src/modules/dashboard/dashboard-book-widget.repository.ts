@@ -1,7 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, exists, gt, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { AUDIO_FORMAT_LIST, COMIC_FORMAT_LIST, type ContentFilterRules, type ReadStatus, type WidgetBook } from '@bookorbit/types';
+import {
+  AUDIO_FORMAT_LIST,
+  COMIC_FORMAT_LIST,
+  READER_OPENABLE_FORMATS,
+  type ContentFilterRules,
+  type ReadStatus,
+  type WidgetBook,
+} from '@bookorbit/types';
 
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { magazineIssue, magazineIssueColumns } from '../../common/utils/published-date-precision.utils';
@@ -31,6 +38,10 @@ import {
 } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
+
+const AUDIO_FORMATS: ReadonlySet<string> = new Set(AUDIO_FORMAT_LIST);
+/** Formats the reader opens as pages rather than sound. */
+const READABLE_TEXT_FORMATS = [...READER_OPENABLE_FORMATS].filter((format) => !AUDIO_FORMATS.has(format));
 
 /** The books one reader may be shown: their libraries in scope, under their content filters. */
 export interface WidgetScope {
@@ -218,6 +229,17 @@ export class DashboardBookWidgetRepository {
       .from(bookFiles)
       .where(and(inArray(bookFiles.bookId, [...bookIds]), eq(bookFiles.role, 'content'), inArray(bookFiles.format, [...AUDIO_FORMAT_LIST])))
       .orderBy(bookFiles.bookId, asc(bookFiles.sortOrder), asc(bookFiles.id));
+    return new Map(rows.flatMap((row) => (row.format === null ? [] : [[row.bookId, { fileId: row.fileId, format: row.format }] as const])));
+  }
+
+  /** Each book's first file the reader opens as text (an EPUB before any other), by book id. */
+  async getEbookFiles(bookIds: readonly number[]): Promise<Map<number, { fileId: number; format: string }>> {
+    if (bookIds.length === 0) return new Map();
+    const rows = await this.db
+      .selectDistinctOn([bookFiles.bookId], { bookId: bookFiles.bookId, fileId: bookFiles.id, format: bookFiles.format })
+      .from(bookFiles)
+      .where(and(inArray(bookFiles.bookId, [...bookIds]), eq(bookFiles.role, 'content'), inArray(bookFiles.format, READABLE_TEXT_FORMATS)))
+      .orderBy(bookFiles.bookId, sql`(${bookFiles.format} = 'epub') desc`, asc(bookFiles.sortOrder), asc(bookFiles.id));
     return new Map(rows.flatMap((row) => (row.format === null ? [] : [[row.bookId, { fileId: row.fileId, format: row.format }] as const])));
   }
 
