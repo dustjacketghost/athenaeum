@@ -1,10 +1,12 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { SeriesKind } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookAuthors, bookMetadata, bookSeries, bookSeriesMemberships, bookSeriesPending } from '../../db/schema';
+import { repairIssueOrderDates } from '../../db/series-order-date-sql';
 import { sanitizeLogValue } from '../utils/log-sanitize.utils';
 import {
   normalizeMetadataText,
@@ -25,6 +27,12 @@ export type SeriesMatchContext = {
   bookId?: number | null;
   /** Series the book is already in: when one of them has this name, the book stays in it. */
   currentSeriesIds?: ReadonlySet<number>;
+  /**
+   * Which kind of series the name means. Without it, `bookIds` names the books the patch is for:
+   * issues that are all in magazines stay in one, as the membership sync that follows decides too.
+   */
+  kind?: SeriesKind;
+  bookIds?: readonly number[];
 };
 
 @Injectable()
@@ -40,6 +48,7 @@ export class SeriesIdentityService implements OnModuleInit {
         await tx.execute(sql`SET LOCAL statement_timeout = 0`);
         await this.backfillMissingSeriesIds(tx);
         await this.backfillMissingSeriesMemberships(tx);
+        await repairIssueOrderDates(tx);
       });
       this.logger.log(`[series.backfill] [end] durationMs=${Date.now() - start} - series id and membership backfill completed`);
     } catch (err) {
@@ -62,9 +71,14 @@ export class SeriesIdentityService implements OnModuleInit {
   /**
    * The series of this name that automatic matching uses (variant 0), created if no series has the
    * name. Callers that know which book the name is for use {@link resolveForBook}, which can tell
-   * series that share a name apart.
+   * series that share a name apart. A magazine and a book series may share a name, so the kind is
+   * part of which series a name means.
    */
-  async resolveSeriesId(name: string | null | undefined, executor: SeriesWriteExecutor = this.db): Promise<number | null> {
+  async resolveSeriesId(
+    name: string | null | undefined,
+    executor: SeriesWriteExecutor = this.db,
+    kind: SeriesKind = 'books',
+  ): Promise<number | null> {
     const displayName = this.normalizeDisplayName(name);
     const normalizedName = this.normalizeName(displayName);
     if (!displayName || !normalizedName) return null;
@@ -72,12 +86,12 @@ export class SeriesIdentityService implements OnModuleInit {
     const [existing] = await executor
       .select({ id: bookSeries.id })
       .from(bookSeries)
-      .where(eq(bookSeries.normalizedName, normalizedName))
+      .where(and(eq(bookSeries.normalizedName, normalizedName), eq(bookSeries.kind, kind)))
       .orderBy(asc(bookSeries.nameVariant), asc(bookSeries.id))
       .limit(1);
     if (existing) return existing.id;
 
-    return this.createDefaultSeries(displayName, normalizedName, executor);
+    return this.createDefaultSeries(displayName, normalizedName, kind, executor);
   }
 
   /**
@@ -90,14 +104,15 @@ export class SeriesIdentityService implements OnModuleInit {
     name: string | null | undefined,
     context: SeriesMatchContext,
     executor: SeriesWriteExecutor = this.db,
+    kind: SeriesKind = 'books',
   ): Promise<SeriesMatch | null> {
     const displayName = this.normalizeDisplayName(name);
     const normalizedName = this.normalizeName(displayName);
     if (!displayName || !normalizedName) return null;
 
-    const candidates = await this.findIdsByName(normalizedName, executor);
+    const candidates = await this.findIdsByName(normalizedName, executor, kind);
     if (candidates.length === 0) {
-      const seriesId = await this.createDefaultSeries(displayName, normalizedName, executor);
+      const seriesId = await this.createDefaultSeries(displayName, normalizedName, kind, executor);
       return seriesId == null ? null : { kind: 'series', seriesId };
     }
     if (candidates.length === 1) return { kind: 'series', seriesId: candidates[0]! };
@@ -115,7 +130,7 @@ export class SeriesIdentityService implements OnModuleInit {
   }
 
   /** Fork. A new series with this name beside any that already have it, for a person who asked for one. */
-  async createSeriesVariant(name: string, executor: SeriesWriteExecutor = this.db): Promise<number | null> {
+  async createSeriesVariant(name: string, executor: SeriesWriteExecutor = this.db, kind: SeriesKind = 'books'): Promise<number | null> {
     const displayName = this.normalizeDisplayName(name);
     const normalizedName = this.normalizeName(displayName);
     if (!displayName || !normalizedName) return null;
@@ -124,11 +139,11 @@ export class SeriesIdentityService implements OnModuleInit {
       const [top] = await executor
         .select({ variant: max(bookSeries.nameVariant) })
         .from(bookSeries)
-        .where(eq(bookSeries.normalizedName, normalizedName));
+        .where(and(eq(bookSeries.normalizedName, normalizedName), eq(bookSeries.kind, kind)));
       const nameVariant = top?.variant == null ? 0 : top.variant + 1;
       const [row] = await executor
         .insert(bookSeries)
-        .values({ name: displayName, normalizedName, nameVariant })
+        .values({ name: displayName, normalizedName, kind, nameVariant })
         .onConflictDoNothing()
         .returning({ id: bookSeries.id });
       if (row) return row.id;
@@ -136,22 +151,27 @@ export class SeriesIdentityService implements OnModuleInit {
     return null;
   }
 
-  /** Fork. Every series with this (already normalized) name, the automatic one first. */
-  async findIdsByName(normalizedName: string, executor: Pick<Db, 'select'> = this.db): Promise<number[]> {
+  /** Fork. Every series of this kind with this (already normalized) name, the automatic one first. */
+  async findIdsByName(normalizedName: string, executor: Pick<Db, 'select'> = this.db, kind: SeriesKind = 'books'): Promise<number[]> {
     const rows = await executor
       .select({ id: bookSeries.id })
       .from(bookSeries)
-      .where(eq(bookSeries.normalizedName, normalizedName))
+      .where(and(eq(bookSeries.normalizedName, normalizedName), eq(bookSeries.kind, kind)))
       .orderBy(asc(bookSeries.nameVariant), asc(bookSeries.id));
     return rows.map((row) => row.id);
   }
 
-  private async createDefaultSeries(displayName: string, normalizedName: string, executor: SeriesWriteExecutor): Promise<number | null> {
+  private async createDefaultSeries(
+    displayName: string,
+    normalizedName: string,
+    kind: SeriesKind,
+    executor: SeriesWriteExecutor,
+  ): Promise<number | null> {
     const [row] = await executor
       .insert(bookSeries)
-      .values({ name: displayName, normalizedName, nameVariant: 0 })
+      .values({ name: displayName, normalizedName, kind, nameVariant: 0 })
       .onConflictDoUpdate({
-        target: [bookSeries.normalizedName, bookSeries.nameVariant],
+        target: [bookSeries.normalizedName, bookSeries.kind, bookSeries.nameVariant],
         set: { updatedAt: new Date() },
       })
       .returning({ id: bookSeries.id });
@@ -194,9 +214,21 @@ export class SeriesIdentityService implements OnModuleInit {
     }
 
     const displayName = this.normalizeDisplayName(fields.seriesName);
-    const match = await this.resolveForBook(displayName, context, executor);
+    const bookIds = context.bookIds ?? (context.bookId != null ? [context.bookId] : undefined);
+    const kind = context.kind ?? (displayName && bookIds?.length ? await this.primaryKindOf(bookIds, executor) : 'books');
+    const match = await this.resolveForBook(displayName, context, executor, kind);
     const seriesId = match?.kind === 'series' ? match.seriesId : null;
     return { ...fields, seriesName: displayName, seriesId };
+  }
+
+  private async primaryKindOf(bookIds: readonly number[], executor: Pick<Db, 'select'>): Promise<SeriesKind> {
+    const rows = await executor
+      .select({ kind: bookSeries.kind })
+      .from(bookSeriesMemberships)
+      .innerJoin(bookSeries, eq(bookSeries.id, bookSeriesMemberships.seriesId))
+      .where(and(inArray(bookSeriesMemberships.bookId, [...bookIds]), eq(bookSeriesMemberships.displayOrder, 0)))
+      .groupBy(bookSeries.kind);
+    return rows.length === 1 && rows[0]!.kind === 'periodical' ? 'periodical' : 'books';
   }
 
   async backfillMissingSeriesIds(executor: Pick<Db, 'execute'> = this.db): Promise<void> {
@@ -204,31 +236,33 @@ export class SeriesIdentityService implements OnModuleInit {
       WITH normalized AS (
         SELECT ${normalizeMetadataTextOrNullSql(bookMetadata.seriesName)} AS display_name
         FROM ${bookMetadata}
+        LEFT JOIN book_series held ON held.id = ${bookMetadata.seriesId}
         WHERE ${bookMetadata.seriesName} IS NOT NULL
+          AND (held.id IS NULL OR held.normalized_name IS DISTINCT FROM ${normalizeMetadataTextKeySql(normalizeMetadataTextOrNullSql(bookMetadata.seriesName))})
       )
       INSERT INTO book_series (name, normalized_name, name_variant)
       SELECT min(display_name), ${normalizeMetadataTextKeySql(sql`display_name`)}, 0
       FROM normalized
       WHERE display_name IS NOT NULL
       GROUP BY ${normalizeMetadataTextKeySql(sql`display_name`)}
-      ON CONFLICT (normalized_name, name_variant)
+      ON CONFLICT (normalized_name, kind, name_variant)
       DO NOTHING
     `);
 
-    // Fork: only books with no series id yet, and only where one series has the name. A book whose
-    // name matches several series keeps no id until someone picks; re-pointing linked books here
-    // would move them between series that share a name on every start.
+    // Fork: only books whose series does not carry their series name (none yet, or renamed), and
+    // only where one book series has the name. A book whose name matches several series keeps no id
+    // until someone picks; re-pointing it here would move it between series that share a name.
     await executor.execute(sql`
       WITH normalized AS (
         SELECT
           ${bookMetadata.bookId} AS book_id,
           ${normalizeMetadataTextOrNullSql(bookMetadata.seriesName)} AS display_name
         FROM ${bookMetadata}
-        WHERE ${bookMetadata.seriesId} IS NULL
       ),
       unique_names AS (
         SELECT ${bookSeries.normalizedName} AS normalized_name, min(${bookSeries.id}) AS series_id
         FROM ${bookSeries}
+        WHERE ${bookSeries.kind} = 'books'
         GROUP BY ${bookSeries.normalizedName}
         HAVING count(*) = 1
       )
@@ -241,6 +275,11 @@ export class SeriesIdentityService implements OnModuleInit {
         AND NOT EXISTS (
           SELECT 1 FROM ${bookSeriesPending}
           WHERE ${bookSeriesPending.bookId} = ${bookMetadata.bookId} AND ${bookSeriesPending.displayOrder} = 0
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM book_series held
+          WHERE held.id = ${bookMetadata.seriesId}
+            AND held.normalized_name = unique_names.normalized_name
         )
     `);
 
@@ -267,11 +306,15 @@ export class SeriesIdentityService implements OnModuleInit {
     `);
   }
 
-  /** The series with this name, when exactly one has it; null when none or several do. */
-  async findIdByName(name: string, executor: Pick<Db, 'select'> = this.db): Promise<number | null> {
+  /**
+   * The series with this name, when exactly one of the kind has it; null when none or several do.
+   * Without a kind: the book series, or the magazine when no book series has the name.
+   */
+  async findIdByName(name: string, executor: Pick<Db, 'select'> = this.db, kind?: SeriesKind): Promise<number | null> {
     const normalizedName = this.normalizeName(name);
     if (!normalizedName) return null;
-    const ids = await this.findIdsByName(normalizedName, executor);
+    let ids = await this.findIdsByName(normalizedName, executor, kind ?? 'books');
+    if (!kind && ids.length === 0) ids = await this.findIdsByName(normalizedName, executor, 'periodical');
     return ids.length === 1 ? ids[0]! : null;
   }
 }

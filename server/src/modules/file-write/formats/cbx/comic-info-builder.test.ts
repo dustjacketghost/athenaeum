@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 
+import type { BookWritePayload } from '../../interfaces/book-write-payload.interface';
 import { buildComicInfoXml } from './comic-info-builder';
 
 const parser = new XMLParser({
@@ -134,6 +135,14 @@ describe('buildComicInfoXml', () => {
       expect(parsed.ComicInfo.Volume).toBe(volume);
     });
 
+    it('keeps the file series when it differs from the run-year name only by punctuation', () => {
+      const existing = '<ComicInfo><Series>Star Ranger: Origins</Series><Volume>2019</Volume></ComicInfo>';
+      const xml = buildComicInfoXml(existing, { seriesName: 'Star Ranger Origins (2019)' }, new Set(['seriesName']));
+      const parsed = parser.parse(xml) as { ComicInfo: Record<string, string> };
+
+      expect(parsed.ComicInfo.Series).toBe('Star Ranger: Origins');
+    });
+
     it.each([
       { existing: null, seriesName: 'Batman (2016)' },
       { existing: 'Batman (2016)', seriesName: 'Batman (2016)' },
@@ -184,7 +193,7 @@ describe('buildComicInfoXml', () => {
   });
 
   describe('publication date', () => {
-    function dateOf(existing: string, payload: { publishedYear?: number | null; publishedDate?: string | null }) {
+    function dateOf(existing: string, payload: Pick<BookWritePayload, 'publishedYear' | 'publishedDate' | 'publishedDatePrecision'>) {
       const xml = buildComicInfoXml(`<ComicInfo>${existing}</ComicInfo>`, payload, new Set(['publishedDate', 'publishedYear']));
       const { Year, Month, Day } = (parser.parse(xml) as { ComicInfo: Record<string, string> }).ComicInfo;
       return [Year, Month, Day];
@@ -192,6 +201,20 @@ describe('buildComicInfoXml', () => {
 
     it('keeps a month without a day while the year stands', () => {
       expect(dateOf('<Year>1991</Year><Month>7</Month>', { publishedYear: 1991 })).toEqual(['1991', '7', undefined]);
+    });
+
+    it('writes a month without a day for an issue known to the month, and removes the day of another date', () => {
+      const july = { publishedDate: '1928-07-01', publishedYear: 1928 };
+      const undated = '<Series>Edge</Series>';
+
+      expect(dateOf(undated, { ...july, publishedDatePrecision: 'month' })).toEqual(['1928', '7', undefined]);
+      expect(dateOf('<Year>1928</Year><Month>7</Month><Day>15</Day>', { ...july, publishedDatePrecision: 'month' })).toEqual([
+        '1928',
+        '7',
+        undefined,
+      ]);
+      expect(dateOf(undated, { ...july, publishedDatePrecision: 'day' })).toEqual(['1928', '7', '1']);
+      expect(dateOf(undated, { ...july, publishedDatePrecision: null })).toEqual(['1928', '7', '1']);
     });
 
     it('drops the month and day when the year changes or a full date was cut to its year', () => {

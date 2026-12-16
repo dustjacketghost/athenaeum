@@ -20,7 +20,7 @@
 
 .athenaeum-wordmark-sign-in {
   display: inline-block;
-  font-size: 0.8em;
+  font-size: 1.875rem;
   font-weight: 200;
   line-height: 1.25;
 }
@@ -34,17 +34,24 @@
   margin-inline-end: -0.25em;
 }
 
-/* The sign-in background picture replaces upstream's endpaper patterns. */
+/* The sign-in picture behind the bookplate. */
 .athenaeum-backdrop {
-  background: url('/athenaeum-sign-in.webp') center / cover no-repeat !important;
+  background: url('/athenaeum-sign-in.webp') center / cover no-repeat;
 }
 
 :root.dark .athenaeum-backdrop {
   background:
     linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)),
-    url('/athenaeum-sign-in.webp') center / cover no-repeat !important;
+    url('/athenaeum-sign-in.webp') center / cover no-repeat;
 }
 
-.athenaeum-backdrop > .auth-tile {
-  display: none;
+/* BookOrbit's bookplate colours, removed upstream with the old sign-in pages the fork keeps. */
+:root {
+  --plate: oklch(0.975 0.012 84);
+  --plate-rule: color-mix(in oklch, var(--foreground) 42%, transparent);
+}
+
+.dark {
+  --plate: var(--card);
+  --plate-rule: color-mix(in oklch, var(--foreground) 34%, transparent);
 }

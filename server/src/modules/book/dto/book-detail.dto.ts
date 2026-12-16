@@ -3,6 +3,7 @@ import type {
   AudiobookChapterSource,
   BookFileWriteStatus,
   BookPendingSeries,
+  BookIssue,
   BookSeriesMembership,
   SeriesUnit,
   BookMetadataLockField,
@@ -115,4 +116,6 @@ export class BookDetailDto {
   explicit?: boolean;
   /** Fork. */
   ageGroupId?: number | null;
+  /** The issue this book is, when it is in a magazine. */
+  issue?: BookIssue;
 }

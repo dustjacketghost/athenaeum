@@ -137,13 +137,14 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
   function applyPatch(patch: MetadataPatch, covers: { coverUrl?: string; otherCoverUrl?: string }) {
     const current = metadataFromForm(form, base.value)
     const incoming: Partial<BookDockMetadata> = { ...patch, customMetadata: undefined }
-    delete (incoming as MetadataPatch).externalProviderLinks
     for (const field of form.lockedFields) delete (incoming as Record<string, unknown>)[field]
     if (isLocked('seriesName')) {
       delete incoming.seriesMemberships
       delete incoming.seriesIndex
     }
     const next: BookDockMetadata = { ...current, ...stripUndefined(incoming) }
+    // Links belong to the ids beside them, so ids from a result that brings none drop the old links.
+    if (incoming.externalProviderIds && !incoming.externalProviderLinks) delete next.externalProviderLinks
     // A result may carry only some comic fields (the rest locked or not chosen); the others stay.
     if (incoming.comicMetadata) next.comicMetadata = { ...current.comicMetadata, ...stripUndefined(incoming.comicMetadata) }
     if (covers.coverUrl !== undefined) next.coverUrl = covers.coverUrl

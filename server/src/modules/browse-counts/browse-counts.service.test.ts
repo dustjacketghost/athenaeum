@@ -10,7 +10,7 @@ function reqUser(id = 7, permissions: Permission[] = []) {
 
 function makeService() {
   const authorsService = { countAll: vi.fn().mockResolvedValue(1234) };
-  const seriesService = { countAll: vi.fn().mockResolvedValue(312) };
+  const seriesService = { countByKind: vi.fn().mockResolvedValue({ books: 300, periodicals: 12 }) };
   const annotationHubService = { countActive: vi.fn().mockResolvedValue(18000) };
   const taxonomyService = { countVisible: vi.fn().mockResolvedValue(87) };
   const entityManagerService = { countPublishers: vi.fn().mockResolvedValue(53) };
@@ -30,9 +30,18 @@ function makeService() {
 
 describe('BrowseCountsService', () => {
   it('returns the browse totals for the user', async () => {
-    const { service, annotationHubService, taxonomyService } = makeService();
+    const { service, seriesService, annotationHubService, taxonomyService } = makeService();
 
-    await expect(service.getCounts(reqUser())).resolves.toEqual({ authors: 1234, series: 312, annotations: 18000, genres: 87 });
+    // `series` keeps counting both kinds, for clients that know no magazines.
+    await expect(service.getCounts(reqUser())).resolves.toEqual({
+      authors: 1234,
+      series: 312,
+      bookSeries: 300,
+      magazines: 12,
+      annotations: 18000,
+      genres: 87,
+    });
+    expect(seriesService.countByKind).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
     expect(annotationHubService.countActive).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
     expect(taxonomyService.countVisible).toHaveBeenCalledWith('genre', expect.objectContaining({ id: 7 }));
   });
@@ -43,6 +52,8 @@ describe('BrowseCountsService', () => {
     await expect(service.getCounts(reqUser(7, [Permission.LibraryEditMetadata]))).resolves.toEqual({
       authors: 1234,
       series: 312,
+      bookSeries: 300,
+      magazines: 12,
       annotations: 18000,
       genres: 87,
       publishers: 53,
@@ -66,7 +77,7 @@ describe('BrowseCountsService', () => {
     await service.getCounts(reqUser());
 
     expect(authorsService.countAll).toHaveBeenCalledTimes(1);
-    expect(seriesService.countAll).toHaveBeenCalledTimes(1);
+    expect(seriesService.countByKind).toHaveBeenCalledTimes(1);
     expect(annotationHubService.countActive).toHaveBeenCalledTimes(1);
   });
 

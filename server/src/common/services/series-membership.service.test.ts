@@ -1,3 +1,5 @@
+import { MAGAZINES_REGEX_METADATA } from '@bookorbit/types';
+
 import { SeriesMembershipService } from './series-membership.service';
 import { normalizeMetadataText, normalizeMetadataTextKey } from '../utils/metadata-text-normalize.utils';
 
@@ -23,7 +25,7 @@ function fakeDb(selectResults: unknown[][] = []) {
   const queue = [...selectResults];
   const query = () => {
     const q: Record<string, unknown> = {};
-    for (const method of ['from', 'where', 'orderBy', 'limit', 'innerJoin']) q[method] = vi.fn(() => q);
+    for (const method of ['from', 'where', 'orderBy', 'limit', 'innerJoin', 'leftJoin']) q[method] = vi.fn(() => q);
     q.then = (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
       Promise.resolve(queue.shift() ?? []).then(resolve, reject);
     return q;
@@ -36,6 +38,7 @@ function fakeDb(selectResults: unknown[][] = []) {
     delete: vi.fn(() => ({ where: deleteWhere })),
     insert: vi.fn(() => ({ values: insertValues })),
     update: vi.fn(() => ({ set: updateSet })),
+    execute: vi.fn().mockResolvedValue(undefined),
   };
   return { db: db as never, raw: db, deleteWhere, insertValues, updateSet };
 }
@@ -59,8 +62,17 @@ describe('SeriesMembershipService', () => {
     );
 
     expect(result).toEqual([
-      { seriesId: 101, seriesName: 'Dune', seriesIndex: '1', unit: null, volumeIndex: null, displayOrder: 0, expectedBookCount: null },
-      { seriesId: 202, seriesName: 'The Expanse', seriesIndex: '5', unit: null, volumeIndex: null, displayOrder: 1, expectedBookCount: null },
+      { seriesId: 101, seriesName: 'Dune', seriesIndex: '1', unit: null, volumeIndex: null, displayOrder: 0, expectedBookCount: null, kind: 'books' },
+      {
+        seriesId: 202,
+        seriesName: 'The Expanse',
+        seriesIndex: '5',
+        unit: null,
+        volumeIndex: null,
+        displayOrder: 1,
+        expectedBookCount: null,
+        kind: 'books',
+      },
     ]);
     expect(raw.delete).toHaveBeenCalledTimes(2);
     expect(insertValues).toHaveBeenCalledTimes(1);
@@ -74,6 +86,8 @@ describe('SeriesMembershipService', () => {
       seriesIndex: '1',
       seriesUnit: null,
       seriesVolumeIndex: null,
+      issueNumberEnd: null,
+      seriesOrderDate: null,
       updatedAt: expect.any(Date),
     });
     expect(updateSet).toHaveBeenNthCalledWith(2, { updatedAt: expect.any(Date) });
@@ -107,6 +121,8 @@ describe('SeriesMembershipService', () => {
       seriesIndex: null,
       seriesUnit: null,
       seriesVolumeIndex: null,
+      issueNumberEnd: null,
+      seriesOrderDate: null,
       updatedAt: expect.any(Date),
     });
   });
@@ -161,7 +177,16 @@ describe('SeriesMembershipService', () => {
     );
 
     expect(result).toEqual([
-      { seriesId: 7, seriesName: 'Other Series', seriesIndex: '3', unit: null, volumeIndex: null, displayOrder: 0, expectedBookCount: null },
+      {
+        seriesId: 7,
+        seriesName: 'Other Series',
+        seriesIndex: '3',
+        unit: null,
+        volumeIndex: null,
+        displayOrder: 0,
+        expectedBookCount: null,
+        kind: 'books',
+      },
     ]);
     expect(insertValues).toHaveBeenNthCalledWith(1, [
       { bookId: 10, seriesId: 7, seriesIndex: '3', seriesUnit: null, seriesVolumeIndex: null, displayOrder: 0 },
@@ -175,6 +200,8 @@ describe('SeriesMembershipService', () => {
       seriesIndex: '1',
       seriesUnit: null,
       seriesVolumeIndex: null,
+      issueNumberEnd: null,
+      seriesOrderDate: null,
       updatedAt: expect.any(Date),
     });
   });
@@ -195,6 +222,8 @@ describe('SeriesMembershipService', () => {
       seriesIndex: '12',
       seriesUnit: 'chapter',
       seriesVolumeIndex: '3',
+      issueNumberEnd: null,
+      seriesOrderDate: null,
       updatedAt: expect.any(Date),
     });
   });
@@ -347,10 +376,91 @@ describe('SeriesMembershipService', () => {
     expect(replaceForBook).toHaveBeenCalledWith(
       7,
       [
-        { seriesId: 6, seriesName: 'Legacy', seriesIndex: '1', unit: null, volumeIndex: null },
+        { seriesId: 6, seriesName: 'Legacy', seriesIndex: '1', unit: null, volumeIndex: null, kind: 'books' },
         { seriesName: 'Twisted Tales', seriesIndex: '4' },
       ],
       db,
     );
+  });
+
+  describe('magazines', () => {
+    const issueRow = {
+      bookId: 10,
+      seriesId: 5,
+      seriesName: 'Wired',
+      seriesIndex: '7',
+      unit: 'issue',
+      volumeIndex: null,
+      displayOrder: 0,
+      expectedBookCount: null,
+      kind: 'periodical',
+    };
+
+    it('keeps an issue in the magazine when a save names the series it is in, and dates it', async () => {
+      const identity = makeSeriesIdentity({ wired: 5 });
+      const { db, raw } = fakeDb([[issueRow]]);
+      const service = new SeriesMembershipService(db, identity as never);
+
+      const result = await service.replaceForBook(10, [{ seriesName: 'Wired', seriesIndex: '8' }], db);
+
+      expect(identity.resolveForBook).toHaveBeenCalledWith('Wired', expect.anything(), db, 'periodical');
+      expect(result[0]).toMatchObject({ seriesId: 5, kind: 'periodical', unit: 'issue' });
+      expect(raw.execute).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a book in the book series of a name a magazine has too', async () => {
+      const identity = makeSeriesIdentity({ dragon: 6 });
+      const { db, raw } = fakeDb();
+      const service = new SeriesMembershipService(db, identity as never);
+
+      const result = await service.replaceForBook(10, [{ seriesName: 'Dragon', seriesIndex: '1' }], db);
+
+      expect(identity.resolveForBook).toHaveBeenCalledWith('Dragon', expect.anything(), db, 'books');
+      expect(result[0]).toMatchObject({ kind: 'books', unit: null });
+      expect(raw.execute).not.toHaveBeenCalled();
+    });
+
+    it('joins a magazine by name in a library of magazines when a person named it', async () => {
+      const identity = makeSeriesIdentity({ wired: 5 });
+      const { db } = fakeDb([[], [], [{ kind: 'periodical' }], [{ rules: MAGAZINES_REGEX_METADATA, format: 'epub' }]]);
+      const service = new SeriesMembershipService(db, identity as never);
+
+      const result = await service.replaceForBook(10, [{ seriesName: 'Wired', seriesIndex: '9' }], db, { joinMagazines: true });
+
+      expect(result[0]).toMatchObject({ kind: 'periodical', unit: 'issue' });
+    });
+
+    it('takes the kind the caller states over the one the book is in', async () => {
+      const identity = makeSeriesIdentity({ wired: 7 });
+      const { db } = fakeDb([[issueRow]]);
+      const service = new SeriesMembershipService(db, identity as never);
+
+      const result = await service.replaceForBook(10, [{ seriesName: 'Wired', kind: 'books' }], db);
+
+      expect(identity.resolveForBook).toHaveBeenCalledWith('Wired', expect.anything(), db, 'books');
+      expect(result[0]).toMatchObject({ seriesId: 7, kind: 'books' });
+    });
+
+    it('keeps the kind of the primary series when its name is rewritten on the book', async () => {
+      const identity = makeSeriesIdentity({});
+      const { db } = fakeDb([[{ seriesName: 'Wired UK', seriesIndex: '7', seriesId: null }], [issueRow], []]);
+      const service = new SeriesMembershipService(db, identity as never);
+      const replaceForBook = vi.spyOn(service, 'replaceForBook').mockResolvedValue([]);
+
+      await service.syncPrimaryFromMetadata(10, db);
+
+      expect(replaceForBook).toHaveBeenCalledWith(10, [expect.objectContaining({ seriesName: 'Wired UK', kind: 'periodical' })], db);
+    });
+
+    it('writes the end of a double issue number for a magazine only', async () => {
+      const identity = makeSeriesIdentity({ wired: 5 });
+      const { db, updateSet } = fakeDb([[issueRow]]);
+      const service = new SeriesMembershipService(db, identity as never);
+
+      await service.replaceForBook(10, [{ seriesName: 'Wired', seriesIndex: '7', seriesIndexEnd: '8' }], db);
+
+      expect(updateSet).toHaveBeenNthCalledWith(1, expect.objectContaining({ seriesIndex: '7', issueNumberEnd: '8', seriesUnit: 'issue' }));
+      expect(updateSet.mock.calls[0]![0]).not.toHaveProperty('seriesOrderDate');
+    });
   });
 });

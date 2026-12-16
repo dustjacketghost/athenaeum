@@ -2,11 +2,12 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import type { PgDialect, PgSession } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 
 import { createPostgresClientConfig } from '../db/postgres-connection-config';
 import { runBackupStartup } from '../modules/backup/lib/backup-startup';
+import { withForkStatementPatches } from './fork-migration-statement-patches';
 import { dropUnreleasedMigrationRows, reconcileMigrationLedgerTimestamps } from './migration-ledger-compatibility';
 import { installPostgresExtensions } from './postgres-extensions';
 import { prepareLegacySeriesIndexColumns } from './series-index-migration-compatibility';
@@ -48,10 +49,13 @@ async function runMigrations() {
     await runBackupStartup(pool, migrationFiles);
     await dropUnreleasedMigrationRows(pool, migrationFiles);
     await reconcileMigrationLedgerTimestamps(pool, migrationFiles);
-    await applySkippedMigrations(pool, migrationFiles);
+    await applySkippedMigrations(pool, withForkStatementPatches(migrationFiles, 'skipped'));
     await prepareLegacySeriesIndexColumns(pool);
 
-    await migrate(drizzle(pool), { migrationsFolder });
+    // Fork: the call Drizzle's own migrate() makes, but over the statements as patched (see
+    // fork-migration-statement-patches). Its database object keeps the dialect and session off its type.
+    const db = drizzle(pool) as unknown as { dialect: PgDialect; session: PgSession };
+    await db.dialect.migrate(withForkStatementPatches(migrationFiles, 'drizzle'), db.session, { migrationsFolder });
 
     console.log(`Migrations applied successfully from ${migrationsFolder}`);
   } finally {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -40,19 +41,36 @@ describe('fork rebrand', () => {
     expect(out.directionToBookOrbit).toBe('Kobo -> Athenaeum')
   })
 
-  it('shows the temple logo without a colored tile in the sidebar', () => {
+  it('shows the temple logo and the name in the sidebar', () => {
     const sidebar = rebrand(clientDir, { write: false }).files.get('src/components/AppSidebar.vue')
     expect(sidebar).toContain('<img src="/athenaeum-sidebar-logo.png"')
-    expect(sidebar).not.toContain('<Orbit')
-    expect(sidebar).not.toContain('Book<span')
-    expect(sidebar).toMatch(/<span class="[^"]*\bathenaeum-wordmark athenaeum-wordmark-sidebar\b[^"]*">Athenaeum/)
-    expect(sidebar).not.toContain('font-serif')
+    expect(sidebar).not.toContain('<BrandWordmark')
+    expect(sidebar).not.toContain('<BrandMark')
+    expect(sidebar).toMatch(/<span class="[^"]*\bathenaeum-wordmark athenaeum-wordmark-sidebar\b[^"]*">Athenaeum<\/span>/)
   })
 
-  it('writes the sign-in name like the app does', () => {
-    const plate = rebrand(clientDir, { write: false }).files.get('src/features/auth/components/AuthPlate.vue')
+  it('keeps the old bookplate sign-in pages, with the name like the app over the sign-in picture', () => {
+    const files = rebrand(clientDir, { write: false }).files
+    const plate = files.get('src/features/auth/components/AuthPlate.vue')
     expect(plate).toContain('<span class="athenaeum-wordmark athenaeum-wordmark-sign-in">Athenaeum</span>')
-    expect(rebrand(clientDir, { write: false }).files.get('index.html')).toContain('href="/fork-brand.css"')
     expect(plate).toContain('class="athenaeum-backdrop ')
+    for (const page of [
+      'LoginPage',
+      'RegisterPage',
+      'SetupPage',
+      'ForgotPasswordPage',
+      'ResetPasswordPage',
+      'MagicLinkLoginView',
+      'OidcCallbackPage',
+    ]) {
+      expect(files.get(`src/features/auth/${page}.vue`)).toContain('<AuthPlate ')
+    }
+    expect(files.get('index.html')).toContain('href="/fork-brand.css"')
+    expect(files.get('index.html')).not.toContain('favicon.svg')
+  })
+
+  it('still has the bookplate text the old sign-in pages show', () => {
+    const en = JSON.parse(readFileSync(join(clientDir, 'src/locales/en.json'), 'utf8'))
+    expect(en.auth.plate.exLibris).toBeTruthy()
   })
 })

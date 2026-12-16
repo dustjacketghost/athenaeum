@@ -17,10 +17,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { lstat, mkdtemp, rm, stat, rename } from 'fs/promises';
 import { and, inArray, type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 
 import { MAX_BOOK_QUERY_OFFSET_ROWS, isBookQueryOffsetWithinLimit } from '../../common/constants/pagination.constants';
-import { chapterProvenance, normalizeAudiobookChapters, resolveStoredAudiobookChapters } from '../../common/utils/audiobook-chapters.utils';
+import { audiobookLayout, chapterProvenance, normalizeAudiobookChapters, playbackChapters } from '../../common/utils/audiobook-chapters.utils';
 import { coverFetchInputs, resolveIsAudiobook, resolveSearchMediaKind } from '../../common/utils/book-media.utils';
+import { issueDateColumns, toBookIssue } from '../../common/utils/published-date-precision.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { isUniqueViolation } from '../../common/utils/db-error.utils';
 import { pathsReferToSameEntry } from '../../common/utils/path-identity.utils';
@@ -101,6 +103,7 @@ import type {
 } from '@bookorbit/types';
 import type { BookIsbnCandidates, ContentFilterRules, LinkedBookSummary } from '@bookorbit/types';
 import { assembleBookCards, assembleCollapsedBookCards } from './utils/assemble-book-cards';
+import { isCacheableJumpSort, JumpBucketsCache, thinJumpBuckets } from './jump-buckets-cache.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { UpdateBookFileDto } from './dto/update-book-file.dto';
 import { AppSettingsService } from '../app-settings/app-settings.service';
@@ -194,6 +197,9 @@ const METADATA_UPDATE_FAILPOINTS = [
 const EXPLICIT_REFRESH_DIRECTIVE: CacheDirective = { policy: 'refresh', allowFallback: true };
 /** The most ids one `IN` list takes on the bulk paths. */
 const BOOK_ID_QUERY_CHUNK = 1000;
+/** Asked of a letter or category rail to get it whole; real rails hold a few dozen buckets. */
+const JUMP_RAIL_WHOLE_MAX_BUCKETS = 1000;
+const JUMP_RAIL_KEY_DIALECT = new PgDialect();
 
 /** Why one book of a bulk run was passed over without being worked on. */
 export type BulkBookSkipCode = 'not-found' | 'no-access';
@@ -401,6 +407,7 @@ export class BookService {
     @Optional() private readonly bookAlias?: BookAliasService,
     @Optional() private readonly linkMembers?: BookLinkMembersRepository,
     @Optional() private readonly bookChanges?: BookChangesService,
+    @Optional() private readonly jumpBucketsCache?: JumpBucketsCache,
     @Optional() private readonly recycleBin?: RecycleBinService,
   ) {
     this.appDataPath = this.config.get<string>('storage.appDataPath')!;
@@ -1532,11 +1539,42 @@ export class BookService {
     return this.executeJumpBucketsQuery(user.id, where, query, timeZone);
   }
 
+  /**
+   * A listing's jump rail. Letter and category rails are cached whole per reader and listing and
+   * thinned to the rail's height, so a resize or a return to the listing costs no query; a temporal
+   * rail picks its unit from the height, so it is cached per height.
+   */
   async executeJumpBucketsQuery(
     userId: number,
     where: SQL | undefined,
     query: JumpBucketsQuery,
     timeZone = 'UTC',
+    collapseOptions?: SeriesCollapseQueryOptions,
+  ): Promise<JumpBucketsResponse> {
+    const strategy = jumpRailStrategyForSort(query.sort);
+    if (!strategy) throw new BadRequestException('jump buckets are not available for this sort');
+    if (!this.jumpBucketsCache || !isCacheableJumpSort(query.sort)) return this.computeJumpBuckets(userId, where, query, timeZone, collapseOptions);
+
+    const whole = strategy.kind !== 'temporal';
+    const asked: JumpBucketsQuery = whole ? { ...query, maxBuckets: JUMP_RAIL_WHOLE_MAX_BUCKETS } : query;
+    const key = JSON.stringify({
+      where: where ? JUMP_RAIL_KEY_DIALECT.sqlToQuery(where) : null,
+      listing: { ...asked, pagination: undefined },
+      timeZone,
+      seriesSelectionFilter: collapseOptions ? (collapseOptions.seriesSelectionFilter ?? null) : 'query',
+    });
+    const response = await this.jumpBucketsCache.get(userId, key, () => this.computeJumpBuckets(userId, where, asked, timeZone, collapseOptions));
+    if (!whole) return response;
+    // A rail too long to hold whole came back already thinned, which a second thinning would not reproduce.
+    if (response.buckets.length >= JUMP_RAIL_WHOLE_MAX_BUCKETS) return this.computeJumpBuckets(userId, where, query, timeZone, collapseOptions);
+    return { ...response, buckets: thinJumpBuckets(response.buckets, query.maxBuckets) };
+  }
+
+  private async computeJumpBuckets(
+    userId: number,
+    where: SQL | undefined,
+    query: JumpBucketsQuery,
+    timeZone: string,
     collapseOptions?: SeriesCollapseQueryOptions,
   ): Promise<JumpBucketsResponse> {
     const event = 'book.jump_buckets';
@@ -2359,7 +2397,9 @@ export class BookService {
     if (dto.subtitle !== undefined) scalarFields.subtitle = dto.subtitle ?? null;
     if (dto.description !== undefined) scalarFields.description = dto.description ?? null;
     if (dto.publisher !== undefined) scalarFields.publisher = normalizeMetadataText(dto.publisher);
-    if (dto.publishedDate !== undefined) {
+    if (dto.issueDate !== undefined) {
+      Object.assign(scalarFields, issueDateColumns(dto.issueDate));
+    } else if (dto.publishedDate !== undefined) {
       const publishedDate = this.normalizeUpdatePublishedDate(dto.publishedDate);
       scalarFields.publishedDate = publishedDate;
       if (publishedDate !== null) {
@@ -2437,12 +2477,12 @@ export class BookService {
       if (dto.seriesMemberships !== undefined) {
         const previous = (await this.seriesMemberships?.findByBookId(id, tx)) ?? [];
         const totalOptions = { previousSeriesIds: new Set(previous.map((membership) => membership.seriesId)) };
-        const saved = (await this.seriesMemberships?.replaceForBook(id, dto.seriesMemberships, tx)) ?? [];
+        const saved = (await this.seriesMemberships?.replaceForBook(id, dto.seriesMemberships, tx, { joinMagazines: true })) ?? [];
         // After replaceForBook, because it is what creates any series row the editor named. Fork: by
         // the series each row was saved to, since two series can share a name; a row still waiting
         // for a pick has no series to set a total on.
         for (const membership of dto.seriesMemberships ?? []) {
-          if (membership.expectedBookCount === undefined) continue;
+          if (membership.expectedBookCount === undefined || membership.kind === 'periodical') continue;
           const key = normalizeMetadataTextKey(membership.seriesName);
           const series =
             saved.find((ref) => membership.seriesId != null && ref.seriesId === membership.seriesId) ??
@@ -3387,7 +3427,7 @@ export class BookService {
           recordResult('seriesMemberships', ids);
           let memberships = fields.seriesMemberships;
           for (const bookId of ids) {
-            const saved = (await this.seriesMemberships?.replaceForBook(bookId, memberships, tx)) ?? [];
+            const saved = (await this.seriesMemberships?.replaceForBook(bookId, memberships, tx, { joinMagazines: true })) ?? [];
             memberships = pinNewSeries(memberships, saved);
           }
         }
@@ -4127,19 +4167,23 @@ export class BookService {
 
     const { book, authorRows, genreRows, tagRows, fileRows, narratorRows, seriesMembershipRows, communityRatingRows } = result;
     const meta = book.book_metadata;
+    const magazine = seriesMembershipRows.find((membership) => membership.kind === 'periodical');
     const customMetadata = await this.customMetadataService.getBookValues(id, book.books.libraryId);
     const externalProviderIds = (await this.providerIdStore?.readMany([id]))?.get(id);
     const hasAudioFiles = fileRows.some((f) => f.format && isAudioFormat(f.format));
     const orderedFileRows = hasAudioFiles ? [...fileRows].sort((a, b) => compareBookFilePaths(a.absolutePath, b.absolutePath)) : fileRows;
     const storedChapters = meta?.chapters as AudiobookChapter[] | null | undefined;
-    const resolvedChapters = resolveStoredAudiobookChapters(storedChapters, orderedFileRows);
+    const layout = audiobookLayout(orderedFileRows);
+    const resolvedChapters = playbackChapters(storedChapters, layout);
+    const staleDuration =
+      layout.preferred && !meta?.lockedFields?.includes('durationSeconds') && meta?.durationSeconds === this.sumPositiveDurations(layout.files);
     const chapters = resolvedChapters ? normalizeAudiobookChapters(resolvedChapters) : null;
     const hasStoredChapters = (storedChapters?.length ?? 0) > 0;
     const supplementalFields = buildBookDetailSupplementalFields({
       readStatus,
       narratorRows,
       audioMeta: {
-        durationSeconds: meta?.durationSeconds,
+        durationSeconds: staleDuration ? layout.preferred!.durationSeconds : meta?.durationSeconds,
         abridged: meta?.abridged,
         chaptersSource: hasStoredChapters ? (meta?.chaptersSource ?? null) : chapters?.length ? 'tracks' : null,
         chaptersUpdatedAt: hasStoredChapters ? (meta?.chaptersUpdatedAt ?? null) : null,
@@ -4184,6 +4228,7 @@ export class BookService {
       seriesVolumeIndex: meta?.seriesVolumeIndex ?? null,
       seriesMemberships: seriesMembershipRows,
       pendingSeries: (await this.seriesMemberships?.findPendingByBookId(id)) ?? [],
+      ...(meta && magazine ? { issue: toBookIssue({ ...meta, seriesIndex: magazine.seriesIndex, seriesVolumeIndex: magazine.volumeIndex }) } : {}),
       ...ratingColumns(personalRating),
       cawpile,
       personalNote: personalNote?.note ?? null,
@@ -4370,13 +4415,13 @@ export class BookService {
   }
 
   private buildReadAloudProgressSync(
-    fileRows: Array<{ id: number; format: string | null; durationSeconds: number | null }>,
+    fileRows: AudioSyncFile[],
     overlayFile: { id: number } | null,
     overlayDurationSeconds: number | null,
     mode: ReadAloudProgressSyncMode,
     generatedSync?: boolean,
   ): ReadAloudProgressSync {
-    const audioFiles = fileRows.filter((file) => file.format && isAudioFormat(file.format));
+    const audioFiles = audiobookLayout(fileRows).tracks;
     const audioDurationSeconds = this.sumPositiveDurations(audioFiles);
     const durationDifferenceSeconds =
       audioDurationSeconds != null && overlayDurationSeconds != null ? Math.abs(audioDurationSeconds - overlayDurationSeconds) : null;
@@ -4764,6 +4809,16 @@ export class BookService {
     this.logger.warn(
       `[book.file_metadata_pdf] [fail] path="${pathValue}" code=${warning.code} errorClass=${warning.errorClass} error="${errorMessage}" - pdf file metadata warning emitted`,
     );
+  }
+
+  /** For edits another module wrote itself: file write-back, renames and scores follow as after any edit, without holding up the answer. */
+  followMetadataEdit(bookIds: number[], userId: number): void {
+    void this.triggerPostMetadataUpdateEffects(bookIds, userId).catch((error: unknown) => {
+      const { name, message } = error instanceof Error ? error : new Error(String(error));
+      this.logger.warn(
+        `[book.follow_metadata_edit] [fail] userId=${userId} count=${bookIds.length} errorClass=${name} error="${sanitizeLogValue(message)}" - follow-up work after an edit failed`,
+      );
+    });
   }
 
   private async triggerPostMetadataUpdateEffects(bookIds: number[], userId: number): Promise<void> {

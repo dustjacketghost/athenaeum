@@ -57,6 +57,7 @@ import type {
   CustomMetadataBookValue,
   ReadStatus,
   SaveCawpileRequest,
+  SeriesKind,
   UserBookStatus,
 } from '@bookorbit/types'
 import { STATUS_ICONS, STATUS_COLORS, useBookStatus } from '@/features/book/composables/useBookStatus'
@@ -114,7 +115,9 @@ import BookCoverStack from '@/features/book/components/detail/details/BookCoverS
 import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
 import ReadAloudSparkles from '@/features/read-aloud/components/ReadAloudSparkles.vue'
 import { useReadAloudInvite } from '@/features/read-aloud/composables/useReadAloudInvite'
-import { seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
+import { issueDateText } from '@/features/series/lib/issue-label'
+import { seriesLocation } from '@/features/series/lib/series-location'
+import { seriesPlaceLabel } from '@/features/series/lib/series-place-label'
 
 type FileProgress = {
   percentage: number
@@ -140,6 +143,7 @@ type CollectionMembership = {
 type SeriesDisplayLink = {
   key: string
   seriesId: number | null
+  kind?: SeriesKind
   label: string
 }
 
@@ -914,6 +918,12 @@ const koboAnomaly = computed(() => {
   return null
 })
 
+const publishedText = computed(() => {
+  const { issue, publishedDate, publishedYear } = props.book
+  if (issue) return issueDateText(issue) ?? '-'
+  return publishedDate ? formatDisplayDate(publishedDate) : publishedYear || '-'
+})
+
 const seriesLinks = computed<SeriesDisplayLink[]>(() => {
   const memberships = props.book.seriesMemberships ?? []
   if (memberships.length > 0) {
@@ -924,7 +934,8 @@ const seriesLinks = computed<SeriesDisplayLink[]>(() => {
       .map((membership) => ({
         key: `${membership.seriesId}-${membership.displayOrder}`,
         seriesId: membership.seriesId,
-        label: seriesNameWithPosition(t, membership.seriesName, membership.seriesIndex, membership.unit, membership.volumeIndex),
+        kind: membership.kind,
+        label: seriesPlaceLabel(t, { ...membership, issue: props.book.issue }),
       }))
   }
 
@@ -933,7 +944,7 @@ const seriesLinks = computed<SeriesDisplayLink[]>(() => {
     {
       key: `primary-${props.book.seriesId ?? 'unknown'}`,
       seriesId: props.book.seriesId ?? null,
-      label: seriesNameWithPosition(t, props.book.seriesName, props.book.seriesIndex, null),
+      label: seriesPlaceLabel(t, { seriesName: props.book.seriesName, seriesIndex: props.book.seriesIndex }),
     },
   ]
 })
@@ -1432,7 +1443,7 @@ watch(
             <template v-for="series in seriesLinks" :key="`m-${series.key}`">
               <RouterLink
                 v-if="series.seriesId != null"
-                :to="{ name: 'series-detail', params: { seriesId: series.seriesId } }"
+                :to="seriesLocation(series.seriesId, series.kind)"
                 class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-muted/80"
                 >{{ series.label }}</RouterLink
               >
@@ -1702,7 +1713,7 @@ watch(
               <template v-for="series in seriesLinks" :key="series.key">
                 <RouterLink
                   v-if="series.seriesId != null"
-                  :to="{ name: 'series-detail', params: { seriesId: series.seriesId } }"
+                  :to="seriesLocation(series.seriesId, series.kind)"
                   class="text-xs px-2 py-0.5 rounded-xs bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
                   >{{ series.label }}</RouterLink
                 >
@@ -2100,7 +2111,7 @@ watch(
           <div class="flex items-baseline justify-between gap-3 border-b border-border py-[6px] last:border-b-0">
             <dt class="shrink-0 text-[11px] font-medium text-muted-foreground">{{ t('book.detail.details.published') }}</dt>
             <dd class="truncate text-[13px] font-medium">
-              {{ book.publishedDate ? formatDisplayDate(book.publishedDate) : book.publishedYear || '-' }}
+              {{ publishedText }}
             </dd>
           </div>
           <div

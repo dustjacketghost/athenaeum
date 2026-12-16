@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { SQL, and, asc, count, desc, eq, exists, inArray, notExists, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { SeriesKind } from '@bookorbit/types';
 
 import { buildContentFilterClauses } from '../../../common/utils/content-filter-sql.utils';
 import { accentInsensitiveIlike } from '../../../common/utils/accent-insensitive-search.utils';
@@ -9,6 +10,8 @@ import { SeriesIdentityService } from '../../../common/services/series-identity.
 import { DB } from '../../../db';
 import * as schema from '../../../db/schema';
 import { bookMetadata, books, bookSeries, bookSeriesMemberships } from '../../../db/schema';
+import { carryMagazineNaming } from '../../../db/magazine-naming-sql';
+import { syncIssueOrderDates } from '../../../db/series-order-date-sql';
 import type {
   BrowseParams,
   BrowseResult,
@@ -68,7 +71,7 @@ export class SeriesStrategy implements EntityStrategy {
           s2.name AS "nameB",
           similarity(s1.name, s2.name) AS "simScore"
         FROM book_series s1
-        JOIN book_series s2 ON s1.id < s2.id AND s1.name % s2.name
+        JOIN book_series s2 ON s1.id < s2.id AND s1.kind = s2.kind AND s1.name % s2.name
         WHERE similarity(s1.name, s2.name) >= ${similarityThreshold}
           AND EXISTS (
             SELECT 1 FROM book_series_memberships bsm
@@ -107,8 +110,8 @@ export class SeriesStrategy implements EntityStrategy {
           s1.name AS "nameA",
           s2.name AS "nameB",
           similarity(s1.name, s2.name) AS "simScore"
-        FROM (SELECT id, name FROM book_series WHERE id IN (${batchIdList})) s1
-        JOIN book_series s2 ON s1.id < s2.id AND s1.name % s2.name
+        FROM (SELECT id, name, kind FROM book_series WHERE id IN (${batchIdList})) s1
+        JOIN book_series s2 ON s1.id < s2.id AND s1.kind = s2.kind AND s1.name % s2.name
         WHERE similarity(s1.name, s2.name) >= ${similarityThreshold}
       `);
     });
@@ -220,11 +223,12 @@ export class SeriesStrategy implements EntityStrategy {
     }
 
     // Fork: a new spelling of the series' own name renames it in place; with several series able to
-    // share a name, looking the name up could otherwise merge it into a different one.
+    // share a name, looking the name up could otherwise merge it into a different one. A new name only
+    // meets names of its own kind: a magazine never merges into a book series by being renamed.
     const target =
       normalizeMetadataTextKey(newName) === normalizeMetadataTextKey(current.name)
         ? await this.renameInPlace(entityId, newName)
-        : await this.upsertSeries(newName);
+        : await this.upsertSeries(newName, current.kind);
     const wasImplicitMerge = target.id !== entityId;
 
     await this.db.transaction(async (tx) => {
@@ -357,16 +361,16 @@ export class SeriesStrategy implements EntityStrategy {
     return rows.map((row) => row.title);
   }
 
-  async findEntityById(id: number | string): Promise<{ id: number; name: string } | null> {
+  async findEntityById(id: number | string): Promise<{ id: number; name: string; kind: SeriesKind } | null> {
     const [row] = await this.db
-      .select({ id: bookSeries.id, name: bookSeries.name })
+      .select({ id: bookSeries.id, name: bookSeries.name, kind: bookSeries.kind })
       .from(bookSeries)
       .where(eq(bookSeries.id, Number(id)))
       .limit(1);
     return row ?? null;
   }
 
-  private async upsertSeries(name: string): Promise<{ id: number; name: string }> {
+  private async upsertSeries(name: string, kind: SeriesKind): Promise<{ id: number; name: string }> {
     const displayName = normalizeMetadataText(name);
     const normalized = normalizeMetadataTextKey(displayName);
     if (!displayName || !normalized) throw new BadRequestException('Name cannot be empty');
@@ -374,16 +378,16 @@ export class SeriesStrategy implements EntityStrategy {
     const [existing] = await this.db
       .select({ id: bookSeries.id })
       .from(bookSeries)
-      .where(eq(bookSeries.normalizedName, normalized))
+      .where(and(eq(bookSeries.normalizedName, normalized), eq(bookSeries.kind, kind)))
       .orderBy(asc(bookSeries.nameVariant), asc(bookSeries.id))
       .limit(1);
     if (existing) return this.renameInPlace(existing.id, displayName);
 
     const [row] = await this.db
       .insert(bookSeries)
-      .values({ name: displayName, normalizedName: normalized, nameVariant: 0 })
+      .values({ name: displayName, normalizedName: normalized, kind, nameVariant: 0 })
       .onConflictDoUpdate({
-        target: [bookSeries.normalizedName, bookSeries.nameVariant],
+        target: [bookSeries.normalizedName, bookSeries.kind, bookSeries.nameVariant],
         set: { name: displayName, updatedAt: new Date() },
       })
       .returning({ id: bookSeries.id, name: bookSeries.name });
@@ -439,6 +443,7 @@ export class SeriesStrategy implements EntityStrategy {
         AND series_id IN (${sourceIdList})
     `);
 
+    await carryMagazineNaming(db, sourceSeriesIds, targetId);
     await this.renumberMemberships(bookIds, db);
   }
 
@@ -485,6 +490,7 @@ export class SeriesStrategy implements EntityStrategy {
           series_index = bsm.series_index,
           series_unit = bsm.series_unit,
           series_volume_index = bsm.series_volume_index,
+          series_order_date = NULL,
           updated_at = now()
       FROM book_series_memberships bsm
       JOIN book_series bs ON bs.id = bsm.series_id
@@ -500,6 +506,7 @@ export class SeriesStrategy implements EntityStrategy {
           series_index = NULL,
           series_unit = NULL,
           series_volume_index = NULL,
+          series_order_date = NULL,
           updated_at = now()
       WHERE bm.book_id IN (${bookIdList})
         AND NOT EXISTS (
@@ -508,6 +515,14 @@ export class SeriesStrategy implements EntityStrategy {
           WHERE bsm.book_id = bm.book_id
         )
     `);
+
+    // A merge can move books into a magazine or out of one, so the dates they sort by start over.
+    await db.execute(sql`
+      UPDATE book_series_memberships
+      SET series_order_date = NULL
+      WHERE book_id IN (${bookIdList}) AND series_order_date IS NOT NULL
+    `);
+    await syncIssueOrderDates(db, scopedBookIds);
 
     await db.execute(sql`
       UPDATE books

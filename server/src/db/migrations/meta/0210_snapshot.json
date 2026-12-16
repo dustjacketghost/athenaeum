@@ -1,6 +1,6 @@
 {
-  "id": "df4c5645-30ab-41a3-9def-099d845d836c",
-  "prevId": "825e9248-5335-4cac-b9ed-a527053630ce",
+  "id": "825e9248-5335-4cac-b9ed-a527053630ce",
+  "prevId": "037c671a-4d59-49a9-9f5c-9f0f22eee8e0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -30262,106 +30262,6 @@
           "columnsFrom": ["through_book_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.scene_skip_scans": {
-      "name": "scene_skip_scans",
-      "schema": "",
-      "columns": {
-        "text_key": {
-          "name": "text_key",
-          "type": "varchar(64)",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scenes": {
-          "name": "scenes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "sections": {
-          "name": "sections",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "done": {
-          "name": "done",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "total": {
-          "name": "total",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "model": {
-          "name": "model",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cost_micros": {
-          "name": "cost_micros",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "started_by": {
-          "name": "started_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "scene_skip_scans_started_by_users_id_fk": {
-          "name": "scene_skip_scans_started_by_users_id_fk",
-          "tableFrom": "scene_skip_scans",
-          "tableTo": "users",
-          "columnsFrom": ["started_by"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

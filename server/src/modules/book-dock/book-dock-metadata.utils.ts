@@ -2,11 +2,13 @@ import {
   isExternalMetadataProviderKeySyntax,
   isKnownMetadataProviderKey,
   isMetadataProviderKeySyntax,
+  MAX_EXTERNAL_PROVIDER_LINK_LENGTH,
   parseSeriesIndex,
   type BookDockMetadata,
   type MetadataProviderKey,
 } from '@bookorbit/types';
 import { copyDockExtras } from './book-dock-extras.utils';
+import { normalizeExternalProviderLink } from '../../common/utils/provider-id.utils';
 
 const PASSTHROUGH_FIELDS = [
   'title',
@@ -53,6 +55,7 @@ const BOOK_DOCK_METADATA_FIELDS = new Set<keyof BookDockMetadata>([
   'seriesMemberships',
   'communityRatings',
   'externalProviderIds',
+  'externalProviderLinks',
   'comicMetadata',
 ]);
 
@@ -137,6 +140,8 @@ function copySeriesMemberships(source: Record<string, unknown>, target: BookDock
 /** External provider ids, kept only where the key could name one and the id is a bounded string. */
 function copyExternalProviderIds(source: Record<string, unknown>, target: BookDockMetadata): void {
   if (source.externalProviderIds === undefined) return;
+  // Dock metadata is merged by field. Replacing the IDs must also replace the previous record links.
+  target.externalProviderLinks = null;
   if (!isRecord(source.externalProviderIds)) {
     target.externalProviderIds = null;
     return;
@@ -150,6 +155,13 @@ function copyExternalProviderIds(source: Record<string, unknown>, target: BookDo
       id.length <= 512,
   );
   target.externalProviderIds = entries.length > 0 ? (Object.fromEntries(entries.slice(0, 50)) as Record<string, string>) : null;
+  if (!target.externalProviderIds || !isRecord(source.externalProviderLinks)) return;
+  for (const key of Object.keys(target.externalProviderIds)) {
+    const link = normalizeExternalProviderLink(source.externalProviderLinks[key]);
+    if (!link || link.length > MAX_EXTERNAL_PROVIDER_LINK_LENGTH) continue;
+    target.externalProviderLinks ??= {};
+    target.externalProviderLinks[key] = link;
+  }
 }
 
 function copyCommunityRatings(source: Record<string, unknown>, target: BookDockMetadata): void {

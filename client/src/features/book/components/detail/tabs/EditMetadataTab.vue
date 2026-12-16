@@ -45,6 +45,7 @@ import ChipInput from '@/components/ui/ChipInput.vue'
 import TaxonomyPicker from '@/features/taxonomy-lists/components/TaxonomyPicker.vue'
 import IdentifierInput from '@/components/ui/IdentifierInput.vue'
 import CoverEditorPanel from './CoverEditorPanel.vue'
+import IssueDateInput from './IssueDateInput.vue'
 import MetadataSearchDrawer from './MetadataSearchDrawer.vue'
 import MetadataFieldLabel from './MetadataFieldLabel.vue'
 import IsbnCandidatesPopover from './IsbnCandidatesPopover.vue'
@@ -187,7 +188,7 @@ const FIELD_CONTROL_MONO_CLASS = `${FIELD_CONTROL_CLASS} font-mono`
 // spinner would cover the digits of a year.
 const NUMBER_CONTROL_CLASS = '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 
-const { form, saving, error, isDirty, includeAudioMetadata, includeNarrators, syncFromBook, reset, save } = useMetadataEditor()
+const { form, saving, error, isDirty, includeAudioMetadata, includeNarrators, isIssue, syncFromBook, reset, save } = useMetadataEditor()
 const explicit = useBookExplicit(computed(() => props.book.id))
 const ageGroup = useBookAgeGroup(computed(() => props.book))
 const { draft: ageGroupDraft, saving: ageGroupSaving } = ageGroup
@@ -304,6 +305,19 @@ function setIntField(field: 'publishedYear' | 'originalPublishedYear' | 'pageCou
   if (field === 'publishedYear') form.publishedDate = null
 }
 
+const issueDateInvalid = ref(false)
+/** The field keeps a text no one can read to itself, so it starts over with the form. */
+const issueDateTurn = ref(0)
+
+function handleIssueDateInvalid(value: boolean) {
+  issueDateInvalid.value = value
+}
+
+function startIssueDateOver() {
+  issueDateInvalid.value = false
+  issueDateTurn.value++
+}
+
 function setPublishedDateField(e: Event) {
   const value = (e.target as HTMLInputElement).value
   form.publishedDate = value || null
@@ -328,6 +342,7 @@ watch(
   () => props.book.id,
   (bookId) => {
     void loadAvailableMetadataProviders(bookId)
+    startIssueDateOver()
   },
   { immediate: true },
 )
@@ -410,7 +425,13 @@ const comicWideFields = computed(
 
 const hasLockedFields = computed(() => lockedFields.value.length > 0)
 const hasPendingChanges = computed(
-  () => isDirty.value || locksDirty.value || Boolean(coverPanel.value?.hasPending) || explicit.dirty.value || ageGroup.dirty.value,
+  () =>
+    isDirty.value ||
+    locksDirty.value ||
+    issueDateInvalid.value ||
+    Boolean(coverPanel.value?.hasPending) ||
+    explicit.dirty.value ||
+    ageGroup.dirty.value,
 )
 const hasInvalidSeriesIndex = computed(() =>
   form.seriesMemberships.some(
@@ -485,6 +506,7 @@ function handleReset() {
   reset()
   resetLocks()
   coverPanel.value?.reset()
+  startIssueDateOver()
 }
 
 async function saveExplicit(saving: Promise<boolean>) {
@@ -604,6 +626,7 @@ function applySeriesMembershipPatch(formPatch: MetadataPatch, skippedFields: Boo
   // across rather than letting an applied suggestion silently clear what someone entered.
   const totalsByName = new Map(form.seriesMemberships.map((m) => [m.seriesName.trim().toLowerCase(), m.expectedBookCount ?? null]))
   const unitsByName = new Map(form.seriesMemberships.map((m) => [m.seriesName.trim().toLowerCase(), m.unit ?? null]))
+  const kindsByName = new Map(form.seriesMemberships.map((m) => [m.seriesName.trim().toLowerCase(), m.kind]))
 
   setSeriesMemberships(
     normalizeSeriesMemberships(
@@ -612,6 +635,7 @@ function applySeriesMembershipPatch(formPatch: MetadataPatch, skippedFields: Boo
         seriesIndex: normalizeSeriesIndex(membership.seriesIndex),
         expectedBookCount: totalsByName.get(membership.seriesName.trim().toLowerCase()) ?? null,
         unit: unitsByName.get(membership.seriesName.trim().toLowerCase()) ?? null,
+        kind: kindsByName.get(membership.seriesName.trim().toLowerCase()),
       })),
     ),
   )
@@ -668,6 +692,15 @@ function applyPublishedPatch(formPatch: MetadataPatch, skippedFields: BookMetada
   if (isLocked('publishedYear')) {
     trackLockedField('publishedYear', skippedFields)
     return 0
+  }
+  if (isIssue.value) {
+    // The same day says nothing new about "December 1930", and must not turn it into December 1.
+    const day = formPatch.publishedDate
+    const year = formPatch.publishedYear
+    if (day && day !== form.issueDate?.date) form.issueDate = { date: day, precision: 'day', endDate: null }
+    else if (!day && year && !form.issueDate?.date.startsWith(String(year)))
+      form.issueDate = { date: `${year}-01-01`, precision: 'year', endDate: null }
+    return 1
   }
   if (formPatch.publishedDate !== undefined) form.publishedDate = formPatch.publishedDate
   if (formPatch.publishedYear !== undefined) form.publishedYear = formPatch.publishedYear
@@ -815,7 +848,8 @@ const {
 const coverMutationPending = computed(() => Boolean(coverPanel.value?.busy))
 const formMutationPending = computed(() => autoFilling.value || loadingFromFile.value || coverMutationPending.value)
 const formDisabled = computed(() => saving.value || writingAndRenaming.value || formMutationPending.value)
-const submitDisabled = computed(() => formDisabled.value || ageGroupSaving.value || !hasPendingChanges.value || hasInvalidSeriesIndex.value)
+const resetDisabled = computed(() => formDisabled.value || ageGroupSaving.value || !hasPendingChanges.value)
+const submitDisabled = computed(() => resetDisabled.value || hasInvalidSeriesIndex.value || issueDateInvalid.value)
 let dismissTimer: ReturnType<typeof setTimeout> | null = null
 
 function pluralizeField(count: number): string {
@@ -1204,7 +1238,7 @@ function handleCoverChanged(medium: CoverMedium | null) {
         class="flex size-11 flex-none items-center justify-center rounded-lg border border-input bg-background transition-colors hover:bg-muted disabled:opacity-40 sm:size-8"
         :title="t('common.cancel')"
         :aria-label="t('common.cancel')"
-        :disabled="submitDisabled"
+        :disabled="resetDisabled"
         @click="handleReset"
       >
         <X class="size-3.5" aria-hidden="true" />
@@ -1509,6 +1543,25 @@ function handleCoverChanged(medium: CoverMedium | null) {
                 </div>
 
                 <MetadataFieldLabel
+                  v-if="isIssue"
+                  class="col-span-2"
+                  :label="t('magazines.issue.date')"
+                  field="publishedYear"
+                  :locked="isLocked('publishedYear')"
+                  :is-updating="isUpdatingLock"
+                  @toggle="handleLockToggle"
+                >
+                  <IssueDateInput
+                    :key="issueDateTurn"
+                    v-model="form.issueDate"
+                    :input-class="controlClass(!form.issueDate)"
+                    :disabled="isLocked('publishedYear')"
+                    @update:invalid="handleIssueDateInvalid"
+                  />
+                </MetadataFieldLabel>
+
+                <MetadataFieldLabel
+                  v-else
                   class="col-span-2"
                   :label="t('bookDock.field.publishedDate')"
                   field="publishedYear"
@@ -1526,6 +1579,7 @@ function handleCoverChanged(medium: CoverMedium | null) {
                 </MetadataFieldLabel>
 
                 <MetadataFieldLabel
+                  v-if="!isIssue"
                   class="col-span-2 @min-[14rem]:col-span-1"
                   :label="t('book.detail.editMetadata.yearLabel')"
                   field="publishedYear"

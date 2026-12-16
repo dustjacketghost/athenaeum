@@ -45,6 +45,7 @@ import { DEFAULT_SORT } from '@/features/book/lib/sort-defaults'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { useActiveCustomFields } from '@/features/book/composables/useActiveCustomFields'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
+import { bookSeriesKind, seriesLocation } from '@/features/series/lib/series-location'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -188,9 +189,14 @@ function getChipsActionFn(colId: string): ((chip: string) => void) | undefined {
   return undefined
 }
 
+/** A magazine's row stands for all its issues, not for the newest one whose record it carries. */
+function rowLabel(book: BookCard): string | undefined {
+  return (book.collapsedSeries?.kind === 'periodical' ? book.seriesName : book.title) ?? undefined
+}
+
 function getTextCellOpenLink(book: BookCard, colId: string): string | null {
   if (colId === 'title') return `/book/${book.id}`
-  if (colId === 'seriesName' && book.seriesId != null) return `/series/${book.seriesId}`
+  if (colId === 'seriesName' && book.seriesId != null) return `/${bookSeriesKind(book) === 'periodical' ? 'magazines' : 'series'}/${book.seriesId}`
   return null
 }
 
@@ -200,9 +206,9 @@ const rowPaddingClass = computed(() => {
   return 'py-1.5'
 })
 
-function getTextCellOpenLinkLabel(colId: string): string | null {
+function getTextCellOpenLinkLabel(book: BookCard, colId: string): string | null {
   if (colId === 'title') return t('book.tableView.openBookDetails')
-  if (colId === 'seriesName') return t('book.tableView.openSeries')
+  if (colId === 'seriesName') return bookSeriesKind(book) === 'periodical' ? t('magazines.card.open') : t('book.tableView.openSeries')
   return null
 }
 
@@ -605,7 +611,7 @@ function handleRowClick(book: BookCard, e: MouseEvent) {
 
 function handleOpenSeries(book: BookCard) {
   if (book.seriesId == null) return
-  void router.push({ name: 'series-detail', params: { seriesId: book.seriesId } })
+  void router.push(seriesLocation(book.seriesId, bookSeriesKind(book)))
 }
 
 function emitLockStateUpdate(book: BookCard, nextFields: BookCard['lockedFields']) {
@@ -824,7 +830,7 @@ defineExpose({
             <tr
               v-else
               role="row"
-              :aria-label="rowBook(vItem.index).title ?? undefined"
+              :aria-label="rowLabel(rowBook(vItem.index))"
               class="group border-b border-border/50 transition-colors"
               :class="[
                 selectionMode && isSelected?.(rowBook(vItem.index).id) ? 'bg-primary/8' : 'hover:bg-muted/40',
@@ -927,7 +933,7 @@ defineExpose({
                     :value="getCellValue(rowBook(vItem.index), col.id)"
                     :search-fn="col.cellType === 'text' ? getTextSearchFn(col.id) : col.cellType === 'chips' ? getChipsSearchFn(col.id) : undefined"
                     :open-link="col.cellType === 'text' ? getTextCellOpenLink(rowBook(vItem.index), col.id) : undefined"
-                    :open-link-label="col.cellType === 'text' ? getTextCellOpenLinkLabel(col.id) : undefined"
+                    :open-link-label="col.cellType === 'text' ? getTextCellOpenLinkLabel(rowBook(vItem.index), col.id) : undefined"
                     :link-fn="col.cellType === 'chips' ? getChipsLinkFn(col.id) : undefined"
                     :chip-action-fn="col.cellType === 'chips' ? getChipsActionFn(col.id) : undefined"
                     :allow-decimal="col.id === 'seriesIndex'"

@@ -1,6 +1,6 @@
 {
-  "id": "5c20dbad-8914-49e7-8d4b-a015cab66b1c",
-  "prevId": "797e238f-018c-4793-aed9-1d9fffb24700",
+  "id": "797e238f-018c-4793-aed9-1d9fffb24700",
+  "prevId": "bec15781-24a6-4019-a405-634f90aa961e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7817,65 +7817,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.series_review_dismissals": {
-      "name": "series_review_dismissals",
-      "schema": "",
-      "columns": {
-        "series_id": {
-          "name": "series_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dismissed_by": {
-          "name": "dismissed_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "series_review_dismissals_series_id_book_series_id_fk": {
-          "name": "series_review_dismissals_series_id_book_series_id_fk",
-          "tableFrom": "series_review_dismissals",
-          "tableTo": "book_series",
-          "columnsFrom": [
-            "series_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "series_review_dismissals_dismissed_by_users_id_fk": {
-          "name": "series_review_dismissals_dismissed_by_users_id_fk",
-          "tableFrom": "series_review_dismissals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "dismissed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

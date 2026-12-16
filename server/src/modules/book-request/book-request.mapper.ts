@@ -25,6 +25,7 @@ export function mapBookRequestRow(
   subscribers: BookRequestSubscriber[],
   download: BookRequestDownloadJoinedRow | null,
   dismissed: boolean,
+  canSeeDestination: boolean,
   today: string = trackingToday(),
 ): BookRequestItem {
   const r = row.request;
@@ -53,7 +54,7 @@ export function mapBookRequestRow(
     preferredFormats: r.preferredFormats ?? [],
     note: r.note,
     targetLibraryId: r.targetLibraryId,
-    targetLibraryName: row.targetLibraryName,
+    targetLibraryName: canSeeDestination ? row.targetLibraryName : null,
     targetFolderId: r.targetFolderId,
     decidedByUserId: r.decidedByUserId,
     decidedByUsername: row.decidedByUsername,

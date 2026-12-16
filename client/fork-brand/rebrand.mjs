@@ -8,7 +8,8 @@
 // fork-brand/rebrand.spec.ts fails on the PR that brings the change in, before it can break a
 // build.
 
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -71,10 +72,8 @@ export function renameCatalog(catalog, modifiedOn) {
   return walk(catalog, '')
 }
 
-const SIDEBAR_LOGO = /<div\s+class="[^"]*\bbg-primary\b[^"]*"\s+aria-hidden="true"\s*>\s*<Orbit\b[^>]*\/>\s*<\/div>/
-const SPLIT_WORDMARK = /Book<span class="text-primary"> Orbit<\/span>/
-// The sidebar name is set like the Android app's: light spaced capitals in Roboto (fork-brand.css).
-const SIDEBAR_WORDMARK = /<span class="([^"]*)\bfont-serif\b([^"]*)">\s*Book<span class="text-primary"> Orbit<\/span>/
+// Upstream's sidebar shows its galaxy wordmark, and its galaxy sign alone when the sidebar is folded.
+const SIDEBAR_BRAND = /<BrandWordmark :height="[^"]*" class="([^"]*)" \/>\s*<BrandMark :size="[^"]*" class="[^"]*" \/>/
 
 /** Source edits outside the locale catalogs. Each `find` must match. */
 export const SOURCE_EDITS = [
@@ -89,33 +88,37 @@ export const SOURCE_EDITS = [
   { file: 'vite.config.ts', find: /short_name: 'BookOrbit',/, replace: `short_name: '${NEW_NAME}',` },
   { file: 'src/lib/page-title.ts', find: /APP_TITLE = 'BookOrbit'/, replace: `APP_TITLE = '${NEW_NAME}'` },
   { file: 'src/features/tts/composables/useTtsMediaSession.ts', find: /album: 'BookOrbit'/, replace: `album: '${NEW_NAME}'` },
+  // The SVG icon would win over the temple favicon.ico in browsers that read both.
+  { file: 'index.html', find: /\s*<link rel="icon" href="\/favicon\.svg" sizes="any" type="image\/svg\+xml" \/>/, replace: '' },
   {
+    // The sidebar name is set like the Android app's: light spaced capitals in Roboto (fork-brand.css).
     file: 'src/components/AppSidebar.vue',
-    find: SIDEBAR_LOGO,
-    replace: `<img src="${SIDEBAR_LOGO_SRC}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 object-contain" />`,
-  },
-  {
-    file: 'src/components/AppSidebar.vue',
-    find: SIDEBAR_WORDMARK,
-    replace: `<span class="$1athenaeum-wordmark athenaeum-wordmark-sidebar$2">${NEW_NAME}`,
-  },
-  {
-    file: 'src/features/auth/components/AuthPlate.vue',
-    find: SPLIT_WORDMARK,
-    replace: `<span class="athenaeum-wordmark athenaeum-wordmark-sign-in">${NEW_NAME}</span>`,
-  },
-  {
-    file: 'src/features/auth/components/AuthPlate.vue',
-    find: /<AuthEndpaper :pattern="endpaper" class="/,
-    replace: '<AuthEndpaper :pattern="endpaper" class="athenaeum-backdrop ',
-  },
-  {
-    // The picture replaces the patterns, so their picker would change nothing.
-    file: 'src/features/auth/components/AuthAppearanceToolbar.vue',
-    find: /<button type="button" class="auth-appearance-button" :aria-label="t\('auth\.endpaper\.change'\)"/,
-    replace: `<button type="button" class="auth-appearance-button" style="display: none" :aria-label="t('auth.endpaper.change')"`,
+    find: SIDEBAR_BRAND,
+    replace: `<img src="${SIDEBAR_LOGO_SRC}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 object-contain" />
+          <span class="truncate leading-none text-sidebar-foreground athenaeum-wordmark athenaeum-wordmark-sidebar group-data-[collapsible=icon]:hidden">${NEW_NAME}</span>`,
   },
 ]
+
+/**
+ * Hads keeps the sign-in pages as they were before BookOrbit's Dec 2026 galaxy redesign: the
+ * bookplate card over the sign-in picture. The old files in fork-brand/old-sign-in are copied over
+ * upstream's at build time. Each replaced upstream file is pinned by the start of its sha256, so
+ * when upstream changes one the check fails and the old copy gets the same change by hand before
+ * the hash is updated. AuthPlate.vue is fork-only and replaces nothing.
+ */
+export const OLD_SIGN_IN = {
+  'src/features/auth/ForgotPasswordPage.vue': '661264643fc18f63',
+  'src/features/auth/LoginPage.vue': 'c5c2d8c999e3262e',
+  'src/features/auth/MagicLinkLoginView.vue': '3f6689a1c5f7e6e9',
+  'src/features/auth/OidcCallbackPage.vue': 'd9c8a0fc2aa62f1f',
+  'src/features/auth/RegisterPage.vue': '3f6bf4662d174e6a',
+  'src/features/auth/ResetPasswordPage.vue': '80f875eb3b28a2a7',
+  'src/features/auth/SetupPage.vue': 'f13871501350210c',
+  'src/features/auth/components/AuthField.vue': 'b424dfb5b9b14a5d',
+  'src/features/auth/components/AuthSubmit.vue': '9026bce68d2cb267',
+  'src/features/auth/components/AuthAlert.vue': 'b5fd95943ed54d5e',
+  'src/features/auth/components/AuthPlate.vue': null,
+}
 
 /** The icon files in fork-brand/public, copied over client/public. */
 export const BRAND_ASSETS = [
@@ -160,6 +163,20 @@ export function rebrand(clientDir, { write = true, modifiedOn } = {}) {
     const catalog = JSON.parse(read(file))
     if (name === 'en.json' && !JSON.stringify(catalog).includes(OLD_NAME)) problems.push(`${file}: no ${OLD_NAME} to rename`)
     files.set(file, `${JSON.stringify(renameCatalog(catalog, name === 'en.json' ? modifiedOn : undefined), null, 2)}\n`)
+  }
+
+  const oldSignInDir = join(dirname(fileURLToPath(import.meta.url)), 'old-sign-in')
+  for (const [file, pinned] of Object.entries(OLD_SIGN_IN)) {
+    const target = join(clientDir, file)
+    if (pinned === null) {
+      if (existsSync(target)) problems.push(`${file}: upstream now has this file, so the fork's old copy would replace it`)
+    } else if (!existsSync(target)) {
+      problems.push(`${file}: upstream removed this file`)
+    } else {
+      const hash = createHash('sha256').update(readFileSync(target)).digest('hex').slice(0, 16)
+      if (hash !== pinned) problems.push(`${file}: upstream changed it (sha256 ${hash}), carry the change into fork-brand/old-sign-in`)
+    }
+    files.set(file, readFileSync(join(oldSignInDir, file.replace(/^src\//, '')), 'utf8'))
   }
 
   const brandDir = join(dirname(fileURLToPath(import.meta.url)), 'public')

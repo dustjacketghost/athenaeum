@@ -52,14 +52,15 @@ export class BrowseCountsService implements OnModuleInit, OnModuleDestroy {
     return this.cache.get(String(user.id), principalCacheKey(user, key), async () => {
       // Fork: the Publishers page needs the metadata permission, so only people who can open it get its total.
       const canBrowsePublishers = this.permissionService.userHas(user, Permission.LibraryEditMetadata);
-      const [authors, series, annotations, genres, publishers] = await Promise.all([
+      const [authors, { books, periodicals }, annotations, genres, publishers] = await Promise.all([
         this.authorsService.countAll(user),
-        this.seriesService.countAll(user),
+        this.seriesService.countByKind(user),
         this.annotationHubService.countActive(user),
         this.taxonomyService.countVisible('genre', user),
         canBrowsePublishers ? this.entityManagerService.countPublishers(user) : undefined,
       ]);
-      return publishers === undefined ? { authors, series, annotations, genres } : { authors, series, annotations, genres, publishers };
+      const counts = { authors, series: books + periodicals, bookSeries: books, magazines: periodicals, annotations, genres };
+      return publishers === undefined ? counts : { ...counts, publishers };
     });
   }
 }

@@ -1,6 +1,6 @@
 {
-  "id": "96d972e4-f85c-4ba3-a942-d0b703ed76d4",
-  "prevId": "4c19a749-ed68-48fb-9f1d-bee5eb6decc5",
+  "id": "4c19a749-ed68-48fb-9f1d-bee5eb6decc5",
+  "prevId": "6d5eabbe-9f28-41f1-9b0b-3bdba34e19b2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13434,7 +13434,7 @@
         },
         "reading_attempts_rating_exact_chk": {
           "name": "reading_attempts_rating_exact_chk",
-          "value": "\"reading_attempts\".\"rating_exact\" is null or (\"reading_attempts\".\"rating_exact\" > 0 and \"reading_attempts\".\"rating_exact\" < 5 and \"reading_attempts\".\"rating_exact\" * 8 = floor(\"reading_attempts\".\"rating_exact\" * 8) and \"reading_attempts\".\"rating_exact\" <> floor(\"reading_attempts\".\"rating_exact\") and \"reading_attempts\".\"rating\" is not null and \"reading_attempts\".\"rating\" = greatest(1, floor(\"reading_attempts\".\"rating_exact\" + 0.5)))"
+          "value": "\"reading_attempts\".\"rating_exact\" is null or (\"reading_attempts\".\"rating_exact\" in (0.5, 1.5, 2.5, 3.5, 4.5) and \"reading_attempts\".\"rating\" is not null and \"reading_attempts\".\"rating\" = ceil(\"reading_attempts\".\"rating_exact\"))"
         }
       },
       "isRLSEnabled": false
@@ -14417,7 +14417,7 @@
         },
         "user_book_ratings_rating_exact_chk": {
           "name": "user_book_ratings_rating_exact_chk",
-          "value": "\"user_book_ratings\".\"rating_exact\" is null or (\"user_book_ratings\".\"rating_exact\" > 0 and \"user_book_ratings\".\"rating_exact\" < 5 and \"user_book_ratings\".\"rating_exact\" * 8 = floor(\"user_book_ratings\".\"rating_exact\" * 8) and \"user_book_ratings\".\"rating_exact\" <> floor(\"user_book_ratings\".\"rating_exact\") and \"user_book_ratings\".\"rating\" is not null and \"user_book_ratings\".\"rating\" = greatest(1, floor(\"user_book_ratings\".\"rating_exact\" + 0.5)))"
+          "value": "\"user_book_ratings\".\"rating_exact\" is null or (\"user_book_ratings\".\"rating_exact\" in (0.5, 1.5, 2.5, 3.5, 4.5) and \"user_book_ratings\".\"rating\" is not null and \"user_book_ratings\".\"rating\" = ceil(\"user_book_ratings\".\"rating_exact\"))"
         }
       },
       "isRLSEnabled": false
@@ -25225,64 +25225,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.user_achievement_resets": {
-      "name": "user_achievement_resets",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "count_from": {
-          "name": "count_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "generation": {
-          "name": "generation",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "reset_at": {
-          "name": "reset_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "user_achievement_resets_user_id_users_id_fk": {
-          "name": "user_achievement_resets_user_id_users_id_fk",
-          "tableFrom": "user_achievement_resets",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "user_achievement_resets_generation_chk": {
-          "name": "user_achievement_resets_generation_chk",
-          "value": "\"user_achievement_resets\".\"generation\" >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.user_achievements": {
       "name": "user_achievements",
       "schema": "",
@@ -25556,7 +25498,7 @@
         },
         "last_synced_rating": {
           "name": "last_synced_rating",
-          "type": "real",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -28971,99 +28913,6 @@
           "value": "\"ai_connections\".\"requests_per_minute\" is null or \"ai_connections\".\"requests_per_minute\" >= 1"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.ai_quota_waits": {
-      "name": "ai_quota_waits",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "model": {
-          "name": "model",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "since": {
-          "name": "since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "until": {
-          "name": "until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "known": {
-          "name": "known",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "ai_quota_waits_until_idx": {
-          "name": "ai_quota_waits_until_idx",
-          "columns": [
-            {
-              "expression": "until",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "ai_quota_waits_connection_id_ai_connections_id_fk": {
-          "name": "ai_quota_waits_connection_id_ai_connections_id_fk",
-          "tableFrom": "ai_quota_waits",
-          "tableTo": "ai_connections",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "ai_quota_waits_connection_id_model_pk": {
-          "name": "ai_quota_waits_connection_id_model_pk",
-          "columns": [
-            "connection_id",
-            "model"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.ai_usage": {

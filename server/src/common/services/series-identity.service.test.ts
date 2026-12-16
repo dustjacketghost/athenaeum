@@ -1,4 +1,9 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
+
+import { bookSeries } from '../../db/schema';
 import { SeriesIdentityService } from './series-identity.service';
+
+const dialect = new PgDialect();
 
 function flattenSql(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -68,12 +73,26 @@ describe('SeriesIdentityService', () => {
     expect(createSeriesSql).toContain('replace');
     expect(createSeriesSql).toContain('chr(160)');
     expect(createSeriesSql).toContain('btrim(regexp_replace');
-    expect(createSeriesSql).toContain('ON CONFLICT (normalized_name, name_variant) DO NOTHING');
+    expect(createSeriesSql).toContain('ON CONFLICT (normalized_name, kind, name_variant) DO NOTHING');
     const linkSql = flattenSql(execute.mock.calls[1]![0]).replace(/\s+/g, ' ');
     expect(linkSql).toContain('HAVING count(*) = 1');
     expect(linkSql).toContain('NOT EXISTS');
     expect(createSeriesSql).not.toContain('DO UPDATE SET');
     expect(createSeriesSql).not.toContain('excluded.name');
+  });
+
+  it('leaves a book in the series of its name at startup, whatever the kind', async () => {
+    const execute = vi.fn().mockResolvedValue(undefined);
+
+    await new SeriesIdentityService({ execute } as never).backfillMissingSeriesIds();
+
+    const [createSeries, linkBooks] = execute.mock.calls.map(([statement]) => dialect.sqlToQuery(statement).sql.replace(/\s+/g, ' '));
+    expect(createSeries).toContain('LEFT JOIN book_series held ON held.id = "book_metadata"."series_id"');
+    expect(createSeries).toContain('(held.id IS NULL OR held.normalized_name IS DISTINCT FROM');
+    expect(linkBooks).toContain(`WHERE "book_series"."kind" = 'books' GROUP BY "book_series"."normalized_name" HAVING count(*) = 1`);
+    expect(linkBooks).toContain(
+      'AND NOT EXISTS ( SELECT 1 FROM book_series held WHERE held.id = "book_metadata"."series_id" AND held.normalized_name = unique_names.normalized_name )',
+    );
   });
 
   it('runs backfill inside a transaction on initialization', async () => {
@@ -93,19 +112,22 @@ describe('SeriesIdentityService', () => {
     expect(backfillMemberships).toHaveBeenCalledWith(tx);
   });
 
-  it('disables statement timeout before running backfill', async () => {
+  it('disables statement timeout before running backfill and repairs issue order dates after it', async () => {
     const execute = vi.fn().mockResolvedValue(undefined);
     const tx = { execute } as never;
     const transaction = vi.fn().mockImplementation(async (cb: (tx: typeof tx) => Promise<void>) => cb(tx));
     const service = new SeriesIdentityService({ transaction } as never);
     vi.spyOn(service, 'backfillMissingSeriesIds').mockResolvedValue(undefined);
-    vi.spyOn(service, 'backfillMissingSeriesMemberships').mockResolvedValue(undefined);
+    const backfillMemberships = vi.spyOn(service, 'backfillMissingSeriesMemberships').mockResolvedValue(undefined);
 
     await service.onModuleInit();
 
-    expect(execute).toHaveBeenCalledTimes(1);
-    const timeoutSql = flattenSql(execute.mock.calls[0]![0]);
-    expect(timeoutSql).toMatch(/SET LOCAL statement_timeout\s*=\s*0/i);
+    const statements = execute.mock.calls.map(([statement]) => dialect.sqlToQuery(statement).sql.replace(/\s+/g, ' ').trim());
+    expect(statements).toHaveLength(4);
+    expect(statements[0]).toMatch(/^SET LOCAL statement_timeout\s*=\s*0$/i);
+    for (const repair of statements.slice(1)) expect(repair).toContain('series_order_date');
+    expect(execute.mock.invocationCallOrder[0]).toBeLessThan(backfillMemberships.mock.invocationCallOrder[0]!);
+    expect(execute.mock.invocationCallOrder[1]).toBeGreaterThan(backfillMemberships.mock.invocationCallOrder[0]!);
   });
 
   it('continues startup and logs error when backfill transaction fails', async () => {
@@ -149,9 +171,9 @@ describe('SeriesIdentityService', () => {
     const { db, calls } = fakeDb({ select: [[]], insert: [[{ id: 78 }]] });
     const service = new SeriesIdentityService(db);
     await expect(service.resolveSeriesId('Dune')).resolves.toBe(78);
-    expect(calls.values![0]![0]).toEqual({ name: 'Dune', normalizedName: 'dune', nameVariant: 0 });
+    expect(calls.values![0]![0]).toEqual({ name: 'Dune', normalizedName: 'dune', kind: 'books', nameVariant: 0 });
     const conflict = calls.onConflictDoUpdate![0]![0] as { target: unknown[]; set: Record<string, unknown> };
-    expect(conflict.target).toHaveLength(2);
+    expect(conflict.target).toEqual([bookSeries.normalizedName, bookSeries.kind, bookSeries.nameVariant]);
     expect(conflict.set).toEqual({ updatedAt: expect.any(Date) });
   });
 
@@ -198,7 +220,40 @@ describe('SeriesIdentityService', () => {
     const { db, calls } = fakeDb({ select: [[{ variant: 0 }]], insert: [[{ id: 12 }]] });
     const service = new SeriesIdentityService(db);
     await expect(service.createSeriesVariant(' Legacy ')).resolves.toBe(12);
-    expect(calls.values![0]![0]).toEqual({ name: 'Legacy', normalizedName: 'legacy', nameVariant: 1 });
+    expect(calls.values![0]![0]).toEqual({ name: 'Legacy', normalizedName: 'legacy', kind: 'books', nameVariant: 1 });
+  });
+
+  it('resolves a magazine under its own kind, so a book series of that name is another row', async () => {
+    const { db, calls } = fakeDb({ select: [[]], insert: [[{ id: 79 }]] });
+    const service = new SeriesIdentityService(db);
+    await expect(service.resolveSeriesId('Dune', db, 'periodical')).resolves.toBe(79);
+    expect(dialect.sqlToQuery(calls.where![0]![0] as never)).toMatchObject({
+      sql: `("book_series"."normalized_name" = $1 and "book_series"."kind" = $2)`,
+      params: ['dune', 'periodical'],
+    });
+    expect(calls.values![0]![0]).toEqual({ name: 'Dune', normalizedName: 'dune', kind: 'periodical', nameVariant: 0 });
+  });
+
+  it('reads the kind a patch means from the primary series of the books it is for', async () => {
+    const { db, calls } = fakeDb({ select: [[{ kind: 'periodical' }], [{ id: 31 }]] });
+    const service = new SeriesIdentityService(db);
+    await expect(service.resolveMetadataPatch({ seriesName: 'Wired' }, db, { bookIds: [4, 5] })).resolves.toEqual({
+      seriesName: 'Wired',
+      seriesId: 31,
+    });
+    expect(dialect.sqlToQuery(calls.where![0]![0] as never)).toMatchObject({
+      sql: `("book_series_memberships"."book_id" in ($1, $2) and "book_series_memberships"."display_order" = $3)`,
+      params: [4, 5, 0],
+    });
+    expect(dialect.sqlToQuery(calls.where![1]![0] as never).params).toEqual(['wired', 'periodical']);
+  });
+
+  it('uses the kind a patch states without asking what the books are in', async () => {
+    const { db, calls, select } = fakeDb({ select: [[{ id: 32 }]] });
+    const service = new SeriesIdentityService(db);
+    await service.resolveMetadataPatch({ seriesName: 'Wired' }, db, { kind: 'periodical', bookIds: [4] });
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(dialect.sqlToQuery(calls.where![0]![0] as never).params).toEqual(['wired', 'periodical']);
   });
 
   it('leaves metadata untouched when seriesName is absent or undefined', async () => {
@@ -235,5 +290,13 @@ describe('SeriesIdentityService', () => {
     await expect(service.findIdByName('  DUNE  ', fakeDb({ select: [[{ id: 91 }]] }).db)).resolves.toBe(91);
     await expect(service.findIdByName('Dune', fakeDb({ select: [[]] }).db)).resolves.toBeNull();
     await expect(service.findIdByName('Legacy', fakeDb({ select: [[{ id: 5 }, { id: 6 }]] }).db)).resolves.toBeNull();
+  });
+
+  it('finds the magazine of a name only when no book series has it, or when a magazine is asked for', async () => {
+    const service = new SeriesIdentityService({} as never);
+    await expect(service.findIdByName('Wired', fakeDb({ select: [[], [{ id: 40 }]] }).db)).resolves.toBe(40);
+    const { db, calls } = fakeDb({ select: [[{ id: 41 }]] });
+    await expect(service.findIdByName('Wired', db, 'periodical')).resolves.toBe(41);
+    expect(dialect.sqlToQuery(calls.where![0]![0] as never).params).toEqual(['wired', 'periodical']);
   });
 });
