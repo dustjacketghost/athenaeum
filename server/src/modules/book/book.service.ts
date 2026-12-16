@@ -2542,7 +2542,7 @@ export class BookService {
       this.throwIfMetadataUpdateFailpoint('beforeTransactionCommit');
     });
 
-    this.seriesExpectedCount?.announceTotalsAppearedOrCleared(seriesTotalsAppearedOrCleared);
+    if (seriesTotalsAppearedOrCleared.size > 0) this.seriesExpectedCount?.announceTotalsAppearedOrCleared(seriesTotalsAppearedOrCleared);
     if (externalIds) await this.providerIdStore?.write(id, externalIds.ids, externalIds.links);
 
     if (dto.authors !== undefined) {
