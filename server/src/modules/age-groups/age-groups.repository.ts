@@ -75,6 +75,11 @@ export class AgeGroupsRepository {
     return row ?? null;
   }
 
+  async bookIdsWith(ageGroupId: number): Promise<number[]> {
+    const rows = await this.db.select({ bookId: bookAgeGroups.bookId }).from(bookAgeGroups).where(eq(bookAgeGroups.ageGroupId, ageGroupId));
+    return rows.map((row) => row.bookId);
+  }
+
   async remove(id: number): Promise<boolean> {
     const rows = await this.db.delete(ageGroups).where(eq(ageGroups.id, id)).returning({ id: ageGroups.id });
     return rows.length > 0;

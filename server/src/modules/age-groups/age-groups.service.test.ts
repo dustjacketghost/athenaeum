@@ -29,6 +29,7 @@ function setup() {
     create: vi.fn().mockImplementation((values: { name: string }) => Promise.resolve(row(3, values.name))),
     update: vi.fn().mockImplementation((id: number, values: { name?: string }) => Promise.resolve(row(id, values.name ?? 'Kept'))),
     remove: vi.fn().mockResolvedValue(true),
+    bookIdsWith: vi.fn().mockResolvedValue([7, 8]),
     reorder: vi.fn().mockResolvedValue(undefined),
     setForBooks: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(ids)),
     visibleIds: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(new Set(ids))),
@@ -146,7 +147,18 @@ describe('AgeGroupsService', () => {
     ctx.repository.setForBooks.mockResolvedValue([]);
     await expect(ctx.service.setForBook(5, null, editor)).resolves.toEqual({ ageGroupId: null });
     expect(ctx.repository.find).not.toHaveBeenCalled();
-    expect(ctx.scores.calculateAndSaveMany).toHaveBeenCalledWith([]);
+    expect(ctx.scores.calculateAndSaveMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps a saved age group when its score update fails', async () => {
+    ctx.scores.calculateAndSaveMany.mockRejectedValue(new Error('score down'));
+    await expect(ctx.service.setForBook(5, 1, editor)).resolves.toEqual({ ageGroupId: 1 });
+  });
+
+  it('rescores the books of a deleted age group', async () => {
+    await ctx.service.remove(1);
+    expect(ctx.repository.bookIdsWith).toHaveBeenCalledWith(1);
+    expect(ctx.scores.calculateAndSaveMany).toHaveBeenCalledWith([7, 8]);
   });
 
   it('sets many books, refusing when one is hidden from the person', async () => {
