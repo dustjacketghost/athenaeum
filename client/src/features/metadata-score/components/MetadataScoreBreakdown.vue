@@ -11,6 +11,7 @@ import {
   isNumberedChapterTitle,
   isPositiveSeriesIndex,
   pageCountApplies,
+  communityRatingApplies,
   type MetadataScoreField,
   type MetadataScoreGroup,
 } from '@bookorbit/types'
@@ -124,6 +125,8 @@ const groups = computed<GroupEntry[]>(() => {
     if (field === 'audiobookChapters' && !audiobookChaptersApply(props.book.files.map((file) => file.format))) continue
     // Fork. Page count does not count for an audiobook with no ebook or comic file, as on the server.
     if (field === 'pageCount' && !pageCountApplies(props.book.files)) continue
+    // Fork. Community rating does not count when the book sites list the book but nobody has rated it yet, as on the server.
+    if (field === 'rating' && !communityRatingApplies(props.book.communityRatings ?? [])) continue
     const entry: FieldEntry = { field, label: t(scoreFieldLabelKey(field)), weight, filled: isFieldFilled(field) }
     const list = map.get(meta.group) ?? []
     list.push(entry)

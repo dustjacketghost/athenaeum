@@ -99,6 +99,15 @@ export function pageCountApplies(files: readonly Pick<BookFileRef, "format" | "r
   return !media.hasAudio || media.hasEbook || media.hasComic;
 }
 
+/**
+ * Fork. Community rating counts unless every book site that lists the book has no ratings yet (a stored 0): then the
+ * field is left out of the score, denominator included. A book with no site rating at all still counts as missing.
+ * Mirrors the rating rule in MetadataScoreScorer.
+ */
+export function communityRatingApplies(ratings: readonly { rating: number }[]): boolean {
+  return ratings.some((entry) => entry.rating > 0) || !ratings.some((entry) => entry.rating <= 0);
+}
+
 /** A chapter title that is only a track number ("Track 3", "03", "Part 2 of 9"). Mirrors book_metadata.numbered_chapter_count. */
 const NUMBERED_CHAPTER_TITLE = /^\s*((track|disc|cd|part)\s*)?[#._-]*\s*[0-9]+(\s*(of|\/)\s*[0-9]+)?\s*$/i;
 

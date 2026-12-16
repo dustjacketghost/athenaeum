@@ -4,6 +4,8 @@ import { getProviderLabel } from './metadata-fetch'
 
 export function formatCommunityRatingValue(rating: number | null | undefined, count?: number | null): string {
   if (rating == null || !Number.isFinite(rating)) return ''
+  // Fork. A site that lists the book before anyone rates it reports 0, which is not a real 0-star average.
+  if (rating <= 0) return 'no ratings yet'
 
   const ratingText = Number.isInteger(rating) ? rating.toFixed(0) : rating.toFixed(1)
   if (count == null || !Number.isFinite(count)) return `${ratingText} / 5`
