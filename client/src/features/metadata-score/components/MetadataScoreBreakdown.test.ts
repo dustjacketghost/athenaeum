@@ -24,6 +24,22 @@ describe('MetadataScoreBreakdown', () => {
     ).toBe(true)
   })
 
+  it('leaves Community rating out when book sites list the book but nobody has rated it yet', () => {
+    const rows = (communityRatings: { provider: string; rating: number; ratingCount: number | null }[]) =>
+      mount(MetadataScoreBreakdown, {
+        props: { book: makeBook({ communityRatings } as unknown as Partial<BookDetail>), weights: ONLY_RATING },
+      }).findAll('.text-sm').length
+
+    expect(rows([{ provider: 'goodreads', rating: 0, ratingCount: 0 }])).toBe(0)
+    expect(rows([])).toBe(1)
+    expect(
+      rows([
+        { provider: 'goodreads', rating: 0, ratingCount: 0 },
+        { provider: 'hardcover', rating: 4.1, ratingCount: 12 },
+      ]),
+    ).toBe(1)
+  })
+
   it('leaves Page count out for an audiobook with no ebook file', () => {
     const weights = { ...ONLY_RATING, rating: 0, pageCount: 2 }
     const rows = (files: { format: string; role: string }[]) =>

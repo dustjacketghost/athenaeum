@@ -31,6 +31,8 @@ export type ScoreData = {
   tagCount: number;
   /** Fork. How many book sites have a rating stored for the book; this is what the "Community rating" field scores. */
   communityRatingCount: number;
+  /** Fork. How many book sites list the book with no ratings yet (a stored 0); the field is not scored when only those exist. */
+  unratedCommunityRatingCount: number;
   /** Fork. The stored audiobook chapter list's length, and how many of its titles are bare track numbers. */
   chapterCount: number;
   numberedChapterCount: number;
@@ -64,7 +66,11 @@ const SCORE_RULES: Record<MetadataScoreField, ScoreRule> = {
   language: { kind: 'string', value: (data) => data.language },
   isbn10: { kind: 'string', value: (data) => data.isbn10 },
   pageCount: { kind: 'positive-number', value: (data) => data.pageCount, applies: (data) => !data.audioOnly },
-  rating: { kind: 'count', value: (data) => data.communityRatingCount },
+  rating: {
+    kind: 'count',
+    value: (data) => data.communityRatingCount,
+    applies: (data) => data.communityRatingCount > 0 || data.unratedCommunityRatingCount === 0,
+  },
   seriesName: { kind: 'string', value: (data) => data.seriesName },
   seriesIndex: { kind: 'series-index', value: (data) => data.seriesIndex },
   tags: { kind: 'count', value: (data) => data.tagCount },
