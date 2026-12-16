@@ -297,6 +297,44 @@ export class DashboardBookWidgetRepository {
   }
 
   /**
+   * Want to Read books to pick from, the one marked most recently first. A book in a series is only
+   * offered as its first book while nothing in the series has been opened, or as one of `nextInSeries`.
+   */
+  async getWantToReadPicks(scope: WidgetScope, nextInSeries: readonly number[], limit: number): Promise<WidgetCandidate[]> {
+    if (scope.libraryIds.length === 0 || limit <= 0) return [];
+    const next = nextInSeries.length > 0 ? inArray(books.id, [...nextInSeries]) : sql`false`;
+    const rows = await this.db
+      .select({ bookId: books.id, workKey: workKeySql(books.id) })
+      .from(userBookStatus)
+      .innerJoin(books, eq(books.id, userBookStatus.bookId))
+      .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .leftJoin(bookSeries, eq(bookSeries.id, bookMetadata.seriesId))
+      .where(
+        and(
+          eq(userBookStatus.userId, scope.userId),
+          eq(userBookStatus.status, 'want_to_read'),
+          this.inScope(scope),
+          or(
+            sql`${bookMetadata.seriesId} is null`,
+            next,
+            and(
+              eq(bookSeries.kind, 'books'),
+              eq(bookMetadata.seriesIndex, '1'),
+              sql`not exists (
+                select 1 from ${bookMetadata} sibling
+                inner join ${userBookStatus} opened on opened.book_id = sibling.book_id and opened.user_id = ${scope.userId}
+                where sibling.series_id = ${bookMetadata.seriesId} and opened.status in ${OPENED_STATUSES}
+              )`,
+            ),
+          ),
+        ),
+      )
+      .orderBy(desc(userBookStatus.updatedAt), desc(books.id))
+      .limit(limit * 2);
+    return rows.map((row) => ({ bookId: row.bookId, workKey: row.workKey ?? String(row.bookId) }));
+  }
+
+  /**
    * Unread books to suggest. A series is only offered at its first book, a magazine never is, and a
    * book whose other edition was opened counts as opened.
    */

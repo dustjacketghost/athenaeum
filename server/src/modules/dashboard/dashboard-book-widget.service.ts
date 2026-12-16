@@ -58,6 +58,8 @@ const SITTING_ROWS = 3;
 const ANY_LENGTH = 2_147_483_647;
 const SHORT_PICK_SECONDS = 4 * 60 * 60;
 const PICKS_PER_REASON = 2;
+/** Every series' next book, so a Want to Read book that is next in its series can be picked. */
+const NEXT_IN_SERIES_LOOKUP = 200;
 const MIN_RATING = 4;
 const SERIES_SHOWN = 6;
 /** Looked at so that a series with one owned book, or one read to the end, can be passed over. */
@@ -213,12 +215,13 @@ export class DashboardBookWidgetService extends DashboardWidgetSource {
       const add = (reason: PickReason, bookIds: number[]) => picks.push(...bookIds.map((bookId) => ({ bookId, reason })));
 
       // One after another, because each reason leaves out the works an earlier one took.
-      const [upNext, wanted] = await Promise.all([
-        this.shelves.findUpNextInSeriesBookIds(scope.libraryIds, user.id, PICKS_PER_REASON, scope.contentFilters),
-        this.shelves.findWantToReadBookIds(scope.libraryIds, user.id, PICKS_PER_REASON, scope.contentFilters),
-      ]);
-      add('next-in-series', upNext);
-      add('want-to-read', wanted);
+      const upNext = await this.shelves.findUpNextInSeriesBookIds(scope.libraryIds, user.id, NEXT_IN_SERIES_LOOKUP, scope.contentFilters);
+      add('next-in-series', upNext.slice(0, PICKS_PER_REASON));
+      const wanted = await this.repository.getWantToReadPicks(scope, upNext.slice(PICKS_PER_REASON), PICKS_PER_REASON);
+      add(
+        'want-to-read',
+        takeNewWorks(wanted, taken, PICKS_PER_REASON).map((candidate) => candidate.bookId),
+      );
       add('longest-wait', await this.suggest(scope, { kind: 'longest-wait' }, taken, 1));
       add('rated', await this.suggest(scope, { kind: 'rated', minRating: MIN_RATING }, taken, PICKS_PER_REASON));
       const short = {
