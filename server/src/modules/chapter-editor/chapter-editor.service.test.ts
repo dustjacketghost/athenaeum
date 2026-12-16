@@ -139,6 +139,7 @@ function makeService(
     writeChapters: vi.fn().mockResolvedValue({ status: 'success', filesWritten: 2, filesTotal: 2 }),
     scheduleFolderFiles: vi.fn(),
   };
+  const bookChanges = { notify: vi.fn() };
   const service = new ChapterEditorService(
     repo as never,
     bookService as never,
@@ -151,6 +152,7 @@ function makeService(
     pauseService as never,
     fileWriteService as never,
     { findByIdWithPermissions: vi.fn().mockResolvedValue({ ...USER, permissions: [Permission.LibraryEditMetadata] }) } as never,
+    bookChanges as never,
   );
   return {
     service,
@@ -164,6 +166,7 @@ function makeService(
     providerConfig,
     pauseService,
     fileWriteService,
+    bookChanges,
   };
 }
 
@@ -505,7 +508,7 @@ describe('ChapterEditorService.save', () => {
 
 describe('ChapterEditorService.setProtection', () => {
   it('protects the list as it stands without saving a new version', async () => {
-    const { service, audiobookChapters, lockService, bookService, fileWriteService } = makeService();
+    const { service, audiobookChapters, lockService, bookService, fileWriteService, bookChanges } = makeService();
     lockService.isFieldLocked.mockResolvedValueOnce(true);
 
     await expect(service.setProtection(BOOK_ID, { locked: true }, USER)).resolves.toEqual({ locked: true });
@@ -514,6 +517,7 @@ describe('ChapterEditorService.setProtection', () => {
     expect(audiobookChapters.setChaptersLocked).toHaveBeenCalledWith(BOOK_ID, true);
     expect(audiobookChapters.saveEditedChapters).not.toHaveBeenCalled();
     expect(fileWriteService.scheduleFolderFiles).not.toHaveBeenCalled();
+    expect(bookChanges.notify).toHaveBeenCalledWith({ bookIds: [BOOK_ID] });
   });
 
   it('unprotects a protected list', async () => {

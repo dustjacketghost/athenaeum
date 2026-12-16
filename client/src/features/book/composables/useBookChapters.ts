@@ -26,8 +26,10 @@ export function useBookChapters(bookId: Ref<number>) {
   const state = ref<BookChaptersState | null>(null)
   const loading = ref(false)
   const loadError = ref<string | null>(null)
-  const busy = ref<'saving' | 'reverting' | 'writing' | null>(null)
-  const protecting = ref(false)
+  const busy = ref<'saving' | 'reverting' | 'writing' | 'protecting' | null>(null)
+  // A load that started before a protection change lands with the old flag; this keeps the newer one.
+  let protectionStamp = 0
+  let protectionLocked = false
 
   const operation = ref<BookChapterJobState | null>(null)
   const lifetime = new AbortController()
@@ -39,7 +41,7 @@ export function useBookChapters(bookId: Ref<number>) {
     state.value = null
     operation.value = null
     busy.value = null
-    protecting.value = false
+    protectionStamp = 0
   })
   onScopeDispose(() => lifetime.abort())
 
@@ -117,11 +119,13 @@ export function useBookChapters(bookId: Ref<number>) {
   async function load(options: { silent?: boolean; operations?: boolean } = {}): Promise<BookChaptersState | null> {
     const id = bookId.value
     const token = ++loadToken
+    const stamp = protectionStamp
     if (!options.silent) loading.value = true
     loadError.value = null
     try {
       const next = await apiJson<BookChaptersState>(base(), { cache: 'no-store', signal: lifetime.signal }, 'book.detail.chapters.errors.load')
       if (!lifetime.signal.aborted && id === bookId.value && token === loadToken) {
+        if (stamp !== protectionStamp) next.locked = protectionLocked
         state.value = next
         if (options.operations && !busy.value) void recoverOperation(id, jobToken)
         return next
@@ -154,12 +158,15 @@ export function useBookChapters(bookId: Ref<number>) {
     }
   }
 
-  /** Fork: protects or unprotects the stored list without saving it again; the draft and its revision stay valid. */
+  /**
+   * Fork: protects or unprotects the stored list without saving it again. It holds `busy` like a
+   * save, so no save, revert or write can cross it, and sets the flag in place so the draft stays.
+   */
   async function setProtection(locked: boolean): Promise<void> {
     if (!state.value) throw new Error('Chapters are not loaded')
     const id = bookId.value
     const payload: SetBookChaptersProtectionRequest = { locked }
-    protecting.value = true
+    busy.value = 'protecting'
     try {
       const result = await apiJson<BookChaptersProtection>(
         `${base()}/protection`,
@@ -168,9 +175,11 @@ export function useBookChapters(bookId: Ref<number>) {
       )
       lifetime.signal.throwIfAborted()
       if (id !== bookId.value || !state.value) throw new DOMException('Book changed', 'AbortError')
-      state.value = { ...state.value, locked: result.locked }
+      protectionStamp += 1
+      protectionLocked = result.locked
+      state.value.locked = result.locked
     } finally {
-      if (id === bookId.value) protecting.value = false
+      if (id === bookId.value) busy.value = null
     }
   }
 
@@ -241,7 +250,6 @@ export function useBookChapters(bookId: Ref<number>) {
     loading,
     loadError,
     busy,
-    protecting,
     load,
     save,
     setProtection,

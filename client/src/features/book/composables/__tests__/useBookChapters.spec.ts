@@ -125,7 +125,7 @@ describe('useBookChapters asynchronous operations', () => {
     expect(vi.mocked(apiJson).mock.calls[1]?.[1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ locked: true }) })
     expect(store.state.value?.locked).toBe(true)
     expect(store.state.value?.revision).toBe(loaded.revision)
-    expect(store.protecting.value).toBe(false)
+    expect(store.busy.value).toBeNull()
   })
 
   it('leaves the badge as it was when the change fails', async () => {
@@ -138,6 +138,41 @@ describe('useBookChapters asynchronous operations', () => {
     await expect(store.setProtection(true)).rejects.toThrow('nope')
 
     expect(store.state.value?.locked).toBe(false)
-    expect(store.protecting.value).toBe(false)
+    expect(store.busy.value).toBeNull()
+  })
+
+  it('keeps a protection change when an older load lands after it', async () => {
+    let release!: (value: BookChaptersState) => void
+    vi.mocked(apiJson)
+      .mockResolvedValueOnce({ ...loaded, locked: false })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = resolve
+          }),
+      )
+      .mockResolvedValueOnce({ locked: true })
+    const { store } = setup()
+    await store.load()
+    const stale = store.load({ silent: true })
+
+    await store.setProtection(true)
+    release({ ...loaded, locked: false })
+    await stale
+
+    expect(store.state.value?.locked).toBe(true)
+  })
+
+  it('changes the flag in place so the draft built on the state stays', async () => {
+    vi.mocked(apiJson)
+      .mockResolvedValueOnce({ ...loaded, locked: false })
+      .mockResolvedValueOnce({ locked: true })
+    const { store } = setup()
+    await store.load()
+    const before = store.state.value
+
+    await store.setProtection(true)
+
+    expect(store.state.value).toBe(before)
   })
 })

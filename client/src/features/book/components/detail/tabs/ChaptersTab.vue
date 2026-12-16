@@ -83,7 +83,7 @@ const hasAudioFiles = computed(() => hasAudioFile(props.book.files))
 const canEdit = computed(() => hasAudioFiles.value && hasLibraryPermission(Permission.LibraryEditMetadata, props.book.libraryId, 'editor'))
 
 const store = useBookChapters(bookId)
-const { state, loading, loadError, busy, protecting } = store
+const { state, loading, loadError, busy } = store
 const totalDurationMs = computed(() => state.value?.totalDurationMs ?? null)
 const draft = useChapterDraft(totalDurationMs)
 const { rows, activeKey, activeIndex, activeRow, selected, issuesByKey } = draft
@@ -410,9 +410,11 @@ onDeactivated(() => {
 })
 
 async function handleToggleProtected(locked: boolean) {
-  if (busy.value || protecting.value) return
+  if (busy.value) return
   try {
     await store.setProtection(locked)
+    // An open draft's save follows the badge, so a later Save does not quietly undo it.
+    lockOnSave.value = locked
     emit('changed')
   } catch (reason) {
     toast.error(errorMessage(reason, 'book.detail.chapters.errors.protection'))
@@ -1003,7 +1005,7 @@ function handleKeydown(event: KeyboardEvent) {
         :editing="editing"
         :can-edit="canEdit"
         :chapter-count="rows.length"
-        :protecting="protecting || busy !== null"
+        :protecting="busy !== null"
         @edit="startEditing"
         @done="finishEditing"
         @toggle-protected="handleToggleProtected"

@@ -8,6 +8,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import {
@@ -39,6 +40,7 @@ import {
   type EpubMediaOverlayPlaylist,
 } from '@bookorbit/types';
 
+import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import {
@@ -119,6 +121,7 @@ export class ChapterEditorService {
     private readonly pauseService: ChapterPauseService,
     private readonly fileWriteService: FileWriteService,
     private readonly userService: UserService,
+    @Optional() private readonly bookChanges?: BookChangesService,
   ) {}
 
   async getState(bookId: number, user: RequestUser): Promise<BookChaptersState> {
@@ -158,6 +161,8 @@ export class ChapterEditorService {
       await this.bookService.verifyBookAccess(bookId, user, 'editor');
       await this.loadContext(bookId);
       await this.audiobookChapters.setChaptersLocked(bookId, dto.locked);
+      // Lock filters (smart scopes, the library's lock status) count chapters too.
+      this.bookChanges?.notify({ bookIds: [bookId] });
       const locked = await this.lockService.isFieldLocked(bookId, 'chapters');
       this.logger.log(`[${event}] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} locked=${locked} - chapter protection changed`);
       return { locked };
