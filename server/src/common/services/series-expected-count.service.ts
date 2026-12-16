@@ -7,7 +7,7 @@ import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookSeries, bookSeriesMemberships } from '../../db/schema';
 import { sanitizeLogValue } from '../utils/log-sanitize.utils';
-import { normalizeSeriesTotalBooks } from '../utils/series-total-books.utils';
+import { MAX_SERIES_TOTAL_BOOKS, normalizeSeriesTotalBooks } from '../utils/series-total-books.utils';
 import { SeriesIdentityService } from './series-identity.service';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -46,13 +46,20 @@ export const COUNTS_TOWARD_SERIES_TOTAL = and(
 /** Fork: the highest whole volume number among a series' memberships. */
 export const HIGHEST_SERIES_NUMBER = sql<string | null>`max(${bookSeriesMemberships.seriesIndex}::numeric)`;
 
-/** Fork: re-checked in the write so a total another request changed meanwhile is not overwritten. */
-function shouldFollow(highest: number) {
+/**
+ * Fork: the same highest number, read again inside the write. Another save can add or renumber a
+ * book between the read in followLibraryNumbers and its update, so the update takes the number
+ * as the library holds it then, never one read earlier that could lower a total below an owned book.
+ */
+const HIGHEST_OWNED_NOW = sql`(select max(${bookSeriesMemberships.seriesIndex}::numeric) from ${bookSeriesMemberships} where ${bookSeriesMemberships.seriesId} = ${bookSeries.id} and ${COUNTS_TOWARD_SERIES_TOTAL})`;
+
+function shouldFollowNow() {
   return and(
     isNotNull(bookSeries.expectedBookCount),
+    sql`${HIGHEST_OWNED_NOW} <= ${MAX_SERIES_TOTAL_BOOKS}`,
     or(
-      lt(bookSeries.expectedBookCount, highest),
-      and(eq(bookSeries.expectedBookCountSource, LIBRARY_SERIES_TOTAL_SOURCE), gt(bookSeries.expectedBookCount, highest)),
+      lt(bookSeries.expectedBookCount, HIGHEST_OWNED_NOW),
+      and(eq(bookSeries.expectedBookCountSource, LIBRARY_SERIES_TOTAL_SOURCE), gt(bookSeries.expectedBookCount, HIGHEST_OWNED_NOW)),
     ),
   );
 }
@@ -177,11 +184,16 @@ export class SeriesExpectedCountService {
       const settle = row.source === LIBRARY_SERIES_TOTAL_SOURCE && row.expected > highest;
       if (!raise && !settle) continue;
 
-      await executor
+      const written = await executor
         .update(bookSeries)
-        .set({ expectedBookCount: highest, expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE, expectedBookCountUpdatedAt: new Date() })
-        .where(and(eq(bookSeries.id, row.seriesId), shouldFollow(highest)));
-      updated++;
+        .set({
+          expectedBookCount: sql`${HIGHEST_OWNED_NOW}::integer`,
+          expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE,
+          expectedBookCountUpdatedAt: new Date(),
+        })
+        .where(and(eq(bookSeries.id, row.seriesId), shouldFollowNow()))
+        .returning({ id: bookSeries.id });
+      updated += written.length;
     }
     return updated;
   }
@@ -223,7 +235,8 @@ export class SeriesExpectedCountService {
         .returning({ id: bookSeries.id });
 
       updated += rows.length;
-      if (rows.length > 0) touched.push(seriesId);
+      // Even when the total was already stored: a follow-up that failed last time gets another go.
+      touched.push(seriesId);
     }
 
     await this.followLibraryNumbers(touched, executor);

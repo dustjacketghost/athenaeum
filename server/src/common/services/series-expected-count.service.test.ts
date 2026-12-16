@@ -381,7 +381,7 @@ describe('SeriesExpectedCountService', () => {
 
       await expect(service.followLibraryNumbers([7])).resolves.toBe(1);
 
-      expect(set).toHaveBeenCalledWith(expect.objectContaining({ expectedBookCount: 5, expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
+      expect(set).toHaveBeenCalledWith(expect.objectContaining({ expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
       expect(sqlOperators(where.mock.calls[0]?.[0])).toContain(' < ');
     });
 
@@ -400,7 +400,7 @@ describe('SeriesExpectedCountService', () => {
       const service = new SeriesExpectedCountService(db, identity as never);
 
       await expect(service.followLibraryNumbers([7])).resolves.toBe(1);
-      expect(set).toHaveBeenCalledWith(expect.objectContaining({ expectedBookCount: 5, expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
+      expect(set).toHaveBeenCalledWith(expect.objectContaining({ expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
     });
 
     it('ignores a highest number past the series total ceiling', async () => {
@@ -428,7 +428,7 @@ describe('SeriesExpectedCountService', () => {
 
       await service.recordFromCandidates([candidate({ seriesName: 'Dune', seriesTotalBooks: 4 })]);
 
-      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ expectedBookCount: 5, expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
     });
 
     it('runs after a typed total, so a total below an owned book number is raised to it', async () => {
@@ -438,7 +438,7 @@ describe('SeriesExpectedCountService', () => {
 
       await service.setManual('Dune', 4);
 
-      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ expectedBookCount: 5, expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ expectedBookCountSource: LIBRARY_SERIES_TOTAL_SOURCE }));
     });
 
     it('does not follow after a total is cleared, since a series with no total stays without one', async () => {
