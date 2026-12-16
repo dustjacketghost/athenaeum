@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Ban, Sparkles } from '@lucide/vue'
 import type { MetadataCandidate, MetadataProviderInfo, MetadataProviderKey, TaxonomyListKind } from '@bookorbit/types'
@@ -17,8 +17,10 @@ import {
   buildWordBank,
   isPicked,
   MATCH_WORD_PICKS,
+  pickFieldOf,
   picksFromList,
   toggleWord,
+  wordKey,
   type BankOffWord,
   type BankWord,
   type WordTarget,
@@ -73,6 +75,22 @@ const selection = computed<MatchWordPick[]>(() => {
   if (props.field.pickedWords) return props.field.pickedWords
   const whole = props.field.pickedCandidate
   return whole ? picksFromList(getCandidateList(whole, props.field.key), whole, classifyRow) : []
+})
+
+const offered = computed(() => {
+  const keys = new Set<string>()
+  const add = (target: WordTarget) => keys.add(`${pickFieldOf(target.kind)}:${wordKey(target.name)}`)
+  bank.value.words.forEach(add)
+  for (const entry of bank.value.pick) entry.choices.forEach(add)
+  return keys
+})
+
+// A list change undone after a word was picked leaves that word off the lists: drop it from the picks too.
+watch(offered, (keys) => {
+  const picked = props.field.pickedWords
+  if (!landing.ready.value || !picked) return
+  const kept = picked.filter((pick) => keys.has(`${pick.field}:${wordKey(pick.word)}`))
+  if (kept.length !== picked.length) save(kept)
 })
 
 const sections = computed(() => {
