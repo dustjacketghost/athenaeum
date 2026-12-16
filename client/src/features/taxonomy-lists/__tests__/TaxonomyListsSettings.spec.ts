@@ -27,8 +27,9 @@ const waiting = {
   words: [
     { wordKey: 'cottagecore', word: 'Cottagecore', books: 4, choices: null },
     { wordKey: 'love', word: 'Love', books: 2, choices: ['Romance', 'Relationships'] },
+    { wordKey: 'constructor', word: 'Constructor', books: 1, choices: null },
   ],
-  total: 2,
+  total: 3,
 }
 
 type Handler = (init?: RequestInit) => Response
@@ -75,7 +76,7 @@ describe('TaxonomyListsSettings', () => {
   it('shows the waiting words, both lists and the translations', async () => {
     const { wrapper } = await mountPage()
 
-    expect(wrapper.findAll('[data-testid="taxonomy-waiting-row"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="taxonomy-waiting-row"]')).toHaveLength(3)
     expect(wrapper.get('[data-testid="taxonomy-list-genre"]').text()).toContain('Fantasy')
     expect(wrapper.get('[data-testid="taxonomy-list-tag"]').text()).toContain('Witches')
     expect(wrapper.get('[data-testid="taxonomy-translation-row"]').text()).toContain('Mystery + Cozy')

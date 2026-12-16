@@ -27,7 +27,8 @@ const openKey = ref<string | null>(null)
 const books = ref<TaxonomyWaitingBook[] | null>(null)
 const booksFailed = ref(false)
 const sameKey = ref<string | null>(null)
-const picked = ref<Record<string, string[]>>({})
+// A Map, so a waiting word such as "constructor" can't read an inherited object property.
+const picked = ref(new Map<string, string[]>())
 const noTargets: string[] = []
 const sameInput = ref<InstanceType<typeof ChipInput> | null>(null)
 
@@ -49,7 +50,7 @@ watch(
   () => props.waiting,
   (next) => {
     const live = new Set(next.words.map((word) => word.wordKey))
-    picked.value = Object.fromEntries(Object.entries(picked.value).filter(([wordKey]) => live.has(wordKey)))
+    picked.value = new Map([...picked.value].filter(([wordKey]) => live.has(wordKey)))
     if (sameKey.value !== null && !live.has(sameKey.value)) sameKey.value = null
     const key = openKey.value
     if (key === null) return
@@ -88,7 +89,7 @@ function leaveOut(word: TaxonomyWaitingWord) {
 }
 
 function pickedFor(word: TaxonomyWaitingWord): string[] {
-  return picked.value[word.wordKey] ?? []
+  return picked.value.get(word.wordKey) ?? []
 }
 
 function isPicked(word: TaxonomyWaitingWord, name: string): boolean {
@@ -106,12 +107,12 @@ function extraPicks(word: TaxonomyWaitingWord): string[] {
 }
 
 function setPicked(word: TaxonomyWaitingWord, names: string[]) {
-  picked.value = { ...picked.value, [word.wordKey]: names }
+  picked.value = new Map(picked.value).set(word.wordKey, names)
 }
 
 function clearPicked(word: TaxonomyWaitingWord) {
-  const rest = { ...picked.value }
-  delete rest[word.wordKey]
+  const rest = new Map(picked.value)
+  rest.delete(word.wordKey)
   picked.value = rest
 }
 
@@ -138,7 +139,7 @@ function addSearched(word: TaxonomyWaitingWord, names: string[]) {
 
 async function searchSame(query: string): Promise<string[]> {
   const key = sameKey.value
-  const taken = key === null ? [] : (picked.value[key] ?? [])
+  const taken = key === null ? [] : (picked.value.get(key) ?? [])
   return (await searchTargets(query)).filter((name) => !taken.includes(name))
 }
 
