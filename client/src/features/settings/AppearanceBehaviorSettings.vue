@@ -12,7 +12,7 @@ import { useCawpileSetting } from '@/features/book/composables/useCawpileSetting
 
 const { t } = useI18n()
 
-const { smartScopeFilterExpanded, bookDetailsButtonAction, openHighlightsInPeek } = useDisplaySettings()
+const { smartScopeFilterExpanded, bookDetailsButtonAction, openHighlightsInPeek, showBackupFiles } = useDisplaySettings()
 const { prefs, setPreference } = useSeriesCollapsePreference()
 const { showBookRequests, saving: savingBookRequestVisibility, setShowBookRequests } = useBookRequestVisibility()
 const { enabled: cawpileEnabled, saving: savingCawpile, setEnabled: setCawpileEnabled } = useCawpileSetting()
@@ -108,6 +108,13 @@ async function handleCawpileToggle(value: boolean) {
           </p>
         </div>
         <ToggleSwitch v-model="openHighlightsInPeek" :aria-label="t('settings.appearance.behavior.highlightPeek.label')" />
+      </div>
+      <div class="flex items-center justify-between gap-3 px-4 py-3 md:px-5 md:py-3.5 bg-card">
+        <div class="min-w-0">
+          <p class="settings-label">{{ t('settings.appearance.behavior.backupFiles.label') }}</p>
+          <p class="settings-hint">{{ t('settings.appearance.behavior.backupFiles.hint') }}</p>
+        </div>
+        <ToggleSwitch v-model="showBackupFiles" :aria-label="t('settings.appearance.behavior.backupFiles.label')" />
       </div>
       <div class="flex items-center justify-between gap-3 px-4 py-3 md:px-5 md:py-3.5 bg-card">
         <div class="min-w-0">

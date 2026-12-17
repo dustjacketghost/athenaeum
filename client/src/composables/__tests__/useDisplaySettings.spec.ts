@@ -30,6 +30,7 @@ function resetDisplaySettings() {
   settings.gridCardSecondaryLabel.value = 'hidden'
   settings.cardInfoMode.value = 'hover-overlay'
   settings.openHighlightsInPeek.value = false
+  settings.showBackupFiles.value = false
   settings.formatBadgeStyle.value = 'underline'
 }
 
@@ -234,6 +235,16 @@ describe('useDisplaySettings preferences helpers', () => {
     expect(sanitizeDisplayPreferences({ openHighlightsInPeek: true })).toEqual({ openHighlightsInPeek: true })
     expect(sanitizeDisplayPreferences({ openHighlightsInPeek: false })).toEqual({ openHighlightsInPeek: false })
     expect(sanitizeDisplayPreferences({ openHighlightsInPeek: 'yes' })).toEqual({})
+  })
+
+  it('defaults showBackupFiles to off and sanitizes it to booleans only', () => {
+    expect(settings.showBackupFiles.value).toBe(false)
+    expect(getDisplayPreferencesSnapshot().showBackupFiles).toBe(false)
+    expect(sanitizeDisplayPreferences({ showBackupFiles: true })).toEqual({ showBackupFiles: true })
+    expect(sanitizeDisplayPreferences({ showBackupFiles: 'yes' })).toEqual({})
+
+    applyDisplayPreferences({ showBackupFiles: true })
+    expect(settings.showBackupFiles.value).toBe(true)
   })
 
   it('applies openHighlightsInPeek from preferences', () => {

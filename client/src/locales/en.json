@@ -614,6 +614,10 @@
           "label": "Open highlights in Peek mode",
           "hint": "Jumping to a highlight leaves your reading progress and read status unchanged"
         },
+        "backupFiles": {
+          "label": "Show backup files",
+          "hint": ".bak copies in a book's Files tab"
+        },
         "filterPreview": {
           "label": "Show filter preview by default",
           "hint": "Expand the active filter and sort summary when opening a smartScope"

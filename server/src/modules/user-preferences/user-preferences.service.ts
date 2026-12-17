@@ -113,6 +113,7 @@ const DISPLAY_PREFERENCES_SCHEMA = z
     bookDetailsButtonAction: z.enum(BOOK_DETAILS_BUTTON_ACTIONS).default('details'),
     coverStyle: z.enum(COVER_STYLES).default('auto'),
     placeholderCoverStyle: z.enum(PLACEHOLDER_COVER_STYLES).default('bauhaus'),
+    showBackupFiles: z.boolean().default(false),
   })
   .strict()
   .superRefine((data, ctx) => {
