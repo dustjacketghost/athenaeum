@@ -11,6 +11,7 @@ export type PatternSeriesMembership = MetadataSeriesMembership & { volumeIndex?:
 export interface PatternTokenMetadata {
   title?: string | null;
   subtitle?: string | null;
+  editionName?: string | null;
   publisher?: string | null;
   language?: string | null;
   isbn13?: string | null;
@@ -63,6 +64,8 @@ export function buildPatternTokens(input: PatternTokenInput): Record<string, str
   if (libraryName) tokens['library'] = libraryName;
   if (metadata.title) tokens['title'] = metadata.title;
   if (metadata.subtitle) tokens['subtitle'] = metadata.subtitle;
+  const editionName = metadata.editionName?.trim();
+  if (editionName) tokens['editionName'] = editionName;
   if (metadata.publisher) tokens['publisher'] = metadata.publisher;
   if (metadata.language) tokens['language'] = metadata.language;
   const isbn = metadata.isbn13?.trim() || metadata.isbn10?.trim();

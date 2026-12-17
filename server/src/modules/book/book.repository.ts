@@ -150,6 +150,7 @@ type PatternMetadataRow = {
   libraryName: string;
   title: string | null;
   subtitle: string | null;
+  editionName: string | null;
   publisher: string | null;
   publishedDate: string | null;
   publishedYear: number | null;
@@ -2535,6 +2536,7 @@ export class BookRepository {
           libraryName: libraries.name,
           title: bookMetadata.title,
           subtitle: bookMetadata.subtitle,
+          editionName: bookMetadata.editionName,
           publisher: bookMetadata.publisher,
           publishedDate: bookMetadata.publishedDate,
           publishedYear: bookMetadata.publishedYear,

@@ -29,6 +29,7 @@ export interface PreviewBook {
 const book = (fields: Partial<Record<string, string>>): Record<string, string> => ({
   title: '',
   subtitle: '',
+  editionName: '',
   authors: '',
   narrators: '',
   year: '',
@@ -127,6 +128,7 @@ export const PREVIEW_BOOKS: Record<PreviewBookId, PreviewBook> = {
       title: 'Artificial Condition',
       authors: 'Martha Wells',
       narrators: 'Kevin R. Free',
+      editionName: 'Full Cast',
       year: '2018',
       series: 'The Murderbot Diaries',
       seriesIndex: '02',
