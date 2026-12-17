@@ -489,6 +489,14 @@ describe('resolveBookFileTargets', () => {
       expect(isSameWork({ title: 'Dune', primaryAuthor: 'Frank Herbert' }, { title: 'Dune', primaryAuthor: null })).toBe(false);
     });
 
+    it('tells apart linked editions of one title', () => {
+      const us = { title: 'Chamber of Secrets', primaryAuthor: 'J.K. Rowling', editionName: 'U.S. Edition' };
+      expect(isSameWork(us, { ...us, editionName: 'Full Cast' })).toBe(false);
+      expect(isSameWork(us, { ...us, editionName: null })).toBe(false);
+      expect(isSameWork(us, { ...us, editionName: ' u.s.  edition ' })).toBe(true);
+      expect(isSameWork({ ...us, editionName: null }, { ...us, editionName: '' })).toBe(true);
+    });
+
     it('never treats untitled books as the same work', () => {
       expect(isSameWork({ title: null, primaryAuthor: 'Frank Herbert' }, { title: null, primaryAuthor: 'Frank Herbert' })).toBe(false);
       expect(isSameWork({ title: ' ', primaryAuthor: null }, { title: ' ', primaryAuthor: null })).toBe(false);

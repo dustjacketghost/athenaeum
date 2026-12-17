@@ -213,7 +213,10 @@ export class FileRenameService implements OnModuleDestroy {
     if (isBookPerFolder && newBookPath === newFolderPath && newFolderPath !== currentFolderPath) {
       const owner = (await this.renameRepo.findFolderOwners(data.libraryId, [newFolderPath])).get(newFolderPath);
       if (owner && owner.bookId !== bookId) {
-        const sameWork = isSameWork({ title: data.metadata.title, primaryAuthor: data.authors[0] ?? null }, owner);
+        const sameWork = isSameWork(
+          { title: data.metadata.title, primaryAuthor: data.authors[0] ?? null, editionName: data.metadata.editionName },
+          owner,
+        );
         if (!sameWork || !(await this.pathExists(newFolderPath))) {
           const reason = 'target folder belongs to another book';
           this.logger.warn(

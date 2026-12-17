@@ -1529,7 +1529,7 @@ describe('FileRenameService', () => {
   describe('a target folder held by another book', () => {
     const seriesPattern = '{authors}/<{series}/><{seriesIndex}> - <{title}|{originalFilename}>';
     const seriesFolder = '/library/Frank Herbert/Dune';
-    const duneOwner = { bookId: 99, title: 'Dune', primaryAuthor: 'Frank Herbert' };
+    const duneOwner = { bookId: 99, title: 'Dune', primaryAuthor: 'Frank Herbert', editionName: null };
     const messiahMetadata = { title: 'Dune Messiah', seriesName: 'Dune', seriesIndex: '2' };
 
     function expectNothingTouched({ renameRepo, consolidation }: Pick<ReturnType<typeof makeService>, 'renameRepo' | 'consolidation'>) {
@@ -1627,6 +1627,35 @@ describe('FileRenameService', () => {
 
       expect(result).toEqual(expect.objectContaining({ status: 'skipped', reason: 'target folder belongs to another book' }));
       expectNothingTouched({ renameRepo, consolidation });
+    });
+
+    it('refuses to fold one linked edition into the folder of another edition of the same title', async () => {
+      const { service, consolidation, renameRepo, notificationService } = makeService();
+      renameRepo.findBookRenameData.mockResolvedValue(
+        makeRenameData({
+          organizationMode: 'book_per_folder',
+          fileNamingPattern: '{authors}/{title} ({year})/{title} ({year})< - {editionName}>',
+          metadata: { title: 'Dune', publishedYear: 1965, editionName: 'Full Cast' },
+          file: { absolutePath: '/library/Frank Herbert/Dune Full Cast/Dune.m4b', relPath: 'Frank Herbert/Dune Full Cast/Dune.m4b', format: 'm4b' },
+          bookFolderPath: '/library/Frank Herbert/Dune Full Cast',
+        }),
+      );
+      renameRepo.findFolderOwners.mockResolvedValue(new Map([['/library/Frank Herbert/Dune (1965)', duneOwner]]));
+      mockAccess.mockResolvedValue(undefined as never);
+
+      const result = await service.performRename(5, 12);
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          status: 'skipped',
+          reason: 'target folder belongs to another book',
+          newPath: '/library/Frank Herbert/Dune (1965)/Dune (1965) - Full Cast.m4b',
+        }),
+      );
+      expectNothingTouched({ renameRepo, consolidation });
+      expect(notificationService.notify).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'File rename skipped: target folder belongs to another book.' }),
+      );
     });
 
     it('merges a loose audiobook into the folder its own ebook already holds', async () => {
