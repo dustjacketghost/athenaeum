@@ -17,3 +17,9 @@ vulnerabilities:
   - id: CVE-2026-97053
     paths: ["app/bin/kepubify/*"]
     expired_at: 2027-02-01
+  # Alpine has published the fixed sqlite-libs 3.54.1-r1 for x86_64 but not yet
+  # for aarch64, so arm64 builds can only get 3.54.1-r0. The advisory is about
+  # the sqlite3 shell's .recover command, which the app never runs. Short
+  # expiry so the arm64 scan checks again once aarch64 has caught up.
+  - id: CVE-2026-119586
+    expired_at: 2026-12-31
