@@ -136,6 +136,7 @@ export function findSiblingOccupiedTarget(files: TargetBookFile[], targets: Map<
 export interface WorkIdentity {
   title: string | null;
   primaryAuthor: string | null;
+  editionName?: string | null;
 }
 
 /**
@@ -145,11 +146,14 @@ export interface WorkIdentity {
  * either merges the two or has to be refused. Merging is right for an ebook landing beside its own
  * audiobook. It is wrong for a pattern that files a whole series under one folder: that would fold
  * every later volume into the first and delete each one's reading history with its book row. The
- * folder path cannot tell those apart, so the books' own title and primary author decide.
+ * folder path cannot tell those apart, so the books' own title, primary author and edition decide.
+ * Fork: linked editions (U.S., U.K., Full Cast) share a title and author but are kept as separate
+ * books on purpose, so a pattern whose folder leaves out the edition must not fold them together.
  */
 export function isSameWork(a: WorkIdentity, b: WorkIdentity): boolean {
   const title = normalizeIdentity(a.title);
   if (!title || title !== normalizeIdentity(b.title)) return false;
+  if (normalizeIdentity(a.editionName ?? null) !== normalizeIdentity(b.editionName ?? null)) return false;
   return normalizeIdentity(a.primaryAuthor) === normalizeIdentity(b.primaryAuthor);
 }
 

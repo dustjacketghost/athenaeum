@@ -331,7 +331,7 @@ export class BulkRenameService {
     const owners = await this.fileRenameRepo.findFolderOwners(libraryId, [...itemsByFolder.keys()]);
     const identityOf = (bookId: number): WorkIdentity => {
       const book = bookById.get(bookId)!;
-      return { title: book.metadata.title, primaryAuthor: book.authors[0] ?? null };
+      return { title: book.metadata.title, primaryAuthor: book.authors[0] ?? null, editionName: book.metadata.editionName };
     };
 
     for (const [folder, group] of itemsByFolder) {

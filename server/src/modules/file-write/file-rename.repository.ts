@@ -45,6 +45,7 @@ export interface FolderOwner {
   bookId: number;
   title: string | null;
   primaryAuthor: string | null;
+  editionName: string | null;
 }
 
 const FOLDER_OWNER_BATCH_SIZE = 500;
@@ -188,7 +189,7 @@ export class FileRenameRepository {
     for (let i = 0; i < uniquePaths.length; i += FOLDER_OWNER_BATCH_SIZE) {
       const batch = uniquePaths.slice(i, i + FOLDER_OWNER_BATCH_SIZE);
       const rows = await this.db
-        .select({ bookId: books.id, folderPath: books.folderPath, title: bookMetadata.title })
+        .select({ bookId: books.id, folderPath: books.folderPath, title: bookMetadata.title, editionName: bookMetadata.editionName })
         .from(books)
         .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
         .where(and(eq(books.libraryId, libraryId), inArray(books.folderPath, batch)));
@@ -211,6 +212,7 @@ export class FileRenameRepository {
           bookId: row.bookId,
           title: row.title ?? null,
           primaryAuthor: primaryAuthorByBookId.get(row.bookId) ?? null,
+          editionName: row.editionName ?? null,
         });
       }
     }

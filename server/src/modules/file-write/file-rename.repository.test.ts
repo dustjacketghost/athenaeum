@@ -172,7 +172,7 @@ describe('FileRenameRepository', () => {
           from: vi.fn().mockReturnThis(),
           leftJoin: vi.fn().mockReturnThis(),
           where: vi.fn().mockResolvedValue([
-            { bookId: 99, folderPath: '/library/Frank Herbert/Dune', title: 'Dune' },
+            { bookId: 99, folderPath: '/library/Frank Herbert/Dune', title: 'Dune', editionName: 'Full Cast' },
             { bookId: 100, folderPath: '/library/Anonymous/Beowulf', title: null },
           ]),
         })
@@ -192,8 +192,8 @@ describe('FileRenameRepository', () => {
 
     expect(owners).toEqual(
       new Map([
-        ['/library/Frank Herbert/Dune', { bookId: 99, title: 'Dune', primaryAuthor: 'Frank Herbert' }],
-        ['/library/Anonymous/Beowulf', { bookId: 100, title: null, primaryAuthor: null }],
+        ['/library/Frank Herbert/Dune', { bookId: 99, title: 'Dune', primaryAuthor: 'Frank Herbert', editionName: 'Full Cast' }],
+        ['/library/Anonymous/Beowulf', { bookId: 100, title: null, primaryAuthor: null, editionName: null }],
       ]),
     );
   });

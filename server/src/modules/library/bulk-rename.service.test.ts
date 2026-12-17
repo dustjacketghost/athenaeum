@@ -552,7 +552,9 @@ describe('BulkRenameService', () => {
 
       it('holds back a book whose target folder belongs to a different work', async () => {
         bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([looseSeriesBook(2, 'Dune Messiah', '2')]);
-        fileRenameRepo.findFolderOwners.mockResolvedValue(new Map([[seriesFolder, { bookId: 1, title: 'Dune', primaryAuthor: 'Frank Herbert' }]]));
+        fileRenameRepo.findFolderOwners.mockResolvedValue(
+          new Map([[seriesFolder, { bookId: 1, title: 'Dune', primaryAuthor: 'Frank Herbert', editionName: null }]]),
+        );
 
         const result = await service.getPreview(1, 1, 50);
 
@@ -564,11 +566,26 @@ describe('BulkRenameService', () => {
 
       it('keeps a rename into the folder held by the same work in another format', async () => {
         bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([looseSeriesBook(2, 'Dune', '1', 'm4b')]);
-        fileRenameRepo.findFolderOwners.mockResolvedValue(new Map([[seriesFolder, { bookId: 1, title: 'Dune', primaryAuthor: 'Frank Herbert' }]]));
+        fileRenameRepo.findFolderOwners.mockResolvedValue(
+          new Map([[seriesFolder, { bookId: 1, title: 'Dune', primaryAuthor: 'Frank Herbert', editionName: null }]]),
+        );
 
         const result = await service.getPreview(1, 1, 50);
 
         expect(result.items[0].status).toBe('will_rename');
+      });
+
+      it('holds back a linked edition whose target folder belongs to another edition of the same title', async () => {
+        const fullCast = looseSeriesBook(2, 'Dune', '1', 'm4b');
+        fullCast.metadata.editionName = 'Full Cast';
+        bulkRenameRepo.findAllBooksForLibrary.mockResolvedValue([fullCast]);
+        fileRenameRepo.findFolderOwners.mockResolvedValue(
+          new Map([[seriesFolder, { bookId: 1, title: 'Dune', primaryAuthor: 'Frank Herbert', editionName: null }]]),
+        );
+
+        const result = await service.getPreview(1, 1, 50);
+
+        expect(result.items[0]).toEqual(expect.objectContaining({ status: 'collision', reason: 'Target folder belongs to another book' }));
       });
 
       it('holds back every book of a series that would share one new folder', async () => {
