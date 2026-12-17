@@ -110,4 +110,6 @@ export interface DisplayPreferences {
   /** Fork. Optional so a row stored before it existed still parses; absent means "auto". */
   coverStyle?: CoverStyle;
   placeholderCoverStyle: PlaceholderCoverStyle;
+  /** Fork. Optional so a row stored before it existed still parses; absent means hidden. */
+  showBackupFiles?: boolean;
 }

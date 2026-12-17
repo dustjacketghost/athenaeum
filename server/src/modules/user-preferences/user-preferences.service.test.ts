@@ -100,6 +100,7 @@ const validDisplayPreferences: DisplayPreferences = {
   bookDetailsButtonAction: 'details',
   coverStyle: 'auto',
   placeholderCoverStyle: 'bauhaus',
+  showBackupFiles: false,
 };
 
 const validLocalePreferences: LocalePreferences = {
@@ -656,6 +657,18 @@ describe('UserPreferencesService', () => {
     await expect(service.upsertDisplayPreferences(11, withoutFlag as unknown as Record<string, unknown>)).resolves.toBeUndefined();
 
     expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.objectContaining({ openHighlightsInPeek: false }));
+  });
+
+  it('upsertDisplayPreferences defaults showBackupFiles to false and rejects non-booleans', async () => {
+    const { showBackupFiles, ...withoutFlag } = validDisplayPreferences;
+    void showBackupFiles;
+
+    await expect(service.upsertDisplayPreferences(11, withoutFlag as unknown as Record<string, unknown>)).resolves.toBeUndefined();
+    expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.objectContaining({ showBackupFiles: false }));
+
+    await expect(
+      service.upsertDisplayPreferences(11, { ...validDisplayPreferences, showBackupFiles: 'yes' } as unknown as Record<string, unknown>),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('upsertDisplayPreferences rejects non-boolean openHighlightsInPeek', async () => {

@@ -12,6 +12,7 @@ import {
 import { bookFormatEntries, fileFormatKey } from '@/features/book/lib/book-formats'
 import { fetchBookProgress } from '@/lib/reading-progress'
 import { applyCommonStem } from '@/features/book/lib/filename-stem'
+import { useDisplaySettings } from '@/composables/useDisplaySettings'
 
 /** Per-file reading position, as `GET /api/v1/reading-progress?bookId=` reports it. */
 export type FileProgress = {
@@ -71,33 +72,46 @@ function groupOf(file: BookDetailFile): FileGroupKey {
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
+function leafOf(file: BookDetailFile): string {
+  return file.filename ?? file.absolutePath.split('/').pop() ?? '-'
+}
+
+/** The server keeps a folder's original metadata.json or cover as `<name>.bak` the first time it replaces one. */
+export function isBackupFile(file: BookDetailFile): boolean {
+  return leafOf(file).toLowerCase().endsWith('.bak')
+}
+
 export function useBookFileTree(book: Ref<BookDetail>) {
   const { t } = useI18n()
+  const { showBackupFiles } = useDisplaySettings()
 
   const sortKey = ref<SortKey>('name')
   const sortDirection = ref<SortDirection>('asc')
   const selectedFileId = ref<number | null>(null)
   const progressByFileId = ref<Record<number, FileProgress>>({})
 
+  const shownFiles = computed(() => (showBackupFiles.value ? book.value.files : book.value.files.filter((file) => !isBackupFile(file))))
+
   const files = computed<TreeFile[]>(() => {
     const audioIds = new Map<number, number>()
     let track = 0
-    for (const file of book.value.files) {
+    for (const file of shownFiles.value) {
       if (file.format && FORMAT_TO_GROUP[file.format] === 'audio') {
         track += 1
         audioIds.set(file.id, track)
       }
     }
 
-    return book.value.files.map((file) => {
+    return shownFiles.value.map((file) => {
       const formatKey = file.format?.toLowerCase() ?? ''
+      const leaf = leafOf(file)
       return {
         ...file,
         formatKey,
         editionKey: isContentBookFile(file) ? fileFormatKey(file) : null,
         group: groupOf(file),
-        leaf: file.filename ?? file.absolutePath.split('/').pop() ?? '-',
-        display: file.filename ?? file.absolutePath.split('/').pop() ?? '-',
+        leaf,
+        display: leaf,
         track: audioIds.get(file.id) ?? null,
         progress: progressByFileId.value[file.id] ?? null,
         openable: READER_OPENABLE_FORMATS.has(formatKey),
