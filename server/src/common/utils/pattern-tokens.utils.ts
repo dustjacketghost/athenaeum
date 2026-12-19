@@ -74,7 +74,8 @@ export function buildPatternTokens(input: PatternTokenInput): Record<string, str
   if (metadata.originalPublishedYear != null) tokens['firstPublishedYear'] = String(metadata.originalPublishedYear);
   const memberships = metadata.seriesMemberships ?? [];
   // Fork: a number with no series name (an EPUB tag on its own) is never saved to the book, so it stays out of the name too.
-  const primary = metadata.seriesName ? metadata : memberships[0];
+  const seriesName = metadata.seriesName?.trim();
+  const primary = seriesName ? { ...metadata, seriesName } : memberships[0];
   if (primary?.seriesName) {
     tokens['series'] = primary.seriesName;
     const seriesIndex = formatSeriesIndex(primary.seriesIndex ?? null);

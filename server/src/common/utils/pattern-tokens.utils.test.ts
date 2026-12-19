@@ -229,6 +229,17 @@ describe('pattern-tokens.utils', () => {
       expect(resolveUploadPath('<{seriesIndex}. >{title}', tokens, 'epub')).toBe('Left to Burn.epub');
     });
 
+    it('treats a blank series name as no series name', () => {
+      const tokens = buildPatternTokens({
+        metadata: { title: 'Left to Burn', seriesName: '   ', seriesIndex: '1' },
+        originalStem: 'book',
+        format: 'epub',
+      });
+
+      expect(tokens['series']).toBeUndefined();
+      expect(tokens['seriesIndex']).toBeUndefined();
+    });
+
     it('falls back to the first membership when the top-level number has no series name', () => {
       const tokens = buildPatternTokens({
         metadata: { seriesIndex: '7', seriesMemberships: [{ seriesName: 'Heirs of War', seriesIndex: '1' }] },
