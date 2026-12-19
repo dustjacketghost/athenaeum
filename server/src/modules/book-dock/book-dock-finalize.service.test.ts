@@ -5013,7 +5013,7 @@ describe('BookDockFinalizeService', () => {
     appSettings.getUploadPatternBookPerFolder.mockResolvedValue(null);
     const rowWithMeta = makeRow({
       fileName: 'original.epub',
-      selectedMetadata: { title: 'Dune', seriesIndex: '2.5' } as BookDockMetadata,
+      selectedMetadata: { title: 'Dune', seriesName: 'Dune Chronicles', seriesIndex: '2.5' } as BookDockMetadata,
     });
 
     await expect((service as any).resolveDestination({ fileNamingPattern: '{title}-{seriesIndex}' }, '/library', rowWithMeta, 'epub')).resolves.toBe(
