@@ -38,7 +38,7 @@ const { t } = useI18n()
   <div class="@container/sheet flex flex-col gap-4" data-test="layout-more-details">
     <fieldset :disabled="formDisabled" class="contents">
       <section class="rounded-xl border border-border bg-card px-4 pt-2 pb-3" :aria-label="t('book.detail.layouts.moreDetails')">
-        <h2 class="pt-1 pb-1 bd-serif text-xl italic text-foreground">{{ t('book.detail.layouts.moreDetails') }}</h2>
+        <h2 class="pt-1 pb-1 text-xl font-semibold text-foreground">{{ t('book.detail.layouts.moreDetails') }}</h2>
         <SheetRow v-if="supportsSortTitle" :label="t('titleSorting.bookLabel')" data-testid="sheet-sort-title">
           <template #action>
             <button

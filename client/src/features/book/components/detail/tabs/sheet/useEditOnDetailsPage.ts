@@ -9,3 +9,12 @@ export function useEditOnDetailsPage() {
   const { editMetadataLayout, bookDetailsLayout } = useDisplaySettings()
   return computed(() => editMetadataLayout.value === 'details' && bookDetailsLayout.value !== 'original')
 }
+
+/**
+ * Fork. True when the Details page has its own Editing switch in place of the Edit Metadata tab: the book spread
+ * and cinematic layouts. The switch opens whichever Edit Metadata layout is chosen, in place or as a whole page.
+ */
+export function useDetailsEditingSwitch() {
+  const { bookDetailsLayout } = useDisplaySettings()
+  return computed(() => bookDetailsLayout.value !== 'original')
+}

@@ -33,16 +33,16 @@ const {
 } = useEditMetadataSheet()
 const { t } = useI18n()
 
-const VALUE = `${DASHED} bd-serif text-[0.95rem]`
+const VALUE = `${DASHED} text-[0.95rem]`
 </script>
 
 <template>
   <section :aria-label="t('book.detail.layouts.colophon')" data-test="layout-colophon-editing">
     <fieldset :disabled="formDisabled" class="contents">
-      <h2 v-if="headingStyle === 'title'" class="mb-4 bd-serif text-2xl italic text-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
+      <h2 v-if="headingStyle === 'title'" class="mb-4 text-2xl font-semibold text-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
       <div v-else class="mb-4 flex items-center gap-3">
         <span class="h-px flex-1 bg-border" aria-hidden="true" />
-        <h2 class="bd-serif text-base italic text-muted-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
+        <h2 class="text-base font-semibold text-muted-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
         <span class="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
@@ -187,7 +187,7 @@ const VALUE = `${DASHED} bd-serif text-[0.95rem]`
           <IdentifierInput v-model="form.isbn10" kind="isbn" :class="[VALUE, 'tabular-nums']" :disabled="isLocked('isbn10')" />
         </InPlaceField>
         <InPlaceField :label="t('book.detail.details.library')">
-          <p class="bd-serif py-0.5 text-[0.95rem] break-words text-muted-foreground">{{ book.libraryName || '-' }}</p>
+          <p class="py-0.5 text-[0.95rem] break-words text-muted-foreground">{{ book.libraryName || '-' }}</p>
         </InPlaceField>
       </div>
     </fieldset>

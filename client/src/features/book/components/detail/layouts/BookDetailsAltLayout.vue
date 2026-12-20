@@ -11,10 +11,3 @@ defineProps<{ layout: BookDetailsLayout }>()
   <BookDetailsCinematicLayout v-if="layout === 'cinematic'" />
   <BookDetailsSpreadLayout v-else />
 </template>
-
-<style>
-/* The ombre and other styles swap the app's serif for its sans font; these layouts keep a true book serif. */
-.bd-serif {
-  font-family: 'Fraunces Variable', ui-serif, Georgia, serif;
-}
-</style>

@@ -85,7 +85,7 @@ function handleSubtitleLockToggle() {
             :aria-label="t('book.detail.editMetadata.titleLabel')"
             :placeholder="t('book.detail.editMetadata.titleLabel')"
             :class="DASHED"
-            class="field-sizing-content resize-none bd-serif text-3xl leading-[1.12] font-semibold tracking-tight @min-[46rem]/book-detail:text-5xl"
+            class="field-sizing-content resize-none text-3xl leading-[1.12] font-semibold tracking-tight @min-[46rem]/book-detail:text-5xl"
             :disabled="isLocked('title')"
             @keydown.enter.prevent
           />
@@ -103,7 +103,7 @@ function handleSubtitleLockToggle() {
             :aria-label="t('book.detail.editMetadata.subtitleLabel')"
             :placeholder="t('book.detail.layouts.addSubtitle')"
             :class="DASHED"
-            class="bd-serif text-lg text-muted-foreground"
+            class="text-lg text-muted-foreground"
             :disabled="isLocked('subtitle')"
           />
           <SheetLockButton

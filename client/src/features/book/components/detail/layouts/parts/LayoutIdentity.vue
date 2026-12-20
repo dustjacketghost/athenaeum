@@ -34,13 +34,13 @@ const { handleChooseSeries, handleCreateReadAloud } = ctx
     </div>
 
     <div>
-      <h1 class="bd-serif text-3xl font-semibold leading-[1.08] tracking-tight break-words text-foreground @min-[46rem]/book-detail:text-5xl">
+      <h1 class="text-3xl font-semibold leading-[1.08] tracking-tight break-words text-foreground @min-[46rem]/book-detail:text-5xl">
         {{ ctx.book.title ?? t('book.detail.details.untitled') }}
       </h1>
-      <p v-if="ctx.book.subtitle" class="mt-2 bd-serif text-lg leading-snug text-muted-foreground">{{ ctx.book.subtitle }}</p>
+      <p v-if="ctx.book.subtitle" class="mt-2 text-lg leading-snug text-muted-foreground">{{ ctx.book.subtitle }}</p>
     </div>
 
-    <p v-if="ctx.authorLinks.length || ctx.narratorLine" class="bd-serif text-lg italic leading-snug text-muted-foreground">
+    <p v-if="ctx.authorLinks.length || ctx.narratorLine" class="text-lg leading-snug text-muted-foreground">
       <template v-if="ctx.authorLinks.length">
         {{ t('book.detail.details.by') }}
         <template v-for="(author, index) in ctx.authorLinks" :key="`${author.id}-${index}`">

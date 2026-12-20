@@ -7,9 +7,9 @@ import BookDetailsAltLayout from './BookDetailsAltLayout.vue'
 import EditingSwitch from './editing/EditingSwitch.vue'
 
 /**
- * Fork. The book spread and cinematic Details layouts, with the Editing switch when metadata is edited in
- * place. Editing is the Edit Metadata route (?tab=edit), so links to Edit Metadata open the page in editing.
- * EditMetadataTab keeps the draft, locks and saving, and the layout inside it draws its values as fields.
+ * Fork. The book spread and cinematic Details layouts with their Editing switch. Editing is the Edit Metadata
+ * route (?tab=edit), so links to Edit Metadata open the page in editing. With "On the Details page" the layout is
+ * drawn inside EditMetadataTab with its values as fields; otherwise the chosen Edit Metadata layout replaces it.
  */
 const props = defineProps<{ book: BookDetail; layout: BookDetailsLayout; editing?: boolean; canEdit?: boolean }>()
 const emit = defineEmits<{
@@ -20,7 +20,7 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
-const editOnDetailsPage = useEditOnDetailsPage()
+const inPlace = useEditOnDetailsPage()
 
 function setEditing(on: boolean) {
   void router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: on ? 'edit' : 'details' } })
@@ -44,21 +44,35 @@ function handleScoreChanged(score: number) {
 </script>
 
 <template>
-  <EditMetadataTab
-    v-if="editing && canEdit && editOnDetailsPage"
-    :book="book"
-    @saved="handleSaved"
-    @locks-changed="handleLocksChanged"
-    @cover-changed="handleCoverChanged"
-    @score-changed="handleScoreChanged"
-  >
-    <template #strip-start>
-      <EditingSwitch :model-value="true" @update:model-value="setEditing" />
-    </template>
-    <BookDetailsAltLayout :layout="layout" />
-  </EditMetadataTab>
+  <template v-if="editing && canEdit">
+    <EditMetadataTab
+      v-if="inPlace"
+      :book="book"
+      @saved="handleSaved"
+      @locks-changed="handleLocksChanged"
+      @cover-changed="handleCoverChanged"
+      @score-changed="handleScoreChanged"
+    >
+      <template #strip-start>
+        <EditingSwitch :model-value="true" @update:model-value="setEditing" />
+      </template>
+      <BookDetailsAltLayout :layout="layout" />
+    </EditMetadataTab>
+    <EditMetadataTab
+      v-else
+      :book="book"
+      @saved="handleSaved"
+      @locks-changed="handleLocksChanged"
+      @cover-changed="handleCoverChanged"
+      @score-changed="handleScoreChanged"
+    >
+      <template #strip-start>
+        <EditingSwitch :model-value="true" @update:model-value="setEditing" />
+      </template>
+    </EditMetadataTab>
+  </template>
   <template v-else>
-    <div v-if="canEdit && editOnDetailsPage" class="mb-3 flex">
+    <div v-if="canEdit" class="mb-3 flex">
       <EditingSwitch :model-value="false" @update:model-value="setEditing" />
     </div>
     <BookDetailsAltLayout :layout="layout" />

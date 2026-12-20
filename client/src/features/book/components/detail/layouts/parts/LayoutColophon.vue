@@ -60,15 +60,15 @@ function setAddedDateEditButton(el: unknown) {
 }
 
 const label = 'text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground'
-const value = 'mt-0.5 bd-serif text-[0.95rem] text-foreground break-words'
+const value = 'mt-0.5 text-[0.95rem] text-foreground break-words'
 </script>
 
 <template>
   <section :aria-label="t('book.detail.layouts.colophon')" data-test="layout-colophon">
-    <h2 v-if="headingStyle === 'title'" class="mb-4 bd-serif text-2xl italic text-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
+    <h2 v-if="headingStyle === 'title'" class="mb-4 text-2xl font-semibold text-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
     <div v-else class="mb-4 flex items-center gap-3">
       <span class="h-px flex-1 bg-border" aria-hidden="true" />
-      <h2 class="bd-serif text-base italic text-muted-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
+      <h2 class="text-base font-semibold text-muted-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
       <span class="h-px flex-1 bg-border" aria-hidden="true" />
     </div>
 

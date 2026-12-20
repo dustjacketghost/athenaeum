@@ -3,14 +3,14 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { normalizeBookDetailTab, type BookDetailTab } from '@/features/book/lib/book-detail-tabs'
-import { useEditOnDetailsPage } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
+import { useDetailsEditingSwitch } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
 
 const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean; hasStory?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
-// Fork: "On the Details page" edits there, so the Edit Metadata tab folds into Details.
-const editOnDetailsPage = useEditOnDetailsPage()
+// Fork: the book spread and cinematic layouts edit through their Editing switch, so the Edit Metadata tab folds into Details.
+const editOnDetailsPage = useDetailsEditingSwitch()
 
 const activeTab = computed(() => {
   const requested = normalizeBookDetailTab(route.query.tab)
