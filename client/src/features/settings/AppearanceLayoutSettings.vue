@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import CardHoverStyleSetting from './components/CardHoverStyleSetting.vue'
+import BookDetailsLayoutPreview from './components/book-pages-preview/BookDetailsLayoutPreview.vue'
+import EditMetadataLayoutPreview from './components/book-pages-preview/EditMetadataLayoutPreview.vue'
 import { useI18n } from 'vue-i18n'
 import { BookOpen, Circle, Columns3, Headphones, LayoutGrid, List, Square, SquarePen } from '@lucide/vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
@@ -533,7 +535,7 @@ function handleAuthorCoverSizeInput(event: Event) {
         {{ t('settings.appearance.layout.bookPages.title') }}
       </p>
       <div class="settings-card">
-        <div class="settings-row">
+        <div class="settings-row md:items-start">
           <div>
             <p class="settings-label">
               {{ t('settings.appearance.layout.bookDetailsLayout.label') }}
@@ -542,22 +544,28 @@ function handleAuthorCoverSizeInput(event: Event) {
               {{ t('settings.appearance.layout.bookDetailsLayout.hint') }}
             </p>
           </div>
-          <div class="flex items-center gap-1 self-start rounded-lg border border-border bg-muted/50 p-1" data-testid="book-details-layout-control">
-            <button
-              v-for="opt in bookDetailsLayoutOptions"
-              :key="opt.id"
-              type="button"
-              class="whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
-              :class="bookDetailsLayout === opt.id ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
-              :aria-pressed="bookDetailsLayout === opt.id"
-              :data-testid="`book-details-layout-${opt.id}`"
-              @click="setBookDetailsLayout(opt.id)"
+          <div class="flex w-full flex-col gap-2 md:w-auto md:items-end">
+            <div
+              class="flex items-center gap-1 self-start rounded-lg border border-border bg-muted/50 p-1 md:self-end"
+              data-testid="book-details-layout-control"
             >
-              {{ opt.label }}
-            </button>
+              <button
+                v-for="opt in bookDetailsLayoutOptions"
+                :key="opt.id"
+                type="button"
+                class="whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+                :class="bookDetailsLayout === opt.id ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
+                :aria-pressed="bookDetailsLayout === opt.id"
+                :data-testid="`book-details-layout-${opt.id}`"
+                @click="setBookDetailsLayout(opt.id)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+            <BookDetailsLayoutPreview :layout="bookDetailsLayout" />
           </div>
         </div>
-        <div class="settings-row">
+        <div class="settings-row md:items-start">
           <div>
             <p class="settings-label">
               {{ t('settings.appearance.layout.editMetadataLayout.label') }}
@@ -566,23 +574,26 @@ function handleAuthorCoverSizeInput(event: Event) {
               {{ t('settings.appearance.layout.editMetadataLayout.hint') }}
             </p>
           </div>
-          <div
-            class="flex flex-wrap items-center gap-1 self-start rounded-lg border border-border bg-muted/50 p-1"
-            data-testid="edit-metadata-layout-control"
-          >
-            <button
-              v-for="opt in editMetadataLayoutOptions"
-              :key="opt.id"
-              type="button"
-              class="flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
-              :class="editMetadataLayout === opt.id ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
-              :aria-pressed="editMetadataLayout === opt.id"
-              :data-testid="`edit-metadata-layout-${opt.id}`"
-              @click="setEditMetadataLayout(opt.id)"
+          <div class="flex w-full flex-col gap-2 md:w-auto md:items-end">
+            <div
+              class="flex flex-wrap items-center gap-1 self-start rounded-lg border border-border bg-muted/50 p-1 md:self-end"
+              data-testid="edit-metadata-layout-control"
             >
-              <component :is="opt.icon" class="size-3.5 shrink-0" />
-              {{ opt.label }}
-            </button>
+              <button
+                v-for="opt in editMetadataLayoutOptions"
+                :key="opt.id"
+                type="button"
+                class="flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+                :class="editMetadataLayout === opt.id ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
+                :aria-pressed="editMetadataLayout === opt.id"
+                :data-testid="`edit-metadata-layout-${opt.id}`"
+                @click="setEditMetadataLayout(opt.id)"
+              >
+                <component :is="opt.icon" class="size-3.5 shrink-0" />
+                {{ opt.label }}
+              </button>
+            </div>
+            <EditMetadataLayoutPreview :layout="editMetadataLayout" :details-layout="bookDetailsLayout" />
           </div>
         </div>
       </div>
