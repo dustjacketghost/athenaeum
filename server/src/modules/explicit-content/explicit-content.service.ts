@@ -94,6 +94,11 @@ export class ExplicitContentService {
     }
   }
 
+  /** Fork. The listed books this person's content filters let them see. */
+  visibleBookIds(bookIds: readonly number[], user: RequestUser): Promise<Set<number>> {
+    return this.repository.visibleIds(bookIds, contentFiltersOf(user));
+  }
+
   /** Marks the books whose files a scan found scenes in, unless someone already decided. */
   async markScanned(files: readonly ScannedBookFile[]): Promise<number[]> {
     const marked = await this.repository.markScanned(files);

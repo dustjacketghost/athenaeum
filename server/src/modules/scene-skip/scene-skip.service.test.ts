@@ -11,6 +11,7 @@ import { BookService } from '../book/book.service';
 import { ExplicitContentService } from '../explicit-content/explicit-content.service';
 import { TextLocatorService } from '../position-converter/text-locator.service';
 import { StoryTextService } from '../story-guides/story-text.service';
+import { SceneSkipRuleService } from './scene-skip-rule.service';
 import { SceneSkipRepository } from './scene-skip.repository';
 import { SceneSkipService } from './scene-skip.service';
 
@@ -38,7 +39,9 @@ describe('SceneSkipService', () => {
     failStale: vi.fn(),
     filesWithText: vi.fn(),
     filesWithScenes: vi.fn(),
+    costHistory: vi.fn(),
   };
+  const rule = { matches: vi.fn() };
   const explicit = { markScanned: vi.fn(), flaggedFile: vi.fn() };
   const locator = { placeQuotes: vi.fn() };
   const books = { verifyBookAccess: vi.fn() };
@@ -63,6 +66,8 @@ describe('SceneSkipService', () => {
       { bookId: 2, fileId: 9 },
     ]);
     explicit.markScanned.mockResolvedValue([1, 2]);
+    rule.matches.mockResolvedValue(true);
+    repository.costHistory.mockResolvedValue({ scans: 0, costMicros: 0, chars: 0 });
     const moduleRef = await Test.createTestingModule({
       providers: [
         SceneSkipService,
@@ -73,6 +78,7 @@ describe('SceneSkipService', () => {
         { provide: AiSettingsService, useValue: aiSettings },
         { provide: ExplicitContentService, useValue: explicit },
         { provide: TextLocatorService, useValue: locator },
+        { provide: SceneSkipRuleService, useValue: rule },
       ],
     }).compile();
     service = moduleRef.get(SceneSkipService);
@@ -265,5 +271,56 @@ describe('SceneSkipService', () => {
     expect(texts.file).toHaveBeenCalledWith(7);
     explicit.flaggedFile.mockResolvedValue(99);
     await expect(service.passages(1, undefined, editor)).resolves.toMatchObject({ fileId: 4 });
+  });
+
+  it('lets the app scan only books that meet the rule, and the website scan any book', async () => {
+    rule.matches.mockResolvedValue(false);
+    texts.cached.mockResolvedValue({ textKey: 'k1' });
+    await expect(service.status(1, undefined, user)).resolves.toMatchObject({ state: 'none', canScan: false, matchesRule: false });
+    await expect(service.scan(1, undefined, false, user)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(repository.start).not.toHaveBeenCalled();
+    await expect(service.scan(1, undefined, false, user, true)).resolves.toMatchObject({ state: 'running', matchesRule: false });
+    await service.idle();
+  });
+
+  it('shows what a finished scan cost only to people who manage settings', async () => {
+    const manager = { ...user, permissions: [Permission.SceneSkipAccess, Permission.ManageAppSettings] } as unknown as RequestUser;
+    texts.cached.mockResolvedValue({ textKey: 'k1' });
+    repository.find.mockResolvedValue({
+      textKey: 'k1',
+      state: 'ready',
+      scenes: [],
+      sections: [],
+      done: 2,
+      total: 2,
+      error: null,
+      model: 'deepseek',
+      costMicros: 15_000,
+      finishedAt: new Date(),
+    });
+    await expect(service.status(1, undefined, manager)).resolves.toMatchObject({ cost: 0.015, model: 'deepseek' });
+    await expect(service.status(1, undefined, user)).resolves.toMatchObject({ cost: null, model: null });
+  });
+
+  it('tells how a scan ended, so a queue can stop on errors every scan would meet', async () => {
+    ai.complete.mockRejectedValue(new AiError('budget', 'Budget used up'));
+    const started = await service.begin(1, undefined, false, 7);
+    await expect(started.finished).resolves.toEqual({ state: 'failed', stoppedBy: 'budget', error: 'Budget used up' });
+  });
+
+  it('estimates a scan from the model prices, then from earlier scans on the model', async () => {
+    ai.resolveSlot.mockResolvedValue({ slot: 'sensitive', connectionId: 1, model: 'deepseek', prices: { input: 1, output: 2 } });
+    texts.cached.mockResolvedValue({ textKey: 'k1', words: 600 });
+    const byPrices = await service.estimate(1, undefined, user);
+    expect(byPrices).toMatchObject({ fileId: 4, words: 600, model: 'deepseek', basis: 'prices', matchesRule: true });
+    expect(byPrices.passages).toBeGreaterThan(0);
+    expect(byPrices.cost).toBeGreaterThan(0);
+
+    repository.costHistory.mockResolvedValue({ scans: 3, costMicros: 30_000, chars: 3_000_000 });
+    const byHistory = await service.estimate(1, undefined, user);
+    expect(byHistory).toMatchObject({ basis: 'history', scans: 3 });
+    const perChar = 30_000 / 3_000_000 / 1_000_000;
+    expect(byHistory.cost).toBeGreaterThan(sectionText.length * perChar * 0.9);
+    expect(byHistory.cost).toBeLessThan(sectionText.length * perChar * 1.1);
   });
 });
