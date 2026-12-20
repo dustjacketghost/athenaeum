@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue'
 import {
   AUTHOR_COVER_SHAPES,
+  BOOK_CARD_PRIMARY_ACTIONS,
   BOOK_COVER_DISPLAY_MODES,
   BOOK_DETAIL_COVER_TINTS,
   BOOK_SHADOW_STRENGTHS,
@@ -17,6 +18,7 @@ import {
   SERIES_CARD_COVER_MODES,
   TABLE_DENSITIES,
   type AuthorCoverShape,
+  type BookCardPrimaryAction,
   type BookCoverDisplayMode,
   type BookDetailCoverTint,
   type BookShadowStrength,
@@ -199,6 +201,7 @@ const seriesCardCoverMode = ref<SeriesCardCoverMode>(normalizeSeriesCardCoverMod
 const gridCardPrimaryLabel = ref<GridCardLabelField>(normalizeGridCardLabelField(storage.get('gridCardPrimaryLabel', 'hidden')))
 const gridCardSecondaryLabel = ref<GridCardLabelField>(normalizeGridCardLabelField(storage.get('gridCardSecondaryLabel', 'hidden')))
 const cardInfoMode = ref<CardInfoMode>(normalizeCardInfoMode(storage.get('cardInfoMode', 'hover-overlay')))
+const bookCardPrimaryAction = ref<BookCardPrimaryAction>(storage.get<string>('bookCardPrimaryAction', 'read') === 'peek' ? 'peek' : 'read')
 const openHighlightsInPeek = ref(storage.get<boolean>('openHighlightsInPeek', false) === true)
 const showBackupFiles = ref(storage.get<boolean>('showBackupFiles', false) === true)
 const bookDetailsButtonAction = ref<BookDetailsButtonAction>(
@@ -235,6 +238,7 @@ watch(seriesCardCoverMode, (value) => storage.set('seriesCardCoverMode', normali
 watch(gridCardPrimaryLabel, (value) => storage.set('gridCardPrimaryLabel', normalizeGridCardLabelField(value)))
 watch(gridCardSecondaryLabel, (value) => storage.set('gridCardSecondaryLabel', normalizeGridCardLabelField(value)))
 watch(cardInfoMode, (value) => storage.set('cardInfoMode', normalizeCardInfoMode(value)))
+watch(bookCardPrimaryAction, (value) => storage.set('bookCardPrimaryAction', value))
 watch(openHighlightsInPeek, (v) => storage.set('openHighlightsInPeek', v))
 watch(showBackupFiles, (v) => storage.set('showBackupFiles', v))
 watch(bookDetailsButtonAction, (value) => storage.set('bookDetailsButtonAction', normalizeBookDetailsButtonAction(value)))
@@ -269,6 +273,7 @@ export function getDisplayPreferencesSnapshot(): DisplayPreferences {
     gridCardPrimaryLabel: normalizeGridCardLabelField(gridCardPrimaryLabel.value),
     gridCardSecondaryLabel: normalizeGridCardLabelField(gridCardSecondaryLabel.value),
     cardInfoMode: normalizeCardInfoMode(cardInfoMode.value),
+    bookCardPrimaryAction: bookCardPrimaryAction.value,
     openHighlightsInPeek: openHighlightsInPeek.value === true,
     bookDetailsButtonAction: normalizeBookDetailsButtonAction(bookDetailsButtonAction.value),
     coverStyle: normalizeCoverStyle(coverStyle.value),
@@ -323,6 +328,9 @@ export function sanitizeDisplayPreferences(raw: unknown): Partial<DisplayPrefere
   if (CARD_INFO_MODES.includes(obj.cardInfoMode as CardInfoMode)) {
     out.cardInfoMode = obj.cardInfoMode as CardInfoMode
   }
+  if (BOOK_CARD_PRIMARY_ACTIONS.includes(obj.bookCardPrimaryAction as BookCardPrimaryAction)) {
+    out.bookCardPrimaryAction = obj.bookCardPrimaryAction as BookCardPrimaryAction
+  }
   if (typeof obj.openHighlightsInPeek === 'boolean') out.openHighlightsInPeek = obj.openHighlightsInPeek
   if (typeof obj.showBackupFiles === 'boolean') out.showBackupFiles = obj.showBackupFiles
   if (BOOK_DETAILS_BUTTON_ACTIONS.includes(obj.bookDetailsButtonAction as BookDetailsButtonAction)) {
@@ -364,6 +372,7 @@ export function applyDisplayPreferences(raw: unknown): void {
   if (prefs.gridCardPrimaryLabel !== undefined) gridCardPrimaryLabel.value = prefs.gridCardPrimaryLabel
   if (prefs.gridCardSecondaryLabel !== undefined) gridCardSecondaryLabel.value = prefs.gridCardSecondaryLabel
   if (prefs.cardInfoMode !== undefined) cardInfoMode.value = prefs.cardInfoMode
+  if (prefs.bookCardPrimaryAction !== undefined) bookCardPrimaryAction.value = prefs.bookCardPrimaryAction
   if (prefs.openHighlightsInPeek !== undefined) openHighlightsInPeek.value = prefs.openHighlightsInPeek
   if (prefs.showBackupFiles !== undefined) showBackupFiles.value = prefs.showBackupFiles
   if (prefs.bookDetailsButtonAction !== undefined) bookDetailsButtonAction.value = prefs.bookDetailsButtonAction
@@ -399,6 +408,7 @@ export function useDisplaySettings() {
     gridCardPrimaryLabel,
     gridCardSecondaryLabel,
     cardInfoMode,
+    bookCardPrimaryAction,
     openHighlightsInPeek,
     bookDetailsButtonAction,
     coverStyle,

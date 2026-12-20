@@ -51,6 +51,9 @@ export function makeFakeRepo() {
     lastSessionEndedAt: vi.fn(() =>
       Promise.resolve(sessionEnds.length === 0 ? null : new Date(Math.max(...sessionEnds.map((endedAt) => endedAt.getTime())))),
     ),
+    findUserTimeZone: vi.fn(() => Promise.resolve('UTC')),
+    linkSessionsToRead: vi.fn((): Promise<number> => Promise.resolve(0)),
+    inferStarts: vi.fn((): Promise<{ id: number; startedOn: string }[]> => Promise.resolve([])),
     hasCompleted: vi.fn((_tx: object, userId: number, bookId: number) =>
       Promise.resolve(rows.some((row) => row.userId === userId && row.bookId === bookId && row.outcome === 'completed' && row.deletedAt === null)),
     ),

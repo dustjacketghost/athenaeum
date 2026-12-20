@@ -28,9 +28,9 @@ export type AutoReadingActivity = {
   timeZone?: string;
   origin?: 'bookorbit' | 'kobo' | 'koreader';
   strongRereadEvidence?: boolean;
-  meaningfulActivity?: boolean;
   /** When the session behind this activity began, so an abandoned book only reopens for a later one. */
   sessionStartedAt?: Date;
+  openingSession?: boolean;
 };
 
 @Injectable()
@@ -286,7 +286,7 @@ export class UserBookStatusService {
         readingThreshold: readThreshold,
         finishThreshold: normalizedFinishThreshold,
         strongRereadEvidence: activity.strongRereadEvidence === true,
-        meaningfulActivity: activity.meaningfulActivity === true,
+        openingSession: activity.openingSession,
         timeZone,
         sessionStartedAt: activity.sessionStartedAt,
       });

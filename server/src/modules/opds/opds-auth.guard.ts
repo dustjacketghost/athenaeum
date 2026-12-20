@@ -19,7 +19,7 @@ import { PermissionService } from '../../common/services/permission.service';
 import { AuthFailureLimiter } from '../../common/utils/auth-failure-limiter';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { OpdsUserService } from './opds-user.service';
-import { UserService } from '../user/user.service';
+import { AuthService } from '../auth/auth.service';
 
 export interface OpdsRequestUser {
   opdsUserId: number;
@@ -70,7 +70,7 @@ export class OpdsAuthGuard implements CanActivate {
 
   constructor(
     private readonly opdsUserService: OpdsUserService,
-    private readonly userService: UserService,
+    private readonly authService: AuthService,
     private readonly permissionService: PermissionService,
     private readonly config: ConfigService,
   ) {}
@@ -92,8 +92,8 @@ export class OpdsAuthGuard implements CanActivate {
       const userId = parseCoverToken(tokenParam, secret);
       if (!userId) throw new UnauthorizedException('Invalid token');
 
-      const fullUser = await this.userService.findByIdWithPermissions(userId);
-      if (!fullUser || !fullUser.active) throw new UnauthorizedException('Account not found or disabled');
+      const fullUser = await this.authService.findActingUser(userId);
+      if (!fullUser) throw new UnauthorizedException('Account not found or disabled');
       if (!this.permissionService.userHas(fullUser, Permission.OpdsAccess)) throw new ForbiddenException('OPDS access revoked');
 
       (request as unknown as Record<string, unknown>).opdsUser = {
@@ -152,7 +152,7 @@ export class OpdsAuthGuard implements CanActivate {
       throw new UnauthorizedException('Account is disabled');
     }
 
-    const fullUser = await this.userService.findByIdWithPermissions(result.parentUser.id);
+    const fullUser = await this.authService.findActingUser(result.parentUser.id);
     if (!fullUser) {
       throw new UnauthorizedException('Account not found');
     }

@@ -24,6 +24,7 @@ import {
 import { BOOK_DOCK_COMBINE_MAX_FILES } from '@bookorbit/types';
 import { Type } from 'class-transformer';
 import {
+  BOOK_SORT_TITLE_MAX_LENGTH,
   MAX_EXTERNAL_PROVIDER_LINK_LENGTH,
   SERIES_INDEX_MAX_LENGTH,
   SERIES_INDEX_PATTERN,
@@ -128,6 +129,8 @@ class BookDockComicMetadataDto {
 }
 
 export class BookDockMetadataFieldsDto extends BookDockExtrasFieldsDto {
+  @IsOptional() @IsString() @MaxLength(BOOK_SORT_TITLE_MAX_LENGTH) sortTitle?: string | null;
+
   @IsOptional() @IsString() @MaxLength(1000) title?: string | null;
   @IsOptional() @IsString() @MaxLength(1000) subtitle?: string | null;
   @IsOptional() @IsString() description?: string;
