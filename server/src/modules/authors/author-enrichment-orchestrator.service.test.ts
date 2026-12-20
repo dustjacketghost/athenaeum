@@ -408,6 +408,28 @@ describe('AuthorEnrichmentOrchestratorService', () => {
     expect(session.getSnapshot()).toMatchObject({ sessionDone: 0, sessionFailed: 0 });
   });
 
+  it('fork: requeues a deferred failure without spending an attempt, even on the last one', async () => {
+    session.addToTotal(1);
+    executor.execute.mockResolvedValue({
+      kind: 'failed',
+      message: 'Goodreads is paused after showing a bot check',
+      provider: 'goodreads',
+      httpStatus: null,
+      retryAfterMs: 20 * 60 * 1000,
+      transient: true,
+      deferred: true,
+      descriptionUpdated: false,
+      imageUpdated: false,
+    });
+
+    await (service as any).processOne(45, 5);
+
+    expect(queueRepo.markFailed).toHaveBeenCalledWith(
+      expect.objectContaining({ authorId: 45, rateLimited: true, countAttempt: false, nextAttemptAt: expect.any(Date) }),
+    );
+    expect(session.getSnapshot()).toMatchObject({ sessionDone: 0, sessionFailed: 0 });
+  });
+
   it('marks non-transient failures as final', async () => {
     session.addToTotal(1);
     executor.execute.mockResolvedValue({

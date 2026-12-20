@@ -258,6 +258,19 @@ describe('AuthorEnrichmentRepository', () => {
     await expect(repo.markProcessing(55)).resolves.toBe(false);
   });
 
+  it('fork: markFailed keeps the attempt count for a deferred retry', async () => {
+    const { db, updateBuilder } = makeDb();
+    const repo = new AuthorEnrichmentRepository(db as never);
+
+    await repo.markFailed({ authorId: 9, error: 'paused', nextAttemptAt: new Date(), rateLimited: true, countAttempt: false });
+    const kept = updateBuilder.set.mock.lastCall![0].attemptCount;
+    await repo.markFailed({ authorId: 9, error: 'boom', nextAttemptAt: new Date(), rateLimited: false });
+    const counted = updateBuilder.set.mock.lastCall![0].attemptCount;
+
+    expect(kept).not.toEqual(counted);
+    expect(kept).toBe(authorEnrichmentQueue.attemptCount);
+  });
+
   it('markFailed sets queued/rate-limited/final states correctly', async () => {
     const { db, updateBuilder } = makeDb();
     const repo = new AuthorEnrichmentRepository(db as never);

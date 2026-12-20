@@ -332,7 +332,9 @@ export class AuthorEnrichmentOrchestratorService implements OnApplicationBootstr
       return outboundRequests;
     }
 
-    const finalFailure = attemptNumber >= MAX_ATTEMPTS || !result.transient;
+    // Fork: a deferred item sent nothing, so it keeps its attempt and waits for the pause to end.
+    const deferred = result.deferred === true && (result.retryAfterMs ?? 0) > 0;
+    const finalFailure = !deferred && (attemptNumber >= MAX_ATTEMPTS || !result.transient);
     const nextAttemptAt = finalFailure ? null : this.computeNextAttemptAt(attemptNumber, result.retryAfterMs);
 
     if (nextAttemptAt) {
@@ -350,7 +352,8 @@ export class AuthorEnrichmentOrchestratorService implements OnApplicationBootstr
       error: truncateError(result.message),
       httpStatus: result.httpStatus,
       nextAttemptAt,
-      rateLimited: result.httpStatus === 429,
+      rateLimited: result.httpStatus === 429 || (result.retryAfterMs ?? 0) > 0,
+      countAttempt: !deferred,
     });
     if (trackSession) {
       if (!nextAttemptAt) this.session.incrementDone(true);

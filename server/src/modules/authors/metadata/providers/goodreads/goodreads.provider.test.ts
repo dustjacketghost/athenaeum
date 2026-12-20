@@ -107,11 +107,136 @@ describe('GoodreadsAuthorMetadataProvider', () => {
       name: 'AuthorMetadataProviderError',
       message: expect.stringMatching(/^Goodreads showed a bot check/),
       httpStatus: status,
+      retryAfterMs: 30 * 60 * 1000,
       transient: true,
     });
   });
 
+  describe('bot check pause', () => {
+    const challenge = () => new Response('', { status: 202 });
+
+    beforeEach(() => {
+      vi.spyOn(provider as any, 'sleep').mockResolvedValue(undefined);
+    });
+
+    it('stops calling Goodreads while paused and says when to come back', async () => {
+      global.fetch = vi.fn().mockResolvedValue(challenge());
+      await expect(provider.lookupById('933601')).rejects.toBeInstanceOf(AuthorMetadataProviderError);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+
+      await expect(provider.lookupById('874602')).rejects.toMatchObject({
+        message: expect.stringMatching(/^Goodreads is paused/),
+        retryAfterMs: expect.any(Number),
+        transient: true,
+        deferred: true,
+      });
+      await expect(provider.search({ name: 'Ursula K. Le Guin' })).rejects.toMatchObject({ message: expect.stringMatching(/^Goodreads is paused/) });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('doubles the pause on each repeat challenge up to six hours, and resets after a good page', async () => {
+      const now = vi.spyOn(Date, 'now');
+      let clock = 1_000_000;
+      now.mockImplementation(() => clock);
+      const pauses: number[] = [];
+      global.fetch = vi.fn().mockImplementation(() => Promise.resolve(challenge()));
+
+      for (let i = 0; i < 6; i++) {
+        const error = await provider.lookupById('933601').catch((e: AuthorMetadataProviderError) => e);
+        pauses.push((error as AuthorMetadataProviderError).retryAfterMs!);
+        clock += pauses[i]! + 1;
+      }
+      expect(pauses.map((ms) => ms / 60_000)).toEqual([30, 60, 120, 240, 360, 360]);
+
+      global.fetch = vi.fn().mockResolvedValueOnce(textResponse(AUTHOR_PAGE)).mockResolvedValueOnce(challenge());
+      await expect(provider.lookupById('874602')).resolves.toMatchObject({ providerId: '874602' });
+      clock += 1;
+      await expect(provider.lookupById('933601')).rejects.toMatchObject({ retryAfterMs: 30 * 60 * 1000 });
+    });
+
+    it('pauses on a challenged search page instead of reporting no match', async () => {
+      global.fetch = vi.fn().mockResolvedValueOnce(textResponse('[]')).mockResolvedValueOnce(challenge());
+
+      await expect(provider.search({ name: 'Jane Doe' })).rejects.toMatchObject({
+        message: expect.stringMatching(/^Goodreads showed a bot check/),
+        transient: true,
+      });
+      await expect(provider.lookupById('1')).rejects.toMatchObject({ message: expect.stringMatching(/^Goodreads is paused/) });
+    });
+
+    it('does not send a request whose slot came up after another one hit a bot check', async () => {
+      let releaseSlot: () => void = () => {};
+      const slotOpens = new Promise<void>((resolve) => {
+        releaseSlot = resolve;
+      });
+      vi.spyOn(provider as any, 'waitForPageSlot')
+        .mockResolvedValueOnce(undefined)
+        .mockReturnValueOnce(slotOpens);
+      global.fetch = vi.fn().mockResolvedValue(challenge());
+
+      const first = provider.lookupById('1');
+      const second = provider.lookupById('2').catch((e: unknown) => e);
+      await expect(first).rejects.toMatchObject({ message: expect.stringMatching(/^Goodreads showed a bot check/) });
+      releaseSlot();
+
+      await expect(second).resolves.toMatchObject({ message: expect.stringMatching(/^Goodreads is paused/), deferred: true });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps doubling when a page comes back that cannot be read', async () => {
+      let clock = 1_000_000;
+      vi.spyOn(Date, 'now').mockImplementation(() => clock);
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(challenge())
+        .mockResolvedValueOnce(textResponse('<html>something else</html>'))
+        .mockResolvedValueOnce(challenge());
+
+      await expect(provider.lookupById('1')).rejects.toMatchObject({ retryAfterMs: 30 * 60 * 1000 });
+      clock += 30 * 60 * 1000 + 1;
+      await expect(provider.lookupById('2')).resolves.toBeNull();
+      clock += 1;
+      await expect(provider.lookupById('3')).rejects.toMatchObject({ retryAfterMs: 60 * 60 * 1000 });
+    });
+
+    it('does not pause on a challenged autocomplete answer', async () => {
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(new Response('', { status: 202 }))
+        .mockResolvedValueOnce(textResponse('<a href="/author/show/1.Jane_Doe">Jane Doe</a>'));
+
+      await expect(provider.search({ name: 'Jane Doe' })).resolves.toEqual([expect.objectContaining({ providerId: '1' })]);
+    });
+  });
+
+  it('gives a cancelled wait its page slot back', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(5_000_000);
+    const sleep = vi.spyOn(provider as any, 'sleep');
+    global.fetch = vi.fn().mockImplementation(() => Promise.resolve(textResponse(AUTHOR_PAGE)));
+    await provider.lookupById('1');
+
+    const controller = new AbortController();
+    controller.abort();
+    sleep.mockRejectedValueOnce(new DOMException('aborted', 'AbortError'));
+    await expect(provider.lookupById('2', undefined, controller.signal)).rejects.toBeInstanceOf(AuthorMetadataProviderError);
+
+    sleep.mockResolvedValueOnce(undefined);
+    await provider.lookupById('3');
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([4_000, 4_000]);
+  });
+
+  it('spaces out page requests across callers', async () => {
+    const sleep = vi.spyOn(provider as any, 'sleep').mockResolvedValue(undefined);
+    vi.spyOn(Date, 'now').mockReturnValue(5_000_000);
+    global.fetch = vi.fn().mockImplementation(() => Promise.resolve(textResponse(AUTHOR_PAGE)));
+
+    await Promise.all([provider.lookupById('1'), provider.lookupById('2'), provider.lookupById('3')]);
+
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([4_000, 8_000]);
+  });
+
   it('surfaces a rate limit as a transient error carrying retryAfterMs', async () => {
+    vi.spyOn(provider as any, 'sleep').mockResolvedValue(undefined);
     global.fetch = vi.fn().mockResolvedValue(textResponse('', { ok: false, status: 429, retryAfter: '30' }));
 
     await expect(provider.lookupById('874602')).rejects.toMatchObject({
@@ -197,9 +322,11 @@ describe('GoodreadsAuthorMetadataProvider', () => {
         .mockResolvedValueOnce(textResponse('[]'))
         .mockResolvedValueOnce(textResponse('<script>window.awsWafCookieDomainList = []</script>', { status: 202 }));
 
-      const { value, record } = await recorded(() => provider.search({ name: 'Jane Doe' }));
+      const record = new ProviderCallRecord();
+      await expect(runWithProviderCallRecord(record, () => provider.search({ name: 'Jane Doe' }))).rejects.toBeInstanceOf(
+        AuthorMetadataProviderError,
+      );
 
-      expect(value).toEqual([]);
       expect(record.degradationReasons).toContain('goodreads_challenge_page');
     });
 

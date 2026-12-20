@@ -273,6 +273,24 @@ describe('AuthorEnrichmentExecutorService', () => {
     const result = await service.execute({ authorId: 5, preferences: prefs() });
 
     expect(result).toMatchObject({ kind: 'failed', provider: AuthorMetadataProviderKey.GOODREADS, httpStatus: 429, transient: true });
+    expect(result).toMatchObject({ deferred: false });
+  });
+
+  it('fork: is deferred only when every failing provider was waiting out its own pause', async () => {
+    const paused = {
+      provider: AuthorMetadataProviderKey.GOODREADS,
+      message: 'paused',
+      httpStatus: null,
+      retryAfterMs: 1000,
+      transient: true,
+      deferred: true,
+    };
+    const busy = { provider: AuthorMetadataProviderKey.AUDNEXUS, message: 'busy', httpStatus: 503, retryAfterMs: null, transient: true };
+    metadataFetch.collectByProvider.mockResolvedValueOnce({ candidates: new Map(), failures: [paused], cacheServed: [], outboundRequests: 0 });
+    metadataFetch.collectByProvider.mockResolvedValueOnce({ candidates: new Map(), failures: [paused, busy], cacheServed: [], outboundRequests: 1 });
+
+    await expect(service.execute({ authorId: 5, preferences: prefs() })).resolves.toMatchObject({ kind: 'failed', deferred: true });
+    await expect(service.execute({ authorId: 5, preferences: prefs() })).resolves.toMatchObject({ kind: 'failed', deferred: false });
   });
 
   it('surfaces an image storage failure', async () => {

@@ -414,13 +414,14 @@ export class AuthorEnrichmentRepository {
     httpStatus?: number | null;
     nextAttemptAt: Date | null;
     rateLimited: boolean;
+    countAttempt?: boolean;
   }): Promise<void> {
     const now = new Date();
     await this.db
       .update(authorEnrichmentQueue)
       .set({
         status: params.nextAttemptAt ? (params.rateLimited ? 'rate_limited' : 'queued') : 'failed',
-        attemptCount: sql`${authorEnrichmentQueue.attemptCount} + 1`,
+        attemptCount: params.countAttempt === false ? authorEnrichmentQueue.attemptCount : sql`${authorEnrichmentQueue.attemptCount} + 1`,
         nextAttemptAt: params.nextAttemptAt ?? now,
         lastError: params.error,
         lastHttpStatus: params.httpStatus ?? null,

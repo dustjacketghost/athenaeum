@@ -40,6 +40,8 @@ export class AuthorMetadataProviderError extends Error {
   readonly httpStatus: number | null;
   readonly retryAfterMs: number | null;
   readonly transient: boolean;
+  /** Fork: the provider sent nothing because it is waiting out its own pause, so no attempt was spent. */
+  readonly deferred: boolean;
 
   constructor(
     message: string,
@@ -47,6 +49,7 @@ export class AuthorMetadataProviderError extends Error {
       httpStatus?: number | null;
       retryAfterMs?: number | null;
       transient?: boolean;
+      deferred?: boolean;
     },
   ) {
     super(message);
@@ -54,5 +57,6 @@ export class AuthorMetadataProviderError extends Error {
     this.httpStatus = options?.httpStatus ?? null;
     this.retryAfterMs = options?.retryAfterMs ?? null;
     this.transient = options?.transient ?? false;
+    this.deferred = options?.deferred ?? false;
   }
 }
