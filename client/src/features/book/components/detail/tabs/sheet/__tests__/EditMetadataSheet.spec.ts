@@ -188,6 +188,14 @@ describe('EditMetadataTab Property sheet layout', () => {
     expect(wrapper.findAll('[data-testid="sheet-row"]')).toHaveLength(0)
   })
 
+  it('falls back to the sheet for "On the Details page" when the Details page has no layout to edit in', async () => {
+    editMetadataLayout.value = 'details'
+    const wrapper = mountTab(makeBook())
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="edit-metadata-sheet"]').exists()).toBe(true)
+  })
+
   it('reads pending cover changes from the cover panel the sheet renders', async () => {
     const wrapper = mountTab(makeBook())
     await flushPromises()

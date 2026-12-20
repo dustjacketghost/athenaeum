@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, toRef, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, toRef, useId, useSlots, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Check,
@@ -1080,8 +1080,10 @@ function handleCoverChanged(medium: CoverMedium | null) {
 }
 
 // Fork: the Property sheet layout renders the same draft through this context.
+// With a default slot the tab is embedded in the Details page: the slot draws the fields in place.
+const slots = useSlots()
 const { editMetadataLayout } = useDisplaySettings()
-const sheetLayout = computed(() => editMetadataLayout.value === 'sheet')
+const sheetLayout = computed(() => editMetadataLayout.value === 'sheet' || (editMetadataLayout.value === 'details' && !slots.default))
 
 function setCoverPanel(panel: unknown) {
   coverPanel.value = panel as InstanceType<typeof CoverEditorPanel> | null
@@ -1164,6 +1166,8 @@ provide(EDIT_METADATA_SHEET, {
       class="flex flex-none items-center gap-2 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div class="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+        <!-- Fork: the Details page's Editing switch, when the tab is embedded there. -->
+        <slot name="strip-start" />
         <Popover v-if="metadataScore !== null" :open="scoreBreakdownOpen" @update:open="handleScoreBreakdownOpen">
           <PopoverTrigger as-child>
             <button
@@ -1380,8 +1384,9 @@ provide(EDIT_METADATA_SHEET, {
         @dismiss="dismissWriteAndRenameResult"
       />
 
-      <!-- Fork: the Property sheet layout, picked in Settings > Layout. -->
-      <EditMetadataSheet v-if="sheetLayout" />
+      <!-- Fork: editing in place on the Details page, or the Property sheet layout, picked in Settings > Layout. -->
+      <slot v-if="$slots.default" />
+      <EditMetadataSheet v-else-if="sheetLayout" />
       <!-- Columns. 1 up on phones, 2 from @xl, 3 from @3xl, and 4 from 60rem. Only the
            60rem layout promises the whole record without page scroll. -->
       <div

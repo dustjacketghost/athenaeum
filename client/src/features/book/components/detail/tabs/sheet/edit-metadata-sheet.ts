@@ -100,3 +100,8 @@ export function useEditMetadataSheet(): EditMetadataSheetContext {
   if (!context) throw new Error('EditMetadataSheet must be rendered inside EditMetadataTab')
   return context
 }
+
+/** Fork. The same context, or null outside an edit: the Details layouts draw values when null and fields when not. */
+export function useEditMetadataSheetOptional(): EditMetadataSheetContext | null {
+  return inject(EDIT_METADATA_SHEET, null)
+}

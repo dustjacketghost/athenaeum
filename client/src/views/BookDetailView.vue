@@ -19,6 +19,7 @@ import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '@/features/b
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { useCoverTint } from '@/features/book/composables/useCoverTint'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
+import { useEditOnDetailsPage } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import { prefetchPdfReader } from '@/features/reader/pdf-v4/prefetch-pdf-reader'
 
@@ -63,6 +64,9 @@ const tab = computed(() => {
 
 const { detail, loading, notFound, mergedInto, fetch } = useBookDetail({ deferReadAloudSync: true })
 const canEditMetadata = computed(() => hasLibraryPermission('library_edit_metadata', detail.value?.libraryId, 'editor'))
+// Fork: with "On the Details page" (Settings > Display > Layout), the edit route edits on the Details page itself.
+const editOnDetailsPage = useEditOnDetailsPage()
+const showsDetailsTab = computed(() => tab.value === 'details' || (tab.value === 'edit' && editOnDetailsPage.value))
 const parentLibrary = computed(() =>
   detail.value?.libraryId != null && detail.value.libraryName ? { id: detail.value.libraryId, name: detail.value.libraryName } : null,
 )
@@ -241,14 +245,17 @@ function onChaptersChanged() {
         -->
         <KeepAlive :include="KEPT_ALIVE_TABS">
           <DetailsTab
-            v-if="tab === 'details'"
+            v-if="showsDetailsTab"
             :book="detail"
+            :editing="tab === 'edit'"
             @saved="onMetadataSaved"
             @moved="handleMovedToLibrary"
             @merged="handleBookMerged"
             @links-changed="refreshLinks"
             @refetch="handleBookRefetch"
             @score-changed="onScoreChanged"
+            @locks-changed="onLocksChanged"
+            @cover-changed="onCoverChanged"
           />
           <EditMetadataTab
             v-else-if="tab === 'edit' && canEditMetadata"

@@ -53,6 +53,7 @@ import type {
   BookDetailReadAloudSyncDeferral,
   BookKoboState,
   BookMergedEvent,
+  BookMetadataLockField,
   CawpileRating,
   CoverMedium,
   CustomMetadataBookValue,
@@ -120,7 +121,7 @@ import { useReadAloudInvite } from '@/features/read-aloud/composables/useReadAlo
 import { issueDateText } from '@/features/series/lib/issue-label'
 import { seriesLocation } from '@/features/series/lib/series-location'
 import { seriesPlaceLabel } from '@/features/series/lib/series-place-label'
-import BookDetailsAltLayout from '@/features/book/components/detail/layouts/BookDetailsAltLayout.vue'
+import BookDetailsInPlace from '@/features/book/components/detail/layouts/BookDetailsInPlace.vue'
 import { provideBookDetailsLayout } from '@/features/book/components/detail/layouts/context'
 
 type FileProgress = {
@@ -154,7 +155,8 @@ type SeriesDisplayLink = {
 const MergeBooksSheet = defineAsyncComponent(() => import('@/features/book/components/merge/MergeBooksSheet.vue'))
 const LinkBooksSheet = defineAsyncComponent(() => import('@/features/book/components/link/LinkBooksSheet.vue'))
 
-const props = defineProps<{ book: BookDetail & BookDetailReadAloudSyncDeferral }>()
+// Fork: `editing` is set on the Edit Metadata route when metadata is edited in place on this page.
+const props = defineProps<{ book: BookDetail & BookDetailReadAloudSyncDeferral; editing?: boolean }>()
 const emit = defineEmits<{
   saved: [BookDetail]
   moved: []
@@ -162,6 +164,8 @@ const emit = defineEmits<{
   'links-changed': []
   refetch: []
   scoreChanged: [score: number]
+  locksChanged: [BookMetadataLockField[]]
+  coverChanged: [medium: CoverMedium | null]
 }>()
 const { t } = useI18n()
 const router = useRouter()
@@ -1345,6 +1349,18 @@ watch(
 
 // Fork: the book spread and cinematic layouts (Settings > Display > Layout) draw this page from the same state and dialogs.
 const { bookDetailsLayout } = useDisplaySettings()
+function handleInPlaceSaved(updated: BookDetail) {
+  emit('saved', updated)
+}
+function handleInPlaceLocksChanged(locks: BookMetadataLockField[]) {
+  emit('locksChanged', locks)
+}
+function handleInPlaceCoverChanged(medium: CoverMedium | null) {
+  emit('coverChanged', medium)
+}
+function handleInPlaceScoreChanged(score: number) {
+  emit('scoreChanged', score)
+}
 provideBookDetailsLayout({
   book: computed(() => props.book),
   authorLinks,
@@ -2436,7 +2452,17 @@ provideBookDetailsLayout({
       />
     </div>
   </div>
-  <BookDetailsAltLayout v-else :layout="bookDetailsLayout" />
+  <BookDetailsInPlace
+    v-else
+    :book="book"
+    :layout="bookDetailsLayout"
+    :editing="editing"
+    :can-edit="canEditMetadata"
+    @saved="handleInPlaceSaved"
+    @locks-changed="handleInPlaceLocksChanged"
+    @cover-changed="handleInPlaceCoverChanged"
+    @score-changed="handleInPlaceScoreChanged"
+  />
 
   <AddToCollectionSheet
     :open="addToCollectionOpen"

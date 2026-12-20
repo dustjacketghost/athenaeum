@@ -1,23 +1,24 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Star, X } from '@lucide/vue'
-import { BOOK_SORT_TITLE_MAX_LENGTH, IDENTIFIER_INPUT_KIND_BY_FIELD } from '@bookorbit/types'
+import { BOOK_SORT_TITLE_MAX_LENGTH } from '@bookorbit/types'
 import ChipInput from '@/components/ui/ChipInput.vue'
 import IdentifierInput from '@/components/ui/IdentifierInput.vue'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
 import TaxonomyPicker from '@/features/taxonomy-lists/components/TaxonomyPicker.vue'
 import AgeGroupPicker from '@/features/age-groups/components/AgeGroupPicker.vue'
-import CustomMetadataValueInput from '../../../CustomMetadataValueInput.vue'
 import CoverEditorPanel from '../CoverEditorPanel.vue'
 import IssueDateInput from '../IssueDateInput.vue'
 import IsbnCandidatesPopover from '../IsbnCandidatesPopover.vue'
 import MetadataSourceCard from '../MetadataSourceCard.vue'
 import RichDescriptionEditor from '../RichDescriptionEditor.vue'
 import SeriesMembershipEditor from '../SeriesMembershipEditor.vue'
+import SheetComicRows from './SheetComicRows.vue'
+import SheetCustomFields from './SheetCustomFields.vue'
 import SheetLockButton from './SheetLockButton.vue'
+import SheetRatingsAndLinks from './SheetRatingsAndLinks.vue'
 import SheetRow from './SheetRow.vue'
 import { useEditMetadataSheet } from './edit-metadata-sheet'
+import { GROUP_HEADING, NUMBER_CONTROL, QUIET_BOX, QUIET_CHIPS, quiet } from './sheet-styles'
 
 /**
  * Fork. The Property sheet layout of Edit Metadata: every field in one list with its lock in a column
@@ -55,7 +56,6 @@ const {
   searchLanguage,
   searchGenres,
   searchTags,
-  searchComicMetadata,
   acceptGenre,
   acceptTag,
   genresRestricted,
@@ -78,33 +78,9 @@ const {
   handleDurationSecondsInput,
   isbnPickerDisabled,
   handleIsbnCandidateSelect,
-  visibleProviderIdFields,
-  externalProviderIdRows,
-  filledProviderIdSummary,
-  clearExternalProviderId,
-  communityRatingLines,
-  comicCreditFields,
-  comicWideFields,
 } = useEditMetadataSheet()
 
 const { t } = useI18n()
-const comicListFields = computed(() => [...comicCreditFields.value, ...comicWideFields.value])
-
-// Fields sit flat on the sheet and only draw a box on hover or focus. An empty one keeps a dashed
-// outline, the same cue the original layout uses for a missing value.
-const QUIET_CONTROL =
-  'w-full h-9 sm:h-8 rounded-md border bg-transparent px-2 text-sm outline-none transition-colors hover:border-input focus:border-input focus:bg-background focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
-const NUMBER_CONTROL = '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
-const QUIET_CHIPS =
-  'min-h-9! sm:min-h-8! px-2! py-1! border-transparent! bg-transparent! hover:border-input! focus-within:border-input! focus-within:bg-background!'
-const QUIET_BOX = 'flex h-9 items-center rounded-md px-2 sm:h-8'
-const QUIET_ID =
-  'h-8 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 font-mono text-xs outline-none transition-colors hover:border-input focus:border-input focus:bg-background focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:h-7'
-const GROUP_HEADING = 'pt-4 pb-1 text-[10px] font-bold tracking-[0.14em] text-primary uppercase first:pt-1'
-
-function quiet(isEmpty: boolean, mono = false): string {
-  return `${QUIET_CONTROL} ${isEmpty ? 'border-dashed border-input' : 'border-transparent'}${mono ? ' font-mono' : ''}`
-}
 
 function handleTitleLockToggle() {
   handleLockToggle('title')
@@ -506,69 +482,12 @@ function handleTitleLockToggle() {
 
           <template v-if="form.customMetadata.length > 0">
             <h3 :class="GROUP_HEADING">{{ t('book.detail.editMetadata.sheet.custom') }}</h3>
-            <div class="grid grid-cols-1 gap-2.5 pt-1 @md/sheet:grid-cols-2">
-              <CustomMetadataValueInput
-                v-for="field in form.customMetadata"
-                :key="field.fieldId"
-                v-model="field.value"
-                :label="field.label"
-                :type="field.type"
-              />
-            </div>
+            <SheetCustomFields />
           </template>
 
           <template v-if="isPrimaryComic">
             <h3 :class="GROUP_HEADING">{{ t('book.detail.editMetadata.sheet.comic') }}</h3>
-            <SheetRow
-              :label="t('book.detail.editMetadata.comicIssueNumberLabel')"
-              field="comicIssueNumber"
-              :locked="isLocked('comicIssueNumber')"
-              :is-updating="isUpdatingLock"
-              @toggle="handleLockToggle"
-            >
-              <input v-model="form.comicIssueNumber" :class="quiet(!form.comicIssueNumber)" :disabled="isLocked('comicIssueNumber')" />
-            </SheetRow>
-            <SheetRow
-              :label="t('book.detail.editMetadata.comicVolumeLabel')"
-              field="comicVolumeName"
-              :locked="isLocked('comicVolumeName')"
-              :is-updating="isUpdatingLock"
-              @toggle="handleLockToggle"
-            >
-              <input v-model="form.comicVolumeName" :class="quiet(!form.comicVolumeName)" :disabled="isLocked('comicVolumeName')" />
-            </SheetRow>
-            <SheetRow
-              :label="t('book.detail.editMetadata.comicStoryArcsLabel')"
-              field="comicStoryArcs"
-              :locked="isLocked('comicStoryArcs')"
-              :is-updating="isUpdatingLock"
-              top
-              @toggle="handleLockToggle"
-            >
-              <ChipInput
-                v-model="form.comicStoryArcs"
-                :search-fn="searchComicMetadata"
-                :disabled="isLocked('comicStoryArcs')"
-                :control-class="QUIET_CHIPS"
-              />
-            </SheetRow>
-            <SheetRow
-              v-for="comicField in comicListFields"
-              :key="comicField.field"
-              :label="comicField.label"
-              :field="comicField.field"
-              :locked="isLocked(comicField.field)"
-              :is-updating="isUpdatingLock"
-              top
-              @toggle="handleLockToggle"
-            >
-              <ChipInput
-                v-model="form[comicField.field]"
-                :search-fn="searchComicMetadata"
-                :disabled="isLocked(comicField.field)"
-                :control-class="QUIET_CHIPS"
-              />
-            </SheetRow>
+            <SheetComicRows />
           </template>
         </section>
 
@@ -591,81 +510,7 @@ function handleTitleLockToggle() {
 
           <section class="flex flex-col rounded-xl border border-border bg-card px-3 pt-1 pb-2">
             <h3 :class="GROUP_HEADING">{{ t('book.detail.editMetadata.sheet.ratingsAndLinks') }}</h3>
-            <SheetRow
-              :label="t('book.detail.editMetadata.communityRatingsLabel')"
-              field="communityRating"
-              :locked="isLocked('communityRating')"
-              :is-updating="isUpdatingLock"
-              top
-              @toggle="handleLockToggle"
-            >
-              <div class="flex min-h-9 flex-wrap items-center gap-1.5 px-2 py-1 sm:min-h-8">
-                <template v-if="communityRatingLines.length">
-                  <span
-                    v-for="line in communityRatingLines"
-                    :key="line"
-                    class="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs text-foreground"
-                  >
-                    <Star class="size-3 text-primary" aria-hidden="true" />
-                    {{ line }}
-                  </span>
-                </template>
-                <span v-else class="text-sm text-muted-foreground">{{ t('book.detail.editMetadata.noProviderRatings') }}</span>
-              </div>
-            </SheetRow>
-
-            <template v-if="visibleProviderIdFields.length > 0 || externalProviderIdRows.length > 0">
-              <div class="flex items-center gap-2 pt-3 pb-0.5">
-                <h4 class="text-[10px] font-bold tracking-[0.1em] text-muted-foreground uppercase">
-                  {{ t('book.detail.editMetadata.providerIds') }}
-                </h4>
-                <span class="text-[10px] font-semibold text-muted-foreground">{{ filledProviderIdSummary }}</span>
-              </div>
-              <SheetRow
-                v-for="{ field, label } in visibleProviderIdFields"
-                :key="field"
-                :label="label"
-                :field="field"
-                :locked="isLocked(field)"
-                :is-updating="isUpdatingLock"
-                @toggle="handleLockToggle"
-              >
-                <IdentifierInput
-                  :id="`sheet-provider-id-${field}`"
-                  v-model="form[field]"
-                  :kind="IDENTIFIER_INPUT_KIND_BY_FIELD[field]"
-                  :class="QUIET_ID"
-                  :aria-label="label"
-                  :disabled="isLocked(field)"
-                />
-              </SheetRow>
-              <SheetRow v-for="row in externalProviderIdRows" :key="`external-${row.key}`" :label="row.label">
-                <input
-                  v-model="form.externalProviderIds[row.key]"
-                  type="text"
-                  autocomplete="off"
-                  spellcheck="false"
-                  maxlength="512"
-                  :aria-label="row.label"
-                  :title="row.registered ? undefined : t('book.detail.editMetadata.externalProviderUnavailable', { provider: row.label })"
-                  :readonly="!row.registered"
-                  :class="QUIET_ID"
-                />
-                <template #rail>
-                  <!-- A removed provider's id cannot be edited, since the server refuses a new value for it, but it can be cleared. -->
-                  <button
-                    v-if="!row.registered && form.externalProviderIds[row.key]"
-                    type="button"
-                    class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                    :aria-label="t('book.detail.editMetadata.clearExternalProviderId', { provider: row.label })"
-                    :title="t('book.detail.editMetadata.clearExternalProviderId', { provider: row.label })"
-                    @click="clearExternalProviderId(row.key)"
-                  >
-                    <X class="size-3.5" aria-hidden="true" />
-                  </button>
-                </template>
-              </SheetRow>
-            </template>
+            <SheetRatingsAndLinks />
           </section>
 
           <MetadataSourceCard :book="book" class="@3xl/sheet:hidden" />

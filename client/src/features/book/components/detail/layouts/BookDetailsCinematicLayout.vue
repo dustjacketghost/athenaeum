@@ -16,6 +16,12 @@ import LayoutReviews from './parts/LayoutReviews.vue'
 import LayoutShelf from './parts/LayoutShelf.vue'
 import LayoutSynopsis from './parts/LayoutSynopsis.vue'
 import { useBookDetailsLayout } from './context'
+import EditColophon from './editing/EditColophon.vue'
+import EditCover from './editing/EditCover.vue'
+import EditIdentity from './editing/EditIdentity.vue'
+import EditMoreDetails from './editing/EditMoreDetails.vue'
+import EditSynopsis from './editing/EditSynopsis.vue'
+import { useEditMetadataSheetOptional } from '../tabs/sheet/edit-metadata-sheet'
 
 /**
  * Fork. The "cinematic" Details layout: a hero lit by a blurred copy of the cover, a "You" bar with your rating and
@@ -23,14 +29,17 @@ import { useBookDetailsLayout } from './context'
  */
 const ctx = useBookDetailsLayout()
 const { t } = useI18n()
+// Inside the Edit Metadata form when editing on this page: the values below become fields.
+const editing = useEditMetadataSheetOptional() !== null
 
 const readingLogLocation = computed(() => ({ name: 'book-detail', params: { bookId: ctx.book.id }, query: { tab: 'reading-log' } }))
 </script>
 
 <template>
   <div class="flex flex-col gap-6" data-test="details-layout-cinematic">
-    <section class="relative isolate overflow-hidden rounded-2xl border border-border bg-card">
-      <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+    <section class="relative isolate rounded-2xl border border-border bg-card">
+      <!-- Only the backdrop clips, so the fields' suggestion lists can open past the hero while editing. -->
+      <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]" aria-hidden="true">
         <img v-if="ctx.hasCover" :src="ctx.coverSrc" alt="" class="size-full scale-125 object-cover opacity-55 blur-3xl saturate-150" />
         <div class="absolute inset-0 bg-gradient-to-b from-background/30 via-background/55 to-background/90" />
       </div>
@@ -38,10 +47,12 @@ const readingLogLocation = computed(() => ({ name: 'book-detail', params: { book
         class="grid gap-7 p-5 @min-[46rem]/book-detail:grid-cols-[clamp(12rem,24cqi,18rem)_minmax(0,1fr)] @min-[46rem]/book-detail:p-9 @min-[62rem]/book-detail:grid-cols-[clamp(11rem,21cqi,18rem)_minmax(0,1fr)_15rem]"
       >
         <div class="mx-auto w-full max-w-[16rem] @min-[46rem]/book-detail:max-w-none">
-          <LayoutCover />
+          <EditCover v-if="editing" />
+          <LayoutCover v-else />
         </div>
         <div class="flex min-w-0 flex-col gap-5">
-          <LayoutIdentity />
+          <EditIdentity v-if="editing" />
+          <LayoutIdentity v-else />
           <LayoutActions inline />
         </div>
         <LayoutReviews
@@ -69,12 +80,15 @@ const readingLogLocation = computed(() => ({ name: 'book-detail', params: { book
 
     <div class="grid gap-8 @min-[60rem]/book-detail:grid-cols-[minmax(0,1fr)_minmax(19rem,25rem)]">
       <div class="flex min-w-0 flex-col gap-7">
-        <LayoutSynopsis :heading="t('book.detail.layouts.aboutTheBook')" />
+        <EditSynopsis v-if="editing" :heading="t('book.detail.layouts.aboutTheBook')" />
+        <LayoutSynopsis v-else :heading="t('book.detail.layouts.aboutTheBook')" />
         <LayoutEditions />
+        <EditMoreDetails v-if="editing" />
         <LayoutReadingCard />
       </div>
       <div class="flex min-w-0 flex-col gap-5">
-        <LayoutColophon heading-style="title" />
+        <EditColophon v-if="editing" heading-style="title" />
+        <LayoutColophon v-else heading-style="title" />
         <LayoutFormatsCard />
         <StoryGuideCard :book-id="ctx.book.id" :book-title="ctx.book.title" />
       </div>
