@@ -26,6 +26,12 @@ export interface ExternalProviderIdRow {
 export interface EditMetadataSheetContext {
   book: ReadonlyRef<BookDetail>
   form: ReturnType<typeof useMetadataEditor>['form']
+  saving: ReturnType<typeof useMetadataEditor>['saving']
+  sortTitle: ReturnType<typeof useMetadataEditor>['sortTitle']
+  supportsSortTitle: ReturnType<typeof useMetadataEditor>['supportsSortTitle']
+  editSortTitle: (event: Event) => void
+  resetSortTitle: () => void
+  sortTitleSourceLabel: ReadonlyRef<string>
   formDisabled: ReadonlyRef<boolean>
   lockedFields: ReadonlyRef<readonly BookMetadataLockField[]>
   isLocked: (field: BookMetadataLockField) => boolean

@@ -1090,6 +1090,12 @@ function setCoverPanel(panel: unknown) {
 provide(EDIT_METADATA_SHEET, {
   book: toRef(props, 'book'),
   form,
+  saving,
+  sortTitle,
+  supportsSortTitle,
+  editSortTitle,
+  resetSortTitle,
+  sortTitleSourceLabel,
   formDisabled,
   lockedFields,
   isLocked,

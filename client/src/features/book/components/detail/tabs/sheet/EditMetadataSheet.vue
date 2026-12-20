@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Star, X } from '@lucide/vue'
-import { IDENTIFIER_INPUT_KIND_BY_FIELD } from '@bookorbit/types'
+import { BOOK_SORT_TITLE_MAX_LENGTH, IDENTIFIER_INPUT_KIND_BY_FIELD } from '@bookorbit/types'
 import ChipInput from '@/components/ui/ChipInput.vue'
 import IdentifierInput from '@/components/ui/IdentifierInput.vue'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
@@ -26,6 +26,12 @@ import { useEditMetadataSheet } from './edit-metadata-sheet'
 const {
   book,
   form,
+  saving,
+  sortTitle,
+  supportsSortTitle,
+  editSortTitle,
+  resetSortTitle,
+  sortTitleSourceLabel,
   formDisabled,
   lockedFields,
   isLocked,
@@ -147,6 +153,28 @@ function handleTitleLockToggle() {
           </div>
 
           <h3 :class="GROUP_HEADING">{{ t('book.detail.editMetadata.sheet.book') }}</h3>
+          <SheetRow v-if="supportsSortTitle" :label="t('titleSorting.bookLabel')" data-testid="sheet-sort-title">
+            <template #action>
+              <button
+                v-if="sortTitle.source !== 'auto' || typeof form.sortTitleOverride === 'string'"
+                type="button"
+                class="rounded px-1 text-xs text-primary hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                :disabled="saving"
+                @click="resetSortTitle"
+              >
+                {{ t('titleSorting.reset') }}
+              </button>
+            </template>
+            <input
+              :value="sortTitle.text ?? ''"
+              :maxlength="BOOK_SORT_TITLE_MAX_LENGTH"
+              :aria-label="t('titleSorting.bookLabel')"
+              :title="sortTitleSourceLabel"
+              :class="quiet(!sortTitle.text)"
+              :disabled="saving"
+              @input="editSortTitle"
+            />
+          </SheetRow>
           <SheetRow
             :label="t('book.detail.editMetadata.subtitleLabel')"
             field="subtitle"
@@ -545,7 +573,7 @@ function handleTitleLockToggle() {
         </section>
 
         <div class="flex min-w-0 flex-col gap-4 @3xl/sheet:col-start-2 @min-[64rem]/sheet:col-start-3 @min-[64rem]/sheet:row-start-1">
-          <section class="flex flex-col rounded-xl border border-border bg-card">
+          <section class="flex flex-col rounded-xl border border-border bg-card" data-field="description">
             <header class="flex items-center gap-2 px-3 pt-2.5">
               <h3 class="text-[10px] font-bold tracking-[0.14em] text-primary uppercase">{{ t('book.detail.editMetadata.descriptionLabel') }}</h3>
               <SheetLockButton

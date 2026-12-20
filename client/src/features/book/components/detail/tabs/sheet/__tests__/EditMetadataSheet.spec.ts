@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUser, BookDetail, CoverMedium } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
+import { PROVIDER_ID_FIELDS } from '@/features/book/lib/provider-id-fields'
 import EditMetadataTab from '../../EditMetadataTab.vue'
 
 vi.mock('vue-i18n', () => ({
@@ -101,11 +100,25 @@ function patchCalls() {
   return vi.mocked(api).mock.calls.filter(([, init]) => init?.method === 'PATCH')
 }
 
-function mountTab(book: BookDetail) {
+function makeFile(id: number, format: string, role: string) {
+  return {
+    id,
+    format,
+    role,
+    sizeBytes: 1,
+    absolutePath: `/books/Dune/Dune.${format}`,
+    createdAt: '2024-01-01T00:00:00.000Z',
+    filename: `Dune.${format}`,
+    durationSeconds: null,
+  }
+}
+
+function mountTab(book: BookDetail, extraStubs: Record<string, unknown> = {}) {
   return mount(EditMetadataTab, {
     props: { book },
     global: {
       stubs: {
+        ...extraStubs,
         CoverEditorPanel: CoverEditorPanelStub,
         MetadataSearchDrawer: true,
         MetadataSourceCard: true,
@@ -195,18 +208,44 @@ describe('EditMetadataTab Property sheet layout', () => {
   })
 
   // An upstream update that adds a lockable field to the original columns fails here until the sheet shows it too.
-  it('shows every lockable field the original layout shows', () => {
-    const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
-    const original = read('../../EditMetadataTab.vue')
-    const sheet = read('../EditMetadataSheet.vue')
-    const originalTemplate = original.slice(original.indexOf('<template>'))
-    // Hidden from the editor on purpose in the fork.
-    const notInSheet = new Set(['rating'])
-    const fields = [...originalTemplate.matchAll(/\sfield="([A-Za-z0-9]+)"/g)].map((match) => match[1]!).filter((field) => !notInSheet.has(field))
+  it('shows every lockable field the original layout shows, for a comic with an audiobook and every provider', async () => {
+    vi.mocked(api).mockImplementation(async (url) => {
+      if (String(url).includes('/metadata-fetch/providers')) return json(PROVIDER_ID_FIELDS.map(({ provider }) => ({ key: provider })))
+      return json({})
+    })
+    const book = makeBook({ files: [makeFile(1, 'cbz', 'primary'), makeFile(2, 'm4b', 'content')] } as Partial<BookDetail>)
 
-    expect(fields.length).toBeGreaterThan(20)
-    for (const field of new Set(fields)) {
-      expect(sheet, `missing ${field}`).toMatch(new RegExp(`(field="${field}"|isLocked\\('${field}'\\))`))
-    }
+    editMetadataLayout.value = 'original'
+    const original = mountTab(book, {
+      MetadataFieldLabel: { props: ['field'], template: '<div :data-field="field"><slot name="action" /><slot /></div>' },
+    })
+    await flushPromises()
+    const originalFields = new Set([
+      ...original.findAll('[data-field]').map((node) => node.attributes('data-field')!),
+      ...original.findAll('[id^="provider-id-"]').map((node) => node.attributes('id')!.replace('provider-id-', '')),
+      'description',
+    ])
+    original.unmount()
+
+    editMetadataLayout.value = 'sheet'
+    const sheet = mountTab(book)
+    await flushPromises()
+    const sheetFields = new Set(sheet.findAll('[data-field]').map((node) => node.attributes('data-field')!))
+
+    expect(originalFields.has('comicPencillers')).toBe(true)
+    expect(originalFields.has('aladinId')).toBe(true)
+    expect([...originalFields].filter((field) => !sheetFields.has(field))).toEqual([])
+  })
+
+  it('edits and resets the sort title in the sheet', async () => {
+    const wrapper = mountTab(makeBook({ title: 'The Dune', sortTitle: 'Dune, The', sortTitleSource: 'auto' } as Partial<BookDetail>))
+    await flushPromises()
+
+    const input = wrapper.get<HTMLInputElement>('input[aria-label="titleSorting.bookLabel"]')
+    await input.setValue('Dune')
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(JSON.parse(patchCalls()[0]![1]!.body as string).metadata).toEqual({ sortTitle: 'Dune' })
   })
 })
