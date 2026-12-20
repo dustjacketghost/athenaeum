@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { BOOK_SORT_TITLE_MAX_LENGTH } from '@bookorbit/types'
 import ChipInput from '@/components/ui/ChipInput.vue'
 import IdentifierInput from '@/components/ui/IdentifierInput.vue'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
@@ -27,12 +26,6 @@ import { GROUP_HEADING, NUMBER_CONTROL, QUIET_BOX, QUIET_CHIPS, quiet } from './
 const {
   book,
   form,
-  saving,
-  sortTitle,
-  supportsSortTitle,
-  editSortTitle,
-  resetSortTitle,
-  sortTitleSourceLabel,
   formDisabled,
   lockedFields,
   isLocked,
@@ -129,28 +122,6 @@ function handleTitleLockToggle() {
           </div>
 
           <h3 :class="GROUP_HEADING">{{ t('book.detail.editMetadata.sheet.book') }}</h3>
-          <SheetRow v-if="supportsSortTitle" :label="t('titleSorting.bookLabel')" data-testid="sheet-sort-title">
-            <template #action>
-              <button
-                v-if="sortTitle.source !== 'auto' || typeof form.sortTitleOverride === 'string'"
-                type="button"
-                class="rounded px-1 text-xs text-primary hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-                :disabled="saving"
-                @click="resetSortTitle"
-              >
-                {{ t('titleSorting.reset') }}
-              </button>
-            </template>
-            <input
-              :value="sortTitle.text ?? ''"
-              :maxlength="BOOK_SORT_TITLE_MAX_LENGTH"
-              :aria-label="t('titleSorting.bookLabel')"
-              :title="sortTitleSourceLabel"
-              :class="quiet(!sortTitle.text)"
-              :disabled="saving"
-              @input="editSortTitle"
-            />
-          </SheetRow>
           <SheetRow
             :label="t('book.detail.editMetadata.subtitleLabel')"
             field="subtitle"

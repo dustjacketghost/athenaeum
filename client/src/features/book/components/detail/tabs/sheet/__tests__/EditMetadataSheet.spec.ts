@@ -245,15 +245,19 @@ describe('EditMetadataTab Property sheet layout', () => {
     expect([...originalFields].filter((field) => !sheetFields.has(field))).toEqual([])
   })
 
-  it('edits and resets the sort title in the sheet', async () => {
-    const wrapper = mountTab(makeBook({ title: 'The Dune', sortTitle: 'Dune, The', sortTitleSource: 'auto' } as Partial<BookDetail>))
-    await flushPromises()
+  it('hides the sort title in both layouts', async () => {
+    const book = makeBook({ title: 'The Dune', sortTitle: 'Dune, The', sortTitleSource: 'auto' } as Partial<BookDetail>)
 
-    const input = wrapper.get<HTMLInputElement>('input[aria-label="titleSorting.bookLabel"]')
-    await input.setValue('Dune')
-    await saveButton(wrapper).trigger('click')
+    editMetadataLayout.value = 'original'
+    const original = mountTab(book)
     await flushPromises()
+    expect(original.text()).not.toContain('titleSorting.bookLabel')
+    original.unmount()
 
-    expect(JSON.parse(patchCalls()[0]![1]!.body as string).metadata).toEqual({ sortTitle: 'Dune' })
+    editMetadataLayout.value = 'sheet'
+    const sheet = mountTab(book)
+    await flushPromises()
+    expect(sheet.find('[data-testid="sheet-sort-title"]').exists()).toBe(false)
+    expect(sheet.text()).not.toContain('titleSorting.bookLabel')
   })
 })
