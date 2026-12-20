@@ -125,6 +125,7 @@ export class FileWriteService implements OnModuleDestroy {
   /** Fork: per book with writes waiting, the sequence at which its newest successful write began. */
   private readonly lastWriteStart = new Map<number, number>();
   private readonly waitingWrites = new Map<number, number>();
+  private readonly admissions = new FileLockService();
   private readonly supports: WriterSupport = (format) => this.registry.supports(format);
 
   constructor(
@@ -212,11 +213,10 @@ export class FileWriteService implements OnModuleDestroy {
     const queuedAt = ++this.writeSequence;
     this.waitingWrites.set(bookId, (this.waitingWrites.get(bookId) ?? 0) + 1);
     try {
-      // Fork: the slot is taken before the book's lock, so a write waiting in line never holds up the
-      // book's chapter saves and edits. The lock is held only while the files are being written.
-      await this.acquireWriteSlot(kind);
-      return await this.lockService.withLock(bookOperationLockKey(bookId), () =>
-        this.writeToFileLocked(bookId, triggeredBy, userId, dryRun, force, suppressNotification, kind, queuedAt),
+      return await this.admitWrite(bookId, kind, () =>
+        this.lockService.withLock(bookOperationLockKey(bookId), () =>
+          this.writeToFileLocked(bookId, triggeredBy, userId, dryRun, force, suppressNotification, kind, queuedAt),
+        ),
       );
     } finally {
       const waiting = (this.waitingWrites.get(bookId) ?? 1) - 1;
@@ -364,8 +364,8 @@ export class FileWriteService implements OnModuleDestroy {
 
       const result = aggregateWriteResults(targetResults, Date.now() - startedAt);
       if (result.status === 'success') {
-        if (!dryRun) this.lastWriteStart.set(bookId, Math.max(this.lastWriteStart.get(bookId) ?? 0, sequence));
         await this.fileWriteRepo.setLastWrittenAt(bookId, new Date());
+        if (!dryRun) this.lastWriteStart.set(bookId, Math.max(this.lastWriteStart.get(bookId) ?? 0, sequence));
 
         if (userId && triggeredBy === 'sync' && !suppressNotification) {
           this.notificationService
@@ -393,8 +393,9 @@ export class FileWriteService implements OnModuleDestroy {
    * and size limit. The library's automatic write-back switch does not apply, as with any sync.
    */
   async embedAudioCover(bookId: number, userId: number | undefined, dryRun = false): Promise<AudioCoverEmbedResult> {
-    await this.acquireWriteSlot('requested');
-    const result = await this.lockService.withLock(bookOperationLockKey(bookId), () => this.embedAudioCoverLocked(bookId, userId, dryRun));
+    const result = await this.admitWrite(bookId, 'requested', () =>
+      this.lockService.withLock(bookOperationLockKey(bookId), () => this.embedAudioCoverLocked(bookId, userId, dryRun)),
+    );
     return { ...result, code: audioCoverEmbedCode(result) };
   }
 
@@ -585,7 +586,17 @@ export class FileWriteService implements OnModuleDestroy {
     prepare?: () => Promise<{ files: readonly { id: number; timelineStartMs: number }[]; chapters: readonly AudiobookChapter[] }>,
     onProgress?: (written: number, total: number) => Promise<void>,
   ): Promise<WriteBookChaptersResult> {
-    await this.acquireWriteSlot('requested');
+    return this.admitWrite(bookId, 'requested', () => this.writeChaptersAdmitted(bookId, files, chapters, userId, prepare, onProgress));
+  }
+
+  private writeChaptersAdmitted(
+    bookId: number,
+    files: readonly { id: number; timelineStartMs: number }[],
+    chapters: readonly AudiobookChapter[],
+    userId: number,
+    prepare?: () => Promise<{ files: readonly { id: number; timelineStartMs: number }[]; chapters: readonly AudiobookChapter[] }>,
+    onProgress?: (written: number, total: number) => Promise<void>,
+  ): Promise<WriteBookChaptersResult> {
     return this.lockService.withLock(bookOperationLockKey(bookId), async () => {
       const startedAt = Date.now();
       this.logger.log(
@@ -1043,6 +1054,18 @@ export class FileWriteService implements OnModuleDestroy {
     this.logger.warn(
       `[${FILE_WRITE_EVENT}] [fail] bookId=${bookId} format=${format || UNKNOWN_FORMAT} triggeredBy=${triggeredBy} userId=${formatUserId(userId)} dryRun=${dryRun} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - file write failed`,
     );
+  }
+
+  /**
+   * Fork: takes a write slot before the book's lock, so a write waiting in line never holds up the book's
+   * chapter saves and edits. Writes of one kind for one book are let in one at a time, so several waiting
+   * on the same book's lock can't hold every slot while other books' writes could run.
+   */
+  private admitWrite<T>(bookId: number, kind: WriteSlotKind, start: () => Promise<T>): Promise<T> {
+    return this.admissions.withLock(`${kind}:${bookId}`, async () => {
+      await this.acquireWriteSlot(kind);
+      return start();
+    });
   }
 
   private async acquireWriteSlot(kind: WriteSlotKind): Promise<void> {
