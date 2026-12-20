@@ -59,6 +59,10 @@ export type BookDetailsButtonAction = (typeof BOOK_DETAILS_BUTTON_ACTIONS)[numbe
 export const COVER_STYLES = ["auto", "audio", "ebook"] as const;
 export type CoverStyle = (typeof COVER_STYLES)[number];
 
+/** Fork. How a book's Edit Metadata tab is laid out: upstream's columns, or one list of properties beside the description. */
+export const EDIT_METADATA_LAYOUTS = ["original", "sheet"] as const;
+export type EditMetadataLayout = (typeof EDIT_METADATA_LAYOUTS)[number];
+
 /** The artwork drawn for a book that has no cover. */
 export const PLACEHOLDER_COVER_STYLES = [
   "bauhaus",
@@ -116,4 +120,6 @@ export interface DisplayPreferences {
   placeholderCoverStyle: PlaceholderCoverStyle;
   /** Fork. Optional so a row stored before it existed still parses; absent means hidden. */
   showBackupFiles?: boolean;
+  /** Fork. Optional so a row stored before it existed still parses; absent means "original". */
+  editMetadataLayout?: EditMetadataLayout;
 }
