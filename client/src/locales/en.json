@@ -15043,7 +15043,7 @@
         "pagesAndTime": "{count, plural, one {# page, about {time}} other {# pages, about {time}}}",
         "pages": "{count, plural, one {# page} other {# pages}}",
         "time": "About {time}",
-        "empty": "Every book here has been opened."
+        "empty": "Nothing on your Want to Read list to pick from."
       },
       "readingGoal": {
         "setGoal": "Set goal",
@@ -15057,7 +15057,12 @@
         "history": "Books finished in {year}"
       },
       "readingStreak": {
+        "title": "Reading Streak",
         "shortTitle": "Streak",
+        "empty": "Read today to start your streak",
+        "streakLabel": "{count, plural, one {day streak} other {day streak}}",
+        "best": "{count, plural, one {Best: # day} other {Best: # days}}",
+        "lastSevenDays": "Last 7 days",
         "daysInARow": "{count, plural, one {day in a row} other {days in a row}}",
         "bestDays": "{count, plural, one {Best # day} other {Best # days}}",
         "readToday": "Read today to make it {count}",

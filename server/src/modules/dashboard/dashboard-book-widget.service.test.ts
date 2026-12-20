@@ -42,6 +42,7 @@ function makeService(rows: WidgetBookRow[] = []) {
     getOldestOpenBookIds: vi.fn().mockResolvedValue([]),
     getUnreadSuggestions: vi.fn().mockResolvedValue([]),
     getWantToReadPicks: vi.fn().mockResolvedValue([]),
+    keepWantToRead: vi.fn((_scope: unknown, ids: number[]) => Promise.resolve(ids)),
     getBooksReadByDay: vi.fn().mockResolvedValue([]),
     getActiveSeriesIds: vi.fn().mockResolvedValue([]),
     getLargestSeriesIds: vi.fn().mockResolvedValue([]),
@@ -280,6 +281,27 @@ describe('DashboardBookWidgetService', () => {
       const { books } = await service.getPickForMe(user);
 
       expect(books.map((book) => book.bookId).sort()).toEqual([1, 3]);
+    });
+
+    it('only picks books on the Want to Read list', async () => {
+      const { service, repository, shelves } = makeService([row(1), row(2), row(3)]);
+      shelves.findUpNextInSeriesBookIds.mockResolvedValue([1, 2]);
+      repository.keepWantToRead.mockResolvedValue([2]);
+      repository.getUnreadSuggestions.mockImplementation((_scope: unknown, suggestion: { kind: string }) =>
+        Promise.resolve(suggestion.kind === 'rated' ? [{ bookId: 3, workKey: 'b3' }] : []),
+      );
+
+      const { books } = await service.getPickForMe(user);
+
+      expect(repository.keepWantToRead).toHaveBeenCalledWith(expect.anything(), [1, 2]);
+      expect(books.map((book) => book.bookId).sort()).toEqual([2, 3]);
+      for (const kind of ['longest-wait', 'rated', 'short']) {
+        expect(repository.getUnreadSuggestions).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ kind, wantToReadOnly: true }),
+          expect.any(Number),
+        );
+      }
     });
 
     it('never picks two editions of one work', async () => {

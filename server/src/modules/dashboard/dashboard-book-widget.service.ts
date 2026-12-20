@@ -215,20 +215,25 @@ export class DashboardBookWidgetService extends DashboardWidgetSource {
       const add = (reason: PickReason, bookIds: number[]) => picks.push(...bookIds.map((bookId) => ({ bookId, reason })));
 
       // One after another, because each reason leaves out the works an earlier one took.
-      const upNext = await this.shelves.findUpNextInSeriesBookIds(scope.libraryIds, user.id, NEXT_IN_SERIES_LOOKUP, scope.contentFilters);
+      // Fork: Pick for Me only suggests books on the reader's Want to Read list.
+      const upNext = await this.repository.keepWantToRead(
+        scope,
+        await this.shelves.findUpNextInSeriesBookIds(scope.libraryIds, user.id, NEXT_IN_SERIES_LOOKUP, scope.contentFilters),
+      );
       add('next-in-series', upNext.slice(0, PICKS_PER_REASON));
       const wanted = await this.repository.getWantToReadPicks(scope, upNext.slice(PICKS_PER_REASON), PICKS_PER_REASON);
       add(
         'want-to-read',
         takeNewWorks(wanted, taken, PICKS_PER_REASON).map((candidate) => candidate.bookId),
       );
-      add('longest-wait', await this.suggest(scope, { kind: 'longest-wait' }, taken, 1));
-      add('rated', await this.suggest(scope, { kind: 'rated', minRating: MIN_RATING }, taken, PICKS_PER_REASON));
+      add('longest-wait', await this.suggest(scope, { kind: 'longest-wait', wantToReadOnly: true }, taken, 1));
+      add('rated', await this.suggest(scope, { kind: 'rated', minRating: MIN_RATING, wantToReadOnly: true }, taken, PICKS_PER_REASON));
       const short = {
         kind: 'short',
         maxPages: Math.floor(SHORT_PICK_SECONDS / pace),
         maxAudioSeconds: SHORT_PICK_SECONDS,
         seed: clock.today,
+        wantToReadOnly: true,
       } as const;
       add('short', await this.suggest(scope, short, taken, PICKS_PER_REASON));
 
