@@ -88,6 +88,15 @@ type FileWriteTarget = {
 
 type PrimaryFileWriteTarget = FileWriteTarget & { fileWriteAllFiles?: boolean | null };
 
+/**
+ * Fork: writes someone asked for (a save, a Write button, a chapter write) wait only for each other,
+ * never behind the automatic writes that a big Book Dock batch or bulk edit lines up.
+ */
+type WriteSlotKind = 'requested' | 'background';
+
+/** Fork: why a waiting automatic write is dropped: a write of the same book that began later already carried its changes. */
+export const ALREADY_WRITTEN_REASON = 'already written by a later write';
+
 /** A file the run considered, with the result it was skipped with, or null when it is to be written. */
 type PlannedTarget = { file: FileWriteTarget; skip: WriteResult | null };
 type FileChapterSpanList = NonNullable<FormatWriteOptions['chapters']>;
@@ -110,8 +119,13 @@ export class FileWriteService implements OnModuleDestroy {
   private readonly maxConcurrentWrites: number;
   private readonly debounceMap = new Map<number, NodeJS.Timeout>();
   private readonly scheduledWriteRuns = new Set<Promise<unknown>>();
-  private readonly writeQueue: Array<() => void> = [];
-  private activeWrites = 0;
+  private readonly writeQueues: Record<WriteSlotKind, Array<() => void>> = { requested: [], background: [] };
+  private readonly activeWrites: Record<WriteSlotKind, number> = { requested: 0, background: 0 };
+  private writeSequence = 0;
+  /** Fork: per book with writes waiting, the sequence at which its newest successful write began. */
+  private readonly lastWriteStart = new Map<number, number>();
+  private readonly waitingWrites = new Map<number, number>();
+  private readonly admissions = new FileLockService();
   private readonly supports: WriterSupport = (format) => this.registry.supports(format);
 
   constructor(
@@ -168,10 +182,10 @@ export class FileWriteService implements OnModuleDestroy {
 
   onModuleDestroy(): void {
     this.clearScheduledWrites();
-    for (const release of this.writeQueue) {
-      release();
+    for (const queue of Object.values(this.writeQueues)) {
+      for (const release of queue) release();
+      queue.length = 0;
     }
-    this.writeQueue.length = 0;
   }
 
   async drainScheduledWritesForTests(): Promise<void> {
@@ -195,9 +209,24 @@ export class FileWriteService implements OnModuleDestroy {
     suppressNotification = false,
   ): Promise<WriteResult> {
     if (!dryRun) this.folderFiles?.schedule(bookId);
-    return this.lockService.withLock(bookOperationLockKey(bookId), () =>
-      this.writeToFileLocked(bookId, triggeredBy, userId, dryRun, force, suppressNotification),
-    );
+    const kind: WriteSlotKind = triggeredBy === 'auto' ? 'background' : 'requested';
+    const queuedAt = ++this.writeSequence;
+    this.waitingWrites.set(bookId, (this.waitingWrites.get(bookId) ?? 0) + 1);
+    try {
+      return await this.admitWrite(bookId, kind, () =>
+        this.lockService.withLock(bookOperationLockKey(bookId), () =>
+          this.writeToFileLocked(bookId, triggeredBy, userId, dryRun, force, suppressNotification, kind, queuedAt),
+        ),
+      );
+    } finally {
+      const waiting = (this.waitingWrites.get(bookId) ?? 1) - 1;
+      if (waiting > 0) {
+        this.waitingWrites.set(bookId, waiting);
+      } else {
+        this.waitingWrites.delete(bookId);
+        this.lastWriteStart.delete(bookId);
+      }
+    }
   }
 
   /** For changes that reach no embedded field, such as saved chapters, but still belong in the book's folder files. */
@@ -208,19 +237,26 @@ export class FileWriteService implements OnModuleDestroy {
   private async writeToFileLocked(
     bookId: number,
     triggeredBy: 'auto' | 'sync',
-    userId?: number,
-    dryRun = false,
-    force = false,
-    suppressNotification = false,
+    userId: number | undefined,
+    dryRun: boolean,
+    force: boolean,
+    suppressNotification: boolean,
+    slotKind: WriteSlotKind,
+    queuedAt: number,
   ): Promise<WriteResult> {
-    await this.acquireWriteSlot();
-
     const startedAt = Date.now();
+    const sequence = ++this.writeSequence;
     this.logger.debug(
       `[${FILE_WRITE_EVENT}] [start] bookId=${bookId} triggeredBy=${triggeredBy} userId=${formatUserId(userId)} dryRun=${dryRun} force=${force} - file write started`,
     );
 
     try {
+      if (triggeredBy === 'auto' && !dryRun && (this.lastWriteStart.get(bookId) ?? 0) > queuedAt) {
+        const result: WriteResult = { status: 'skipped', fieldsWritten: [], durationMs: 0, reason: ALREADY_WRITTEN_REASON };
+        this.logWriteEnd(bookId, UNKNOWN_FORMAT, triggeredBy, userId, dryRun, startedAt, result);
+        return result;
+      }
+
       const primaryFile: PrimaryFileWriteTarget | null = await this.fileWriteRepo.findPrimaryFileForBook(bookId);
       const primaryFormat = normalizeWriteFormat(primaryFile?.format) || UNKNOWN_FORMAT;
       const scope = await this.resolveWriteScope(bookId, primaryFile);
@@ -329,6 +365,7 @@ export class FileWriteService implements OnModuleDestroy {
       const result = aggregateWriteResults(targetResults, Date.now() - startedAt);
       if (result.status === 'success') {
         await this.fileWriteRepo.setLastWrittenAt(bookId, new Date());
+        if (!dryRun) this.lastWriteStart.set(bookId, Math.max(this.lastWriteStart.get(bookId) ?? 0, sequence));
 
         if (userId && triggeredBy === 'sync' && !suppressNotification) {
           this.notificationService
@@ -345,7 +382,7 @@ export class FileWriteService implements OnModuleDestroy {
       this.logWriteEnd(bookId, primaryFormat, triggeredBy, userId, dryRun, startedAt, result);
       return result;
     } finally {
-      this.releaseWriteSlot();
+      this.releaseWriteSlot(slotKind);
     }
   }
 
@@ -356,7 +393,9 @@ export class FileWriteService implements OnModuleDestroy {
    * and size limit. The library's automatic write-back switch does not apply, as with any sync.
    */
   async embedAudioCover(bookId: number, userId: number | undefined, dryRun = false): Promise<AudioCoverEmbedResult> {
-    const result = await this.lockService.withLock(bookOperationLockKey(bookId), () => this.embedAudioCoverLocked(bookId, userId, dryRun));
+    const result = await this.admitWrite(bookId, 'requested', () =>
+      this.lockService.withLock(bookOperationLockKey(bookId), () => this.embedAudioCoverLocked(bookId, userId, dryRun)),
+    );
     return { ...result, code: audioCoverEmbedCode(result) };
   }
 
@@ -398,7 +437,6 @@ export class FileWriteService implements OnModuleDestroy {
   }
 
   private async embedAudioCoverLocked(bookId: number, userId: number | undefined, dryRun: boolean): Promise<WriteResult> {
-    await this.acquireWriteSlot();
     const startedAt = Date.now();
     this.logger.log(
       `[${FILE_WRITE_AUDIO_COVER_EVENT}] [start] bookId=${bookId} userId=${formatUserId(userId)} dryRun=${dryRun} - audio cover embed started`,
@@ -420,7 +458,7 @@ export class FileWriteService implements OnModuleDestroy {
       );
       throw error;
     } finally {
-      this.releaseWriteSlot();
+      this.releaseWriteSlot('requested');
     }
   }
 
@@ -548,8 +586,18 @@ export class FileWriteService implements OnModuleDestroy {
     prepare?: () => Promise<{ files: readonly { id: number; timelineStartMs: number }[]; chapters: readonly AudiobookChapter[] }>,
     onProgress?: (written: number, total: number) => Promise<void>,
   ): Promise<WriteBookChaptersResult> {
+    return this.admitWrite(bookId, 'requested', () => this.writeChaptersAdmitted(bookId, files, chapters, userId, prepare, onProgress));
+  }
+
+  private writeChaptersAdmitted(
+    bookId: number,
+    files: readonly { id: number; timelineStartMs: number }[],
+    chapters: readonly AudiobookChapter[],
+    userId: number,
+    prepare?: () => Promise<{ files: readonly { id: number; timelineStartMs: number }[]; chapters: readonly AudiobookChapter[] }>,
+    onProgress?: (written: number, total: number) => Promise<void>,
+  ): Promise<WriteBookChaptersResult> {
     return this.lockService.withLock(bookOperationLockKey(bookId), async () => {
-      await this.acquireWriteSlot();
       const startedAt = Date.now();
       this.logger.log(
         `[${FILE_WRITE_CHAPTERS_EVENT}] [start] bookId=${bookId} userId=${userId} files=${files.length} chapters=${chapters.length} - chapter write started`,
@@ -631,7 +679,7 @@ export class FileWriteService implements OnModuleDestroy {
           return result;
         });
       } finally {
-        this.releaseWriteSlot();
+        this.releaseWriteSlot('requested');
       }
     });
   }
@@ -1008,21 +1056,33 @@ export class FileWriteService implements OnModuleDestroy {
     );
   }
 
-  private async acquireWriteSlot(): Promise<void> {
-    if (this.activeWrites < this.maxConcurrentWrites) {
-      this.activeWrites++;
+  /**
+   * Fork: takes a write slot before the book's lock, so a write waiting in line never holds up the book's
+   * chapter saves and edits. Writes of one kind for one book are let in one at a time, so several waiting
+   * on the same book's lock can't hold every slot while other books' writes could run.
+   */
+  private admitWrite<T>(bookId: number, kind: WriteSlotKind, start: () => Promise<T>): Promise<T> {
+    return this.admissions.withLock(`${kind}:${bookId}`, async () => {
+      await this.acquireWriteSlot(kind);
+      return start();
+    });
+  }
+
+  private async acquireWriteSlot(kind: WriteSlotKind): Promise<void> {
+    if (this.activeWrites[kind] < this.maxConcurrentWrites) {
+      this.activeWrites[kind]++;
       return;
     }
 
     await new Promise<void>((resolve) => {
-      this.writeQueue.push(resolve);
+      this.writeQueues[kind].push(resolve);
     });
-    this.activeWrites++;
+    this.activeWrites[kind]++;
   }
 
-  private releaseWriteSlot(): void {
-    this.activeWrites = Math.max(this.activeWrites - 1, 0);
-    const next = this.writeQueue.shift();
+  private releaseWriteSlot(kind: WriteSlotKind): void {
+    this.activeWrites[kind] = Math.max(this.activeWrites[kind] - 1, 0);
+    const next = this.writeQueues[kind].shift();
     if (next) {
       next();
     }
