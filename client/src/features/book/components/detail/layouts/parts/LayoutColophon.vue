@@ -11,7 +11,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useBookDetailsLayout } from '../context'
 
 /** Fork. The edition facts as a two-column colophon: small label above a serif value. */
-withDefaults(defineProps<{ headingStyle?: 'rule' | 'title' }>(), { headingStyle: 'rule' })
+// `none` leaves the heading to the layout; `wide` gives the facts three columns once the page has room.
+withDefaults(defineProps<{ headingStyle?: 'rule' | 'title' | 'none'; wide?: boolean }>(), { headingStyle: 'rule', wide: false })
+const WIDE_GRID = '@min-[60rem]/book-detail:grid-cols-3'
 
 const ctx = useBookDetailsLayout()
 const { t } = useI18n()
@@ -66,13 +68,13 @@ const value = 'mt-0.5 text-[0.95rem] text-foreground break-words'
 <template>
   <section :aria-label="t('book.detail.layouts.colophon')" data-test="layout-colophon">
     <h2 v-if="headingStyle === 'title'" class="mb-4 text-2xl font-semibold text-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
-    <div v-else class="mb-4 flex items-center gap-3">
+    <div v-else-if="headingStyle === 'rule'" class="mb-4 flex items-center gap-3">
       <span class="h-px flex-1 bg-border" aria-hidden="true" />
       <h2 class="text-base font-semibold text-muted-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
       <span class="h-px flex-1 bg-border" aria-hidden="true" />
     </div>
 
-    <dl class="grid grid-cols-2 gap-x-6 gap-y-3.5">
+    <dl class="grid grid-cols-2 gap-x-6 gap-y-3.5" :class="wide ? WIDE_GRID : ''">
       <div v-for="fact in facts" :key="fact.key" class="min-w-0">
         <dt :class="label">{{ fact.label }}</dt>
         <dd :class="[value, fact.key === 'language' ? 'capitalize' : '', fact.key === 'isbn' ? 'tabular-nums' : '']">{{ fact.value }}</dd>

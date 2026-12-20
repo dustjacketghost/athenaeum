@@ -9,7 +9,9 @@ import InPlaceField from './InPlaceField.vue'
 import { DASHED, NUMBER_PLAIN } from './in-place-styles'
 
 /** Fork. LayoutColophon while editing: the same two columns of edition facts, each a field with its lock. */
-withDefaults(defineProps<{ headingStyle?: 'rule' | 'title' }>(), { headingStyle: 'rule' })
+// `none` leaves the heading to the layout; `wide` gives the facts three columns once the page has room.
+withDefaults(defineProps<{ headingStyle?: 'rule' | 'title' | 'none'; wide?: boolean }>(), { headingStyle: 'rule', wide: false })
+const WIDE_GRID = '@min-[60rem]/book-detail:grid-cols-3'
 
 const {
   book,
@@ -40,13 +42,13 @@ const VALUE = `${DASHED} text-[0.95rem]`
   <section :aria-label="t('book.detail.layouts.colophon')" data-test="layout-colophon-editing">
     <fieldset :disabled="formDisabled" class="contents">
       <h2 v-if="headingStyle === 'title'" class="mb-4 text-2xl font-semibold text-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
-      <div v-else class="mb-4 flex items-center gap-3">
+      <div v-else-if="headingStyle === 'rule'" class="mb-4 flex items-center gap-3">
         <span class="h-px flex-1 bg-border" aria-hidden="true" />
         <h2 class="text-base font-semibold text-muted-foreground">{{ t('book.detail.layouts.colophon') }}</h2>
         <span class="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      <div class="grid grid-cols-2 gap-x-5 gap-y-3">
+      <div class="grid grid-cols-2 gap-x-5 gap-y-3" :class="wide ? WIDE_GRID : ''">
         <InPlaceField
           :label="t('book.detail.details.publisher')"
           field="publisher"

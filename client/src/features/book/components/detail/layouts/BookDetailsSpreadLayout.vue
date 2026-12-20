@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Sparkles } from '@lucide/vue'
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
 import LayoutActions from './parts/LayoutActions.vue'
 import LayoutColophon from './parts/LayoutColophon.vue'
@@ -23,8 +22,8 @@ import EditSynopsis from './editing/EditSynopsis.vue'
 import { useEditMetadataSheetOptional } from '../tabs/sheet/edit-metadata-sheet'
 
 /**
- * Fork. The "book spread" Details layout: an open book, with the cover, actions, your copy and the colophon on the
- * left page and the title, synopsis, editions and reviews on the right. Narrow panes read as one column, title first.
+ * Fork. The "book spread" Details layout: a slim rail with the cover, actions, your copy and formats beside a wide page
+ * with the title, synopsis, edition details, editions and reviews. Narrow panes read as one column, title first.
  */
 const ctx = useBookDetailsLayout()
 const { t } = useI18n()
@@ -35,39 +34,39 @@ const editing = useEditMetadataSheetOptional() !== null
 <template>
   <div class="flex flex-col gap-5" data-test="details-layout-spread">
     <article
-      class="flex flex-col gap-6 rounded-2xl border border-border bg-card p-5 shadow-sm @min-[44rem]/book-detail:grid @min-[44rem]/book-detail:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] @min-[44rem]/book-detail:gap-0 @min-[44rem]/book-detail:p-0"
+      class="flex flex-col gap-6 rounded-2xl border border-border bg-card p-5 shadow-sm @min-[44rem]/book-detail:grid @min-[44rem]/book-detail:grid-cols-[19rem_minmax(0,1fr)] @min-[44rem]/book-detail:gap-0 @min-[44rem]/book-detail:p-0"
     >
       <div
-        class="contents @min-[44rem]/book-detail:flex @min-[44rem]/book-detail:flex-col @min-[44rem]/book-detail:gap-6 @min-[44rem]/book-detail:rounded-s-2xl @min-[44rem]/book-detail:border-r @min-[44rem]/book-detail:border-border @min-[44rem]/book-detail:bg-background/35 @min-[44rem]/book-detail:p-7"
+        class="contents @min-[44rem]/book-detail:flex @min-[44rem]/book-detail:flex-col @min-[44rem]/book-detail:gap-5 @min-[44rem]/book-detail:rounded-s-2xl @min-[44rem]/book-detail:border-r @min-[44rem]/book-detail:border-border @min-[44rem]/book-detail:bg-background/35 @min-[44rem]/book-detail:p-5"
       >
-        <div class="order-1 mx-auto w-full max-w-[14rem] @min-[44rem]/book-detail:max-w-[13rem]">
+        <div class="order-1 mx-auto w-full" :class="editing ? '' : 'max-w-[11rem]'">
           <EditCover v-if="editing" />
           <LayoutCover v-else />
         </div>
         <LayoutActions class="order-3" />
-        <section class="order-4 rounded-xl border border-border bg-background/50 px-4 py-3" :aria-label="t('book.detail.layouts.yourCopy')">
+        <section class="order-4 border-t border-border pt-4" :aria-label="t('book.detail.layouts.yourCopy')">
           <p class="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{{ t('book.detail.layouts.yourCopy') }}</p>
           <LayoutRatingRow />
         </section>
-        <EditColophon v-if="editing" class="order-8" />
-        <LayoutColophon v-else class="order-8" />
         <LayoutFormatsCard class="order-9" />
       </div>
 
       <div
-        class="contents @min-[44rem]/book-detail:flex @min-[44rem]/book-detail:min-w-0 @min-[44rem]/book-detail:flex-col @min-[44rem]/book-detail:gap-7 @min-[44rem]/book-detail:p-10"
+        class="contents @min-[44rem]/book-detail:flex @min-[44rem]/book-detail:min-w-0 @min-[44rem]/book-detail:flex-col @min-[44rem]/book-detail:gap-8 @min-[44rem]/book-detail:p-9"
       >
         <EditIdentity v-if="editing" class="order-2" />
         <LayoutIdentity v-else class="order-2" />
-        <div class="order-5 flex items-center gap-3 text-muted-foreground" aria-hidden="true">
-          <span class="h-px flex-1 bg-border" />
-          <Sparkles class="size-3.5" />
-          <span class="h-px flex-1 bg-border" />
+        <EditSynopsis v-if="editing" class="order-5" :heading="t('book.detail.layouts.aboutTheBook')" />
+        <LayoutSynopsis v-else class="order-5" :heading="t('book.detail.layouts.aboutTheBook')" />
+        <section class="order-6" :aria-label="t('book.detail.layouts.editionDetails')">
+          <h2 class="mb-4 text-xl font-semibold text-foreground">{{ t('book.detail.layouts.editionDetails') }}</h2>
+          <EditColophon v-if="editing" heading-style="none" wide />
+          <LayoutColophon v-else heading-style="none" wide />
+        </section>
+        <div class="order-7 grid items-start gap-6 border-t border-border pt-6 @min-[62rem]/book-detail:grid-cols-2 @min-[62rem]/book-detail:gap-8">
+          <LayoutEditions />
+          <LayoutReviews />
         </div>
-        <EditSynopsis v-if="editing" class="order-5" />
-        <LayoutSynopsis v-else class="order-5" />
-        <LayoutEditions class="order-6" />
-        <LayoutReviews class="order-7" />
         <EditMoreDetails v-if="editing" class="order-8" />
       </div>
     </article>

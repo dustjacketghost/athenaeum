@@ -8813,6 +8813,7 @@
         "aroundTheWeb": "Around the web",
         "averageOf": "{count, plural, one {from # site} other {average of # sites}}",
         "colophon": "Colophon",
+        "editionDetails": "Edition details",
         "continueReading": "Continue reading",
         "deleteBook": "Delete book",
         "fewerTags": "Show fewer",
