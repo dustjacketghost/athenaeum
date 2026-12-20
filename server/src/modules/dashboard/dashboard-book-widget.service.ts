@@ -183,7 +183,8 @@ export class DashboardBookWidgetService extends DashboardWidgetSource {
         this.secondsPerPage(scope),
       ]);
       const unread = (maxPages: number, maxAudioSeconds: number) =>
-        this.suggest(scope, { kind: 'short', maxPages, maxAudioSeconds, seed: clock.today }, new Set(), SITTING_UNREAD_BOOKS);
+        // Fork: Hads wants only Want to Read books suggested here, not every unopened book.
+        this.suggest(scope, { kind: 'short', maxPages, maxAudioSeconds, seed: clock.today, wantToReadOnly: true }, new Set(), SITTING_UNREAD_BOOKS);
       const short = await unread(Math.floor(LONGEST_SITTING_SECONDS / pace), LONGEST_SITTING_SECONDS);
       // With little open and nothing short, longer books fill the list: a sitting still makes a start on them.
       const timed = [...timeLeft.values()].filter(Boolean).length;
@@ -215,25 +216,20 @@ export class DashboardBookWidgetService extends DashboardWidgetSource {
       const add = (reason: PickReason, bookIds: number[]) => picks.push(...bookIds.map((bookId) => ({ bookId, reason })));
 
       // One after another, because each reason leaves out the works an earlier one took.
-      // Fork: Pick for Me only suggests books on the reader's Want to Read list.
-      const upNext = await this.repository.keepWantToRead(
-        scope,
-        await this.shelves.findUpNextInSeriesBookIds(scope.libraryIds, user.id, NEXT_IN_SERIES_LOOKUP, scope.contentFilters),
-      );
+      const upNext = await this.shelves.findUpNextInSeriesBookIds(scope.libraryIds, user.id, NEXT_IN_SERIES_LOOKUP, scope.contentFilters);
       add('next-in-series', upNext.slice(0, PICKS_PER_REASON));
       const wanted = await this.repository.getWantToReadPicks(scope, upNext.slice(PICKS_PER_REASON), PICKS_PER_REASON);
       add(
         'want-to-read',
         takeNewWorks(wanted, taken, PICKS_PER_REASON).map((candidate) => candidate.bookId),
       );
-      add('longest-wait', await this.suggest(scope, { kind: 'longest-wait', wantToReadOnly: true }, taken, 1));
-      add('rated', await this.suggest(scope, { kind: 'rated', minRating: MIN_RATING, wantToReadOnly: true }, taken, PICKS_PER_REASON));
+      add('longest-wait', await this.suggest(scope, { kind: 'longest-wait' }, taken, 1));
+      add('rated', await this.suggest(scope, { kind: 'rated', minRating: MIN_RATING }, taken, PICKS_PER_REASON));
       const short = {
         kind: 'short',
         maxPages: Math.floor(SHORT_PICK_SECONDS / pace),
         maxAudioSeconds: SHORT_PICK_SECONDS,
         seed: clock.today,
-        wantToReadOnly: true,
       } as const;
       add('short', await this.suggest(scope, short, taken, PICKS_PER_REASON));
 

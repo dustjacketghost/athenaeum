@@ -15043,7 +15043,7 @@
         "pagesAndTime": "{count, plural, one {# page, about {time}} other {# pages, about {time}}}",
         "pages": "{count, plural, one {# page} other {# pages}}",
         "time": "About {time}",
-        "empty": "Nothing on your Want to Read list to pick from."
+        "empty": "Every book here has been opened."
       },
       "readingGoal": {
         "setGoal": "Set goal",

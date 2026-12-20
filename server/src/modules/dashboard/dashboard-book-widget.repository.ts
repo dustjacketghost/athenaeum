@@ -461,18 +461,6 @@ export class DashboardBookWidgetRepository {
     return rows.map((row) => ({ bookId: row.bookId, workKey: row.workKey ?? String(row.bookId) }));
   }
 
-  /** The asked-for books whose work the reader has on their Want to Read list, in the order asked. */
-  async keepWantToRead(scope: WidgetScope, bookIds: readonly number[]): Promise<number[]> {
-    const ids = [...new Set(bookIds)];
-    if (ids.length === 0) return [];
-    const rows = await this.db
-      .select({ bookId: books.id })
-      .from(books)
-      .where(and(inArray(books.id, ids), this.markedWantToRead(scope.userId)));
-    const marked = new Set(rows.map((row) => row.bookId));
-    return bookIds.filter((bookId) => marked.has(bookId));
-  }
-
   /** The book, or another edition of its work, is on the reader's Want to Read list. */
   private markedWantToRead(userId: number): SQL {
     return sql`(exists (
