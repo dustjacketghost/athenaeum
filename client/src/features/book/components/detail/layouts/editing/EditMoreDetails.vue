@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { BOOK_SORT_TITLE_MAX_LENGTH } from '@bookorbit/types'
 import MetadataSourceCard from '../../tabs/MetadataSourceCard.vue'
 import SheetComicRows from '../../tabs/sheet/SheetComicRows.vue'
 import SheetCustomFields from '../../tabs/sheet/SheetCustomFields.vue'
@@ -16,12 +15,6 @@ import { GROUP_HEADING, NUMBER_CONTROL, QUIET_BOX, quiet } from '../../tabs/shee
 const {
   book,
   form,
-  saving,
-  sortTitle,
-  supportsSortTitle,
-  editSortTitle,
-  resetSortTitle,
-  sortTitleSourceLabel,
   isLocked,
   isUpdatingLock,
   handleLockToggle,
@@ -39,28 +32,6 @@ const { t } = useI18n()
     <fieldset :disabled="formDisabled" class="contents">
       <section class="rounded-xl border border-border bg-card px-4 pt-2 pb-3" :aria-label="t('book.detail.layouts.moreDetails')">
         <h2 class="pt-1 pb-1 bd-serif text-xl italic text-foreground">{{ t('book.detail.layouts.moreDetails') }}</h2>
-        <SheetRow v-if="supportsSortTitle" :label="t('titleSorting.bookLabel')" data-testid="sheet-sort-title">
-          <template #action>
-            <button
-              v-if="sortTitle.source !== 'auto' || typeof form.sortTitleOverride === 'string'"
-              type="button"
-              class="rounded px-1 text-xs text-primary hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-              :disabled="saving"
-              @click="resetSortTitle"
-            >
-              {{ t('titleSorting.reset') }}
-            </button>
-          </template>
-          <input
-            :value="sortTitle.text ?? ''"
-            :maxlength="BOOK_SORT_TITLE_MAX_LENGTH"
-            :aria-label="t('titleSorting.bookLabel')"
-            :title="sortTitleSourceLabel"
-            :class="quiet(!sortTitle.text)"
-            :disabled="saving"
-            @input="editSortTitle"
-          />
-        </SheetRow>
         <SheetRow
           v-if="!isIssue"
           :label="t('book.detail.editMetadata.yearLabel')"
