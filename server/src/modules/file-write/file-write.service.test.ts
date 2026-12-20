@@ -31,8 +31,8 @@ vi.mock('./formats/audio/audio-metadata-embedder', async (importOriginal) => ({
   probeAudioDurationMs: probeAudioDurationMsMock,
 }));
 
-import { ChapterWriteUnavailableError, FileWriteService, NO_TITLE_REASON } from './file-write.service';
-import { bookOperationLockKey } from './file-lock.service';
+import { ALREADY_WRITTEN_REASON, ChapterWriteUnavailableError, FileWriteService, NO_TITLE_REASON } from './file-write.service';
+import { FileLockService, bookOperationLockKey } from './file-lock.service';
 
 vi.mock('fs/promises', async () => {
   const actual = await vi.importActual('fs/promises');
@@ -1268,6 +1268,87 @@ describe('FileWriteService', () => {
     await Promise.all([first, second]);
 
     expect(order).toEqual(['start:/books/1.epub', 'end:/books/1.epub', 'start:/books/2.epub', 'end:/books/2.epub']);
+  });
+
+  describe('write line (fork)', () => {
+    function makeQueuedService() {
+      const ctx = makeService({ 'fileWrite.maxConcurrentWrites': 1 });
+      const realLocks = new FileLockService();
+      ctx.lockService.withLock.mockImplementation((key: string, fn: () => Promise<unknown>) => realLocks.withLock(key, fn));
+      ctx.fileWriteRepo.findPrimaryFileForBook.mockImplementation((bookId: number) => ({
+        id: bookId,
+        absolutePath: `/books/${bookId}.epub`,
+        format: 'epub',
+        sizeBytes: 40,
+        libraryId: 2,
+      }));
+      ctx.fileWriteRepo.loadPayload.mockResolvedValue({ title: 'Queued write' });
+      ctx.fileWriteRepo.findLibraryFileWriteConfig.mockResolvedValue({ ...DEFAULT_LIB_CONFIG, fileWriteWriteCover: false });
+
+      const gates = new Map<string, () => void>();
+      const started: string[] = [];
+      ctx.writer.write.mockImplementation(async (path: string) => {
+        started.push(path);
+        if (path === '/books/1.epub') await new Promise<void>((resolve) => gates.set(path, resolve));
+        return { status: 'success', fieldsWritten: ['title'], durationMs: 1 };
+      });
+      return { ...ctx, realLocks, started, release: (path: string) => gates.get(path)?.() };
+    }
+
+    it('starts a requested write while automatic writes fill every slot', async () => {
+      const { service, started, release } = makeQueuedService();
+      const background = service.writeToFile(1, 'auto');
+      await vi.waitFor(() => expect(started).toEqual(['/books/1.epub']));
+
+      await expect(service.writeToFile(2, 'sync', 7)).resolves.toMatchObject({ status: 'success' });
+      expect(started).toEqual(['/books/1.epub', '/books/2.epub']);
+
+      release('/books/1.epub');
+      await background;
+    });
+
+    it('does not hold a book lock while its write waits for a slot', async () => {
+      const { service, started, release, realLocks } = makeQueuedService();
+      const running = service.writeToFile(1, 'auto');
+      await vi.waitFor(() => expect(started).toEqual(['/books/1.epub']));
+      const waiting = service.writeToFile(2, 'auto');
+      await Promise.resolve();
+
+      await expect(realLocks.withLock(bookOperationLockKey(2), () => Promise.resolve('chapter save'))).resolves.toBe('chapter save');
+
+      release('/books/1.epub');
+      await Promise.all([running, waiting]);
+    });
+
+    it('drops a waiting automatic write once a later write of the book succeeded', async () => {
+      const { service, started, release } = makeQueuedService();
+      const running = service.writeToFile(1, 'auto');
+      await vi.waitFor(() => expect(started).toEqual(['/books/1.epub']));
+      const stale = service.writeToFile(2, 'auto');
+
+      await expect(service.writeToFile(2, 'sync', 7)).resolves.toMatchObject({ status: 'success' });
+      release('/books/1.epub');
+
+      await expect(stale).resolves.toMatchObject({ status: 'skipped', reason: ALREADY_WRITTEN_REASON });
+      expect(started).toEqual(['/books/1.epub', '/books/2.epub']);
+      await running;
+    });
+
+    it('still writes an automatic write that was queued after the other write began', async () => {
+      const { service, started, writer } = makeQueuedService();
+      writer.write.mockImplementation(async (path: string) => {
+        started.push(path);
+        if (started.length === 1) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        return { status: 'success', fieldsWritten: ['title'], durationMs: 1 };
+      });
+      const requested = service.writeToFile(2, 'sync', 7);
+      await vi.waitFor(() => expect(started).toEqual(['/books/2.epub']));
+      const later = service.writeToFile(2, 'auto');
+
+      await requested;
+      await expect(later).resolves.toMatchObject({ status: 'success' });
+      expect(started).toEqual(['/books/2.epub', '/books/2.epub']);
+    });
   });
 
   describe('force parameter', () => {
