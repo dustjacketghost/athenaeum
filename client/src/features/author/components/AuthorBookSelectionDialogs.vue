@@ -44,6 +44,7 @@ defineProps<{
     @set-field="selection.handleBulkSetField"
     @lock-metadata="selection.handleBulkSetMetadataLock"
     @set-explicit="selection.handleBulkSetExplicit"
+    @scan-scenes="selection.handleBulkScanScenes"
     @set-age-group="selection.handleBulkSetAgeGroup"
     @delete="selection.handleDeleteSelected"
     @move-to-library="selection.openMoveForSelection"

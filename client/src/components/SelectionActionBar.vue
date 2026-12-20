@@ -24,6 +24,7 @@ import {
   MoreHorizontal,
   Pencil,
   RefreshCw,
+  ScanSearch,
   SquareArrowOutUpRight,
   SquarePen,
   Star,
@@ -129,6 +130,8 @@ const emit = defineEmits<{
   'lock-metadata': [locked: boolean]
   /** Fork: mark the selection explicit, or not explicit. */
   'set-explicit': [explicit: boolean]
+  /** Fork: scan the selection for scenes to skip. */
+  'scan-scenes': []
   /** Fork: give the selection one age group, or clear it with null. */
   'set-age-group': [ageGroupId: number | null]
   'move-to-library': []
@@ -173,6 +176,7 @@ const canGenerateReadAloud = computed(
 )
 const canGenerateStoryGuide = computed(() => canGenerate.value && storyGuides.value?.building && hasPermission(Permission.LibraryGenerateStoryGuide))
 const canEditMetadata = computed(() => hasPermission('library_edit_metadata') && canBulkActions.value && props.metadataEditable !== false)
+const canScanScenes = computed(() => hasPermission(Permission.SceneSkipAccess) && canBulkActions.value)
 const canMoveToLibrary = computed(() => hasPermission('library_edit_metadata') && canBulkActions.value && props.metadataEditable !== false)
 const canMerge = computed(() => props.merge !== null && canBulkActions.value)
 const canLink = computed(() => props.link !== null && canBulkActions.value)
@@ -326,6 +330,10 @@ function markExplicit() {
 
 function markNotExplicit() {
   emit('set-explicit', false)
+}
+
+function scanScenes() {
+  emit('scan-scenes')
 }
 
 const { ageGroups: bulkAgeGroups, ensureLoaded: ensureAgeGroups } = useAgeGroups()
@@ -744,6 +752,13 @@ watch(
                               <Eye :size="14" />
                               <span>{{ t('components.selectionActionBar.markNotExplicit') }}</span>
                             </DropdownMenuItem>
+                            <template v-if="canScanScenes">
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem data-testid="action-bulk-scan-scenes" @click="scanScenes">
+                                <ScanSearch :size="14" />
+                                <span>{{ t('components.selectionActionBar.scanScenes') }}</span>
+                              </DropdownMenuItem>
+                            </template>
                           </DropdownMenuSubContent>
                         </DropdownMenuSub>
                         <DropdownMenuSub @update:open="ensureAgeGroups">

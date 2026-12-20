@@ -1003,6 +1003,7 @@ export class BookConsolidationRepository {
     await tx.execute(sql`update read_aloud_jobs set replace_file_id = ${w} where replace_file_id = ${l}`);
     await tx.execute(sql`update story_guide_imports set file_id = ${w} where file_id = ${l}`);
     await tx.execute(sql`update book_explicit_flags set file_id = ${w} where file_id = ${l}`);
+    await tx.execute(sql`update scene_skip_queue set file_id = ${w} where file_id = ${l}`);
     await tx.execute(sql`delete from kobo_device_deliveries where source_file_id = ${l}`);
     await deleteBookFilesWithHashInvalidation(tx, eq(schema.bookFiles.id, l));
   }

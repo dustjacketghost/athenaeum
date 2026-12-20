@@ -21,8 +21,10 @@ import LegalNotices from '@/components/legal/LegalNotices.vue'
 import StoryGuideBuildDialog from '@/features/story-guide/components/StoryGuideBuildDialog.vue'
 import { useReadAloudMenuRequest } from '@/features/read-aloud/composables/useReadAloudMenuRequest'
 import { useStoryGuideBuildRequest } from '@/features/story-guide/composables/useStoryGuideBuildRequest'
+import { useSceneSkipBulkRequest } from '@/features/scene-skip/composables/useSceneSkipBulkRequest'
 
 const ReadAloudMenuDialog = defineAsyncComponent(() => import('@/features/read-aloud/components/ReadAloudMenuDialog.vue'))
+const SceneSkipBulkDialog = defineAsyncComponent(() => import('@/features/scene-skip/components/SceneSkipBulkDialog.vue'))
 
 // Toasts sit at the bottom centre, above the players and the chapter save bar, which publish their measured heights.
 const TOASTER_BOTTOM = 'max(16px, var(--tts-mini-player-clearance, 0px), var(--now-playing-clearance, 0px), var(--chapter-save-bar-clearance, 0px))'
@@ -36,6 +38,7 @@ const { isOpen } = useChangePasswordDialog()
 const { request: storyGuideBuildRequest, closeStoryGuideBuild } = useStoryGuideBuildRequest()
 
 const { request: readAloudMenuRequest, closeReadAloudMenu } = useReadAloudMenuRequest()
+const { request: sceneSkipBulkRequest, closeSceneSkipBulk } = useSceneSkipBulkRequest()
 
 const route = useRoute()
 const { user } = useAuth()
@@ -51,6 +54,7 @@ watch(
   async (current) => {
     if (!current) {
       closeReadAloudMenu()
+      closeSceneSkipBulk()
       return
     }
     await evaluate()
@@ -84,6 +88,7 @@ watch(
       @close="closeStoryGuideBuild"
     />
     <ReadAloudMenuDialog v-if="readAloudMenuRequest" :key="readAloudMenuRequest.bookId" :request="readAloudMenuRequest" @close="closeReadAloudMenu" />
+    <SceneSkipBulkDialog v-if="sceneSkipBulkRequest" :request="sceneSkipBulkRequest" @close="closeSceneSkipBulk" />
     <LegalNotices />
     <template v-if="!slotMounted && !fullPlayerOpen">
       <PlayerDock floating />

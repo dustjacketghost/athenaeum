@@ -24,6 +24,7 @@ import { withIgnoreCache, type IgnoreCacheOptions } from '@/features/metadata-ca
 import type { BulkReadingStatePatch } from './useBookStatus'
 import { useBulkRunTracker, type BulkRunFollowResult } from '@/features/jobs/composables/useBulkRunTracker'
 import { bulkRunRefusalText } from '@/features/jobs/lib/bulk-runs'
+import { useSceneSkipBulkRequest } from '@/features/scene-skip/composables/useSceneSkipBulkRequest'
 
 const { t } = i18n.global
 
@@ -112,6 +113,7 @@ export function useBookBulkActions(
   const { refreshLibraries } = useLibraries()
 
   const tracker = useBulkRunTracker()
+  const { openSceneSkipBulk } = useSceneSkipBulkRequest()
   const inFlight = tracker.inFlight
 
   function getSelectionPayload(): BookSelectionPayload {
@@ -516,6 +518,13 @@ export function useBookBulkActions(
     toast.success(t(locked ? 'book.bulkActions.locked' : 'book.bulkActions.unlocked', { count }))
   }
 
+  /** Fork: asks what scanning the selection for scenes would cost, then queues it. */
+  function handleBulkScanScenes() {
+    if (!hasSelection()) return
+    const count = querySelection?.value ? querySelection.value.total : selectedIds.value.size
+    openSceneSkipBulk({ selection: getSelectionPayload(), count })
+  }
+
   /** Fork: the Explicit tick for every selected book, saved as if each was ticked by hand. */
   async function handleBulkSetExplicit(explicit: boolean) {
     if (!hasSelection()) return
@@ -612,6 +621,7 @@ export function useBookBulkActions(
     handleBulkSetField,
     handleBulkSetMetadataLock,
     handleBulkSetExplicit,
+    handleBulkScanScenes,
     handleBulkSetAgeGroup,
     handleDeleteSelected,
     getSelectionPayload,

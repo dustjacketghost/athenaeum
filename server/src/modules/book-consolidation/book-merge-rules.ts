@@ -98,6 +98,8 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'story_so_far.through_book_id': 'drop',
   // Fork: the kept book's explicit flag stands; with none, the merged-away book's comes along.
   'book_explicit_flags.book_id': 'fill',
+  // Fork: a queued scene skip scan of the merged-away book is dropped; queue the kept book again if needed.
+  'scene_skip_queue.book_id': 'drop',
   // Fork: the kept book's age group stands; with none, the merged-away book's comes along.
   'book_age_groups.book_id': 'fill',
   // Fork: words waiting for a decision follow the genres and tags they sit on.

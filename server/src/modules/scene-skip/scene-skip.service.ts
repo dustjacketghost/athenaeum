@@ -3,6 +3,7 @@ import {
   Permission,
   SCENE_SKIP_FEATURE,
   isContentBookFile,
+  type SceneSkipEstimate,
   type SceneSkipPassages,
   type SceneSkipSection,
   type SceneSkipStatus,
@@ -22,6 +23,8 @@ import { StoryTextService } from '../story-guides/story-text.service';
 import { isStoryTextFormat } from '../story-guides/story-text.types';
 import { finishScenes, locateScenes, type FoundScene, type LocatablePassage, type StoryRange } from './scene-skip-locate';
 import { SCENE_SKIP_MAX_OUTPUT_TOKENS, SCENE_SKIP_SCHEMA, SCENE_SKIP_SYSTEM, parseScenes, sceneSkipUser } from './scene-skip-prompt';
+import { estimateScanCost } from './scene-skip-estimate';
+import { SceneSkipRuleService } from './scene-skip-rule.service';
 import { SceneSkipRepository } from './scene-skip.repository';
 
 const EVENT = 'scene_skip.scan';
@@ -40,7 +43,21 @@ export function mayScanScenes(user: Pick<RequestUser, 'active' | 'isSuperuser' |
   return user.active && (user.isSuperuser || user.permissions.includes(Permission.SceneSkipAccess));
 }
 
-function toStatus(row: SceneSkipScanRow | null, fileId: number | null, canScan: boolean): SceneSkipStatus {
+/** People who manage app settings see what scans cost, as they do on the AI pages. */
+export function maySeeScanCost(user: Pick<RequestUser, 'isSuperuser' | 'permissions'>): boolean {
+  return user.isSuperuser || user.permissions.includes(Permission.ManageAppSettings);
+}
+
+interface StatusView {
+  canScan: boolean;
+  matchesRule: boolean;
+  showCost: boolean;
+}
+
+const STARTED_VIEW: StatusView = { canScan: true, matchesRule: true, showCost: true };
+
+function toStatus(row: SceneSkipScanRow | null, fileId: number | null, view: StatusView): SceneSkipStatus {
+  const finished = row !== null && row.state !== 'running';
   return {
     state: row ? (row.state as SceneSkipStatus['state']) : 'none',
     fileId,
@@ -50,8 +67,24 @@ function toStatus(row: SceneSkipScanRow | null, fileId: number | null, canScan: 
     total: row?.total ?? 0,
     error: row?.error ?? null,
     scannedAt: row?.finishedAt?.toISOString() ?? null,
-    canScan,
+    canScan: view.canScan,
+    matchesRule: view.matchesRule,
+    cost: view.showCost && finished && row.costMicros !== null ? row.costMicros / 1_000_000 : null,
+    model: view.showCost && finished ? row.model : null,
   };
+}
+
+/** How a scan ended. `stoppedBy` is the AI error that stopped it, which would stop the next scan too. */
+export interface ScanOutcome {
+  state: 'ready' | 'failed';
+  stoppedBy: string | null;
+  error: string | null;
+}
+
+/** A scan that started, and the promise that settles when it ends; null when it was running or done already. */
+export interface StartedScan {
+  status: SceneSkipStatus;
+  finished: Promise<ScanOutcome | null> | null;
 }
 
 interface ScanPlan {
@@ -69,7 +102,7 @@ interface ScanPlan {
 @Injectable()
 export class SceneSkipService implements OnModuleInit {
   private readonly logger = new Logger(SceneSkipService.name);
-  private readonly running = new Map<string, Promise<void>>();
+  private readonly running = new Map<string, Promise<ScanOutcome | null>>();
 
   constructor(
     private readonly repository: SceneSkipRepository,
@@ -79,6 +112,7 @@ export class SceneSkipService implements OnModuleInit {
     private readonly aiSettings: AiSettingsService,
     private readonly explicit: ExplicitContentService,
     private readonly locator: TextLocatorService,
+    private readonly rule: SceneSkipRuleService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -91,18 +125,37 @@ export class SceneSkipService implements OnModuleInit {
 
   async status(bookId: number, fileId: number | undefined, user: RequestUser): Promise<SceneSkipStatus> {
     await this.books.verifyBookAccess(bookId, user);
+    const matchesRule = await this.rule.matches(bookId);
+    const view: StatusView = { canScan: mayScanScenes(user) && matchesRule, matchesRule, showCost: maySeeScanCost(user) };
     const file = await this.pickFile(bookId, fileId);
-    if (!file) return toStatus(null, null, false);
+    if (!file) return toStatus(null, null, { ...view, canScan: false });
     const full = await this.texts.file(file.id);
     const cached = full ? await this.texts.cached(full) : null;
     const row = cached?.textKey ? await this.repository.find(cached.textKey) : null;
-    return toStatus(row, file.id, mayScanScenes(user));
+    return toStatus(row, file.id, view);
   }
 
-  /** Starts a scan of the book's EPUB, unless one is running or done. `again` replaces a finished one. */
-  async scan(bookId: number, fileId: number | undefined, again: boolean, user: RequestUser): Promise<SceneSkipStatus> {
+  /**
+   * Starts a scan of the book's EPUB, unless one is running or done. `again` replaces a finished one.
+   * A book that does not meet the scan rule is scanned only when asked `anyway`, as the website does.
+   */
+  async scan(bookId: number, fileId: number | undefined, again: boolean, user: RequestUser, anyway = false): Promise<SceneSkipStatus> {
     if (!mayScanScenes(user)) throw new ForbiddenException('You do not have permission to scan books for scenes');
     await this.books.verifyBookAccess(bookId, user);
+    const matchesRule = await this.rule.matches(bookId);
+    if (!anyway && !matchesRule) {
+      throw new ForbiddenException(coded('SCENE_SKIP_NOT_MATCHED', 'This book does not meet the scene skip scan rule'));
+    }
+    const { status } = await this.begin(bookId, fileId, again, user.id);
+    const shown = maySeeScanCost(user) ? status : { ...status, cost: null, model: null };
+    return { ...shown, canScan: matchesRule, matchesRule };
+  }
+
+  /**
+   * Starts a scan for someone whose right to it was checked already, such as a book in the scan
+   * queue. Settles at once with the scan's status; `finished` settles when a started scan ends.
+   */
+  async begin(bookId: number, fileId: number | undefined, again: boolean, userId: number): Promise<StartedScan> {
     const file = await this.pickFile(bookId, fileId);
     if (!file) throw new BadRequestException('This book has no EPUB to scan');
     const full = await this.texts.file(file.id);
@@ -111,7 +164,7 @@ export class SceneSkipService implements OnModuleInit {
     const existing = await this.repository.find(plan.key);
     if (existing && (existing.state === 'running' || (existing.state === 'ready' && !again))) {
       if (existing.state === 'ready' && existing.scenes.length > 0) await this.markExplicit(() => this.repository.filesWithText(plan.key));
-      return toStatus(existing, file.id, true);
+      return { status: toStatus(existing, file.id, STARTED_VIEW), finished: this.running.get(plan.key) ?? null };
     }
     const choice = await this.slotChoice();
     const started = await this.repository.start(
@@ -120,20 +173,53 @@ export class SceneSkipService implements OnModuleInit {
         state: 'running',
         sections: plan.sections,
         total: plan.passages.length,
-        startedBy: user.id,
+        startedBy: userId,
       },
       again,
     );
-    if (!started) return toStatus(await this.repository.find(plan.key), file.id, true);
-    const run = this.run(plan, choice, bookId, user)
+    if (!started)
+      return { status: toStatus(await this.repository.find(plan.key), file.id, STARTED_VIEW), finished: this.running.get(plan.key) ?? null };
+    const run: Promise<ScanOutcome | null> = this.run(plan, choice, bookId, userId)
       .catch((error: unknown) => {
         this.logger.error(
           `[${EVENT}] [fail] bookId=${bookId} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - scene scan could not record its end`,
         );
+        return null;
       })
       .finally(() => this.running.delete(plan.key));
     this.running.set(plan.key, run);
-    return toStatus(started, file.id, true);
+    return { status: toStatus(started, file.id, STARTED_VIEW), finished: run };
+  }
+
+  /** What a scan of the book's EPUB would cost, from its text and the Sensitive slot's model. */
+  async estimate(bookId: number, fileId: number | undefined, user: RequestUser): Promise<SceneSkipEstimate> {
+    if (!mayScanScenes(user)) throw new ForbiddenException('You do not have permission to scan books for scenes');
+    await this.books.verifyBookAccess(bookId, user);
+    const matchesRule = await this.rule.matches(bookId);
+    const file = await this.pickFile(bookId, fileId);
+    const full = file ? await this.texts.file(file.id) : null;
+    if (!file || !full) return { fileId: null, passages: 0, words: 0, cost: null, model: null, basis: null, scans: 0, matchesRule };
+    const choice = await this.slotChoice();
+    const plan = await this.plan(full);
+    const chars = plan.passages.reduce((sum, passage) => sum + passage.text.length, 0);
+    const history = await this.repository.costHistory(choice.model);
+    const guess = estimateScanCost(chars, plan.passages.length, history, choice.prices);
+    const cached = await this.texts.cached(full);
+    return {
+      fileId: file.id,
+      passages: plan.passages.length,
+      words: cached?.words ?? 0,
+      cost: guess.cost,
+      model: choice.model,
+      basis: guess.basis,
+      scans: guess.basis === 'history' ? history.scans : 0,
+      matchesRule,
+    };
+  }
+
+  /** The Sensitive slot's model, for estimates of many books at once. */
+  sensitiveSlot(): Promise<AiSlotChoice> {
+    return this.slotChoice();
   }
 
   /**
@@ -241,9 +327,9 @@ export class SceneSkipService implements OnModuleInit {
     }
   }
 
-  private async run(plan: ScanPlan, choice: AiSlotChoice, bookId: number, user: RequestUser): Promise<void> {
+  private async run(plan: ScanPlan, choice: AiSlotChoice, bookId: number, userId: number): Promise<ScanOutcome> {
     const startedAt = Date.now();
-    this.logger.log(`[${EVENT}] [start] bookId=${bookId} userId=${user.id} passages=${plan.passages.length} - scene scan started`);
+    this.logger.log(`[${EVENT}] [start] bookId=${bookId} userId=${userId} passages=${plan.passages.length} - scene scan started`);
     const found: FoundScene[] = [];
     let next = 0;
     let done = 0;
@@ -253,6 +339,7 @@ export class SceneSkipService implements OnModuleInit {
     let costKnown = true;
     let model: string | null = null;
     let stop: string | null = null;
+    let stopCode: string | null = null;
     const lane = async () => {
       while (stop === null && next < plan.passages.length) {
         const passage = plan.passages[next++];
@@ -265,7 +352,7 @@ export class SceneSkipService implements OnModuleInit {
             user: sceneSkipUser(passage.text),
             schema: SCENE_SKIP_SCHEMA,
             maxOutputTokens: SCENE_SKIP_MAX_OUTPUT_TOKENS,
-            userId: user.id,
+            userId,
           });
           model = result.model;
           if (result.usage.cost === undefined) costKnown = false;
@@ -278,8 +365,10 @@ export class SceneSkipService implements OnModuleInit {
             if (error.spent.cost === undefined) costKnown = false;
             else cost += error.spent.cost;
           }
-          if (isAiError(error) && STOPPING.has(error.code)) stop ??= error.message;
-          else failed++;
+          if (isAiError(error) && STOPPING.has(error.code)) {
+            stop ??= error.message;
+            stopCode ??= error.code;
+          } else failed++;
         }
         done++;
         const allowed = plan.passages.length * MAX_REFUSED_SHARE;
@@ -300,7 +389,7 @@ export class SceneSkipService implements OnModuleInit {
         this.logger.warn(
           `[${EVENT}] [fail] bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=ScanStopped error="${sanitizeLogValue(stop)}" - scene scan stopped`,
         );
-        return;
+        return { state: 'failed', stoppedBy: stopCode, error: stop };
       }
       const scenes = finishScenes(found, plan.ranges);
       await this.repository.finish(plan.key, { state: 'ready', scenes, done, error: null, model, costMicros });
@@ -308,12 +397,14 @@ export class SceneSkipService implements OnModuleInit {
       this.logger.log(
         `[${EVENT}] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} scenes=${scenes.length} refused=${refused} failed=${failed} costMicros=${costMicros ?? 'unknown'} - scene scan finished`,
       );
+      return { state: 'ready', stoppedBy: null, error: null };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await this.repository.finish(plan.key, { state: 'failed', scenes: [], done, error: 'The scan could not finish.', model, costMicros: null });
       this.logger.error(
         `[${EVENT}] [fail] bookId=${bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(message)}" - scene scan failed`,
       );
+      return { state: 'failed', stoppedBy: null, error: 'The scan could not finish.' };
     }
   }
 }

@@ -70,6 +70,7 @@ function handleRemoveFromCollection() {
     @set-field="page.handleBulkSetField"
     @lock-metadata="page.handleBulkSetMetadataLock"
     @set-explicit="page.handleBulkSetExplicit"
+    @scan-scenes="page.handleBulkScanScenes"
     @set-age-group="page.handleBulkSetAgeGroup"
     @delete="page.handleDeleteSelected"
     @move-to-library="page.openMoveForSelection"
