@@ -204,6 +204,17 @@ describe('DashboardBookWidgetService', () => {
     expect(books.map((book) => book.bookId)).toEqual([2, 1, 3]);
   });
 
+  it('only suggests unread books on the Want to Read list', async () => {
+    const { service, repository } = makeService();
+
+    await service.getTimeToRead(user);
+
+    expect(repository.getUnreadSuggestions).toHaveBeenCalled();
+    for (const [, suggestion] of repository.getUnreadSuggestions.mock.calls) {
+      expect(suggestion).toMatchObject({ kind: 'short', wantToReadOnly: true });
+    }
+  });
+
   describe('getPickForMe', () => {
     it('gives each book the first reason found for it', async () => {
       const { service, repository, shelves } = makeService([row(1, { seriesName: 'Dune', seriesIndex: '2' }), row(2), row(3, { rating: 5 })]);

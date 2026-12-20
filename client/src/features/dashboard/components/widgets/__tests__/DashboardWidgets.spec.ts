@@ -246,28 +246,21 @@ describe('GetStartedWidget', () => {
 })
 
 describe('ReadingStreakWidget', () => {
-  const streak = { currentStreak: 8, longestStreak: 120, startDate: '2026-12-13', dailyMinutes: [20, 0] }
+  it('shows the streak with the best streak and the last seven days', async () => {
+    api.fetchReadingStreak.mockResolvedValue({ currentStreak: 8, longestStreak: 120, lastSevenDays: [true, false, true, true, true, true, true] })
+    const wrapper = await show(ReadingStreakWidget)
 
-  it.each([
-    [8, false, 'Read today to make it 9'],
-    [0, false, 'Read today to start one'],
-    [8, true, 'Today is counted'],
-  ])('with %i days and today read %s says "%s"', async (currentStreak, today, prompt) => {
-    api.fetchReadingStreak.mockResolvedValue({ ...streak, currentStreak, lastSevenDays: [true, true, true, true, true, true, today] })
-
-    expect((await show(ReadingStreakWidget)).text()).toContain(prompt)
+    expect(wrapper.text()).toContain('8')
+    expect(wrapper.text()).toContain('day streak')
+    expect(wrapper.text()).toContain('Best: 120 days')
+    expect(wrapper.findAll('.rounded-full.bg-primary')).toHaveLength(6)
+    expect(wrapper.findAll('.rounded-full.bg-muted')).toHaveLength(1)
   })
 
-  it('draws more weeks in a wide card and tells each day apart', async () => {
-    api.fetchReadingStreak.mockResolvedValue({ ...streak, lastSevenDays: [] })
-    const narrow = await show(ReadingStreakWidget)
-    measured.width = 535
-    const wide = await show(ReadingStreakWidget)
-    const days = (wrapper: Shown) => wrapper.findAll('[role="img"] [title]')
+  it('asks for a first day of reading before there is any streak', async () => {
+    api.fetchReadingStreak.mockResolvedValue({ currentStreak: 0, longestStreak: 0, lastSevenDays: [false, false, false, false, false, false, false] })
 
-    expect(Math.ceil(days(narrow).length / 7)).toBe(21)
-    expect(Math.ceil(days(wide).length / 7)).toBe(34)
-    expect(days(narrow).at(-2)!.attributes('title')).toContain('20m')
+    expect((await show(ReadingStreakWidget)).text()).toContain('Read today to start your streak')
   })
 })
 

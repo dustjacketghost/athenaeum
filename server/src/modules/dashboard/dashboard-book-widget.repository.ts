@@ -78,12 +78,13 @@ export interface WidgetCandidate {
 }
 
 /** Which unread books a widget may suggest, and in what order. */
-export type UnreadSuggestion =
+export type UnreadSuggestion = (
   | { kind: 'longest-wait' }
   | { kind: 'rated'; minRating: number }
   | { kind: 'short'; maxPages: number; maxAudioSeconds: number; seed: string }
   | { kind: 'new-genre'; seed: string }
-  | { kind: 'new-author'; seed: string };
+  | { kind: 'new-author'; seed: string }
+) & { wantToReadOnly?: boolean };
 
 export interface ReadingPosition {
   bookId: number;
@@ -437,6 +438,8 @@ export class DashboardBookWidgetRepository {
         break;
     }
 
+    if (suggestion.wantToReadOnly) conditions.push(this.markedWantToRead(scope.userId));
+
     const rows = await this.db
       .select({ bookId: books.id, workKey: workKeySql(books.id) })
       .from(books)
@@ -456,6 +459,19 @@ export class DashboardBookWidgetRepository {
       .orderBy(...order)
       .limit(limit);
     return rows.map((row) => ({ bookId: row.bookId, workKey: row.workKey ?? String(row.bookId) }));
+  }
+
+  /** The book, or another edition of its work, is on the reader's Want to Read list. */
+  private markedWantToRead(userId: number): SQL {
+    return sql`(exists (
+      select 1 from ${userBookStatus} marked
+      where marked.book_id = ${books.id} and marked.user_id = ${userId} and marked.status = 'want_to_read'
+    ) or exists (
+      select 1 from ${bookLinks} own
+      inner join ${bookLinks} other on other.group_id = own.group_id and other.book_id <> own.book_id
+      inner join ${userBookStatus} marked on marked.book_id = other.book_id and marked.user_id = ${userId}
+      where own.book_id = ${books.id} and marked.status = 'want_to_read'
+    ))`;
   }
 
   private neverOpened(userId: number): SQL {

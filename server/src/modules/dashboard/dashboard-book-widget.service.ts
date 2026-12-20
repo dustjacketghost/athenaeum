@@ -183,7 +183,8 @@ export class DashboardBookWidgetService extends DashboardWidgetSource {
         this.secondsPerPage(scope),
       ]);
       const unread = (maxPages: number, maxAudioSeconds: number) =>
-        this.suggest(scope, { kind: 'short', maxPages, maxAudioSeconds, seed: clock.today }, new Set(), SITTING_UNREAD_BOOKS);
+        // Fork: Hads wants only Want to Read books suggested here, not every unopened book.
+        this.suggest(scope, { kind: 'short', maxPages, maxAudioSeconds, seed: clock.today, wantToReadOnly: true }, new Set(), SITTING_UNREAD_BOOKS);
       const short = await unread(Math.floor(LONGEST_SITTING_SECONDS / pace), LONGEST_SITTING_SECONDS);
       // With little open and nothing short, longer books fill the list: a sitting still makes a start on them.
       const timed = [...timeLeft.values()].filter(Boolean).length;
