@@ -791,6 +791,15 @@
         "zebraStriping": {
           "label": "Zebra striping",
           "hint": "Alternate row background colors for easier scanning"
+        },
+        "bookPages": {
+          "title": "Book Pages"
+        },
+        "editMetadataLayout": {
+          "label": "Edit Metadata layout",
+          "hint": "Property sheet puts every field in one list, each with its lock beside it.",
+          "original": "Original",
+          "sheet": "Property sheet"
         }
       },
       "behavior": {
@@ -9594,6 +9603,15 @@
         "identityCard": "Identity",
         "catalogCard": "Catalog",
         "sourceCard": "Source",
+        "sheet": {
+          "book": "Book",
+          "audience": "Who it's for",
+          "publication": "Publication",
+          "audiobook": "Audiobook",
+          "ratingsAndLinks": "Ratings & links",
+          "custom": "Custom fields",
+          "comic": "Comic"
+        },
         "score": "Score",
         "scoreTooltip": "Metadata score {score} out of 100",
         "emptyFields": "{count, plural, one {empty field} other {empty fields}}",
