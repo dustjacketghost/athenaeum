@@ -350,7 +350,7 @@ export class AuthorEnrichmentOrchestratorService implements OnApplicationBootstr
       error: truncateError(result.message),
       httpStatus: result.httpStatus,
       nextAttemptAt,
-      rateLimited: result.httpStatus === 429,
+      rateLimited: result.httpStatus === 429 || (result.retryAfterMs ?? 0) > 0,
     });
     if (trackSession) {
       if (!nextAttemptAt) this.session.incrementDone(true);

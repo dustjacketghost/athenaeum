@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { Injectable, Logger } from '@nestjs/common';
 import { AUTHOR_PROVIDER_SUPPORTED_FIELDS, AuthorMetadataCandidate, AuthorMetadataField, AuthorMetadataProviderKey } from '@bookorbit/types';
 
@@ -15,6 +17,13 @@ import { GoodreadsAuthorAutocompleteItem, GoodreadsAuthorRef } from './goodreads
 const BASE_URL = 'https://www.goodreads.com';
 const REQUEST_TIMEOUT_MS = 15_000;
 const BETWEEN_REQUESTS_MS = 600;
+// Fork: rendered pages are what AWS WAF gates, so they are spaced out across every caller.
+const PAGE_GAP_MS = 4_000;
+// Fork: a bot check gates every page for a while and a plain fetch cannot solve it, so Goodreads
+// pauses instead of spending each author's retries against it. Each repeat doubles the pause.
+const BOT_CHECK_PAUSE_MS = 30 * 60 * 1000;
+const MAX_BOT_CHECK_PAUSE_MS = 6 * 60 * 60 * 1000;
+const PAUSED_MESSAGE = 'Goodreads is paused after showing a bot check. This author will be retried automatically once the pause ends';
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 25;
 
@@ -40,6 +49,9 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
   readonly supportedFields: readonly AuthorMetadataField[] = AUTHOR_PROVIDER_SUPPORTED_FIELDS[AuthorMetadataProviderKey.GOODREADS];
 
   private readonly logger = new Logger(GoodreadsAuthorMetadataProvider.name);
+  private pausedUntil = 0;
+  private pauseMs = 0;
+  private nextPageAt = 0;
 
   // A scraper cannot prove an empty page is a genuine "no results", so empty answers are never kept.
   readonly cache: ProviderCacheSpec<AuthorMetadataSearchParams> = {
@@ -66,6 +78,7 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
     if (!name) return [];
 
     const limit = this.normalizeLimit(params.limit);
+    this.assertNotPaused();
 
     // The autocomplete endpoint answers with JSON and is not WAF-gated, so it
     // resolves most names without touching a rendered page. Authors whose name
@@ -85,6 +98,7 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
 
     const id = providerId.trim();
     if (!id) return null;
+    this.assertNotPaused();
 
     const html = await this.fetchText(`${BASE_URL}/author/show/${encodeURIComponent(id)}`, 'lookup', HTML_HEADERS, signal);
     const parsed = parseGoodreadsAuthorPage(html ?? '');
@@ -147,10 +161,30 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
     return (await this.fetchText(`${BASE_URL}/search?${query}`, 'search', HTML_HEADERS, signal)) ?? '';
   }
 
+  private assertNotPaused(): void {
+    const remainingMs = this.pausedUntil - Date.now();
+    if (remainingMs > 0) throw new AuthorMetadataProviderError(PAUSED_MESSAGE, { retryAfterMs: remainingMs, transient: true });
+  }
+
+  private startBotCheckPause(): number {
+    this.pauseMs = this.pauseMs > 0 ? Math.min(this.pauseMs * 2, MAX_BOT_CHECK_PAUSE_MS) : BOT_CHECK_PAUSE_MS;
+    this.pausedUntil = Date.now() + this.pauseMs;
+    return this.pauseMs;
+  }
+
+  /** Reserves the next page slot before waiting, so concurrent callers queue instead of bunching up. */
+  private async waitForPageSlot(signal?: AbortSignal): Promise<void> {
+    const now = Date.now();
+    const slot = Math.max(now, this.nextPageAt);
+    this.nextPageAt = slot + PAGE_GAP_MS;
+    if (slot > now) await this.sleep(slot - now, signal);
+  }
+
   private async fetchText(url: string, op: FetchOp, headers: HeadersInit, signal?: AbortSignal): Promise<string | null> {
     const startedAt = Date.now();
     this.logger.log(`[goodreads_author] [start] op=${op} method=GET`);
     try {
+      if (op !== 'autocomplete') await this.waitForPageSlot(signal);
       const res = await authorProviderFetch(url, { headers, signal: authorRequestSignal(REQUEST_TIMEOUT_MS, signal) });
       if (!res.ok) {
         const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
@@ -165,19 +199,20 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
       }
       const body = await res.text();
       if (isWafChallenge(res.status, body) || res.headers.get('x-amzn-waf-action') === 'challenge') {
-        if (op === 'lookup') {
+        markProviderDegraded('goodreads_challenge_page');
+        // Autocomplete is not WAF-gated, so a challenge there says nothing about the pages.
+        if (op !== 'autocomplete') {
+          const pauseMs = this.startBotCheckPause();
           this.logger.warn(
-            `[goodreads_author] [fail] op=${op} method=GET status=${res.status} durationMs=${Date.now() - startedAt} errorClass=AuthorMetadataProviderError error="Goodreads challenge page"`,
+            `[goodreads_author] [fail] op=${op} method=GET status=${res.status} durationMs=${Date.now() - startedAt} pauseMs=${pauseMs} errorClass=AuthorMetadataProviderError error="Goodreads challenge page" - Goodreads paused`,
           );
           throw new AuthorMetadataProviderError(
-            'Goodreads showed a bot check instead of the author page. This usually clears up if you retry later',
-            {
-              httpStatus: res.status,
-              transient: true,
-            },
+            'Goodreads showed a bot check instead of the author page. It is paused for a while and this author will be retried automatically',
+            { httpStatus: res.status, retryAfterMs: pauseMs, transient: true },
           );
         }
-        markProviderDegraded('goodreads_challenge_page');
+      } else if (op !== 'autocomplete') {
+        this.pauseMs = 0;
       }
       this.logger.log(`[goodreads_author] [end] op=${op} method=GET status=${res.status} durationMs=${Date.now() - startedAt}`);
       return body;
@@ -196,8 +231,8 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
     return Math.max(1, Math.min(MAX_LIMIT, Math.floor(Number(limit))));
   }
 
-  private sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+  private async sleep(ms: number, signal?: AbortSignal): Promise<void> {
+    await delay(ms, undefined, { signal });
   }
 }
 
