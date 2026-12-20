@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, toRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Check,
@@ -66,7 +66,6 @@ import { useGenreSearch, useTagSearch } from '../../../composables/useTagSearch'
 import { useGenrePolicy } from '../../../composables/useGenrePolicy'
 import { usePublisherSearch, useSeriesNameSearch, useLanguageSearch } from '../../../composables/useMetadataFieldSearch'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
-import { RATING_STARS, getRatingStarClass } from '@/features/book/lib/rating-stars'
 import { buildFileMetadataPatch } from '@/features/book/lib/file-metadata-patch'
 import { metadataProviderLabel, metadataRefreshAppliedMessage, metadataRefreshEmptyMessage } from '@/features/book/lib/metadata-refresh-feedback'
 import { showCacheFallbackToast } from '@/features/metadata-cache/lib/cache-feedback'
@@ -85,6 +84,10 @@ import { useBookExplicit } from '@/features/book/composables/useBookExplicit'
 import AgeGroupPicker from '@/features/age-groups/components/AgeGroupPicker.vue'
 import { useBookAgeGroup } from '@/features/age-groups/composables/useBookAgeGroup'
 import { useAgeGroups } from '@/features/age-groups/composables/useAgeGroups'
+// Fork: the Property sheet layout, picked in Settings > Layout.
+import { useDisplaySettings } from '@/composables/useDisplaySettings'
+import EditMetadataSheet from './sheet/EditMetadataSheet.vue'
+import { EDIT_METADATA_SHEET } from './sheet/edit-metadata-sheet'
 
 const AUTO_FILL_EMPTY_TOAST_DURATION_MS = 10_000
 
@@ -566,31 +569,12 @@ async function handleExplicitRetry() {
   await explicit.retry()
 }
 
-const hoverRating = ref<number | null>(null)
-const displayRating = computed(() => hoverRating.value ?? form.rating)
-
-function setRating(star: number) {
-  form.rating = form.rating === star ? null : star
-}
-
-function clearRating() {
-  form.rating = null
-}
-
 function handleDescriptionLockToggle() {
   void handleLockToggle('description')
 }
 
 function handleCloseSearch() {
   searchOpen.value = false
-}
-
-function setHoverRating(star: number) {
-  hoverRating.value = star
-}
-
-function clearHoverRating() {
-  hoverRating.value = null
 }
 
 function formatWritableFormatList(formats: string[]): string {
@@ -1094,6 +1078,78 @@ function handleCoverChanged(medium: CoverMedium | null) {
   if (heldCoverChanges) heldCoverChanges.push(medium)
   else emit('coverChanged', medium)
 }
+
+// Fork: the Property sheet layout renders the same draft through this context.
+const { editMetadataLayout } = useDisplaySettings()
+const sheetLayout = computed(() => editMetadataLayout.value === 'sheet')
+
+function setCoverPanel(panel: unknown) {
+  coverPanel.value = panel as InstanceType<typeof CoverEditorPanel> | null
+}
+
+provide(EDIT_METADATA_SHEET, {
+  book: toRef(props, 'book'),
+  form,
+  saving,
+  sortTitle,
+  supportsSortTitle,
+  editSortTitle,
+  resetSortTitle,
+  sortTitleSourceLabel,
+  formDisabled,
+  lockedFields,
+  isLocked,
+  isUpdatingLock,
+  handleLockToggle,
+  isSeriesLocked,
+  handleSeriesLockToggle,
+  handleSeriesMembershipsUpdate,
+  handleDescriptionLockToggle,
+  handleCoverChanged,
+  handleCoverLockToggle,
+  setCoverPanel,
+  includeNarrators,
+  includeAudioMetadata,
+  isIssue,
+  isPrimaryComic,
+  searchAuthors,
+  searchNarrators,
+  searchSeriesName,
+  searchPublisher,
+  searchLanguage,
+  searchGenres,
+  searchTags,
+  searchComicMetadata,
+  acceptGenre,
+  acceptTag,
+  genresRestricted,
+  tagsRestricted,
+  authorAliasHints,
+  applyAuthorAliasHint,
+  explicitDraft,
+  explicitInfo,
+  explicitSaving,
+  explicitLoadFailed,
+  handleExplicitRetry,
+  ageGroupDraft,
+  ageGroupSaving,
+  issueDateTurn,
+  handleIssueDateInvalid,
+  setPublishedDateField,
+  handlePublishedYearInput,
+  handleOriginalPublishedYearInput,
+  handlePageCountInput,
+  handleDurationSecondsInput,
+  isbnPickerDisabled,
+  handleIsbnCandidateSelect,
+  visibleProviderIdFields,
+  externalProviderIdRows,
+  filledProviderIdSummary,
+  clearExternalProviderId,
+  communityRatingLines,
+  comicCreditFields,
+  comicWideFields,
+})
 </script>
 
 <template>
@@ -1324,9 +1380,12 @@ function handleCoverChanged(medium: CoverMedium | null) {
         @dismiss="dismissWriteAndRenameResult"
       />
 
+      <!-- Fork: the Property sheet layout, picked in Settings > Layout. -->
+      <EditMetadataSheet v-if="sheetLayout" />
       <!-- Columns. 1 up on phones, 2 from @xl, 3 from @3xl, and 4 from 60rem. Only the
            60rem layout promises the whole record without page scroll. -->
       <div
+        v-else
         class="grid grid-cols-1 gap-3 @xl/edit:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] @3xl/edit:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(0,1.1fr)] @min-[60rem]/edit:flex-1 @min-[60rem]/edit:grid-cols-[12.75rem_minmax(0,1.3fr)_minmax(0,0.88fr)_minmax(0,1.25fr)]"
       >
         <fieldset :disabled="formDisabled" class="contents">
@@ -1768,46 +1827,6 @@ function handleCoverChanged(medium: CoverMedium | null) {
                   </span>
                 </MetadataFieldLabel>
               </div>
-
-              <MetadataFieldLabel
-                class="col-span-2"
-                :label="t('book.detail.editMetadata.ratingLabel')"
-                field="rating"
-                :locked="isLocked('rating')"
-                :is-updating="isUpdatingLock"
-                @toggle="handleLockToggle"
-              >
-                <div
-                  class="flex h-10 items-center gap-0.5 rounded-lg border border-input bg-background px-2 pr-11 sm:h-8"
-                  :class="isLocked('rating') ? 'cursor-not-allowed opacity-50' : ''"
-                  @mouseleave="clearHoverRating"
-                >
-                  <Tooltip v-for="star in RATING_STARS" :key="star">
-                    <TooltipTrigger as-child>
-                      <button
-                        type="button"
-                        class="p-1 transition-colors disabled:opacity-50 sm:p-0.5"
-                        :disabled="isLocked('rating')"
-                        :aria-label="t('book.detail.editMetadata.rateStar', { star })"
-                        @mouseenter="setHoverRating(star)"
-                        @click="setRating(star)"
-                      >
-                        <Star class="size-5 sm:size-4" :class="getRatingStarClass(star, displayRating)" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>{{ t('book.detail.editMetadata.rateStar', { star }) }}</TooltipContent>
-                  </Tooltip>
-                  <button
-                    v-if="form.rating"
-                    type="button"
-                    class="ml-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                    :disabled="isLocked('rating')"
-                    @click="clearRating"
-                  >
-                    {{ t('book.detail.editMetadata.clear') }}
-                  </button>
-                </div>
-              </MetadataFieldLabel>
 
               <div
                 v-if="visibleProviderIdFields.length > 0 || externalProviderIdRows.length > 0"

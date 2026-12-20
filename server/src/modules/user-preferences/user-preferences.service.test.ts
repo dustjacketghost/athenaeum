@@ -103,6 +103,7 @@ const validDisplayPreferences: DisplayPreferences = {
   placeholderCoverStyle: 'bauhaus',
   showBackupFiles: false,
   bookDetailsLayout: 'original',
+  editMetadataLayout: 'original',
 };
 
 const validLocalePreferences: LocalePreferences = {
@@ -701,6 +702,21 @@ describe('UserPreferencesService', () => {
 
     await expect(
       service.upsertDisplayPreferences(11, { ...validDisplayPreferences, bookDetailsLayout: 'bento' } as unknown as Record<string, unknown>),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('upsertDisplayPreferences defaults editMetadataLayout to original, accepts sheet, and rejects anything else', async () => {
+    const { editMetadataLayout, ...withoutLayout } = validDisplayPreferences;
+    void editMetadataLayout;
+
+    await expect(service.upsertDisplayPreferences(11, withoutLayout as unknown as Record<string, unknown>)).resolves.toBeUndefined();
+    expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.objectContaining({ editMetadataLayout: 'original' }));
+
+    await service.upsertDisplayPreferences(11, { ...validDisplayPreferences, editMetadataLayout: 'sheet' } as unknown as Record<string, unknown>);
+    expect(repo.upsert).toHaveBeenLastCalledWith(11, 'display', expect.objectContaining({ editMetadataLayout: 'sheet' }));
+
+    await expect(
+      service.upsertDisplayPreferences(11, { ...validDisplayPreferences, editMetadataLayout: 'cards' } as unknown as Record<string, unknown>),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 

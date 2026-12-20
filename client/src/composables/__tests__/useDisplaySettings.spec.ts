@@ -32,6 +32,7 @@ function resetDisplaySettings() {
   settings.openHighlightsInPeek.value = false
   settings.showBackupFiles.value = false
   settings.bookDetailsLayout.value = 'original'
+  settings.editMetadataLayout.value = 'original'
   settings.formatBadgeStyle.value = 'underline'
 }
 
@@ -256,6 +257,17 @@ describe('useDisplaySettings preferences helpers', () => {
 
     applyDisplayPreferences({ showBackupFiles: true })
     expect(settings.showBackupFiles.value).toBe(true)
+  })
+
+  it('defaults editMetadataLayout to original and keeps only known layouts', () => {
+    expect(settings.editMetadataLayout.value).toBe('original')
+    expect(getDisplayPreferencesSnapshot().editMetadataLayout).toBe('original')
+    expect(sanitizeDisplayPreferences({ editMetadataLayout: 'sheet' })).toEqual({ editMetadataLayout: 'sheet' })
+    expect(sanitizeDisplayPreferences({ editMetadataLayout: 'cards' })).toEqual({})
+
+    applyDisplayPreferences({ editMetadataLayout: 'sheet' })
+    expect(settings.editMetadataLayout.value).toBe('sheet')
+    expect(getDisplayPreferencesSnapshot().editMetadataLayout).toBe('sheet')
   })
 
   it('applies openHighlightsInPeek from preferences', () => {

@@ -12,6 +12,7 @@ import {
   BOOK_SPINE_OVERLAYS,
   BOOK_THUMBNAIL_CLICK_ACTION,
   BOOK_DETAILS_BUTTON_ACTIONS,
+  EDIT_METADATA_LAYOUTS,
   COVER_STYLES,
   BOOK_DETAILS_LAYOUTS,
   BOOK_VIEW_MODES,
@@ -122,6 +123,7 @@ const DISPLAY_PREFERENCES_SCHEMA = z
     placeholderCoverStyle: z.enum(PLACEHOLDER_COVER_STYLES).default('bauhaus'),
     showBackupFiles: z.boolean().default(false),
     bookDetailsLayout: z.enum(BOOK_DETAILS_LAYOUTS).default('original'),
+    editMetadataLayout: z.enum(EDIT_METADATA_LAYOUTS).default('original'),
   })
   .strict()
   .superRefine((data, ctx) => {

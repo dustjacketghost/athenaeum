@@ -1,8 +1,9 @@
-import { bigint, integer, jsonb, pgTable, smallint, text, timestamp, varchar } from 'drizzle-orm/pg-core';
+import { bigint, index, integer, jsonb, pgTable, smallint, text, timestamp, varchar } from 'drizzle-orm/pg-core';
 
 import type { SceneSkipSection, SkipScene } from '@bookorbit/types';
 
 import { users } from './auth';
+import { bookFiles, books } from './books';
 
 /**
  * Fork. The sex scenes found in a book's EPUB, so the app can skip them in the audiobook. Keyed by
@@ -26,3 +27,24 @@ export const sceneSkipScans = pgTable('scene_skip_scans', {
 
 export type SceneSkipScanRow = typeof sceneSkipScans.$inferSelect;
 export type NewSceneSkipScanRow = typeof sceneSkipScans.$inferInsert;
+
+/**
+ * Fork. Books waiting for a scan someone asked for from the website, scanned one at a time in the
+ * order asked. A row stays until its scan ends, so a restart picks the queue up again.
+ */
+export const sceneSkipQueue = pgTable(
+  'scene_skip_queue',
+  {
+    bookId: integer('book_id')
+      .primaryKey()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    /** The EPUB to scan; the book's first one when null. */
+    fileId: integer('file_id').references(() => bookFiles.id, { onDelete: 'cascade' }),
+    /** Who asked, and pays for the scan. A queued book whose asker is deleted is skipped. */
+    requestedBy: integer('requested_by').references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('scene_skip_queue_created_at_idx').on(t.createdAt)],
+);
+
+export type SceneSkipQueueRow = typeof sceneSkipQueue.$inferSelect;

@@ -842,6 +842,16 @@ export const routes: RouteRecordRaw[] = [
               title: () => t('titles.aiStoryGuides'),
             },
           },
+          {
+            path: 'scene-skip',
+            name: 'jobs-scene-skip',
+            component: () => import('@/features/scene-skip/views/SceneSkipJobsView.vue'),
+            meta: {
+              requiredPermission: Permission.ManageAppSettings,
+              permissionFallback: 'jobs-activity',
+              title: () => t('titles.sceneSkip'),
+            },
+          },
           { path: ':pathMatch(.*)*', redirect: '/jobs/activity' },
         ],
       },

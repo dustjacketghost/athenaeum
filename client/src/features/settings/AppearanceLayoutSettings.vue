@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import CardHoverStyleSetting from './components/CardHoverStyleSetting.vue'
 import { useI18n } from 'vue-i18n'
-import { BookOpen, Circle, Headphones, LayoutGrid, Square } from '@lucide/vue'
+import { BookOpen, Circle, Columns3, Headphones, LayoutGrid, List, Square } from '@lucide/vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import {
   useDisplaySettings,
@@ -11,6 +11,7 @@ import {
   type CardInfoMode,
   type CoverSizeScope,
   type CoverStyle,
+  type EditMetadataLayout,
   type GridCardLabelField,
   type SeriesCardCoverMode,
 } from '@/composables/useDisplaySettings'
@@ -32,6 +33,7 @@ const {
   cardInfoMode,
   coverStyle,
   bookDetailsLayout,
+  editMetadataLayout,
 } = useDisplaySettings()
 
 const coverStyleOptions = computed<{ id: CoverStyle; label: string; icon: typeof BookOpen }[]>(() => [
@@ -64,6 +66,16 @@ const bookDetailsLayoutOptions = computed<{ id: BookDetailsLayout; label: string
 
 function setBookDetailsLayout(layout: BookDetailsLayout) {
   bookDetailsLayout.value = layout
+}
+
+// Fork: the Edit Metadata tab's layout.
+const editMetadataLayoutOptions = computed<{ id: EditMetadataLayout; label: string; icon: typeof BookOpen }[]>(() => [
+  { id: 'original', label: t('settings.appearance.layout.editMetadataLayout.original'), icon: Columns3 },
+  { id: 'sheet', label: t('settings.appearance.layout.editMetadataLayout.sheet'), icon: List },
+])
+
+function setEditMetadataLayout(layout: EditMetadataLayout) {
+  editMetadataLayout.value = layout
 }
 
 const syncModeEnabled = computed(() => coverSizeScope.value === 'synced')
@@ -540,6 +552,31 @@ function handleAuthorCoverSizeInput(event: Event) {
               :data-testid="`book-details-layout-${opt.id}`"
               @click="setBookDetailsLayout(opt.id)"
             >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div>
+            <p class="settings-label">
+              {{ t('settings.appearance.layout.editMetadataLayout.label') }}
+            </p>
+            <p class="settings-hint">
+              {{ t('settings.appearance.layout.editMetadataLayout.hint') }}
+            </p>
+          </div>
+          <div class="flex items-center gap-1 self-start rounded-lg border border-border bg-muted/50 p-1" data-testid="edit-metadata-layout-control">
+            <button
+              v-for="opt in editMetadataLayoutOptions"
+              :key="opt.id"
+              type="button"
+              class="flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+              :class="editMetadataLayout === opt.id ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
+              :aria-pressed="editMetadataLayout === opt.id"
+              :data-testid="`edit-metadata-layout-${opt.id}`"
+              @click="setEditMetadataLayout(opt.id)"
+            >
+              <component :is="opt.icon" class="size-3.5 shrink-0" />
               {{ opt.label }}
             </button>
           </div>

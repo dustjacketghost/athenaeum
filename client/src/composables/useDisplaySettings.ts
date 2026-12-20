@@ -9,6 +9,7 @@ import {
   BOOK_DETAILS_BUTTON_ACTIONS,
   COVER_STYLES,
   BOOK_DETAILS_LAYOUTS,
+  EDIT_METADATA_LAYOUTS,
   BOOK_VIEW_MODES,
   CARD_INFO_MODES,
   CARD_OVERLAY_KEYS,
@@ -27,6 +28,7 @@ import {
   type BookDetailsButtonAction,
   type CoverStyle,
   type BookDetailsLayout,
+  type EditMetadataLayout,
   type BookViewMode,
   type CardInfoMode,
   type CardOverlayKey,
@@ -49,6 +51,7 @@ export type {
   BookDetailsButtonAction,
   CoverStyle,
   BookDetailsLayout,
+  EditMetadataLayout,
   BookViewMode,
   CardInfoMode,
   CardOverlayKey,
@@ -72,6 +75,7 @@ const DEFAULT_SERIES_CARD_COVER_MODE: SeriesCardCoverMode = 'stack'
 const DEFAULT_BOOK_DETAILS_BUTTON_ACTION: BookDetailsButtonAction = 'details'
 const DEFAULT_COVER_STYLE: CoverStyle = 'auto'
 const DEFAULT_BOOK_DETAILS_LAYOUT: BookDetailsLayout = 'original'
+const DEFAULT_EDIT_METADATA_LAYOUT: EditMetadataLayout = 'original'
 const DEFAULT_PLACEHOLDER_COVER_STYLE: PlaceholderCoverStyle = 'bauhaus'
 const DEFAULT_CARD_OVERLAYS: CardOverlayKey[] = ['progress-bar', 'format', 'rating', 'read-status', 'series-position']
 const DEFAULT_FORMAT_BADGE_STYLE: FormatBadgeStyle = 'underline'
@@ -136,6 +140,12 @@ function normalizeBookDetailsLayout(value: unknown): BookDetailsLayout {
   return typeof value === 'string' && BOOK_DETAILS_LAYOUTS.includes(value as BookDetailsLayout)
     ? (value as BookDetailsLayout)
     : DEFAULT_BOOK_DETAILS_LAYOUT
+}
+
+function normalizeEditMetadataLayout(value: unknown): EditMetadataLayout {
+  return typeof value === 'string' && EDIT_METADATA_LAYOUTS.includes(value as EditMetadataLayout)
+    ? (value as EditMetadataLayout)
+    : DEFAULT_EDIT_METADATA_LAYOUT
 }
 
 function normalizeGridCardLabelField(value: unknown): GridCardLabelField {
@@ -219,6 +229,7 @@ const bookDetailsButtonAction = ref<BookDetailsButtonAction>(
   normalizeBookDetailsButtonAction(storage.get('bookDetailsButtonAction', DEFAULT_BOOK_DETAILS_BUTTON_ACTION)),
 )
 const coverStyle = ref<CoverStyle>(normalizeCoverStyle(storage.get('coverStyle', DEFAULT_COVER_STYLE)))
+const editMetadataLayout = ref<EditMetadataLayout>(normalizeEditMetadataLayout(storage.get('editMetadataLayout', DEFAULT_EDIT_METADATA_LAYOUT)))
 const placeholderCoverStyle = ref<PlaceholderCoverStyle>(
   normalizePlaceholderCoverStyle(storage.get('placeholderCoverStyle', DEFAULT_PLACEHOLDER_COVER_STYLE)),
 )
@@ -255,6 +266,7 @@ watch(showBackupFiles, (v) => storage.set('showBackupFiles', v))
 watch(bookDetailsLayout, (value) => storage.set('bookDetailsLayout', normalizeBookDetailsLayout(value)))
 watch(bookDetailsButtonAction, (value) => storage.set('bookDetailsButtonAction', normalizeBookDetailsButtonAction(value)))
 watch(coverStyle, (value) => storage.set('coverStyle', normalizeCoverStyle(value)))
+watch(editMetadataLayout, (value) => storage.set('editMetadataLayout', normalizeEditMetadataLayout(value)))
 watch(placeholderCoverStyle, (value) => storage.set('placeholderCoverStyle', normalizePlaceholderCoverStyle(value)))
 
 export function getDisplayPreferencesSnapshot(): DisplayPreferences {
@@ -292,6 +304,7 @@ export function getDisplayPreferencesSnapshot(): DisplayPreferences {
     placeholderCoverStyle: normalizePlaceholderCoverStyle(placeholderCoverStyle.value),
     showBackupFiles: showBackupFiles.value === true,
     bookDetailsLayout: normalizeBookDetailsLayout(bookDetailsLayout.value),
+    editMetadataLayout: normalizeEditMetadataLayout(editMetadataLayout.value),
   }
 }
 
@@ -351,6 +364,9 @@ export function sanitizeDisplayPreferences(raw: unknown): Partial<DisplayPrefere
     out.bookDetailsButtonAction = obj.bookDetailsButtonAction as BookDetailsButtonAction
   }
   if (COVER_STYLES.includes(obj.coverStyle as CoverStyle)) out.coverStyle = obj.coverStyle as CoverStyle
+  if (EDIT_METADATA_LAYOUTS.includes(obj.editMetadataLayout as EditMetadataLayout)) {
+    out.editMetadataLayout = obj.editMetadataLayout as EditMetadataLayout
+  }
   if (PLACEHOLDER_COVER_STYLES.includes(obj.placeholderCoverStyle as PlaceholderCoverStyle)) {
     out.placeholderCoverStyle = obj.placeholderCoverStyle as PlaceholderCoverStyle
   }
@@ -392,6 +408,7 @@ export function applyDisplayPreferences(raw: unknown): void {
   if (prefs.bookDetailsLayout !== undefined) bookDetailsLayout.value = prefs.bookDetailsLayout
   if (prefs.bookDetailsButtonAction !== undefined) bookDetailsButtonAction.value = prefs.bookDetailsButtonAction
   if (prefs.coverStyle !== undefined) coverStyle.value = prefs.coverStyle
+  if (prefs.editMetadataLayout !== undefined) editMetadataLayout.value = prefs.editMetadataLayout
   if (prefs.placeholderCoverStyle !== undefined) placeholderCoverStyle.value = prefs.placeholderCoverStyle
 }
 
@@ -430,5 +447,6 @@ export function useDisplaySettings() {
     placeholderCoverStyle,
     showBackupFiles,
     bookDetailsLayout,
+    editMetadataLayout,
   }
 }

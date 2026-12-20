@@ -22,12 +22,13 @@ describe('JobsAreaHeader', () => {
     account.permissions.clear()
   })
 
-  it('shows the story guides tab to settings managers', () => {
+  it('shows the story guides and scene skip tabs to settings managers', () => {
     expect(tabs()).toEqual([['jobs-activity', 'Activity', null]])
     account.permissions.add('manage_app_settings')
     expect(tabs()).toEqual([
       ['jobs-activity', 'Activity', null],
       ['jobs-story-guides', 'Story guides', 'page'],
+      ['jobs-scene-skip', 'Scene skip', null],
     ])
   })
 })
