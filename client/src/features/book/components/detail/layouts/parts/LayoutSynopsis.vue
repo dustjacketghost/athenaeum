@@ -13,7 +13,10 @@ const ctx = useBookDetailsLayout()
 const { t } = useI18n()
 const { toggleDescription } = ctx
 
-const plainLength = computed(() => (ctx.book.description ?? '').replace(/<[^>]*>/g, '').trim().length)
+const plainLength = computed(() => {
+  if (!ctx.safeDescription) return 0
+  return (new DOMParser().parseFromString(ctx.safeDescription, 'text/html').body.textContent ?? '').trim().length
+})
 const foldable = computed(() => plainLength.value > FOLD_AFTER_CHARS)
 const folded = computed(() => foldable.value && !ctx.descriptionExpanded)
 </script>
