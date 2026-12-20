@@ -10,8 +10,10 @@ import { fetchReadingGoal } from '../../api/dashboard-widget.api'
 import { useDashboardWidgets } from '../../composables/useDashboardWidgets'
 import { useGoalEditor } from '../../composables/useGoalEditor'
 import { useWidgetData } from '../../composables/useWidgetData'
+import { useWidgetSize } from '../../composables/useWidgetSize'
 import { WALL_ROW_GAP, coverWall } from '../../lib/cover-wall'
 import { WIDGET_ACTION, WIDGET_MAIN_ACTION } from '../../lib/widget-actions'
+import WidgetBar from '../WidgetBar.vue'
 import WidgetCard from '../WidgetCard.vue'
 import WidgetCover from '../WidgetCover.vue'
 
@@ -24,6 +26,7 @@ const { t } = useI18n()
 const { data, loading, error, refresh } = useWidgetData(fetchReadingGoal)
 const { readingGoal, saveReadingGoal } = useDashboardWidgets()
 const { requests } = useGoalEditor()
+const { size } = useWidgetSize()
 
 const editing = ref(false)
 const saving = ref(false)
@@ -40,6 +43,9 @@ const goalText = computed(() => {
   const left = goal.value - completed.value
   return t('dashboard.widgets.readingGoal.toGo', { count: left, goal: formatNumber(goal.value) }, left)
 })
+/** Fork: how far along the goal is, for the slim bar and the narrow ring. */
+const percent = computed(() => (goal.value ? Math.min(100, (completed.value / goal.value) * 100) : 0))
+
 const projection = computed(() => {
   const projected = data.value?.projectedBooks ?? 0
   return projected > completed.value ? t('dashboard.widgets.readingGoal.byNewYear', { count: formatNumber(projected) }) : ''
@@ -102,10 +108,72 @@ function handleCancelEdit() {
     skeleton="covers"
     @retry="refresh"
   >
-    <template #side>{{ projection }}</template>
+    <template #side>{{ size === 'narrow' ? '' : projection }}</template>
+
+    <template #line>
+      <div class="flex min-w-0 flex-1 items-center gap-3">
+        <span class="flex items-baseline gap-1.5 whitespace-nowrap">
+          <span class="text-2xl font-bold tabular-nums">{{ formatNumber(completed) }}</span>
+          <span class="text-xs text-muted-foreground">{{
+            goal === null
+              ? t('dashboard.widgets.readingGoal.booksFinished', { count: completed }, completed)
+              : t('dashboard.widgets.readingGoal.ofGoal', { goal: formatNumber(goal) })
+          }}</span>
+        </span>
+        <WidgetBar v-if="goal !== null" :progress="percent" class="h-1.5 min-w-8 flex-1" />
+      </div>
+    </template>
 
     <div class="flex min-h-0 flex-1 gap-4.5">
-      <form v-if="editing" class="flex w-34 shrink-0 flex-col" @submit.prevent="handleSaveGoal" @keydown.esc="handleCancelEdit">
+      <div v-if="size === 'narrow' && !editing" class="flex min-w-0 flex-1 flex-col items-center justify-center gap-2.5">
+        <RouterLink
+          :to="historyRoute"
+          :aria-label="t('dashboard.widgets.readingGoal.history', { year })"
+          class="relative grid size-24 shrink-0 place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <svg viewBox="0 0 100 100" class="absolute inset-0 -rotate-90" aria-hidden="true">
+            <circle cx="50" cy="50" r="44" fill="none" stroke-width="8" class="stroke-muted-foreground/25" />
+            <circle
+              v-if="percent > 0"
+              cx="50"
+              cy="50"
+              r="44"
+              fill="none"
+              stroke-width="8"
+              stroke-linecap="round"
+              pathLength="100"
+              :stroke-dasharray="`${percent} 100`"
+              class="stroke-primary"
+            />
+          </svg>
+          <span class="flex flex-col items-center">
+            <span class="text-[28px] leading-none font-[750] tracking-[-0.03em] tabular-nums text-foreground">{{ formatNumber(completed) }}</span>
+            <span v-if="goal !== null" class="mt-0.5 text-[11px] text-muted-foreground">{{
+              t('dashboard.widgets.readingGoal.ofGoal', { goal: formatNumber(goal) })
+            }}</span>
+          </span>
+        </RouterLink>
+        <button v-if="goal === null" type="button" :class="[WIDGET_MAIN_ACTION, 'px-2.5']" @click="handleStartEditing">
+          {{ t('dashboard.widgets.readingGoal.setGoal') }}
+        </button>
+        <button
+          v-else
+          type="button"
+          :title="t('dashboard.widgets.readingGoal.editGoal')"
+          class="max-w-full truncate rounded-sm px-1 text-xs text-muted-foreground hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          @click="handleStartEditing"
+        >
+          {{ goalText }}
+        </button>
+      </div>
+
+      <form
+        v-else-if="editing"
+        class="flex shrink-0 flex-col"
+        :class="size === 'narrow' ? 'w-full' : 'w-34'"
+        @submit.prevent="handleSaveGoal"
+        @keydown.esc="handleCancelEdit"
+      >
         <label for="dashboard-reading-goal" class="text-[13px] text-muted-foreground">{{ t('dashboard.widgets.readingGoal.booksPerYear') }}</label>
         <input
           id="dashboard-reading-goal"
@@ -149,6 +217,7 @@ function handleCancelEdit() {
       </div>
 
       <RouterLink
+        v-if="size !== 'narrow'"
         :to="historyRoute"
         :aria-label="t('dashboard.widgets.readingGoal.history', { year })"
         class="h-39 min-w-0 flex-1 overflow-hidden rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

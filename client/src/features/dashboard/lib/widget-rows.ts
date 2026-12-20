@@ -22,44 +22,15 @@ export function widgetGrid(width: number): WidgetGrid {
   return { columns: Math.min(MAX_COLUMNS, Math.max(3, fitting)), swipes: false }
 }
 
-/** Fork: a card's width in thirds of a standard card, so cards can be resized in steps. */
-export const CARD_SPAN = 3
-/** Fork: the narrowest a card can be made, two thirds of a standard card. */
-export const MIN_CARD_SPAN = 2
-/** Fork: the widest a saved size can be, a whole row of the widest page. */
-export const MAX_CARD_SPAN = MAX_COLUMNS * CARD_SPAN
-
-/** Fork: how many span steps fit in one row. */
-export function rowSpan(columns: number): number {
-  return columns * CARD_SPAN
-}
-
-/**
- * Splits cards over as few rows as hold them, evenly, fuller rows first, so no card ends up alone.
- * Fork: a card takes the room its span gives it, so resized cards share rows by width, not by count.
- */
-export function widgetRows(
-  types: readonly DashboardCardType[],
-  columns: number,
-  spanOf: (type: DashboardCardType) => number = () => CARD_SPAN,
-): DashboardCardType[][] {
-  const capacity = rowSpan(columns)
-  const spans = types.map((type) => Math.min(capacity, spanOf(type)))
-  let left = spans.reduce((sum, span) => sum + span, 0)
-  const rowCount = Math.ceil(left / capacity)
+/** Splits cards over as few rows as hold them, evenly, fuller rows first, so no card ends up alone. */
+export function widgetRows(types: readonly DashboardCardType[], columns: number): DashboardCardType[][] {
+  const rowCount = Math.ceil(types.length / columns)
   const rows: DashboardCardType[][] = []
   let at = 0
-  while (at < types.length) {
-    const target = Math.ceil(left / Math.max(1, rowCount - rows.length))
-    const row: DashboardCardType[] = []
-    let used = 0
-    while (at < types.length && used < target && used + spans[at]! <= capacity) {
-      row.push(types[at]!)
-      used += spans[at]!
-      at += 1
-    }
-    rows.push(row)
-    left -= used
+  for (let row = 0; row < rowCount; row += 1) {
+    const size = Math.ceil((types.length - at) / (rowCount - row))
+    rows.push(types.slice(at, at + size))
+    at += size
   }
   return rows
 }
@@ -70,9 +41,4 @@ export const SWIPE_PEEK = 24
 /** The `flex-basis` of each card in a row of `count`, a pixel short so rounding never pushes the last one onto a new line. */
 export function cardBasis(count: number): string {
   return `calc((100% - ${(count - 1) * WIDGET_GAP}px) / ${count} - 1px)`
-}
-
-/** Fork: the `flex-basis` of a card that takes `span` of a row whose cards add up to `total`. */
-export function spanBasis(span: number, total: number, count: number): string {
-  return `calc((100% - ${(count - 1) * WIDGET_GAP}px) * ${span} / ${total} - 1px)`
 }

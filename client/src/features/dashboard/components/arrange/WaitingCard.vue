@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useDashboardLabels } from '../../composables/useDashboardLabels'
+import { useWidgetSize } from '../../composables/useWidgetSize'
 import { WIDGET_ICONS } from '../../lib/widget-icons'
 import type { DashboardWidgetType } from '../../lib/widget-lineup'
 
@@ -7,14 +8,16 @@ import type { DashboardWidgetType } from '../../lib/widget-lineup'
 const props = defineProps<{ type: DashboardWidgetType }>()
 
 const { widgetName, widgetWait } = useDashboardLabels()
+const { isLine, isSized } = useWidgetSize()
 </script>
 
 <template>
   <section
-    class="flex h-55 flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-primary/60 bg-card/30 px-6 text-center"
+    class="flex items-center justify-center gap-2.5 overflow-hidden rounded-2xl border border-dashed border-primary/60 bg-card/30 px-6 text-center"
+    :class="[isSized ? 'h-full' : 'h-55', isLine ? 'justify-start' : 'flex-col']"
   >
     <component :is="WIDGET_ICONS[props.type]" :size="22" class="text-primary" aria-hidden="true" />
     <p class="text-[15px] font-semibold text-foreground">{{ widgetName(props.type) }}</p>
-    <p class="max-w-64 text-[13px] leading-snug text-balance text-muted-foreground">{{ widgetWait(props.type) }}</p>
+    <p v-if="!isLine" class="max-w-64 text-[13px] leading-snug text-balance text-muted-foreground">{{ widgetWait(props.type) }}</p>
   </section>
 </template>

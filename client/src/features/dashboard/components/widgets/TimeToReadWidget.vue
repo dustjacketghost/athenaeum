@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import { useLocalStorage } from '@vueuse/core'
 
 import { formatPercent } from '@/i18n/formatters'
@@ -62,6 +63,21 @@ function resultOf(row: SittingRow): string {
           {{ formatSpan(seconds) }}
         </button>
       </div>
+    </template>
+
+    <template #line>
+      <RouterLink
+        v-if="rows[0]"
+        :to="readLocation(rows[0].book)"
+        class="flex min-w-0 flex-1 items-center gap-3 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <WidgetCover :book="rows[0].book" mini class="h-11 w-7.5 rounded-[3px]" />
+        <span class="grid min-w-0 flex-1">
+          <span class="truncate text-[13.5px] font-semibold text-foreground">{{ rows[0].book.title ?? t('dashboard.common.untitled') }}</span>
+          <span class="truncate text-xs text-muted-foreground">{{ detailOf(rows[0]) }}</span>
+        </span>
+        <span class="shrink-0 rounded-md bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">{{ formatSpan(sitting) }}</span>
+      </RouterLink>
     </template>
 
     <ul class="grid flex-1 grid-rows-[repeat(3,46px)] content-between">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { DashboardWidgetType } from './widget-lineup'
-import { cardBasis, spanBasis, widgetGrid, widgetRows } from './widget-rows'
+import { cardBasis, widgetGrid, widgetRows } from './widget-rows'
 
 const TYPES: DashboardWidgetType[] = [
   'currently-reading',
@@ -43,36 +43,11 @@ describe('widgetRows', () => {
   ])('spreads %i cards over %i columns without leaving one alone', (count, columns, sizes) => {
     expect(widgetRows(TYPES.slice(0, count), columns).map((row) => row.length)).toEqual(sizes)
   })
-
-  it('shares rows by width once cards are resized', () => {
-    const spans: Partial<Record<string, number>> = { 'reading-goal': 2, 'time-to-read': 9 }
-    const rows = widgetRows(TYPES.slice(0, 5), 3, (type) => spans[type] ?? 3)
-
-    expect(rows).toEqual([['currently-reading', 'reading-goal'], ['time-to-read'], ['pick-for-me', 'your-week']])
-  })
-
-  it('keeps a smaller card in the row it was in', () => {
-    const rows = widgetRows(TYPES.slice(0, 5), 3, (type) => (type === 'time-to-read' ? 2 : 3))
-
-    expect(rows.map((row) => row.length)).toEqual([3, 2])
-  })
-
-  it('gives a card wider than the page a row of its own', () => {
-    expect(widgetRows(TYPES.slice(0, 3), 2, (type) => (type === 'reading-goal' ? 18 : 3))).toEqual([
-      ['currently-reading'],
-      ['reading-goal'],
-      ['time-to-read'],
-    ])
-  })
 })
 
 describe('cardBasis', () => {
   it('shares a row evenly between its cards', () => {
     expect(cardBasis(3)).toBe('calc((100% - 32px) / 3 - 1px)')
     expect(cardBasis(1)).toBe('calc((100% - 0px) / 1 - 1px)')
-  })
-
-  it('gives a resized card its share of the row', () => {
-    expect(spanBasis(2, 8, 3)).toBe('calc((100% - 32px) * 2 / 8 - 1px)')
   })
 })

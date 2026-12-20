@@ -3,6 +3,7 @@ import {
   SCROLLER_TYPE,
   SCROLLER_TYPES,
   WIDGET_TYPE,
+  type DashboardCardSize,
   type DashboardCardSizes,
   type DashboardShelfLayout,
   type ScrollerConfig,
@@ -12,11 +13,11 @@ import {
 
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { cardItem, orderBoard, shelfItem, splitOrder, type BoardItem, type DashboardCardType } from '../lib/board-order'
-import { CARD_SPAN } from '../lib/widget-rows'
+import { DEFAULT_CARD_SIZE, normalizeCardSizes, sameCardSizes, sizeIn } from '../lib/widget-sizes'
 import { DASHBOARD_WIDGET_TYPES, DEFAULT_WIDGETS, type DashboardWidgetType } from '../lib/widget-lineup'
 import { dashboardShelves, DEFAULT_SCROLLERS, DEFAULT_SHELF_LAYOUT, SCROLLER_LABELS, useDashboardConfig } from './useDashboardConfig'
 import { useDashboardWidgets } from './useDashboardWidgets'
-import { normalizeCardSizes, sameCardSizes, spanIn, useDashboardCardSizes } from './useDashboardCardSizes'
+import { useDashboardCardSizes } from './useDashboardCardSizes'
 
 export interface DashboardOptions {
   libraryIds: number[] | null
@@ -39,7 +40,7 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
   const options = ref<DashboardOptions>({ libraryIds: null, shelfLayout: DEFAULT_SHELF_LAYOUT, syncShelves: false })
   const isArranged = ref(false)
   const isReset = ref(false)
-  /** Fork: card widths while arranging. */
+  /** Fork: card sizes while arranging. */
   const sizes = ref<DashboardCardSizes>({})
 
   function begin(arrangement: BoardItem[]) {
@@ -131,14 +132,14 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
     arrange(keys.flatMap((key) => byKey.get(key) ?? []))
   }
 
-  function spanOf(type: DashboardCardType): number {
-    return spanIn(sizes.value, type)
+  function sizeOf(type: DashboardCardType): DashboardCardSize {
+    return sizeIn(sizes.value, type)
   }
 
-  /** Fork: makes a card `span` steps wide. */
-  function setSize(type: DashboardCardType, span: number) {
+  /** Fork: gives a card one of the sizes it is drawn for. */
+  function setSize(type: DashboardCardType, size: DashboardCardSize) {
     const { [type as WidgetType]: _previous, ...rest } = sizes.value
-    sizes.value = normalizeCardSizes(span === CARD_SPAN ? rest : { ...rest, [type]: span })
+    sizes.value = normalizeCardSizes(size === DEFAULT_CARD_SIZE ? rest : { ...rest, [type]: size })
   }
 
   function setShelfRows(key: string, rows: number) {
@@ -198,7 +199,7 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
     items,
     options,
     sizes,
-    spanOf,
+    sizeOf,
     setSize,
     isFull,
     isDirty,

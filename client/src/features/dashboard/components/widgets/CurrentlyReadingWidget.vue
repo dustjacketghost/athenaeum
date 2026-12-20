@@ -5,11 +5,12 @@ import { RouterLink } from 'vue-router'
 import { Headphones, Play } from '@lucide/vue'
 import { isAudioFormat, type CurrentlyReadingBook } from '@bookorbit/types'
 
-import { formatDate, formatPercent } from '@/i18n/formatters'
+import { formatDate, formatNumber, formatPercent } from '@/i18n/formatters'
 import { creditText } from '@/features/series/lib/series-place-label'
 import { formatSpan } from '@/features/statistics/shared/lib/format'
 import { fetchCurrentlyReading } from '../../api/dashboard-widget.api'
 import { useWidgetData } from '../../composables/useWidgetData'
+import { useWidgetSize } from '../../composables/useWidgetSize'
 import { bookLocation, readLocation } from '../../lib/book-links'
 import { WIDGET_ACTION, WIDGET_BOOK_TITLE, WIDGET_MAIN_ACTION } from '../../lib/widget-actions'
 import WidgetBar from '../WidgetBar.vue'
@@ -24,6 +25,8 @@ const FARTHEST_FINISH_DAYS = 90
 
 const { t } = useI18n()
 const { data, loading, error, refresh } = useWidgetData(fetchCurrentlyReading)
+
+const { size } = useWidgetSize()
 
 const chosenId = ref<number | null>(null)
 const books = computed(() => data.value?.books ?? [])
@@ -95,10 +98,65 @@ function choose(bookId: number) {
     @retry="refresh"
   >
     <template #side>
-      <WidgetSwitch v-model="at" :total="books.length" />
+      <span v-if="size === 'tall'">{{ formatNumber(books.length) }}</span>
+      <WidgetSwitch v-else v-model="at" :total="books.length" />
     </template>
 
-    <div v-if="current" class="flex min-h-0 flex-1">
+    <template #line>
+      <div v-if="current" class="flex min-w-0 flex-1 items-center gap-3">
+        <RouterLink
+          :to="bookLocation(current.bookId)"
+          :aria-label="titleOf(current)"
+          class="shrink-0 rounded-[3px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <WidgetCover :key="current.bookId" :book="current" mini class="h-11 w-7.5 rounded-[3px]" />
+        </RouterLink>
+        <span class="grid min-w-0 flex-1 gap-1.5">
+          <RouterLink
+            :to="bookLocation(current.bookId)"
+            class="truncate text-[13.5px] font-semibold text-foreground hover:underline focus-visible:underline focus-visible:outline-none"
+            >{{ titleOf(current) }}</RouterLink
+          >
+          <WidgetBar :progress="current.progress" class="h-1" />
+        </span>
+        <span class="shrink-0 text-xs tabular-nums text-muted-foreground">{{ progressText(current) }}</span>
+        <RouterLink
+          :to="readLocation(readFile!)"
+          :aria-label="t('dashboard.widgets.currentlyReading.continue')"
+          :title="t('dashboard.widgets.currentlyReading.continue')"
+          class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <component :is="continueIcon" :size="14" :class="{ 'fill-current': continueIcon === Play }" aria-hidden="true" />
+        </RouterLink>
+      </div>
+    </template>
+
+    <div v-if="current && size === 'tall'" class="flex min-h-0 flex-1 flex-col gap-3">
+      <ul class="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 [scrollbar-width:thin]">
+        <li v-for="book in books" :key="book.bookId">
+          <RouterLink
+            :to="bookLocation(book.bookId)"
+            class="flex items-center gap-3 rounded-md p-1 transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <WidgetCover :book="book" mini class="h-12 w-8 rounded-[3px]" />
+            <span class="grid min-w-0 flex-1 gap-1">
+              <span class="truncate text-[13.5px] font-semibold text-foreground">{{ titleOf(book) }}</span>
+              <span v-if="creditText(t, book)" class="truncate text-xs text-muted-foreground">{{ creditText(t, book) }}</span>
+              <WidgetBar :progress="book.progress" class="h-1" />
+            </span>
+            <span class="shrink-0 text-xs tabular-nums text-muted-foreground">{{
+              book.secondsLeft == null ? progressText(book) : formatSpan(book.secondsLeft)
+            }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+      <RouterLink :to="readLocation(readFile!)" :class="[WIDGET_MAIN_ACTION, 'shrink-0']">
+        <component :is="continueIcon" :size="14" :class="{ 'fill-current': continueIcon === Play }" aria-hidden="true" />
+        <span class="truncate">{{ t('dashboard.widgets.currentlyReading.continueBook', { title: titleOf(current) }) }}</span>
+      </RouterLink>
+    </div>
+
+    <div v-else-if="current" class="flex min-h-0 flex-1">
       <RouterLink
         :to="bookLocation(current.bookId)"
         :aria-label="titleOf(current)"

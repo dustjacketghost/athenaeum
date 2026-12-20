@@ -72,6 +72,25 @@ function handleAnother() {
       </button>
     </template>
 
+    <template #line>
+      <RouterLink
+        v-if="highlight && book"
+        :to="highlightRoute"
+        class="group/source flex min-w-0 flex-1 items-center gap-4 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <blockquote
+          dir="auto"
+          class="min-w-0 flex-1 truncate [font-family:'New_York',ui-serif,'Iowan_Old_Style',Georgia,serif] text-[15px] text-foreground italic"
+        >
+          {{ highlight.text }}
+        </blockquote>
+        <span class="flex max-w-[35%] shrink-0 items-center gap-2">
+          <WidgetCover :key="book.bookId" :book="book" mini class="h-9 w-6 rounded-[2.5px]" />
+          <span class="truncate text-xs text-muted-foreground group-hover/source:underline">{{ bookTitle }}</span>
+        </span>
+      </RouterLink>
+    </template>
+
     <div v-if="highlight && book" class="flex min-h-0 flex-1 flex-col gap-2.5">
       <div ref="frameEl" class="relative flex min-h-0 flex-1 items-center">
         <blockquote

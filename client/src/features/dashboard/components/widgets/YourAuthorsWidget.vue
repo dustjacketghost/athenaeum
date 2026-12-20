@@ -62,6 +62,40 @@ function choose(authorId: number) {
     skeleton="covers"
     @retry="refresh"
   >
+    <template #line>
+      <div v-if="author" class="flex min-w-0 flex-1 items-center gap-3">
+        <span class="flex shrink-0" role="group" :aria-label="t('dashboard.widgets.yourAuthors.authors')">
+          <button
+            v-for="entry in authors.slice(0, 5)"
+            :key="entry.authorId"
+            type="button"
+            :title="entry.name"
+            :aria-label="entry.name"
+            :aria-pressed="entry.authorId === author.authorId"
+            class="-ms-1.5 size-8 shrink-0 rounded-full border-2 first:ms-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            :class="entry.authorId === author.authorId ? 'z-10 border-primary' : 'border-card'"
+            @click="choose(entry.authorId)"
+          >
+            <AuthorPortrait :author="entry.portrait" shape="circle" :show-source-badge="false" />
+          </button>
+        </span>
+        <span class="grid min-w-0 flex-1">
+          <RouterLink
+            :to="{ name: 'author-detail', params: { id: author.authorId } }"
+            class="truncate text-[13.5px] font-semibold text-foreground hover:underline focus-visible:underline focus-visible:outline-none"
+            >{{ author.name }}</RouterLink
+          >
+          <span class="truncate text-xs text-muted-foreground">
+            <i18n-t v-if="author.unreadCount > 0" keypath="dashboard.widgets.yourAuthors.unread" tag="span" scope="global">
+              <template #unread>{{ formatNumber(author.unreadCount) }}</template>
+              <template #total>{{ formatNumber(author.bookCount) }}</template>
+            </i18n-t>
+            <template v-else>{{ t('dashboard.widgets.yourAuthors.allOpened', { count: author.bookCount }, author.bookCount) }}</template>
+          </span>
+        </span>
+      </div>
+    </template>
+
     <div v-if="author" class="flex min-h-0 flex-1 gap-4.5">
       <span class="h-39 w-31.5 shrink-0 overflow-hidden rounded-[10px]" :class="isLone ? '' : 'hidden @[428px]:block'">
         <AuthorPortrait :key="author.authorId" :author="author.portrait" :show-source-badge="false" />

@@ -1,8 +1,8 @@
-import { SCROLLER_TYPE, WIDGET_TYPE, type ScrollerConfig, type DashboardShelfType } from '@bookorbit/types'
+import { SCROLLER_TYPE, WIDGET_TYPE, type DashboardCardSize, type ScrollerConfig, type DashboardShelfType } from '@bookorbit/types'
 import type { ShelfCoverShape } from './shelf-tiles'
 
 import type { DashboardWidgetType } from './widget-lineup'
-import { cardBasis, CARD_SPAN, spanBasis, widgetRows, type WidgetGrid } from './widget-rows'
+import { cardBasis, widgetRows, type WidgetGrid } from './widget-rows'
 
 /** Every card the page can draw: the reader's widgets, and the first steps that join them for a while. */
 export type DashboardCardType = DashboardWidgetType | 'get-started'
@@ -21,11 +21,17 @@ export interface ShelfItem {
 
 export type BoardItem = CardItem | ShelfItem
 
+/** Fork: where a block stands on the grid of a page whose cards have sizes. */
+export interface BlockArea {
+  gridColumn: string
+  gridRow: string
+}
+
 export type BoardBlock =
   /** Cards of one `row` stand side by side. */
-  | { kind: 'card'; key: string; type: DashboardCardType; basis: string; row: string }
+  | { kind: 'card'; key: string; type: DashboardCardType; basis: string; row: string; size?: DashboardCardSize; area?: BlockArea }
   | { kind: 'swipe'; key: string; types: DashboardCardType[] }
-  | { kind: 'shelf'; key: string; item: ShelfItem; shared: boolean }
+  | { kind: 'shelf'; key: string; item: ShelfItem; shared: boolean; area?: BlockArea }
 
 /** Rows of cards that come before the first shelf. */
 const LEADING_ROWS = 2
@@ -76,15 +82,7 @@ export function orderBoard(
     shelvesPerRow = 1,
     hidden = new Set(),
     discoveryShape,
-    spanOf,
-  }: {
-    columns: number
-    shelvesPerRow?: number
-    hidden?: ReadonlySet<DashboardCardType>
-    discoveryShape?: ShelfCoverShape
-    /** Fork: how wide each card is, in span steps. */
-    spanOf?: (type: DashboardCardType) => number
-  },
+  }: { columns: number; shelvesPerRow?: number; hidden?: ReadonlySet<DashboardCardType>; discoveryShape?: ShelfCoverShape },
 ): BoardItem[] {
   if (isPlaced(shelves)) {
     const last = cards.length
@@ -95,7 +93,6 @@ export function orderBoard(
   const rows = widgetRows(
     cards.filter((type) => !hidden.has(type)),
     columns,
-    spanOf,
   ).map((row) => row.map(cardItem))
   const shelvesInRows = shelfRows(shelves.map(shelfItem), shelvesPerRow, discoveryShape)
 
@@ -171,12 +168,7 @@ export function stepOrder(items: readonly BoardItem[], key: string, by: 1 | -1, 
  */
 export function layOutBoard(
   items: readonly BoardItem[],
-  {
-    grid,
-    shelvesPerRow,
-    discoveryShape,
-    spanOf,
-  }: { grid: WidgetGrid; shelvesPerRow: number; discoveryShape?: ShelfCoverShape; spanOf?: (type: DashboardCardType) => number },
+  { grid, shelvesPerRow, discoveryShape }: { grid: WidgetGrid; shelvesPerRow: number; discoveryShape?: ShelfCoverShape },
 ): BoardBlock[] {
   return runs(items).flatMap((run): BoardBlock[] => {
     if (run[0]!.kind === 'shelf') {
@@ -186,17 +178,12 @@ export function layOutBoard(
     }
 
     const types = (run as CardItem[]).map((item) => item.type)
-    // Fork: a phone swipes its cards one at a time, so their sizes only count on wider pages.
-    const sized = grid.swipes ? undefined : spanOf
-    return widgetRows(types, grid.columns, sized).flatMap((row): BoardBlock[] => {
+    return widgetRows(types, grid.columns).flatMap((row): BoardBlock[] => {
       const standing = grid.swipes ? row.filter((type) => type === WIDGET_TYPE.CURRENTLY_READING) : row
       const swiped = row.filter((type) => !standing.includes(type))
-      const spans = standing.map((type) => sized?.(type) ?? CARD_SPAN)
-      const total = spans.reduce((sum, span) => sum + span, 0)
-      const isEven = spans.every((span) => span === spans[0])
-      const basisOf = (at: number) => (isEven ? cardBasis(standing.length) : spanBasis(spans[at]!, total, standing.length))
+      const basis = cardBasis(standing.length)
       return [
-        ...standing.map((type, at): BoardBlock => ({ kind: 'card', key: cardItem(type).key, type, basis: basisOf(at), row: row[0]! })),
+        ...standing.map((type): BoardBlock => ({ kind: 'card', key: cardItem(type).key, type, basis, row: row[0]! })),
         ...(swiped.length > 0 ? [{ kind: 'swipe', key: `swipe-${swiped.join('-')}`, types: swiped } satisfies BoardBlock] : []),
       ]
     })

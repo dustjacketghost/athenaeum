@@ -3,7 +3,7 @@ import { computed, nextTick, onScopeDispose, ref, shallowRef, watch, type Compon
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { useElementSize } from '@vueuse/core'
-import { WIDGET_TYPE } from '@bookorbit/types'
+import { WIDGET_TYPE, type DashboardCardSize } from '@bookorbit/types'
 
 import DiscoveryShelf from '@/features/discover/components/DiscoveryShelf.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -16,16 +16,20 @@ import { useDashboardWidgets } from '../composables/useDashboardWidgets'
 import { provideWidgetMemory } from '../composables/useWidgetData'
 import { endOfRow, layOutBoard, rowsOf, stepOrder, type BoardItem, type DashboardCardType } from '../lib/board-order'
 import type { DashboardWidgetType } from '../lib/widget-lineup'
-import { rowSpan, SWIPE_PEEK, WIDGET_GAP, widgetGrid } from '../lib/widget-rows'
+import { layOutBento } from '../lib/bento'
+import { SWIPE_PEEK, WIDGET_GAP, widgetGrid } from '../lib/widget-rows'
+import { WIDGET_SIZES } from '../lib/widget-sizes'
 import ArrangeDock, { type SpareBlock } from './arrange/ArrangeDock.vue'
 import ArrangeList from './arrange/ArrangeList.vue'
 import ArrangeOptions from './arrange/ArrangeOptions.vue'
 import BlockGrip from './arrange/BlockGrip.vue'
 import BlockRemove from './arrange/BlockRemove.vue'
-import BlockResize from './arrange/BlockResize.vue'
+import BlockSize from './arrange/BlockSize.vue'
 import ShelfStrip from './arrange/ShelfStrip.vue'
+import SizeGallery from './arrange/SizeGallery.vue'
 import WaitingCard from './arrange/WaitingCard.vue'
 import DashboardScroller from './DashboardScroller.vue'
+import WidgetSized from './WidgetSized.vue'
 import CurrentlyReadingWidget from './widgets/CurrentlyReadingWidget.vue'
 import GetStartedWidget from './widgets/GetStartedWidget.vue'
 import HighlightOfTheDayWidget from './widgets/HighlightOfTheDayWidget.vue'
@@ -96,14 +100,36 @@ const shownItems = computed<BoardItem[]>(() => {
   if (arranging.value && !isList.value) return draft.items.value
   return isKnown.value ? layout.items.value : []
 })
-const blocks = computed(() =>
-  layOutBoard(shownItems.value, {
+/** Fork: wider pages are a grid that cards fill in their own sizes. A phone swipes its cards as upstream does. */
+const isBento = computed(() => !grid.value.swipes)
+const bento = computed(() => {
+  if (!isBento.value) return null
+  return layOutBento(shownItems.value, {
     grid: grid.value,
     shelvesPerRow: arranging.value ? layout.perRow(draft.options.value.shelfLayout) : layout.shelvesPerRow.value,
     discoveryShape: layout.discoveryShape.value,
-    spanOf: arranging.value ? draft.spanOf : layout.spanOf,
-  }),
+    sizeOf: arranging.value ? draft.sizeOf : layout.sizeOf,
+  })
+})
+const blocks = computed(
+  () =>
+    bento.value?.blocks ??
+    layOutBoard(shownItems.value, {
+      grid: grid.value,
+      shelvesPerRow: arranging.value ? layout.perRow(draft.options.value.shelfLayout) : layout.shelvesPerRow.value,
+      discoveryShape: layout.discoveryShape.value,
+    }),
 )
+const gridStyle = computed(() =>
+  bento.value
+    ? { gridTemplateColumns: `repeat(${grid.value.columns * 2}, minmax(0, 1fr))`, gridTemplateRows: bento.value.rows.join(' ') }
+    : undefined,
+)
+/** Fork: how wide one grid column is, for drawing a card at each of its sizes. */
+const columnWidth = computed(() => {
+  const columns = grid.value.columns * 2
+  return (width.value - (columns - 1) * WIDGET_GAP) / columns
+})
 const rows = computed(() => (isList.value ? [] : rowsOf(blocks.value)))
 
 const hasArrived = ref(props.skipArrival ?? false)
@@ -236,8 +262,28 @@ async function remove(key: string) {
   else (dock.value?.$el as HTMLElement | undefined)?.focus({ preventScroll: true })
 }
 
-function handleResize(type: DashboardCardType, span: number) {
-  draft.setSize(type, span)
+// Fork: the card whose sizes are open in the gallery.
+const sizing = ref<DashboardCardType | null>(null)
+const isSizing = computed({
+  get: () => sizing.value !== null,
+  set: (open) => {
+    if (!open) sizing.value = null
+  },
+})
+
+function hasSizes(type: DashboardCardType): boolean {
+  return isBento.value && WIDGET_SIZES[type].length > 1
+}
+
+function openSizes(type: DashboardCardType) {
+  sizing.value = type
+}
+
+async function handleSize(size: DashboardCardSize) {
+  const type = sizing.value
+  if (type === null) return
+  await slide(() => draft.setSize(type, size))
+  announcement.value = t('dashboard.arrange.sized', { name: widgetName(type as DashboardWidgetType), size: t(`dashboard.arrange.sizes.${size}`) })
 }
 
 function setRows(key: string, count: number) {
@@ -298,7 +344,7 @@ function handleLeave() {
         <ArrangeList :items="draft.items.value" :hidden="hidden" :dragging="dragging" @grab="grab" @step="step" @remove="remove" @rows="setRows" />
       </ul>
 
-      <div v-show="!isList" class="flex flex-wrap gap-x-4 gap-y-3.5 sm:gap-y-4.5">
+      <div v-show="!isList" :class="isBento ? 'grid gap-x-4 gap-y-4.5' : 'flex flex-wrap gap-x-4 gap-y-3.5 sm:gap-y-4.5'" :style="gridStyle">
         <template v-for="(block, index) in blocks" :key="block.key">
           <div
             v-if="block.kind === 'card'"
@@ -308,24 +354,30 @@ function handleLeave() {
               arrivalClass(),
               { 'cursor-grab select-none [&_[data-card-side]]:invisible': arranging, 'opacity-30 ring-2 ring-primary': dragging === block.key },
             ]"
-            :style="{ flexBasis: block.basis, animationDelay: arrivalDelay(index) }"
+            :style="
+              block.area ? { ...block.area, animationDelay: arrivalDelay(index) } : { flexBasis: block.basis, animationDelay: arrivalDelay(index) }
+            "
             @pointerdown="handleGrabBlock"
           >
             <div class="grid min-w-0 grid-cols-[minmax(0,1fr)]" :inert="arranging">
-              <WaitingCard v-if="arranging && hidden.has(block.type)" :type="block.type as DashboardWidgetType" />
-              <component :is="WIDGETS[block.type]" v-else v-bind="widgetProps(block.type)" />
+              <WidgetSized v-if="block.size" :size="block.size">
+                <WaitingCard v-if="arranging && hidden.has(block.type)" :type="block.type as DashboardWidgetType" />
+                <component :is="WIDGETS[block.type]" v-else v-bind="widgetProps(block.type)" />
+              </WidgetSized>
+              <template v-else>
+                <WaitingCard v-if="arranging && hidden.has(block.type)" :type="block.type as DashboardWidgetType" />
+                <component :is="WIDGETS[block.type]" v-else v-bind="widgetProps(block.type)" />
+              </template>
             </div>
-            <div v-if="arranging" class="absolute end-2 top-2 flex items-center">
+            <div
+              v-if="arranging"
+              class="absolute end-2 flex items-center rounded-lg bg-popover"
+              :class="block.size === 'slim' || block.size === 'strip' ? 'top-1/2 -translate-y-1/2' : 'top-2'"
+            >
+              <BlockSize v-if="hasSizes(block.type)" :name="widgetName(block.type as DashboardWidgetType)" @open="openSizes(block.type)" />
               <BlockGrip :name="widgetName(block.type as DashboardWidgetType)" @step="step(block.key, $event)" />
               <BlockRemove :name="widgetName(block.type as DashboardWidgetType)" @remove="remove(block.key)" />
             </div>
-            <BlockResize
-              v-if="arranging"
-              :name="widgetName(block.type as DashboardWidgetType)"
-              :span="draft.spanOf(block.type)"
-              :max="rowSpan(grid.columns)"
-              @resize="handleResize(block.type, $event)"
-            />
           </div>
 
           <div
@@ -348,7 +400,11 @@ function handleLeave() {
             :data-block-key="canGrabBlocks ? block.key : undefined"
             class="group/block min-w-0 grow scroll-mt-4 scroll-mb-56 rounded-2xl"
             :class="[arrivalClass(), { 'cursor-grab select-none': arranging, 'opacity-30 ring-2 ring-primary': dragging === block.key }]"
-            :style="{ flexBasis: block.shared ? 'calc(50% - 9px)' : '100%', animationDelay: arrivalDelay(index) }"
+            :style="
+              block.area
+                ? { ...block.area, animationDelay: arrivalDelay(index) }
+                : { flexBasis: block.shared ? 'calc(50% - 9px)' : '100%', animationDelay: arrivalDelay(index) }
+            "
             @pointerdown="handleGrabBlock"
           >
             <ShelfStrip
@@ -375,7 +431,7 @@ function handleLeave() {
           </div>
         </template>
 
-        <p v-if="blocks.length === 0 && isKnown" class="basis-full px-2 py-16 text-center text-sm text-muted-foreground">
+        <p v-if="blocks.length === 0 && isKnown" class="col-span-full basis-full px-2 py-16 text-center text-sm text-muted-foreground">
           {{ arranging ? t('dashboard.arrange.emptyPage') : t('dashboard.arrange.nothingShown') }}
         </p>
       </div>
@@ -400,6 +456,17 @@ function handleLeave() {
         @done="handleDone"
       />
       <ArrangeOptions v-model:open="isOptionsOpen" v-model:options="draft.options.value" />
+      <SizeGallery
+        v-if="sizing"
+        v-model:open="isSizing"
+        :type="sizing"
+        :name="widgetName(sizing as DashboardWidgetType)"
+        :size="draft.sizeOf(sizing)"
+        :widget="WIDGETS[sizing]"
+        :widget-props="widgetProps(sizing)"
+        :column-width="columnWidth"
+        @choose="handleSize"
+      />
       <p role="status" class="sr-only">{{ announcement }}</p>
     </template>
 
