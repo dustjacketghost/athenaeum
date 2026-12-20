@@ -23,6 +23,7 @@ const manages = computed(() => hasPermission(Permission.ManageAppSettings))
 const sections = computed<JobsSection[]>(() => {
   const result: JobsSection[] = [{ label: t('aiArea.sections.activity'), routeName: 'jobs-activity' }]
   if (manages.value) result.push({ label: t('aiArea.sections.storyGuides'), routeName: 'jobs-story-guides' })
+  if (manages.value) result.push({ label: t('sceneSkip.jobs.title'), routeName: 'jobs-scene-skip' })
   return result
 })
 </script>

@@ -14282,6 +14282,7 @@
       "explicit": "Explicit",
       "markExplicit": "Mark as explicit",
       "markNotExplicit": "Not explicit",
+      "scanScenes": "Scan for scenes...",
       "exportMetadata": "Export metadata",
       "deleteSelected": "Delete selected",
       "exitSelection": "Exit selection",
@@ -15428,7 +15429,10 @@
       "ANNOTATION_IMPORT_EMPTY": "There are no highlights in this file.",
       "ANNOTATION_IMPORT_TOO_MANY_ROWS": "The file holds too many highlights. Split it into smaller files.",
       "STORY_GUIDE_IMPORTS_FULL": "Too many imported story guides are waiting. Decide about some of them first.",
-      "STORY_GUIDE_EXPORT_UNREADABLE": "The book's file can't be read now, so its guide can't be exported."
+      "STORY_GUIDE_EXPORT_UNREADABLE": "The book's file can't be read now, so its guide can't be exported.",
+      "SCENE_SKIP_AI_OFF": "Scene skip is turned off in Settings > AI.",
+      "SCENE_SKIP_NO_MODEL": "Choose a model for the Sensitive slot in Settings > AI first.",
+      "SCENE_SKIP_NOT_MATCHED": "This book doesn't meet the scene skip scan rule."
     }
   },
   "hardcover": {
@@ -21139,6 +21143,7 @@
     "newReleases": "New Releases",
     "aiActivity": "AI activity",
     "aiStoryGuides": "Story guides",
+    "sceneSkip": "Scene skip",
     "jobs": "Jobs",
     "importedGuides": "Imported story guides",
     "yearReview": "Year in Review",
@@ -22959,6 +22964,98 @@
       "leftOut": "Left out by your translations",
       "yourPicks": "Your picks",
       "from": "From {words}"
+    }
+  },
+  "sceneSkip": {
+    "card": {
+      "title": "Scene skip",
+      "notScanned": "Not scanned yet",
+      "notScannedRule": "Not scanned · outside the scan rule",
+      "running": "Scanning · {done} of {total} passages",
+      "scenes": "{count, plural, =0 {No scenes found} one {# scene found} other {# scenes found}}",
+      "failed": "Scan failed: {error}",
+      "noReason": "no reason given",
+      "scan": "Scan for scenes",
+      "scanAgain": "Scan again"
+    },
+    "estimate": {
+      "working": "Working out the cost...",
+      "cost": "About {cost}.",
+      "size": "{passages} passages on {model}.",
+      "fromHistory": "{count, plural, one {Based on # earlier scan on this model.} other {Based on # earlier scans on this model.}}",
+      "fromPrices": "Worked out from the model's prices.",
+      "noPrice": "The cost can't be worked out because the model has no prices.",
+      "notMatching": "The app wouldn't scan this book on its own, because it doesn't meet the scan rule."
+    },
+    "bulk": {
+      "title": "{count, plural, one {Scan # book for scenes} other {Scan # books for scenes}}",
+      "books": "{count, plural, one {# book will be scanned.} other {# books will be scanned.}}",
+      "cost": "About {cost} in all, roughly {each} a book.",
+      "fromHistory": "Based on earlier scans on this model.",
+      "nothing": "None of these books need a scan.",
+      "leftOut": {
+        "scanned": "{count, plural, one {# already scanned} other {# already scanned}}",
+        "waiting": "{count, plural, one {# already waiting or scanning} other {# already waiting or scanning}}",
+        "notMatching": "{count, plural, one {# outside the scan rule} other {# outside the scan rule}}",
+        "noEpub": "{count, plural, one {# with no EPUB} other {# with no EPUB}}",
+        "guessed": "{count, plural, one {# not read yet, so its length is a guess} other {# not read yet, so their length is a guess}}"
+      },
+      "onlyMatching": "Only books that meet the scan rule",
+      "confirm": "{count, plural, one {Scan # book} other {Scan # books}}",
+      "confirmNone": "Scan",
+      "queued": "{count, plural, one {# book queued. Follow it in Jobs > Scene skip.} other {# books queued. Follow them in Jobs > Scene skip.}}"
+    },
+    "jobs": {
+      "title": "Scene skip",
+      "overview": {
+        "scanned": "Books scanned",
+        "withScenes": "Books with scenes",
+        "spent": "Spent",
+        "typical": "Typical cost per book",
+        "unknown": "Not known yet"
+      },
+      "queueWaiting": "{count, plural, one {# book waiting to be scanned} other {# books waiting to be scanned}}",
+      "queuePaused": "{count, plural, one {Paused with # book waiting: {reason}} other {Paused with # books waiting: {reason}}}",
+      "resume": "Resume",
+      "clearQueue": "Clear queue",
+      "listTitle": "Scans",
+      "search": "Search by title",
+      "loading": "Loading scans",
+      "loadFailed": "The scans could not be loaded.",
+      "empty": "No books have been scanned yet.",
+      "noMatch": "No scanned books match.",
+      "clearSearch": "Clear search",
+      "columns": {
+        "book": "Book",
+        "result": "Result",
+        "model": "Model",
+        "scanned": "Scanned",
+        "cost": "Cost"
+      },
+      "failed": "Failed",
+      "untitled": "Untitled",
+      "noBook": "Book removed",
+      "by": "By {name}"
+    },
+    "rule": {
+      "title": "Which books the app scans",
+      "limited": "Limit scans",
+      "brief": "The app only scans books in these age groups that have one of these words in a genre or tag. Books marked Explicit are always scanned.",
+      "everyBook": "The app scans every audiobook you play with Skip sex scenes on.",
+      "ageGroups": "Age groups",
+      "noAgeGroup": "No age group",
+      "words": "Genre or tag contains",
+      "wordsPlaceholder": "Add a word",
+      "wordsHint": "Leave empty to allow any genre.",
+      "saved": "Scan rule saved.",
+      "loadFailed": "The scan rule could not be loaded."
+    },
+    "errors": {
+      "load": "Scene skip could not be loaded.",
+      "estimate": "The cost could not be worked out.",
+      "scan": "The scan could not start.",
+      "queue": "The books could not be queued.",
+      "saveRule": "The scan rule could not be saved."
     }
   },
   "magazines": {

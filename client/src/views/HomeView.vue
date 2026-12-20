@@ -591,6 +591,7 @@ const {
   handleBulkSetField,
   handleBulkSetMetadataLock,
   handleBulkSetExplicit,
+  handleBulkScanScenes,
   handleBulkSetAgeGroup,
   handleDeleteSelected,
   selectionOtherEditions,
@@ -1163,6 +1164,7 @@ defineOptions({ name: 'HomeView' })
       @set-field="handleBulkSetField"
       @lock-metadata="handleBulkSetMetadataLock"
       @set-explicit="handleBulkSetExplicit"
+      @scan-scenes="handleBulkScanScenes"
       @set-age-group="handleBulkSetAgeGroup"
       @delete="handleDeleteSelected"
       @exit="exitSelectionMode"
