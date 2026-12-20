@@ -1,4 +1,25 @@
 {
+  "titleSorting": {
+    "bookLabel": "Sort Title",
+    "seriesLabel": "Sort Name",
+    "editSeries": "Edit Sort Name",
+    "reset": "Reset to automatic",
+    "generatedWithLanguage": "Automatically generated · {language}",
+    "source": {
+      "auto": "Automatically generated",
+      "embedded": "Imported",
+      "manual": "Manual override"
+    },
+    "seriesSaved": "Sort Name saved",
+    "seriesSaveFailed": "Could not save the Sort Name",
+    "bulk": {
+      "action": "Reset Sort Titles",
+      "confirmSelected": "{count, plural, one {Return the selected book’s manual Sort Title to automatic.} other {Return manual Sort Titles to automatic for the # selected books.}}",
+      "confirmMatching": "{count, plural, one {Return the matching book’s manual Sort Title to automatic.} other {Return manual Sort Titles to automatic for all # books matching this selection.}}",
+      "completed": "{reset} reset, {unchanged} unchanged, {failed} failed",
+      "failed": "Could not reset Sort Titles"
+    }
+  },
   "common": {
     "resetSortAria": "Reset sort to default",
     "save": "Save",
@@ -29,6 +50,178 @@
       "previousPage": "Previous page",
       "nextPage": "Next page",
       "goToPage": "Go to page {page}"
+    }
+  },
+  "discover": {
+    "title": "Beyond your library",
+    "admin": "Readers need the “Discover books beyond the library” permission and no active content filters. BookOrbit contacts the sources turned on below only when a reader asks for suggestions.",
+    "settings": {
+      "title": "Discovery",
+      "description": "Choose where Beyond your library appears. Discovery works independently of metadata fetching.",
+      "enable": "Enable discovery",
+      "sources": "Sources",
+      "audible": "Audible",
+      "audibleHint": "Related audiobooks from the Audible catalog.",
+      "marketplace": "Audible marketplace",
+      "goodreads": "Goodreads",
+      "goodreadsHint": "Books that Goodreads readers also enjoyed. Goodreads has no public API, so BookOrbit reads its public pages: lookups are slower and can stop working without notice.",
+      "noSource": "Turn on at least one source, or turn discovery off.",
+      "locations": "Where to show recommendations",
+      "book": "Book details",
+      "dashboard": "Dashboard",
+      "dashboardHint": "The shelf appears by default. Readers can move or remove it under Customize dashboard.",
+      "saved": "Discovery settings saved",
+      "loadFailed": "Could not load discovery settings.",
+      "saveFailed": "Could not save discovery settings. Try again."
+    },
+    "clear": "Clear discovery suggestions",
+    "clearHint": "Remove cached lists of related books from every source. The next lookup will fetch fresh suggestions.",
+    "clearTitle": "Clear discovery suggestions?",
+    "privacy": "When you ask for suggestions, BookOrbit sends {sources} the ID or title and author of each book used for the lookup. Dashboard suggestions can use several books. Your ratings and reading history stay on this server. This notice appears once.",
+    "dashboard": "Related books from outside your library, based on your favorites, recent reads and library.",
+    "show": "Show suggestions",
+    "more": "More suggestions",
+    "moreShort": "More",
+    "intro": "Find books based on your favorites, recent reads and library.",
+    "why": "Why this book?",
+    "seriesBook": "{series}, book {index}",
+    "notForYou": "Not for you?",
+    "alreadyRead": "Already read",
+    "muteAuthor": "Hide books by {name}",
+    "muteSeries": "Hide this series",
+    "markedRead": "Marked as read. It won’t be suggested again.",
+    "mutedAuthor": "Books by {name} won’t be suggested.",
+    "mutedSeries": "{name} won’t be suggested.",
+    "muteFailed": "Could not save this choice.",
+    "save": "Save for later",
+    "saved": "Saved",
+    "savedToast": "Saved for later.",
+    "unsavedToast": "Removed from Saved.",
+    "saveFailed": "Could not update Saved.",
+    "moreLikeThis": "More like this",
+    "setAside": "Don’t use",
+    "setAsideLabel": "Stop suggesting books because of {title}",
+    "setAsideToast": "Suggestions won’t start from {title}.",
+    "loading": "Looking for related books…",
+    "requested": "Requested",
+    "notInterested": "Not interested",
+    "hideBook": "Not interested in {title}",
+    "hidden": "Suggestion hidden",
+    "allHidden": "No more suggestions to show.",
+    "hideFailed": "Could not hide this suggestion.",
+    "undoFailed": "Could not restore this suggestion.",
+    "cooldown": "Lookups are paused for a moment. Try again shortly.",
+    "partial": "Some suggestions could not be loaded.",
+    "noMatch": "No matching source books found on {sources}.",
+    "empty": "No related books found for these titles.",
+    "allOwned": "All suggested books are already in your libraries.",
+    "unavailable": "Suggestions are temporarily unavailable.",
+    "rating": "{score} out of 5",
+    "ratingOn": "{score} out of 5 on {source}",
+    "viewOn": "View on {source}",
+    "source": "Suggested by {sources}",
+    "hours": "{hours} hr {minutes} min",
+    "narrators": "Narrated by {names}",
+    "duration": "{minutes, plural, one {# minute} other {# minutes}}",
+    "favorite": "Because you rated {title} highly",
+    "finished": "Because you finished {title}",
+    "owned": "Because you have {title}",
+    "seeAll": "See all",
+    "page": {
+      "title": "Discover",
+      "tagline": "Books you don’t have yet, from the sites an admin turned on",
+      "off": "Discover is turned off. An admin can turn it on under Settings.",
+      "tabs": {
+        "for-you": "For you",
+        "saved": "Saved",
+        "soon": "Coming soon",
+        "hidden": "Hidden"
+      },
+      "basedOn": "Based on",
+      "yourReading": "Your reading",
+      "yourReadingHint": "Favorites and books you finished",
+      "aCollection": "A collection",
+      "aScope": "A smart scope",
+      "pickedBooks": "{count, plural, one {# chosen book} other {# chosen books}}",
+      "likeTitle": "Like {title}",
+      "collections": "Collections",
+      "scopes": "Smart scopes",
+      "pickBooks": "Choose books",
+      "searchLibrary": "Search your library",
+      "noBooksFound": "No books in your library match.",
+      "chosenBooks": "Chosen books",
+      "removeBook": "Remove {title}",
+      "usePicked": "{count, plural, one {Use # book} other {Use # books}}",
+      "format": "Format",
+      "formats": {
+        "all": "All",
+        "audio": "Audiobooks",
+        "book": "Books"
+      },
+      "rating": "Minimum rating",
+      "anyRating": "Any rating",
+      "atLeast": "{rating}+",
+      "siteRatingCutoff": "{source} {rating}+",
+      "ratingMatch": {
+        "label": "Match ratings",
+        "available": {
+          "label": "Check available ratings",
+          "hint": "Each minimum applies only to titles with a rating from that site. Unrated titles are hidden while a minimum is set."
+        },
+        "all": {
+          "label": "Require every selected rating",
+          "hint": "A title needs a qualifying rating from every site with a minimum."
+        },
+        "any": {
+          "label": "Accept any qualifying rating",
+          "hint": "One qualifying rating from a site with a minimum is enough."
+        }
+      },
+      "skipSequels": "Skip later books in a series",
+      "intro": "Suggestions come from {sources}, looked up from the books you choose.",
+      "filteredOut": "Nothing loaded so far matches these filters.",
+      "clearFilters": "Clear filters",
+      "filtering": "Showing {shown} of {total} loaded suggestions.",
+      "loadingList": "Loading…",
+      "listFailed": "This list could not be loaded.",
+      "loadMore": "Load more",
+      "savedEmpty": "Books saved from a suggestion wait here until you request, read or unsave them.",
+      "hiddenBooks": "Hidden books",
+      "hiddenEmpty": "No hidden books.",
+      "notInterested": "Not interested",
+      "readElsewhere": "Already read",
+      "restore": "Restore",
+      "restoreBook": "Show {title} again",
+      "restoreAll": "Restore all",
+      "restoreAllTitle": "Restore every hidden book?",
+      "restoreAllBody": "Every book you hid or marked as already read can be suggested again. Hidden authors and series stay hidden.",
+      "hiddenNames": "Hidden authors and series",
+      "hiddenNamesEmpty": "No hidden authors or series.",
+      "kindAuthor": "Author",
+      "kindSeries": "Series",
+      "restoreName": "Show {name} again",
+      "setAside": "Books not used for suggestions",
+      "setAsideHint": "Discover no longer starts from these books on your dashboard and book pages.",
+      "setAsideEmpty": "Every book you liked can lead to suggestions.",
+      "useAgain": "Use again",
+      "useAgainLabel": "Use {title} for suggestions again",
+      "soonIntro": "New and upcoming audiobooks from authors you rated highly or finished, looked up on Audible.",
+      "soonShow": "Check for new books",
+      "soonNoAuthors": "Rate a book highly or finish one to see new books from its author.",
+      "comingSoon": "Coming soon",
+      "justOut": "Just out",
+      "moreAuthors": "Check more authors"
+    },
+    "sheet": {
+      "ratingCount": "{n, plural, one {{count} rating} other {{count} ratings}}",
+      "listeningTime": "Listening time",
+      "hoursMinutes": "{hours}h {minutes}m",
+      "minutes": "{minutes}m",
+      "book": "Book",
+      "format": "Format",
+      "readMoreOn": "Read more on {source}",
+      "released": "Released {date}",
+      "comingOut": "Out {date}"
     }
   },
   "settings": {
@@ -609,6 +802,26 @@
           "detailsHint": "Open the book's details page",
           "editMetadata": "Edit metadata",
           "editMetadataHint": "Open the Edit Metadata page instead"
+        },
+        "bookCardPrimaryAction": {
+          "label": "Book card hover action",
+          "hint": "Peek opens a book without saving reading progress."
+        },
+        "titleOrder": {
+          "title": "Title order",
+          "hint": "Choose how books and series are filed. Both options sort numbers naturally.",
+          "library": {
+            "label": "Library Order",
+            "hint": "Use Sort Title and Sort Name, such as Hobbit, The."
+          },
+          "original": {
+            "label": "Original Title Order",
+            "hint": "Use displayed titles and series names, such as The Hobbit."
+          },
+          "saved": "Title order saved",
+          "saveFailed": "Could not save title order",
+          "loadFailed": "Could not load title order",
+          "retry": "Retry"
         },
         "highlightPeek": {
           "label": "Open highlights in Peek mode",
@@ -5982,6 +6195,7 @@
         "library_delete_books": "Delete books",
         "library_merge_books": "Merge books",
         "library_generate_read_aloud": "Generate read-aloud books",
+        "discover_external": "Discover books beyond the library",
         "library_generate_story_guide": "Build story guides",
         "reading_help_access": "Use reading help",
         "vision_scan_access": "Use photo scan",
@@ -7027,6 +7241,7 @@
       "BookBulkMoveLibrary": "Move books to another library",
       "BookBulkReadAloud": "Queue read-alouds for selected books",
       "BookBulkStoryGuide": "Queue story guides for selected books",
+      "BookBulkResetSortTitle": "Reset book Sort Titles",
       "BookMerge": "Merge books",
       "BookLink": "Link books",
       "BookUnlink": "Unlink book",
@@ -7836,6 +8051,9 @@
       "startListening": "Start listening",
       "continueListening": "Continue listening",
       "peek": "Peek",
+      "peekFormat": "Peek {format}",
+      "choosePeekFormat": "Choose format to peek",
+      "peekHint": "Peek without saving progress",
       "quickView": "Quick View",
       "details": "Details",
       "bookDetails": "Book Details",
@@ -12850,6 +13068,7 @@
       "fulfilSearchByTitle": "Search by title",
       "fulfilSearchByAuthor": "Search by author",
       "fulfilSearching": "Searching...",
+      "fulfilSearchFailed": "Could not load search results.",
       "fulfilNoResults": "Nothing matched. Try a different search.",
       "errors": {
         "notFound": "That request no longer exists.",
@@ -14172,6 +14391,7 @@
       "series": "Series",
       "publishers": "Publishers",
       "genres": "Genres",
+      "discover": "Discover",
       "tools": "Tools",
       "libraries": "Libraries",
       "newLibrary": "New Library",
@@ -14244,6 +14464,7 @@
         "title": "Customize sidebar",
         "hint": "Drag to reorder. Hidden pages stay in Search.",
         "primaryIcons": "Top pages as icons",
+        "browseIcons": "Browse as icons",
         "readingIcons": "Reading as icons",
         "reset": "Reset to default",
         "done": "Done",
@@ -21008,7 +21229,8 @@
         "author-refresh-metadata": "Refreshing author metadata",
         "book-move": "Moving books",
         "book-read-aloud": "Queueing read-alouds",
-        "book-story-guide": "Queueing story guides"
+        "book-story-guide": "Queueing story guides",
+        "book-reset-sort-title": "Resetting Sort Titles"
       },
       "count": "{processed} / {total}",
       "waiting": "Waiting to start",
@@ -21143,7 +21365,8 @@
     "importedGuides": "Imported story guides",
     "yearReview": "Year in Review",
     "magazines": "Magazines",
-    "magazineItem": "Magazine"
+    "magazineItem": "Magazine",
+    "discover": "Discover"
   },
   "tts": {
     "readerControls": {
@@ -23172,6 +23395,207 @@
         "confirm": "Discard",
         "keep": "Keep editing"
       }
+    }
+  },
+  "audioPlayer": {
+    "untitled": "Untitled",
+    "loading": "Loading the audiobook",
+    "nowPlaying": "Now playing",
+    "minimize": "Minimize to the player bar",
+    "coverOf": "Cover of {title}",
+    "byline": {
+      "authorsNarrators": "{authors} · Narrated by {narrators}",
+      "narrators": "Narrated by {narrators}",
+      "series": "{series} series"
+    },
+    "peek": {
+      "start": "Start listening"
+    },
+    "controls": {
+      "play": "Play",
+      "pause": "Pause",
+      "skipBack": "{seconds, plural, one {Back # second} other {Back # seconds}}",
+      "skipForward": "{seconds, plural, one {Forward # second} other {Forward # seconds}}",
+      "previousChapter": "Previous chapter",
+      "nextChapter": "Next chapter",
+      "previousTrack": "Previous track",
+      "nextTrack": "Next track"
+    },
+    "progress": {
+      "label": "Progress",
+      "chapterPosition": "Position in {chapter}",
+      "bookPosition": "Position in the book",
+      "of": "{position} of {total}",
+      "remaining": "-{time}",
+      "bookWhere": "{position} of {total} · {percent}",
+      "left": "{time} left",
+      "leftWithFinish": "{time} left · finish around {date}",
+      "leftAtSpeed": "{time} left at {speed}",
+      "hoverChapter": "{time} · {chapter}"
+    },
+    "time": {
+      "hoursMinutes": "{hours}h {minutes}m",
+      "minutes": "{minutes}m"
+    },
+    "speed": {
+      "value": "{speed}x",
+      "title": "Playback speed",
+      "label": "Speed",
+      "trigger": "Playback speed {speed}",
+      "thisBook": "For this book",
+      "slower": "Slower",
+      "faster": "Faster",
+      "useForAll": "Use for all books"
+    },
+    "sleep": {
+      "title": "Sleep timer",
+      "label": "Sleep",
+      "triggerOff": "Sleep timer",
+      "triggerOn": "Sleep timer: {status}",
+      "stopsIn": "Stops in {time}",
+      "stopsAfterChapters": "{count, plural, one {Stops at the end of this chapter, in {time}} other {Stops at the end of # chapters, in {time}}}",
+      "shortChapters": "{count, plural, one {End of chapter} other {# chapters}}",
+      "extend": "+{minutes} min",
+      "off": "Turn off",
+      "after": "Stop after",
+      "minutesShort": "{minutes} min",
+      "customLabel": "Minutes",
+      "customPlaceholder": "Other length, in minutes",
+      "set": "Set",
+      "atEnd": "Stop at the end of",
+      "chapters": "{count, plural, one {This chapter} other {# chapters}}",
+      "hint": "The sound fades out at the end. Time spent paused does not count."
+    },
+    "volume": {
+      "label": "Volume",
+      "mute": "Mute",
+      "unmute": "Unmute"
+    },
+    "remote": {
+      "cast": "Cast to a device",
+      "casting": "Casting: choose a device",
+      "airplay": "AirPlay"
+    },
+    "settings": {
+      "title": "Player settings",
+      "more": "More",
+      "seconds": "{seconds} s",
+      "skipBack": "Skip back",
+      "skipForward": "Skip forward",
+      "bookDetails": "Book details",
+      "allSettings": "All audio settings",
+      "closePlayer": "Close player"
+    },
+    "panel": {
+      "label": "Chapters, bookmarks and Up Next",
+      "chapters": "Chapters",
+      "bookmarks": "Bookmarks",
+      "upNext": "Up Next"
+    },
+    "chapters": {
+      "search": "Search chapters",
+      "summary": "{count, plural, one {# chapter} other {# chapters}} · {length}",
+      "summaryWithFinish": "{count, plural, one {# chapter} other {# chapters}} · {length} · finish around {date} at your pace",
+      "starts": "Starts {time}",
+      "played": "Played",
+      "none": "This book has no chapters.",
+      "noMatch": "No chapters match."
+    },
+    "bookmarks": {
+      "add": "Add bookmark",
+      "added": "Bookmark added at {time}",
+      "addNote": "Add note",
+      "addFailed": "The bookmark could not be added.",
+      "defaultTitle": "{chapter} at {time}",
+      "empty": "No bookmarks yet",
+      "emptyHint": "Press B or the bookmark button to mark a moment.",
+      "jump": "Go to {title}, {time}",
+      "actions": "Actions for {title}",
+      "edit": "Edit",
+      "editTitle": "Edit bookmark",
+      "at": "At {time}",
+      "name": "Name",
+      "note": "Note",
+      "deleted": "Bookmark deleted",
+      "deleteFailed": "The bookmark could not be deleted.",
+      "saveFailed": "The bookmark could not be saved."
+    },
+    "upNext": {
+      "empty": "Up Next is empty",
+      "emptyHint": "Add audiobooks from their menus to hear them after this one.",
+      "emptySeries": "When this book ends, the next book in {series} plays.",
+      "thenSeries": "Plays in this order, then the next book in {series}.",
+      "order": "Plays in this order.",
+      "playsNext": "Plays next",
+      "actions": "Actions for {title}",
+      "playNow": "Play now",
+      "moveToTop": "Move to top",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove {title} from Up Next",
+      "detail": "{author} · {length}",
+      "failed": "Up Next could not be updated.",
+      "add": "Add to Up Next",
+      "addNext": "Play next",
+      "added": "Added to Up Next",
+      "addedNext": "Plays next",
+      "inQueue": "Remove from Up Next",
+      "removed": "Removed from Up Next"
+    },
+    "dock": {
+      "label": "Audiobook player",
+      "subtitle": "{chapter} · {time} left",
+      "error": "Playback stopped",
+      "open": "Open the player for {title}",
+      "openShort": "Open the player",
+      "upNext": "{count, plural, =0 {Up Next, empty} one {Up Next, # book} other {Up Next, # books}}"
+    },
+    "end": {
+      "label": "End of the book",
+      "finished": "Finished",
+      "countdown": "{seconds, plural, one {Next book in # second} other {Next book in # seconds}}",
+      "upNext": "Up Next",
+      "nextInSeries": "Next in the series",
+      "nothingNext": "That was the end of the book.",
+      "playNow": "Play now"
+    },
+    "handoff": {
+      "label": "Listening on another device",
+      "question": "Continue from {time} {where}?",
+      "inApp": "in the BookOrbit app",
+      "inBrowser": "in another browser",
+      "elsewhere": "on another device",
+      "jump": "Jump there",
+      "stay": "Stay here"
+    },
+    "jump": {
+      "moved": "Moved from {from} to {to}"
+    },
+    "errors": {
+      "load": "The audiobook could not be loaded.",
+      "noAudio": "This book has no audio files.",
+      "unsupported": "This browser cannot play {format} audio. Another browser may be able to.",
+      "playback": "Playback stopped because the audio could not be loaded.",
+      "retry": "Try again"
+    },
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "description": "These keys work while the player is open.",
+      "hint": "Space play · J and L skip · [ ] chapter · ? all shortcuts",
+      "keySpace": "Space",
+      "keyEsc": "Esc",
+      "playPause": "Play or pause",
+      "back": "Skip back",
+      "forward": "Skip forward",
+      "previousChapter": "Previous chapter",
+      "nextChapter": "Next chapter",
+      "volume": "Volume up or down",
+      "mute": "Mute",
+      "bookmark": "Add bookmark",
+      "speed": "Slower or faster",
+      "jump": "Jump through the chapter, 0% to 90%",
+      "minimize": "Minimize the player",
+      "help": "Show shortcuts"
     }
   }
 }

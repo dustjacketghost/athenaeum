@@ -14,6 +14,7 @@ export enum Permission {
   /** Fork: have books scanned for scenes to skip in the audiobook. */
   SceneSkipAccess = "scene_skip_access",
   BookDockAccess = "book_dock_access",
+  DiscoverExternal = "discover_external",
   BookRequestAccess = "book_request_access",
   NewReleasesAccess = "new_releases_access",
   DemoRestricted = "demo_restricted",
@@ -62,6 +63,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   [Permission.VisionScanAccess]: "Use photo scan",
   [Permission.SceneSkipAccess]: "Use scene skip",
   [Permission.BookDockAccess]: "Library Dock",
+  [Permission.DiscoverExternal]: "Discover books beyond the library",
   [Permission.BookRequestAccess]: "Request books",
   [Permission.NewReleasesAccess]: "New Releases",
   [Permission.DemoRestricted]: "Demo restricted",

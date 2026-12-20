@@ -1,4 +1,4 @@
-import type { CoverMedium } from '@bookorbit/types'
+import type { ConcreteBookMediaKind, CoverMedium } from '@bookorbit/types'
 import { ref } from 'vue'
 
 const STORAGE_KEY = 'cover-versions-v2'
@@ -64,8 +64,8 @@ export function useCoverVersions() {
     bookId: number,
     type: 'thumbnail' | 'display' | 'cover' = 'thumbnail',
     sourceVersion?: CoverVersionInput,
-    medium?: CoverMedium,
-    /** With a medium, serve only that slot, never the other one in its place. */
+    coverPreference?: CoverMedium | { preferredMediaKind: ConcreteBookMediaKind },
+    /** Fork. With a medium, serve only that slot, never the other one in its place. */
     strict = false,
   ): string {
     const base = `/api/v1/books/${bookId}/${type === 'thumbnail' ? 'thumbnail' : 'cover'}`
@@ -74,8 +74,10 @@ export function useCoverVersions() {
     const token = versionToken(localVersion, serverVersion)
     const params = new URLSearchParams()
     if (token) params.set('t', token)
-    if (medium) params.set('medium', medium)
-    if (medium && strict) params.set('strict', 'true')
+    if (typeof coverPreference === 'string') {
+      params.set('medium', coverPreference)
+      if (strict) params.set('strict', 'true')
+    } else if (coverPreference) params.set('preferredMediaKind', coverPreference.preferredMediaKind)
     if (type === 'display') params.set('size', 'display')
     const query = params.toString()
     return query ? `${base}?${query}` : base

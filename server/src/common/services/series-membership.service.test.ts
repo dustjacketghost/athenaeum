@@ -3,6 +3,8 @@ import { MAGAZINES_REGEX_METADATA } from '@bookorbit/types';
 import { SeriesMembershipService } from './series-membership.service';
 import { normalizeMetadataText, normalizeMetadataTextKey } from '../utils/metadata-text-normalize.utils';
 
+vi.mock('../../db/book-sort-title', () => ({ refreshSeriesSortNames: vi.fn() }));
+
 /** Names resolve through this map; a name mapped to 'pending' matches several series and waits for a pick. */
 function makeSeriesIdentity(ids: Record<string, number | 'pending'>, variants: number[] = []) {
   return {
@@ -30,7 +32,7 @@ function fakeDb(selectResults: unknown[][] = []) {
       Promise.resolve(queue.shift() ?? []).then(resolve, reject);
     return q;
   };
-  const deleteWhere = vi.fn().mockResolvedValue(undefined);
+  const deleteWhere = vi.fn(() => Object.assign(Promise.resolve(undefined), { returning: vi.fn().mockResolvedValue([]) }));
   const insertValues = vi.fn().mockResolvedValue(undefined);
   const updateSet = vi.fn(() => ({ where: vi.fn().mockResolvedValue(undefined) }));
   const db = {
