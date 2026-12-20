@@ -785,6 +785,13 @@
           "circle": "Circle",
           "square": "Square"
         },
+        "bookDetailsLayout": {
+          "label": "Book details layout",
+          "hint": "How a book’s Details tab is laid out.",
+          "original": "Original",
+          "spread": "Book spread",
+          "cinematic": "Cinematic"
+        },
         "listTableViews": {
           "title": "List and Table Views"
         },
@@ -8800,6 +8807,21 @@
       "copyHint": "Copy cell: Ctrl/Cmd+C · Copy row: Ctrl/Cmd+Shift+C"
     },
     "detail": {
+      "layouts": {
+        "aboutTheBook": "About the book",
+        "aroundTheWeb": "Around the web",
+        "averageOf": "{count, plural, one {from # site} other {average of # sites}}",
+        "colophon": "Colophon",
+        "continueReading": "Continue reading",
+        "deleteBook": "Delete book",
+        "fewerTags": "Show fewer",
+        "readBy": "read by",
+        "resetReadingState": "Reset reading state",
+        "reviews": "Reviews",
+        "writeReview": "Write a review",
+        "you": "You",
+        "yourCopy": "Your copy"
+      },
       "authorBooks": {
         "alsoByAuthor": "Also by this author",
         "alsoByAuthors": "Also by these authors"

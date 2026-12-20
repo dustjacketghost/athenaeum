@@ -14,6 +14,7 @@ import {
   BOOK_DETAILS_BUTTON_ACTIONS,
   EDIT_METADATA_LAYOUTS,
   COVER_STYLES,
+  BOOK_DETAILS_LAYOUTS,
   BOOK_VIEW_MODES,
   CARD_INFO_MODES,
   CARD_OVERLAY_KEYS,
@@ -121,6 +122,7 @@ const DISPLAY_PREFERENCES_SCHEMA = z
     coverStyle: z.enum(COVER_STYLES).default('auto'),
     placeholderCoverStyle: z.enum(PLACEHOLDER_COVER_STYLES).default('bauhaus'),
     showBackupFiles: z.boolean().default(false),
+    bookDetailsLayout: z.enum(BOOK_DETAILS_LAYOUTS).default('original'),
     editMetadataLayout: z.enum(EDIT_METADATA_LAYOUTS).default('original'),
   })
   .strict()

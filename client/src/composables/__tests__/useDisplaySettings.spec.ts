@@ -31,6 +31,7 @@ function resetDisplaySettings() {
   settings.cardInfoMode.value = 'hover-overlay'
   settings.openHighlightsInPeek.value = false
   settings.showBackupFiles.value = false
+  settings.bookDetailsLayout.value = 'original'
   settings.editMetadataLayout.value = 'original'
   settings.formatBadgeStyle.value = 'underline'
 }
@@ -236,6 +237,16 @@ describe('useDisplaySettings preferences helpers', () => {
     expect(sanitizeDisplayPreferences({ openHighlightsInPeek: true })).toEqual({ openHighlightsInPeek: true })
     expect(sanitizeDisplayPreferences({ openHighlightsInPeek: false })).toEqual({ openHighlightsInPeek: false })
     expect(sanitizeDisplayPreferences({ openHighlightsInPeek: 'yes' })).toEqual({})
+  })
+
+  it('defaults bookDetailsLayout to original and sanitizes it to known layouts only', () => {
+    expect(settings.bookDetailsLayout.value).toBe('original')
+    expect(getDisplayPreferencesSnapshot().bookDetailsLayout).toBe('original')
+    expect(sanitizeDisplayPreferences({ bookDetailsLayout: 'spread' })).toEqual({ bookDetailsLayout: 'spread' })
+    expect(sanitizeDisplayPreferences({ bookDetailsLayout: 'bento' })).toEqual({})
+
+    applyDisplayPreferences({ bookDetailsLayout: 'cinematic' })
+    expect(settings.bookDetailsLayout.value).toBe('cinematic')
   })
 
   it('defaults showBackupFiles to off and sanitizes it to booleans only', () => {
