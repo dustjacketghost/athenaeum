@@ -66,7 +66,6 @@ import { useGenreSearch, useTagSearch } from '../../../composables/useTagSearch'
 import { useGenrePolicy } from '../../../composables/useGenrePolicy'
 import { usePublisherSearch, useSeriesNameSearch, useLanguageSearch } from '../../../composables/useMetadataFieldSearch'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
-import { RATING_STARS, getRatingStarClass } from '@/features/book/lib/rating-stars'
 import { buildFileMetadataPatch } from '@/features/book/lib/file-metadata-patch'
 import { metadataProviderLabel, metadataRefreshAppliedMessage, metadataRefreshEmptyMessage } from '@/features/book/lib/metadata-refresh-feedback'
 import { showCacheFallbackToast } from '@/features/metadata-cache/lib/cache-feedback'
@@ -570,31 +569,12 @@ async function handleExplicitRetry() {
   await explicit.retry()
 }
 
-const hoverRating = ref<number | null>(null)
-const displayRating = computed(() => hoverRating.value ?? form.rating)
-
-function setRating(star: number) {
-  form.rating = form.rating === star ? null : star
-}
-
-function clearRating() {
-  form.rating = null
-}
-
 function handleDescriptionLockToggle() {
   void handleLockToggle('description')
 }
 
 function handleCloseSearch() {
   searchOpen.value = false
-}
-
-function setHoverRating(star: number) {
-  hoverRating.value = star
-}
-
-function clearHoverRating() {
-  hoverRating.value = null
 }
 
 function formatWritableFormatList(formats: string[]): string {
@@ -1841,46 +1821,6 @@ provide(EDIT_METADATA_SHEET, {
                   </span>
                 </MetadataFieldLabel>
               </div>
-
-              <MetadataFieldLabel
-                class="col-span-2"
-                :label="t('book.detail.editMetadata.ratingLabel')"
-                field="rating"
-                :locked="isLocked('rating')"
-                :is-updating="isUpdatingLock"
-                @toggle="handleLockToggle"
-              >
-                <div
-                  class="flex h-10 items-center gap-0.5 rounded-lg border border-input bg-background px-2 pr-11 sm:h-8"
-                  :class="isLocked('rating') ? 'cursor-not-allowed opacity-50' : ''"
-                  @mouseleave="clearHoverRating"
-                >
-                  <Tooltip v-for="star in RATING_STARS" :key="star">
-                    <TooltipTrigger as-child>
-                      <button
-                        type="button"
-                        class="p-1 transition-colors disabled:opacity-50 sm:p-0.5"
-                        :disabled="isLocked('rating')"
-                        :aria-label="t('book.detail.editMetadata.rateStar', { star })"
-                        @mouseenter="setHoverRating(star)"
-                        @click="setRating(star)"
-                      >
-                        <Star class="size-5 sm:size-4" :class="getRatingStarClass(star, displayRating)" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>{{ t('book.detail.editMetadata.rateStar', { star }) }}</TooltipContent>
-                  </Tooltip>
-                  <button
-                    v-if="form.rating"
-                    type="button"
-                    class="ml-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                    :disabled="isLocked('rating')"
-                    @click="clearRating"
-                  >
-                    {{ t('book.detail.editMetadata.clear') }}
-                  </button>
-                </div>
-              </MetadataFieldLabel>
 
               <div
                 v-if="visibleProviderIdFields.length > 0 || externalProviderIdRows.length > 0"
