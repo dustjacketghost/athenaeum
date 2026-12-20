@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, toRef, useId, useSlots, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, toRef, useSlots, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Check,
@@ -27,7 +27,6 @@ import type {
 } from '@bookorbit/types'
 import {
   BOOK_FILE_WRITE_FIELD_LABELS,
-  BOOK_SORT_TITLE_MAX_LENGTH,
   IDENTIFIER_INPUT_KIND_BY_FIELD,
   getPrimaryBookFile,
   isKnownMetadataProviderKey,
@@ -210,7 +209,6 @@ const {
   reset,
   save,
 } = useMetadataEditor()
-const sortTitleId = useId()
 const sortTitleSourceLabel = computed(() =>
   sortTitle.value.language
     ? t('titleSorting.generatedWithLanguage', { language: formatLanguageName(sortTitle.value.language) })
@@ -1424,31 +1422,6 @@ provide(EDIT_METADATA_SHEET, {
               >
                 <input v-model="form.title" :class="FIELD_CONTROL_CLASS" :disabled="isLocked('title')" />
               </MetadataFieldLabel>
-
-              <div v-if="supportsSortTitle" class="space-y-1">
-                <div class="flex flex-wrap items-center justify-between gap-1">
-                  <label :for="sortTitleId" class="text-xs font-medium text-foreground">{{ t('titleSorting.bookLabel') }}</label>
-                  <button
-                    v-if="sortTitle.source !== 'auto' || typeof form.sortTitleOverride === 'string'"
-                    type="button"
-                    class="rounded px-1.5 py-0.5 text-xs text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                    :disabled="saving"
-                    @click="resetSortTitle"
-                  >
-                    {{ t('titleSorting.reset') }}
-                  </button>
-                </div>
-                <input
-                  :id="sortTitleId"
-                  :value="sortTitle.text ?? ''"
-                  :maxlength="BOOK_SORT_TITLE_MAX_LENGTH"
-                  :aria-describedby="`${sortTitleId}-source`"
-                  :class="FIELD_CONTROL_CLASS"
-                  :disabled="saving"
-                  @input="editSortTitle"
-                />
-                <p :id="`${sortTitleId}-source`" class="text-xs text-muted-foreground">{{ sortTitleSourceLabel }}</p>
-              </div>
 
               <MetadataFieldLabel
                 :label="t('book.detail.editMetadata.subtitleLabel')"

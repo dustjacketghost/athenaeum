@@ -807,8 +807,10 @@
           "hint": "Property sheet lists every field with its lock. On the Details page edits values where they sit (Book spread or Cinematic only).",
           "original": "Original",
           "sheet": "Property sheet",
-          "details": "On the Details page"
-        }
+          "details": "On the Details page",
+          "needsAltDetails": "Needs Book spread or Cinematic"
+        },
+        "layoutPreview": "Preview of the {layout} layout"
       },
       "behavior": {
         "title": "Library Behavior",
