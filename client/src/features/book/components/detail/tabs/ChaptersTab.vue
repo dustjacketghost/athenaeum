@@ -169,6 +169,7 @@ async function handleRetryOperation() {
     const result = await store.retryOperation()
     if (result && 'chapters' in result && !('revision' in result)) openSource({ kind: 'files' }, { kind: 'files', chapters: result.chapters })
   } catch (reason) {
+    if (wasCancelled(reason)) return
     toast.error(errorMessage(reason, 'book.detail.chapters.errors.operation'))
   }
 }
@@ -267,6 +268,14 @@ function resetDraft(next: BookChaptersState | null) {
   saveConflict.value = null
 }
 
+/**
+ * Fork: leaving the book aborts the editor's requests, which reject with the browser's own
+ * "signal is aborted" text. Nobody is left to tell, and a write or revert job keeps running on the server.
+ */
+function wasCancelled(reason: unknown): boolean {
+  return typeof reason === 'object' && reason !== null && (reason as { name?: unknown }).name === 'AbortError'
+}
+
 /** Saves the draft and says how it went; true once the saved list is what the editor shows. */
 async function saveDraft(options: { quiet?: boolean; baseRevision?: string } = {}): Promise<boolean> {
   const baseRevision = options.baseRevision ?? draftRevision.value
@@ -285,7 +294,7 @@ async function saveDraft(options: { quiet?: boolean; baseRevision?: string } = {
     void loadVersions()
     return true
   } catch (reason) {
-    if (id !== bookId.value || !editing.value || (reason instanceof DOMException && reason.name === 'AbortError')) return false
+    if (id !== bookId.value || !editing.value || wasCancelled(reason)) return false
     if (reason instanceof ApiError && reason.errorCode === BOOK_CHAPTERS_ERROR_CODES.stale) {
       await refreshSaveConflict()
       return false
@@ -381,6 +390,7 @@ async function writeSavedChapters() {
       toast.error(t('book.detail.chapters.writeFiles.partial', { written: result.filesWritten, total: result.filesTotal }))
     else toast.error(t('book.detail.chapters.errors.writeFiles'))
   } catch (reason) {
+    if (wasCancelled(reason)) return
     toast.error(errorMessage(reason, 'book.detail.chapters.errors.writeFiles'))
   } finally {
     void store.load({ silent: true })
@@ -417,6 +427,7 @@ async function handleToggleProtected(locked: boolean) {
     lockOnSave.value = locked
     emit('changed')
   } catch (reason) {
+    if (wasCancelled(reason)) return
     toast.error(errorMessage(reason, 'book.detail.chapters.errors.protection'))
   }
 }
@@ -443,6 +454,7 @@ async function handleRevertConfirm() {
     void loadVersions()
   } catch (reason) {
     revertOpen.value = false
+    if (wasCancelled(reason)) return
     toast.error(errorMessage(reason, 'book.detail.chapters.errors.revert'))
   }
 }
@@ -694,6 +706,7 @@ async function handleSnapActive() {
       )
     }
   } catch (reason) {
+    if (wasCancelled(reason)) return
     toast.error(errorMessage(reason, 'book.detail.chapters.errors.analyze'))
   } finally {
     snapping.value = false
