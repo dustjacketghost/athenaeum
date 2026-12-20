@@ -130,7 +130,12 @@ describe('AuthorEnrichmentExecutorService', () => {
 
     expect(metadataFetch.collectByProvider).toHaveBeenCalledWith(
       expect.anything(),
-      [AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.AUDNEXUS, AuthorMetadataProviderKey.WIKIDATA],
+      [
+        AuthorMetadataProviderKey.GOODREADS,
+        AuthorMetadataProviderKey.AUDNEXUS,
+        AuthorMetadataProviderKey.HARDCOVER,
+        AuthorMetadataProviderKey.WIKIDATA,
+      ],
       expect.anything(),
     );
     expect(authorsRepo.updateAuthorById).toHaveBeenCalledWith(

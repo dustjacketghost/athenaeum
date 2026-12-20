@@ -30,8 +30,16 @@ describe('parseAuthorProviderReference', () => {
   })
 
   it.each([
+    ['https://hardcover.app/authors/ursula-k-le-guin', 'ursula-k-le-guin'],
+    ['hardcover.app/authors/Ursula-K-Le-Guin/books?page=2', 'ursula-k-le-guin'],
+  ])('reads %s as a Hardcover author', (input, providerId) => {
+    expect(parseAuthorProviderReference(input)).toEqual({ provider: 'hardcover', providerId })
+  })
+
+  it.each([
     '',
     '   ',
+    'https://hardcover.app/books/dune',
     'John Reid',
     'https://www.goodreads.com/book/show/123',
     'https://example.com/author/show/123',
@@ -48,12 +56,14 @@ describe('author provider helpers', () => {
     expect(authorProviderLabel('goodreads')).toBe('Goodreads')
     expect(authorProviderLabel('audnexus')).toBe('Audnexus')
     expect(authorProviderLabel('wikidata')).toBe('Wikidata')
+    expect(authorProviderLabel('hardcover')).toBe('Hardcover')
     expect(authorProviderLabel('openlibrary')).toBe('openlibrary')
   })
 
   it('builds the provider page for an id', () => {
     expect(authorProviderSourceUrl('goodreads', '42')).toBe('https://www.goodreads.com/author/show/42')
     expect(authorProviderSourceUrl('audnexus', 'B001H6UH2C')).toBe('https://www.audible.com/author/B001H6UH2C')
+    expect(authorProviderSourceUrl('hardcover', 'ursula-k-le-guin')).toBe('https://hardcover.app/authors/ursula-k-le-guin')
     expect(authorProviderSourceUrl('wikidata', 'Q42')).toBe('https://www.wikidata.org/wiki/Q42')
     expect(authorProviderSourceUrl('openlibrary', 'OL1A')).toBeNull()
   })

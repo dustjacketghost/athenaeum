@@ -15,27 +15,34 @@ import {
 // was the only source with a photo for every author sampled, so it leads.
 // Audnexus still wins outright for technical and business authors, where
 // Goodreads pages are frequently bare, and first-wins ordering falls through to
-// it whenever Goodreads has nothing. Fork: Wikidata comes last everywhere, so it
-// only fills what the other two could not.
+// it whenever Goodreads has nothing. Fork: Hardcover backs these up when Goodreads is
+// unreachable, and Wikidata comes last everywhere, so it only fills what the others could not.
 const DESCRIPTION_PROVIDERS: AuthorMetadataProviderKey[] = [
   AuthorMetadataProviderKey.GOODREADS,
   AuthorMetadataProviderKey.AUDNEXUS,
+  AuthorMetadataProviderKey.HARDCOVER,
   AuthorMetadataProviderKey.WIKIDATA,
 ];
 const PHOTO_PROVIDERS: AuthorMetadataProviderKey[] = [
   AuthorMetadataProviderKey.GOODREADS,
   AuthorMetadataProviderKey.AUDNEXUS,
+  AuthorMetadataProviderKey.HARDCOVER,
   AuthorMetadataProviderKey.WIKIDATA,
 ];
 
 // Audnexus returns only asin/name/description/image, so it has no say below.
 const GOODREADS_THEN_WIKIDATA: AuthorMetadataProviderKey[] = [AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.WIKIDATA];
+const LIFE_DATE_PROVIDERS: AuthorMetadataProviderKey[] = [
+  AuthorMetadataProviderKey.GOODREADS,
+  AuthorMetadataProviderKey.HARDCOVER,
+  AuthorMetadataProviderKey.WIKIDATA,
+];
 
 const FIELD_DEFAULT_PROVIDERS: Record<AuthorMetadataField, AuthorMetadataProviderKey[]> = {
   description: DESCRIPTION_PROVIDERS,
   photo: PHOTO_PROVIDERS,
-  birthDate: GOODREADS_THEN_WIKIDATA,
-  deathDate: GOODREADS_THEN_WIKIDATA,
+  birthDate: LIFE_DATE_PROVIDERS,
+  deathDate: LIFE_DATE_PROVIDERS,
   website: GOODREADS_THEN_WIKIDATA,
   genres: GOODREADS_THEN_WIKIDATA,
   influences: GOODREADS_THEN_WIKIDATA,
