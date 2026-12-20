@@ -38,10 +38,10 @@ describe('AuthorMetadataPreferencesService', () => {
 
     const prefs = await service.getPreferences();
 
-    // Fork: saved before Wikidata existed, so Wikidata joins the end of the stored order.
+    // Fork: saved before Hardcover and Wikidata existed, so both join the end of the stored order.
     expect(prefs.fields.description).toEqual({
       enabled: false,
-      providers: [AuthorMetadataProviderKey.AUDNEXUS, AuthorMetadataProviderKey.WIKIDATA],
+      providers: [AuthorMetadataProviderKey.AUDNEXUS, AuthorMetadataProviderKey.HARDCOVER, AuthorMetadataProviderKey.WIKIDATA],
       mergeStrategy: 'overwrite',
     });
     // Fields absent from the stored blob still come back populated.

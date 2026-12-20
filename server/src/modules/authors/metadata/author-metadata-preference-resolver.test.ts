@@ -15,16 +15,24 @@ describe('AuthorMetadataPreferenceResolver', () => {
     expect(prefs.fields.description.providers).toEqual([
       AuthorMetadataProviderKey.GOODREADS,
       AuthorMetadataProviderKey.AUDNEXUS,
+      AuthorMetadataProviderKey.HARDCOVER,
       AuthorMetadataProviderKey.WIKIDATA,
     ]);
     expect(prefs.fields.description.mergeStrategy).toBe('fillMissing');
   });
 
-  it('lists Goodreads then Wikidata for fields Audnexus never returns', () => {
+  it('lists Goodreads then Wikidata for fields Audnexus never returns, with Hardcover between them for life dates', () => {
     const prefs = resolver.getDefaultPreferences();
 
-    for (const field of ['birthDate', 'deathDate', 'website', 'genres', 'influences'] as const) {
+    for (const field of ['website', 'genres', 'influences'] as const) {
       expect(prefs.fields[field].providers).toEqual([AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.WIKIDATA]);
+    }
+    for (const field of ['birthDate', 'deathDate'] as const) {
+      expect(prefs.fields[field].providers).toEqual([
+        AuthorMetadataProviderKey.GOODREADS,
+        AuthorMetadataProviderKey.HARDCOVER,
+        AuthorMetadataProviderKey.WIKIDATA,
+      ]);
     }
     expect(prefs.fields.penNames.providers).toEqual([AuthorMetadataProviderKey.WIKIDATA]);
   });
@@ -80,6 +88,7 @@ describe('AuthorMetadataPreferenceResolver', () => {
     expect(resolved.fields.description.providers).toEqual([
       AuthorMetadataProviderKey.GOODREADS,
       AuthorMetadataProviderKey.AUDNEXUS,
+      AuthorMetadataProviderKey.HARDCOVER,
       AuthorMetadataProviderKey.WIKIDATA,
     ]);
   });
@@ -125,7 +134,7 @@ describe('AuthorMetadataPreferenceResolver', () => {
   });
 
   describe('fork: providers added after the preferences were saved', () => {
-    it('adds Wikidata to the end of preferences saved before it existed', () => {
+    it('adds Hardcover and Wikidata to the end of preferences saved before they existed', () => {
       const resolved = resolver.resolve({
         fields: {
           description: {
@@ -139,14 +148,40 @@ describe('AuthorMetadataPreferenceResolver', () => {
 
       expect(resolved.fields.description).toEqual({
         enabled: true,
-        providers: [AuthorMetadataProviderKey.AUDNEXUS, AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.WIKIDATA],
+        providers: [
+          AuthorMetadataProviderKey.AUDNEXUS,
+          AuthorMetadataProviderKey.GOODREADS,
+          AuthorMetadataProviderKey.HARDCOVER,
+          AuthorMetadataProviderKey.WIKIDATA,
+        ],
         mergeStrategy: 'overwrite',
       });
       expect(resolved.fields.birthDate).toEqual({
         enabled: false,
-        providers: [AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.WIKIDATA],
+        providers: [AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.HARDCOVER, AuthorMetadataProviderKey.WIKIDATA],
         mergeStrategy: 'fillMissing',
       });
+    });
+
+    it('adds only Hardcover to preferences saved after Wikidata existed', () => {
+      const resolved = resolver.resolve({
+        knownProviders: [AuthorMetadataProviderKey.AUDNEXUS, AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.WIKIDATA],
+        fields: {
+          description: {
+            enabled: true,
+            providers: [AuthorMetadataProviderKey.GOODREADS, AuthorMetadataProviderKey.WIKIDATA],
+            mergeStrategy: 'fillMissing',
+          },
+          website: { enabled: true, providers: [AuthorMetadataProviderKey.GOODREADS], mergeStrategy: 'fillMissing' },
+        },
+      } as never);
+
+      expect(resolved.fields.description.providers).toEqual([
+        AuthorMetadataProviderKey.GOODREADS,
+        AuthorMetadataProviderKey.WIKIDATA,
+        AuthorMetadataProviderKey.HARDCOVER,
+      ]);
+      expect(resolved.fields.website.providers).toEqual([AuthorMetadataProviderKey.GOODREADS]);
     });
 
     it('keeps Wikidata out once the user removed it', () => {

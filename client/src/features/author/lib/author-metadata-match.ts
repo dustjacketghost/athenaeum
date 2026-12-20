@@ -9,6 +9,7 @@ const PROVIDER_LABELS: Record<AuthorMetadataProviderKey, string> = {
   [AuthorMetadataProviderKey.GOODREADS]: 'Goodreads',
   [AuthorMetadataProviderKey.AUDNEXUS]: 'Audnexus',
   [AuthorMetadataProviderKey.WIKIDATA]: 'Wikidata',
+  [AuthorMetadataProviderKey.HARDCOVER]: 'Hardcover',
 }
 
 const GOODREADS_AUTHOR_URL = /goodreads\.com\/(?:[a-z]{2}\/)?author\/(?:show|list)\/(\d+)/i
@@ -18,6 +19,7 @@ const BARE_GOODREADS_ID = /^\d+$/
 const BARE_ASIN = /^B[0-9A-Z]{9}$/i
 const WIKIDATA_ITEM_URL = /wikidata\.org\/(?:wiki|entity)\/(Q[1-9]\d*)(?=[/?#]|$)/i
 const BARE_WIKIDATA_ID = /^Q[1-9]\d*$/i
+const HARDCOVER_AUTHOR_URL = /hardcover\.app\/authors\/([a-z0-9][a-z0-9-]*)(?=[/?#]|$)/i
 
 /** Brand names, so never translated. Unknown keys from a newer server show as they are. */
 export function authorProviderLabel(provider: string): string {
@@ -25,8 +27,8 @@ export function authorProviderLabel(provider: string): string {
 }
 
 /**
- * Reads a pasted Goodreads author link or id, an Audible author link or ASIN, or a Wikidata item link or Q-number, as the provider
- * id the server looks up. Anything else is null, so the picker can say it does not recognise it.
+ * Reads a pasted Goodreads author link or id, an Audible author link or ASIN, a Wikidata item link or Q-number, or a
+ * Hardcover author link, as the provider id the server looks up. Anything else is null, so the picker can say it does not recognise it.
  */
 export function parseAuthorProviderReference(input: string): AuthorProviderReference | null {
   const value = input.trim()
@@ -41,6 +43,9 @@ export function parseAuthorProviderReference(input: string): AuthorProviderRefer
   const wikidata = value.match(WIKIDATA_ITEM_URL)?.[1] ?? (BARE_WIKIDATA_ID.test(value) ? value : null)
   if (wikidata) return { provider: AuthorMetadataProviderKey.WIKIDATA, providerId: wikidata.toUpperCase() }
 
+  const hardcover = value.match(HARDCOVER_AUTHOR_URL)?.[1]
+  if (hardcover) return { provider: AuthorMetadataProviderKey.HARDCOVER, providerId: hardcover.toLowerCase() }
+
   return null
 }
 
@@ -50,6 +55,7 @@ export function authorProviderSourceUrl(provider: string, providerId: string): s
   if (provider === AuthorMetadataProviderKey.GOODREADS) return `https://www.goodreads.com/author/show/${id}`
   if (provider === AuthorMetadataProviderKey.AUDNEXUS) return `https://www.audible.com/author/${id}`
   if (provider === AuthorMetadataProviderKey.WIKIDATA) return `https://www.wikidata.org/wiki/${id}`
+  if (provider === AuthorMetadataProviderKey.HARDCOVER) return `https://hardcover.app/authors/${id}`
   return null
 }
 

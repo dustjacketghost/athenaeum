@@ -129,6 +129,8 @@ export const AuthorMetadataProviderKey = {
   GOODREADS: "goodreads",
   /** Fork: Wikidata facts, with the biography from the author's English Wikipedia article. */
   WIKIDATA: "wikidata",
+  /** Fork: Hardcover author pages, read through the Hardcover API key set for book metadata. */
+  HARDCOVER: "hardcover",
 } as const;
 
 export type AuthorMetadataProviderKey = (typeof AuthorMetadataProviderKey)[keyof typeof AuthorMetadataProviderKey];
@@ -234,6 +236,7 @@ export const AUTHOR_PROVIDER_SUPPORTED_FIELDS: Record<AuthorMetadataProviderKey,
   [AuthorMetadataProviderKey.AUDNEXUS]: ["description", "photo"],
   [AuthorMetadataProviderKey.GOODREADS]: ["description", "photo", "birthDate", "deathDate", "website", "genres", "influences"],
   [AuthorMetadataProviderKey.WIKIDATA]: [...ALL_AUTHOR_METADATA_FIELDS],
+  [AuthorMetadataProviderKey.HARDCOVER]: ["description", "photo", "birthDate", "deathDate"],
 };
 
 export function providerSupportsAuthorField(provider: AuthorMetadataProviderKey, field: AuthorMetadataField): boolean {
