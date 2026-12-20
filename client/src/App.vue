@@ -12,6 +12,8 @@ import { useSessionBootstrap } from '@/features/auth/composables/useSessionBoots
 import ServerReconnectScreen from '@/features/auth/components/ServerReconnectScreen.vue'
 import TtsMiniPlayer from '@/features/tts/components/TtsMiniPlayer.vue'
 import MediaOverlayMiniPlayer from '@/features/reader/media-overlay/components/MediaOverlayMiniPlayer.vue'
+import PlayerDock from '@/features/audio-player/components/PlayerDock.vue'
+import { useNowPlayingSlot } from '@/features/audio-player/composables/useNowPlayingSlot'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { isPdfReader, resolveRouteViewKey } from '@/router/view-key'
@@ -22,8 +24,8 @@ import { useStoryGuideBuildRequest } from '@/features/story-guide/composables/us
 
 const ReadAloudMenuDialog = defineAsyncComponent(() => import('@/features/read-aloud/components/ReadAloudMenuDialog.vue'))
 
-// Toasts sit at the bottom centre, above the TTS mini player and the chapter save bar, which publish their measured heights.
-const TOASTER_BOTTOM = 'max(16px, var(--tts-mini-player-clearance, 0px), var(--chapter-save-bar-clearance, 0px))'
+// Toasts sit at the bottom centre, above the players and the chapter save bar, which publish their measured heights.
+const TOASTER_BOTTOM = 'max(16px, var(--tts-mini-player-clearance, 0px), var(--now-playing-clearance, 0px), var(--chapter-save-bar-clearance, 0px))'
 const TOASTER_OFFSET = { bottom: TOASTER_BOTTOM }
 const TOASTER_MOBILE_OFFSET = { bottom: TOASTER_BOTTOM, left: '16px', right: '16px' }
 // Sonner lets a toast be swiped only towards its own edge by default, which at the bottom centre
@@ -41,6 +43,8 @@ syncRatingScale()
 syncCardHoverStyle()
 const { unreachable: serverUnreachable } = useSessionBootstrap()
 const { popupOpen, evaluate, syncPopup } = useWhatsNew()
+// The app shell hosts the players in its now-playing slot; pages without the shell get floating bars.
+const { slotMounted, fullPlayerOpen } = useNowPlayingSlot()
 
 watch(
   () => user.value,
@@ -81,8 +85,11 @@ watch(
     />
     <ReadAloudMenuDialog v-if="readAloudMenuRequest" :key="readAloudMenuRequest.bookId" :request="readAloudMenuRequest" @close="closeReadAloudMenu" />
     <LegalNotices />
-    <TtsMiniPlayer />
-    <MediaOverlayMiniPlayer />
+    <template v-if="!slotMounted && !fullPlayerOpen">
+      <PlayerDock floating />
+      <TtsMiniPlayer />
+      <MediaOverlayMiniPlayer />
+    </template>
     <Toaster
       rich-colors
       position="bottom-center"

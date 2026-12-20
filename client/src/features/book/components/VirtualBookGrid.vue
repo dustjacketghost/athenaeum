@@ -305,7 +305,13 @@ defineExpose({ scrollToIndex })
         :class="{ 'book-grid-cell--new': props.newBookIds.has(book.id) }"
         :style="staticItemStyle(book)"
       >
-        <CollapsedSeriesCard v-if="book.collapsedSeries" :book="book" :show-label="showLabel" :selection-mode="selectionMode" />
+        <CollapsedSeriesCard
+          v-if="book.collapsedSeries"
+          :book="book"
+          :show-label="showLabel"
+          :selection-mode="selectionMode"
+          :media-kind="mediaKind"
+        />
         <BookCoverCard
           v-else
           :book="book"
@@ -324,7 +330,13 @@ defineExpose({ scrollToIndex })
 
     <div v-else-if="!virtualized" class="grid w-full max-w-full items-end" :style="staticGridStyle" data-testid="book-grid-static">
       <div v-for="book in staticBooks" :key="book.id" class="min-w-0" :class="{ 'book-grid-cell--new': props.newBookIds.has(book.id) }">
-        <CollapsedSeriesCard v-if="book.collapsedSeries" :book="book" :show-label="showLabel" :selection-mode="selectionMode" />
+        <CollapsedSeriesCard
+          v-if="book.collapsedSeries"
+          :book="book"
+          :show-label="showLabel"
+          :selection-mode="selectionMode"
+          :media-kind="mediaKind"
+        />
         <BookCoverCard
           v-else
           :book="book"
@@ -366,6 +378,7 @@ defineExpose({ scrollToIndex })
             :cover-aspect-ratio="coverAspectRatio"
             :show-label="showLabel"
             :selection-mode="selectionMode"
+            :media-kind="mediaKind"
           />
           <BookCoverCard
             v-else

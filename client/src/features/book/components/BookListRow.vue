@@ -13,7 +13,6 @@ import {
   BookText,
   Check,
   ChevronRight,
-  Eye,
   ExternalLink,
   FolderCog,
   FolderPlus,
@@ -51,6 +50,9 @@ import PersonalRatingStars from './PersonalRatingStars.vue'
 import { savePersonalRating } from '@/features/book/lib/personal-rating'
 import { displayPublishedDate } from '../lib/published-date'
 import { bookFormatEntries, formatKeyCode, formatKeyName, type BookFormatEntry } from '@/features/book/lib/book-formats'
+import { peekableFiles } from '@/features/book/lib/peek-files'
+import BookPeekMenuItem from './BookPeekMenuItem.vue'
+import UpNextMenuItem from '@/features/audio-player/components/UpNextMenuItem.vue'
 import BookCreateMenuItems from './BookCreateMenuItems.vue'
 import { formatChipStyle } from '@/features/book/lib/format-colors'
 import ActivateLink from '@/components/ActivateLink.vue'
@@ -141,6 +143,8 @@ const isAudiobook = computed(() => mediaProfile.value.primaryMediaKind === 'audi
 const isComic = computed(() => mediaProfile.value.primaryMediaKind === 'comic')
 const formatEntries = computed(() => bookFormatEntries(props.book.files))
 const readableEntries = computed(() => formatEntries.value.filter((entry) => READER_OPENABLE_FORMATS.has(entry.files[0]!.format!.toLowerCase())))
+const peekFiles = computed(() => peekableFiles(readableEntries.value.map((entry) => entry.files[0]!)))
+const readableFiles = computed(() => readableEntries.value.map((entry) => entry.files[0]!))
 const canRead = computed(() => primaryFile.value !== null && !isMissing.value)
 const offersMove = computed(() => props.allowMoveToLibrary === true && canEditMetadata.value)
 
@@ -189,11 +193,11 @@ const { refreshing, refreshWithFeedback } = useRefreshMetadata()
 const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
 const coverAspectRatio = computed(() => props.book.coverAspectRatio ?? injectedCoverAspectRatio.value)
 
-function openFile(file: BookFileRef, mode?: 'peek') {
+function openFile(file: BookFileRef) {
   router.push({
     name: 'reader',
     params: { bookId: props.book.id, fileId: file.id },
-    query: mode === 'peek' ? { format: file.format ?? 'epub', mode } : { format: file.format ?? 'epub' },
+    query: { format: file.format ?? 'epub' },
   })
 }
 
@@ -242,11 +246,6 @@ function openSendDialog() {
 
 function formatButtonTooltip(entry: BookFormatEntry): string {
   return entry.readAlong ? t('book.actions.openReadAlong') : t('book.actions.openAs', { format: formatKeyCode(entry.key) })
-}
-
-function peekPrimaryFile() {
-  if (!primaryFile.value || isMissing.value) return
-  openFile(primaryFile.value, 'peek')
 }
 
 function openAuthorBrowse() {
@@ -539,13 +538,10 @@ function handleRowAuxClick(event: MouseEvent) {
                   t('book.file.primary')
                 }}</span>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem @click="peekPrimaryFile">
-                <Eye class="size-4 mr-2" />
-                {{ t('book.actions.peek') }}
-              </DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          <BookPeekMenuItem v-if="!isMissing" :book-id="book.id" :files="peekFiles" />
+          <UpNextMenuItem v-if="!isMissing" :book-id="book.id" :files="readableFiles" />
           <DropdownMenuItem @click="openQuickView">
             <PanelRight class="size-4 mr-2" />
             {{ t('book.actions.quickView') }}

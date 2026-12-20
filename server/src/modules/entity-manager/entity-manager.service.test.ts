@@ -77,6 +77,7 @@ function makeService(allowedGenres?: string[]) {
     publisherStrategy as any,
     languageStrategy as any,
     seriesStrategy as any,
+    undefined,
     allowedGenres === undefined
       ? undefined
       : ({ filter: vi.fn((names: string[]) => Promise.resolve(names.filter((name) => allowedGenres.includes(name)))) } as any),
