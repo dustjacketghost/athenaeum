@@ -16,7 +16,7 @@ import { CARD_SPAN } from '../lib/widget-rows'
 import { DASHBOARD_WIDGET_TYPES, DEFAULT_WIDGETS, type DashboardWidgetType } from '../lib/widget-lineup'
 import { dashboardShelves, DEFAULT_SCROLLERS, DEFAULT_SHELF_LAYOUT, SCROLLER_LABELS, useDashboardConfig } from './useDashboardConfig'
 import { useDashboardWidgets } from './useDashboardWidgets'
-import { normalizeCardSizes, spanIn, useDashboardCardSizes } from './useDashboardCardSizes'
+import { normalizeCardSizes, sameCardSizes, spanIn, useDashboardCardSizes } from './useDashboardCardSizes'
 
 export interface DashboardOptions {
   libraryIds: number[] | null
@@ -160,7 +160,7 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
   }
 
   const optionsChanged = computed(() => options.value.shelfLayout !== shelfLayout.value || options.value.syncShelves !== syncAcrossSessions.value)
-  const sizesChanged = computed(() => JSON.stringify(normalizeCardSizes(sizes.value)) !== JSON.stringify(savedSizes.value))
+  const sizesChanged = computed(() => !sameCardSizes(sizes.value, savedSizes.value))
   const isDirty = computed(() => isArranged.value || librariesChanged.value || optionsChanged.value || sizesChanged.value)
   const librariesChanged = computed(() => JSON.stringify(options.value.libraryIds) !== JSON.stringify(libraryIds.value))
 

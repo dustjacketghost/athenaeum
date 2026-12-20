@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { normalizeCardSizes, spanIn } from '../useDashboardCardSizes'
+import { normalizeCardSizes, sameCardSizes, spanIn } from '../useDashboardCardSizes'
 
 describe('normalizeCardSizes', () => {
   it('keeps known cards with whole sizes, inside the limits', () => {
@@ -23,5 +23,13 @@ describe('spanIn', () => {
   it('is standard for a card with no saved size', () => {
     expect(spanIn({ 'reading-streak': 2 }, 'reading-streak')).toBe(2)
     expect(spanIn({}, 'get-started')).toBe(3)
+  })
+})
+
+describe('sameCardSizes', () => {
+  it('ignores key order and standard sizes', () => {
+    expect(sameCardSizes({ 'reading-streak': 2, 'your-week': 4 }, { 'your-week': 4, 'reading-streak': 2, 'reading-goal': 3 })).toBe(true)
+    expect(sameCardSizes({ 'reading-streak': 2 }, { 'reading-streak': 4 })).toBe(false)
+    expect(sameCardSizes({ 'reading-streak': 2 }, {})).toBe(false)
   })
 })

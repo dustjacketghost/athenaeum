@@ -19,6 +19,14 @@ export function normalizeCardSizes(raw: unknown): DashboardCardSizes {
   return sizes
 }
 
+/** Fork: whether two sets of sizes give every card the same width, whatever order their keys are in. */
+export function sameCardSizes(a: DashboardCardSizes, b: DashboardCardSizes): boolean {
+  const left = normalizeCardSizes(a)
+  const right = normalizeCardSizes(b)
+  const types = Object.keys(left) as WidgetType[]
+  return types.length === Object.keys(right).length && types.every((type) => left[type] === right[type])
+}
+
 /** Fork: the span of `type` in `sizes`. Cards with no saved size, such as the first steps, are standard. */
 export function spanIn(sizes: DashboardCardSizes, type: string): number {
   return sizes[type as WidgetType] ?? CARD_SPAN
