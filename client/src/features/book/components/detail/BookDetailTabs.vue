@@ -3,21 +3,24 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { normalizeBookDetailTab, type BookDetailTab } from '@/features/book/lib/book-detail-tabs'
+import { useEditOnDetailsPage } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
 
 const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean; hasStory?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+// Fork: "On the Details page" edits there, so the Edit Metadata tab folds into Details.
+const editOnDetailsPage = useEditOnDetailsPage()
 
 const activeTab = computed(() => {
   const requested = normalizeBookDetailTab(route.query.tab)
   if (requested === 'story' && !props.hasStory) return 'details'
-  return requested === 'edit' && !props.canEditMetadata ? 'details' : requested
+  return requested === 'edit' && (!props.canEditMetadata || editOnDetailsPage.value) ? 'details' : requested
 })
 
 const tabs = computed<{ label: string; tab: BookDetailTab }[]>(() => {
   const result: { label: string; tab: BookDetailTab }[] = [{ label: t('book.detail.tabs.details'), tab: 'details' }]
-  if (props.canEditMetadata) {
+  if (props.canEditMetadata && !editOnDetailsPage.value) {
     result.push({ label: t('book.detail.tabs.editMetadata'), tab: 'edit' })
   }
   result.push({ label: t('book.detail.tabs.files'), tab: 'files' })

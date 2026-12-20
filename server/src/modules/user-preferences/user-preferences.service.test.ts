@@ -705,7 +705,7 @@ describe('UserPreferencesService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('upsertDisplayPreferences defaults editMetadataLayout to original, accepts sheet, and rejects anything else', async () => {
+  it('upsertDisplayPreferences defaults editMetadataLayout to original, accepts sheet and details, and rejects anything else', async () => {
     const { editMetadataLayout, ...withoutLayout } = validDisplayPreferences;
     void editMetadataLayout;
 
@@ -714,6 +714,9 @@ describe('UserPreferencesService', () => {
 
     await service.upsertDisplayPreferences(11, { ...validDisplayPreferences, editMetadataLayout: 'sheet' } as unknown as Record<string, unknown>);
     expect(repo.upsert).toHaveBeenLastCalledWith(11, 'display', expect.objectContaining({ editMetadataLayout: 'sheet' }));
+
+    await service.upsertDisplayPreferences(11, { ...validDisplayPreferences, editMetadataLayout: 'details' } as unknown as Record<string, unknown>);
+    expect(repo.upsert).toHaveBeenLastCalledWith(11, 'display', expect.objectContaining({ editMetadataLayout: 'details' }));
 
     await expect(
       service.upsertDisplayPreferences(11, { ...validDisplayPreferences, editMetadataLayout: 'cards' } as unknown as Record<string, unknown>),

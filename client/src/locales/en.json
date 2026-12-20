@@ -804,9 +804,10 @@
         },
         "editMetadataLayout": {
           "label": "Edit Metadata layout",
-          "hint": "Property sheet puts every field in one list, each with its lock beside it.",
+          "hint": "Property sheet lists every field with its lock. On the Details page edits values where they sit (Book spread or Cinematic only).",
           "original": "Original",
-          "sheet": "Property sheet"
+          "sheet": "Property sheet",
+          "details": "On the Details page"
         }
       },
       "behavior": {
@@ -8820,7 +8821,12 @@
         "reviews": "Reviews",
         "writeReview": "Write a review",
         "you": "You",
-        "yourCopy": "Your copy"
+        "yourCopy": "Your copy",
+        "editing": "Editing",
+        "moreDetails": "More details",
+        "addSubtitle": "Add a subtitle",
+        "by": "By",
+        "readByLabel": "Read by"
       },
       "authorBooks": {
         "alsoByAuthor": "Also by this author",

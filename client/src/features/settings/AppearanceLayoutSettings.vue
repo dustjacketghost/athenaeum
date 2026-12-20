@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import CardHoverStyleSetting from './components/CardHoverStyleSetting.vue'
 import { useI18n } from 'vue-i18n'
-import { BookOpen, Circle, Columns3, Headphones, LayoutGrid, List, Square } from '@lucide/vue'
+import { BookOpen, Circle, Columns3, Headphones, LayoutGrid, List, Square, SquarePen } from '@lucide/vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import {
   useDisplaySettings,
@@ -72,6 +72,7 @@ function setBookDetailsLayout(layout: BookDetailsLayout) {
 const editMetadataLayoutOptions = computed<{ id: EditMetadataLayout; label: string; icon: typeof BookOpen }[]>(() => [
   { id: 'original', label: t('settings.appearance.layout.editMetadataLayout.original'), icon: Columns3 },
   { id: 'sheet', label: t('settings.appearance.layout.editMetadataLayout.sheet'), icon: List },
+  { id: 'details', label: t('settings.appearance.layout.editMetadataLayout.details'), icon: SquarePen },
 ])
 
 function setEditMetadataLayout(layout: EditMetadataLayout) {
@@ -565,7 +566,10 @@ function handleAuthorCoverSizeInput(event: Event) {
               {{ t('settings.appearance.layout.editMetadataLayout.hint') }}
             </p>
           </div>
-          <div class="flex items-center gap-1 self-start rounded-lg border border-border bg-muted/50 p-1" data-testid="edit-metadata-layout-control">
+          <div
+            class="flex flex-wrap items-center gap-1 self-start rounded-lg border border-border bg-muted/50 p-1"
+            data-testid="edit-metadata-layout-control"
+          >
             <button
               v-for="opt in editMetadataLayoutOptions"
               :key="opt.id"

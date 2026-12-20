@@ -263,6 +263,7 @@ describe('useDisplaySettings preferences helpers', () => {
     expect(settings.editMetadataLayout.value).toBe('original')
     expect(getDisplayPreferencesSnapshot().editMetadataLayout).toBe('original')
     expect(sanitizeDisplayPreferences({ editMetadataLayout: 'sheet' })).toEqual({ editMetadataLayout: 'sheet' })
+    expect(sanitizeDisplayPreferences({ editMetadataLayout: 'details' })).toEqual({ editMetadataLayout: 'details' })
     expect(sanitizeDisplayPreferences({ editMetadataLayout: 'cards' })).toEqual({})
 
     applyDisplayPreferences({ editMetadataLayout: 'sheet' })

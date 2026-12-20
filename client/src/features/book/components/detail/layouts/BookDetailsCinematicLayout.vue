@@ -16,6 +16,12 @@ import LayoutReviews from './parts/LayoutReviews.vue'
 import LayoutShelf from './parts/LayoutShelf.vue'
 import LayoutSynopsis from './parts/LayoutSynopsis.vue'
 import { useBookDetailsLayout } from './context'
+import EditColophon from './editing/EditColophon.vue'
+import EditCover from './editing/EditCover.vue'
+import EditIdentity from './editing/EditIdentity.vue'
+import EditMoreDetails from './editing/EditMoreDetails.vue'
+import EditSynopsis from './editing/EditSynopsis.vue'
+import { useEditMetadataSheetOptional } from '../tabs/sheet/edit-metadata-sheet'
 
 /**
  * Fork. The "cinematic" Details layout: a hero lit by a blurred copy of the cover, a "You" bar with your rating and
@@ -23,6 +29,8 @@ import { useBookDetailsLayout } from './context'
  */
 const ctx = useBookDetailsLayout()
 const { t } = useI18n()
+// Inside the Edit Metadata form when editing on this page: the values below become fields.
+const editing = useEditMetadataSheetOptional() !== null
 
 const readingLogLocation = computed(() => ({ name: 'book-detail', params: { bookId: ctx.book.id }, query: { tab: 'reading-log' } }))
 </script>
@@ -38,10 +46,12 @@ const readingLogLocation = computed(() => ({ name: 'book-detail', params: { book
         class="grid gap-7 p-5 @min-[46rem]/book-detail:grid-cols-[clamp(12rem,24cqi,18rem)_minmax(0,1fr)] @min-[46rem]/book-detail:p-9 @min-[62rem]/book-detail:grid-cols-[clamp(11rem,21cqi,18rem)_minmax(0,1fr)_15rem]"
       >
         <div class="mx-auto w-full max-w-[16rem] @min-[46rem]/book-detail:max-w-none">
-          <LayoutCover />
+          <EditCover v-if="editing" />
+          <LayoutCover v-else />
         </div>
         <div class="flex min-w-0 flex-col gap-5">
-          <LayoutIdentity />
+          <EditIdentity v-if="editing" />
+          <LayoutIdentity v-else />
           <LayoutActions inline />
         </div>
         <LayoutReviews
@@ -69,12 +79,15 @@ const readingLogLocation = computed(() => ({ name: 'book-detail', params: { book
 
     <div class="grid gap-8 @min-[60rem]/book-detail:grid-cols-[minmax(0,1fr)_minmax(19rem,25rem)]">
       <div class="flex min-w-0 flex-col gap-7">
-        <LayoutSynopsis :heading="t('book.detail.layouts.aboutTheBook')" />
+        <EditSynopsis v-if="editing" :heading="t('book.detail.layouts.aboutTheBook')" />
+        <LayoutSynopsis v-else :heading="t('book.detail.layouts.aboutTheBook')" />
         <LayoutEditions />
+        <EditMoreDetails v-if="editing" />
         <LayoutReadingCard />
       </div>
       <div class="flex min-w-0 flex-col gap-5">
-        <LayoutColophon heading-style="title" />
+        <EditColophon v-if="editing" heading-style="title" />
+        <LayoutColophon v-else heading-style="title" />
         <LayoutFormatsCard />
         <StoryGuideCard :book-id="ctx.book.id" :book-title="ctx.book.title" />
       </div>
