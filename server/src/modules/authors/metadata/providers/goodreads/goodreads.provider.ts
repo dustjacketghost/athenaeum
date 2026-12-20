@@ -106,6 +106,7 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
       markProviderDegraded('goodreads_unparseable_author_page');
       return null;
     }
+    this.pauseMs = 0;
 
     return {
       provider: this.key,
@@ -163,7 +164,9 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
 
   private assertNotPaused(): void {
     const remainingMs = this.pausedUntil - Date.now();
-    if (remainingMs > 0) throw new AuthorMetadataProviderError(PAUSED_MESSAGE, { retryAfterMs: remainingMs, transient: true });
+    if (remainingMs > 0) {
+      throw new AuthorMetadataProviderError(PAUSED_MESSAGE, { retryAfterMs: remainingMs, transient: true, deferred: true });
+    }
   }
 
   private startBotCheckPause(): number {
@@ -177,14 +180,25 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
     const now = Date.now();
     const slot = Math.max(now, this.nextPageAt);
     this.nextPageAt = slot + PAGE_GAP_MS;
-    if (slot > now) await this.sleep(slot - now, signal);
+    if (slot <= now) return;
+    try {
+      await this.sleep(slot - now, signal);
+    } catch (error) {
+      // A cancelled wait gives its slot back when no later caller has queued behind it.
+      if (this.nextPageAt === slot + PAGE_GAP_MS) this.nextPageAt = slot;
+      throw error;
+    }
   }
 
   private async fetchText(url: string, op: FetchOp, headers: HeadersInit, signal?: AbortSignal): Promise<string | null> {
     const startedAt = Date.now();
     this.logger.log(`[goodreads_author] [start] op=${op} method=GET`);
     try {
-      if (op !== 'autocomplete') await this.waitForPageSlot(signal);
+      if (op !== 'autocomplete') {
+        await this.waitForPageSlot(signal);
+        // Another request may have hit a bot check while this one waited for its slot.
+        this.assertNotPaused();
+      }
       const res = await authorProviderFetch(url, { headers, signal: authorRequestSignal(REQUEST_TIMEOUT_MS, signal) });
       if (!res.ok) {
         const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
@@ -211,8 +225,6 @@ export class GoodreadsAuthorMetadataProvider implements IdentifiableAuthorMetada
             { httpStatus: res.status, retryAfterMs: pauseMs, transient: true },
           );
         }
-      } else if (op !== 'autocomplete') {
-        this.pauseMs = 0;
       }
       this.logger.log(`[goodreads_author] [end] op=${op} method=GET status=${res.status} durationMs=${Date.now() - startedAt}`);
       return body;

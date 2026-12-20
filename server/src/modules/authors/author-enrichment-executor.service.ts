@@ -45,6 +45,8 @@ type AuthorEnrichmentOutcome =
       httpStatus: number | null;
       retryAfterMs: number | null;
       transient: boolean;
+      /** Fork: every failing provider was waiting out its own pause, so nothing was tried. */
+      deferred?: boolean;
       descriptionUpdated: false;
       imageUpdated: false;
       fieldsUpdated: [];
@@ -106,6 +108,7 @@ export class AuthorEnrichmentExecutorService {
         httpStatus: failure.httpStatus,
         retryAfterMs: failure.retryAfterMs,
         transient: failure.transient,
+        deferred: failures.every((f) => f.deferred === true),
         descriptionUpdated: false,
         imageUpdated: false,
         fieldsUpdated: [],

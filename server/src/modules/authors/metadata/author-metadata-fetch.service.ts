@@ -38,6 +38,7 @@ export type AuthorMetadataFetchFailure = {
   httpStatus: number | null;
   retryAfterMs: number | null;
   transient: boolean;
+  deferred?: boolean;
 };
 
 /** Which providers the cache answered for during one call, and how much live traffic it made. */
@@ -248,6 +249,7 @@ export class AuthorMetadataFetchService {
         httpStatus: error.httpStatus,
         retryAfterMs: error.retryAfterMs,
         transient: error.transient,
+        deferred: error.deferred,
       };
     }
 
