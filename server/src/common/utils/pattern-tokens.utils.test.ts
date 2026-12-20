@@ -217,6 +217,40 @@ describe('pattern-tokens.utils', () => {
       expect(Object.keys(tokens).sort()).toEqual(['extension', 'originalFilename', 'title', 'year'].sort());
     });
 
+    it('leaves out a series number that has no series name', () => {
+      const tokens = buildPatternTokens({
+        metadata: { title: 'Left to Burn', seriesName: null, seriesIndex: '1' },
+        originalStem: 'book',
+        format: 'epub',
+      });
+
+      expect(tokens['series']).toBeUndefined();
+      expect(tokens['seriesIndex']).toBeUndefined();
+      expect(resolveUploadPath('<{seriesIndex}. >{title}', tokens, 'epub')).toBe('Left to Burn.epub');
+    });
+
+    it('treats a blank series name as no series name', () => {
+      const tokens = buildPatternTokens({
+        metadata: { title: 'Left to Burn', seriesName: '   ', seriesIndex: '1' },
+        originalStem: 'book',
+        format: 'epub',
+      });
+
+      expect(tokens['series']).toBeUndefined();
+      expect(tokens['seriesIndex']).toBeUndefined();
+    });
+
+    it('falls back to the first membership when the top-level number has no series name', () => {
+      const tokens = buildPatternTokens({
+        metadata: { seriesIndex: '7', seriesMemberships: [{ seriesName: 'Heirs of War', seriesIndex: '1' }] },
+        originalStem: 'book',
+        format: 'epub',
+      });
+
+      expect(tokens['series']).toBe('Heirs of War');
+      expect(tokens['seriesIndex']).toBe('01');
+    });
+
     it('formats decimal series index tokens without precision artifacts', () => {
       const tokens = buildPatternTokens({ metadata: { ...metadata, seriesIndex: '5.02' }, originalStem: 'book', format: 'epub' });
 
