@@ -35,10 +35,10 @@ const editing = useEditMetadataSheetOptional() !== null
 <template>
   <div class="flex flex-col gap-5" data-test="details-layout-spread">
     <article
-      class="flex flex-col gap-6 rounded-2xl border border-border bg-card p-5 shadow-sm @min-[52rem]/book-detail:grid @min-[52rem]/book-detail:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1fr)] @min-[52rem]/book-detail:gap-0 @min-[52rem]/book-detail:overflow-hidden @min-[52rem]/book-detail:p-0"
+      class="flex flex-col gap-6 rounded-2xl border border-border bg-card p-5 shadow-sm @min-[52rem]/book-detail:grid @min-[52rem]/book-detail:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1fr)] @min-[52rem]/book-detail:gap-0 @min-[52rem]/book-detail:p-0"
     >
       <div
-        class="contents @min-[52rem]/book-detail:flex @min-[52rem]/book-detail:flex-col @min-[52rem]/book-detail:gap-6 @min-[52rem]/book-detail:border-r @min-[52rem]/book-detail:border-border @min-[52rem]/book-detail:bg-background/35 @min-[52rem]/book-detail:p-9"
+        class="contents @min-[52rem]/book-detail:flex @min-[52rem]/book-detail:flex-col @min-[52rem]/book-detail:gap-6 @min-[52rem]/book-detail:rounded-s-2xl @min-[52rem]/book-detail:border-r @min-[52rem]/book-detail:border-border @min-[52rem]/book-detail:bg-background/35 @min-[52rem]/book-detail:p-9"
       >
         <div class="order-1 mx-auto w-full max-w-[17rem] @min-[52rem]/book-detail:max-w-[21rem]">
           <EditCover v-if="editing" />

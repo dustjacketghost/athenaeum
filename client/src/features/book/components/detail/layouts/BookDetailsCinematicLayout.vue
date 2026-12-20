@@ -37,8 +37,9 @@ const readingLogLocation = computed(() => ({ name: 'book-detail', params: { book
 
 <template>
   <div class="flex flex-col gap-6" data-test="details-layout-cinematic">
-    <section class="relative isolate overflow-hidden rounded-2xl border border-border bg-card">
-      <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+    <section class="relative isolate rounded-2xl border border-border bg-card">
+      <!-- Only the backdrop clips, so the fields' suggestion lists can open past the hero while editing. -->
+      <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]" aria-hidden="true">
         <img v-if="ctx.hasCover" :src="ctx.coverSrc" alt="" class="size-full scale-125 object-cover opacity-55 blur-3xl saturate-150" />
         <div class="absolute inset-0 bg-gradient-to-b from-background/30 via-background/55 to-background/90" />
       </div>
