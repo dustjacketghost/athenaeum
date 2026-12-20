@@ -16,12 +16,13 @@ import { useDashboardWidgets } from '../composables/useDashboardWidgets'
 import { provideWidgetMemory } from '../composables/useWidgetData'
 import { endOfRow, layOutBoard, rowsOf, stepOrder, type BoardItem, type DashboardCardType } from '../lib/board-order'
 import type { DashboardWidgetType } from '../lib/widget-lineup'
-import { SWIPE_PEEK, WIDGET_GAP, widgetGrid } from '../lib/widget-rows'
+import { rowSpan, SWIPE_PEEK, WIDGET_GAP, widgetGrid } from '../lib/widget-rows'
 import ArrangeDock, { type SpareBlock } from './arrange/ArrangeDock.vue'
 import ArrangeList from './arrange/ArrangeList.vue'
 import ArrangeOptions from './arrange/ArrangeOptions.vue'
 import BlockGrip from './arrange/BlockGrip.vue'
 import BlockRemove from './arrange/BlockRemove.vue'
+import BlockResize from './arrange/BlockResize.vue'
 import ShelfStrip from './arrange/ShelfStrip.vue'
 import WaitingCard from './arrange/WaitingCard.vue'
 import DashboardScroller from './DashboardScroller.vue'
@@ -100,6 +101,7 @@ const blocks = computed(() =>
     grid: grid.value,
     shelvesPerRow: arranging.value ? layout.perRow(draft.options.value.shelfLayout) : layout.shelvesPerRow.value,
     discoveryShape: layout.discoveryShape.value,
+    spanOf: arranging.value ? draft.spanOf : layout.spanOf,
   }),
 )
 const rows = computed(() => (isList.value ? [] : rowsOf(blocks.value)))
@@ -234,6 +236,10 @@ async function remove(key: string) {
   else (dock.value?.$el as HTMLElement | undefined)?.focus({ preventScroll: true })
 }
 
+function handleResize(type: DashboardCardType, span: number) {
+  draft.setSize(type, span)
+}
+
 function setRows(key: string, count: number) {
   draft.setShelfRows(key, count)
 }
@@ -313,6 +319,13 @@ function handleLeave() {
               <BlockGrip :name="widgetName(block.type as DashboardWidgetType)" @step="step(block.key, $event)" />
               <BlockRemove :name="widgetName(block.type as DashboardWidgetType)" @remove="remove(block.key)" />
             </div>
+            <BlockResize
+              v-if="arranging"
+              :name="widgetName(block.type as DashboardWidgetType)"
+              :span="draft.spanOf(block.type)"
+              :max="rowSpan(grid.columns)"
+              @resize="handleResize(block.type, $event)"
+            />
           </div>
 
           <div

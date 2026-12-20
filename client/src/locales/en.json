@@ -14852,6 +14852,8 @@
       "moved": "{name}: position {position} of {total}",
       "remove": "Remove {name}",
       "removed": "{name} removed",
+      "resize": "Resize {name}",
+      "resizeHint": "Drag to resize. Arrow keys work too.",
       "emptyPage": "Your dashboard is empty. Add something from below.",
       "nothingShown": "There is nothing on your dashboard. Customize it to add cards and shelves.",
       "waiting": {

@@ -6,11 +6,12 @@ import { useDiscoverySources } from '@/features/discover/composables/useDiscover
 import { discoveryCoverShape } from '@/features/discover/lib/sources'
 import { cardItem, isPlaced, orderBoard, type BoardItem, type DashboardCardType } from '../lib/board-order'
 import { firstVisitOrder } from '../lib/widget-lineup'
-import type { WidgetGrid } from '../lib/widget-rows'
+import { CARD_SPAN, type WidgetGrid } from '../lib/widget-rows'
 import { dashboardShelves, SHELF_LAYOUT, useDashboardConfig } from './useDashboardConfig'
 import { useDashboardStart } from './useDashboardStart'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
 import { useDashboardWidgets, widgetAllowed } from './useDashboardWidgets'
+import { spanIn, useDashboardCardSizes } from './useDashboardCardSizes'
 import { useIncomingBooks } from './useIncomingBooks'
 
 /** A default shelf of open books waits for this many; the card above already shows the first ones. */
@@ -22,6 +23,7 @@ export function useDashboardLayout(grid: Ref<WidgetGrid>, arranging: Ref<boolean
   const { enabledWidgets, widgetsChosen, isGetStartedClosed, readingGoal } = useDashboardWidgets()
   const { scrollers, shelfLayout, shelvesChosen } = useDashboardConfig()
   const { isKnown, waiting, openBooks, steps, refresh } = useDashboardStart()
+  const { sizes } = useDashboardCardSizes()
   const incoming = useIncomingBooks(
     () => hasPermission('book_request_access') && (arranging.value || enabledWidgets.value.some((widget) => widget.type === WIDGET_TYPE.ON_ITS_WAY)),
   )
@@ -65,12 +67,23 @@ export function useDashboardLayout(grid: Ref<WidgetGrid>, arranging: Ref<boolean
   const discoverySources = useDiscoverySources()
   const discoveryShape = computed(() => discoveryCoverShape(discoverySources.value))
 
+  /** Fork: how wide each card is. A phone swipes its cards one at a time, so there they are all one width. */
+  function spanOf(type: DashboardCardType): number {
+    return grid.value.swipes ? CARD_SPAN : spanIn(sizes.value, type)
+  }
+
   function perRow(layout: string): number {
     return layout === SHELF_LAYOUT.TWO_COLUMNS && !grid.value.swipes && grid.value.columns >= 3 ? 2 : 1
   }
 
   const items = computed<BoardItem[]>(() => {
-    const options = { columns: grid.value.columns, shelvesPerRow: shelvesPerRow.value, hidden: hidden.value, discoveryShape: discoveryShape.value }
+    const options = {
+      columns: grid.value.columns,
+      shelvesPerRow: shelvesPerRow.value,
+      hidden: hidden.value,
+      discoveryShape: discoveryShape.value,
+      spanOf,
+    }
     const hasSteps = stepsAhead.value.length > 0
     const isArranged = isPlaced(shelves.value)
     const order = orderBoard(hasSteps && !isArranged ? [...cards.value, 'get-started'] : cards.value, shelves.value, options)
@@ -86,7 +99,7 @@ export function useDashboardLayout(grid: Ref<WidgetGrid>, arranging: Ref<boolean
 
   /** The page as the reader arranges it: all of it, with a place for every card and shelf that is still waiting. */
   function arrangement(): BoardItem[] {
-    const options = { columns: grid.value.columns, shelvesPerRow: shelvesPerRow.value, discoveryShape: discoveryShape.value }
+    const options = { columns: grid.value.columns, shelvesPerRow: shelvesPerRow.value, discoveryShape: discoveryShape.value, spanOf }
     if (isPlaced(shelves.value)) return orderBoard(cards.value, shelves.value, options)
 
     const order = orderBoard(cards.value, shelves.value, { ...options, hidden: hidden.value })
@@ -98,5 +111,5 @@ export function useDashboardLayout(grid: Ref<WidgetGrid>, arranging: Ref<boolean
     return order
   }
 
-  return { items, hidden, incoming, stepsAhead, isKnown, shelvesPerRow, discoveryShape, perRow, arrangement }
+  return { items, hidden, incoming, stepsAhead, isKnown, shelvesPerRow, discoveryShape, perRow, arrangement, spanOf }
 }

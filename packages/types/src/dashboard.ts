@@ -139,6 +139,9 @@ export interface WidgetConfig {
   order: number;
 }
 
+/** Fork: a card's width in thirds of a standard card (3). Cards left out are standard. */
+export type DashboardCardSizes = Partial<Record<WidgetType, number>>;
+
 export interface DashboardConfig {
   readingGoal?: number;
   widgets?: WidgetConfig[];

@@ -61,6 +61,8 @@ export interface UserSettings {
   dashboardConfig?: import("./dashboard").DashboardConfig;
   /** Separate from dashboardConfig so legacy clients replacing it preserve shelf preferences. */
   dashboardShelfConfig?: import("./dashboard").DashboardShelfConfig;
+  /** Fork: how wide each dashboard card is. Separate key so a client rewriting dashboardConfig cannot wipe it. */
+  dashboardCardSizes?: import("./dashboard").DashboardCardSizes;
   sidebarConfig?: import("./sidebar").SidebarConfig;
   /** Separate from sidebarConfig so an older client rewriting that key cannot wipe the layout. */
   sidebarLayout?: import("./sidebar").SidebarLayout | null;

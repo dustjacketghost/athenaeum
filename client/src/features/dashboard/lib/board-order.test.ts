@@ -126,6 +126,20 @@ describe('layOutBoard', () => {
     expect(new Set(blocks.map((block) => block.key)).size).toBe(8)
   })
 
+  it('widens and narrows cards by their spans, but not on a phone', () => {
+    const items = SEVEN.slice(0, 3).map(cardItem)
+    const spanOf = (type: string) => (type === 'reading-goal' ? 2 : 3)
+    const bases = (grid: { columns: number; swipes: boolean }) =>
+      layOutBoard(items, { grid, shelvesPerRow: 1, spanOf }).map((block) => (block.kind === 'card' ? block.basis : block.kind))
+
+    expect(bases(desktop.grid)).toEqual([
+      'calc((100% - 32px) * 3 / 8 - 1px)',
+      'calc((100% - 32px) * 2 / 8 - 1px)',
+      'calc((100% - 32px) * 3 / 8 - 1px)',
+    ])
+    expect(bases({ columns: 3, swipes: true })).toEqual(['calc((100% - 0px) / 1 - 1px)', 'swipe'])
+  })
+
   it('sets two shelves side by side, and the odd one over the whole width', () => {
     const items = [shelf('a'), shelf('b'), shelf('c')].map(shelfItem)
 
