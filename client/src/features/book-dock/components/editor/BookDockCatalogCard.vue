@@ -5,13 +5,11 @@ import { Lock, LockOpen, Star, X } from '@lucide/vue'
 import { IDENTIFIER_INPUT_KIND_BY_FIELD, isKnownMetadataProviderKey, type MetadataProviderInfo } from '@bookorbit/types'
 import IdentifierInput from '@/components/ui/IdentifierInput.vue'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
 import { registerProviderAppearance } from '@/lib/provider-appearance'
 import MetadataFieldLabel from '@/features/book/components/detail/tabs/MetadataFieldLabel.vue'
 import AgeGroupPicker from '@/features/age-groups/components/AgeGroupPicker.vue'
 import { useLanguageSearch } from '@/features/book/composables/useMetadataFieldSearch'
-import { RATING_STARS, getRatingStarClass } from '@/features/book/lib/rating-stars'
 import { filterProviderIdFields, type ProviderIdFormField } from '@/features/book/lib/provider-id-fields'
 import { formatCommunityRatingLine } from '@/features/book/lib/community-rating'
 import { injectBookDockEditor } from '../../composables/useBookDockEditor'
@@ -96,25 +94,6 @@ function handleAbridgedChange(event: Event) {
 
 function handleExplicitChange(event: Event) {
   form.explicit = (event.target as HTMLInputElement).checked
-}
-
-const hoverRating = ref<number | null>(null)
-const displayRating = computed(() => hoverRating.value ?? form.rating)
-
-function setRating(star: number) {
-  form.rating = form.rating === star ? null : star
-}
-
-function setHoverRating(star: number) {
-  hoverRating.value = star
-}
-
-function clearHoverRating() {
-  hoverRating.value = null
-}
-
-function clearRating() {
-  form.rating = null
 }
 
 function setProviderId(field: ProviderIdFormField, value: string) {
@@ -284,40 +263,6 @@ function clearExternalProviderId(key: string) {
           </MetadataFieldLabel>
         </template>
       </div>
-
-      <MetadataFieldLabel :label="t('book.detail.editMetadata.ratingLabel')" field="rating" :locked="isLocked('rating')" @toggle="toggleLock">
-        <div
-          class="flex h-10 items-center gap-1 rounded-lg border border-input bg-background px-3 pr-11 sm:h-8"
-          :class="isLocked('rating') ? 'cursor-not-allowed opacity-50' : ''"
-          data-testid="book-dock-rating"
-          @mouseleave="clearHoverRating"
-        >
-          <Tooltip v-for="star in RATING_STARS" :key="star">
-            <TooltipTrigger as-child>
-              <button
-                type="button"
-                class="rounded-sm p-0.5 transition-transform hover:scale-110 disabled:pointer-events-none"
-                :disabled="isLocked('rating')"
-                :aria-label="t('book.detail.editMetadata.rateStar', { star })"
-                @mouseenter="setHoverRating(star)"
-                @click="setRating(star)"
-              >
-                <Star class="size-5 sm:size-4" :class="getRatingStarClass(star, displayRating)" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{{ t('book.detail.editMetadata.rateStar', { star }) }}</TooltipContent>
-          </Tooltip>
-          <button
-            v-if="form.rating"
-            type="button"
-            class="ms-2 text-xs text-muted-foreground hover:text-foreground"
-            :disabled="isLocked('rating')"
-            @click="clearRating"
-          >
-            {{ t('book.detail.editMetadata.clear') }}
-          </button>
-        </div>
-      </MetadataFieldLabel>
 
       <div v-if="providerIdFields.length > 0 || externalProviderRows.length > 0" class="space-y-1">
         <div class="flex items-center gap-2">
