@@ -40,8 +40,8 @@ function pickNone() {
       :aria-checked="model === group.id"
       :tabindex="tabStop === group.id ? 0 : -1"
       :disabled="disabled"
-      class="rounded-lg p-0.5 transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed"
-      :class="model === group.id ? 'ring-2 ring-foreground/70' : 'opacity-50 hover:opacity-90'"
+      class="rounded-md transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed"
+      :class="{ 'opacity-50 hover:opacity-90': model !== group.id }"
       @click="pick(group.id)"
     >
       <AgeGroupBadge :age-group-id="group.id" size="sm" :tooltip="false" />
