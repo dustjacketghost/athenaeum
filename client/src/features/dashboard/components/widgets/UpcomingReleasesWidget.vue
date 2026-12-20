@@ -129,7 +129,11 @@ function handleRetry() {
       <span class="text-xs font-semibold text-foreground">{{ total }}</span>
     </button>
 
-    <ul v-else-if="data && size === 'wide'" class="flex min-h-0 flex-1 gap-4 overflow-hidden">
+    <ul
+      v-else-if="data && size === 'wide'"
+      class="-mx-1 flex min-h-0 flex-1 gap-4 overflow-x-auto px-1 [scrollbar-width:thin]"
+      data-testid="upcoming-wide"
+    >
       <li v-for="item in data.items" :key="item.id" class="w-24 shrink-0">
         <button
           type="button"
@@ -144,6 +148,16 @@ function handleRetry() {
             <BookOpen v-if="item.formats.includes('ebook')" :size="12" :aria-label="t('dashboard.widgets.upcomingReleases.ebook')" />
             <Headphones v-if="item.formats.includes('audiobook')" :size="12" :aria-label="t('dashboard.widgets.upcomingReleases.audiobook')" />
           </span>
+        </button>
+      </li>
+      <li class="w-24 shrink-0">
+        <button
+          type="button"
+          class="grid h-31 w-full place-items-center rounded-md bg-primary/10 px-2 text-center text-[12px] font-medium text-primary transition-colors hover:bg-primary/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          data-testid="upcoming-open"
+          @click="openRequests"
+        >
+          {{ moreCount > 0 ? t('dashboard.widgets.upcomingReleases.more', { count: moreCount }) : t('dashboard.widgets.upcomingReleases.open') }}
         </button>
       </li>
     </ul>

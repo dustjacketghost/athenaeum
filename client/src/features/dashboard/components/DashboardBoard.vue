@@ -276,12 +276,13 @@ function hasSizes(type: DashboardCardType): boolean {
 }
 
 function openSizes(type: DashboardCardType) {
+  if (isSaving.value) return
   sizing.value = type
 }
 
 async function handleSize(size: DashboardCardSize) {
   const type = sizing.value
-  if (type === null) return
+  if (type === null || isSaving.value) return
   await slide(() => draft.setSize(type, size))
   announcement.value = t('dashboard.arrange.sized', { name: widgetName(type as DashboardWidgetType), size: t(`dashboard.arrange.sizes.${size}`) })
 }
@@ -374,7 +375,12 @@ function handleLeave() {
               class="absolute end-2 flex items-center rounded-lg bg-popover"
               :class="block.size === 'slim' || block.size === 'strip' ? 'top-1/2 -translate-y-1/2' : 'top-2'"
             >
-              <BlockSize v-if="hasSizes(block.type)" :name="widgetName(block.type as DashboardWidgetType)" @open="openSizes(block.type)" />
+              <BlockSize
+                v-if="hasSizes(block.type)"
+                :name="widgetName(block.type as DashboardWidgetType)"
+                :disabled="isSaving"
+                @open="openSizes(block.type)"
+              />
               <BlockGrip :name="widgetName(block.type as DashboardWidgetType)" @step="step(block.key, $event)" />
               <BlockRemove :name="widgetName(block.type as DashboardWidgetType)" @remove="remove(block.key)" />
             </div>

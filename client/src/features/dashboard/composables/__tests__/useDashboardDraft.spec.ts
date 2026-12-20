@@ -109,6 +109,17 @@ describe('useDashboardDraft', () => {
     expect(mocks.saveSizes).toHaveBeenCalledWith({})
   })
 
+  it('keeps the saved sizes when the rest of a reset fails to save', async () => {
+    mocks.sizes = ref({ 'reading-streak': 'wide' })
+    mocks.resetWidgets.mockRejectedValueOnce(new Error('offline'))
+    const draft = draftOf(cardItem('reading-streak'))
+
+    draft.reset()
+
+    await expect(draft.save()).rejects.toThrow('offline')
+    expect(mocks.saveSizes).not.toHaveBeenCalled()
+  })
+
   it('offers discovery only when allowed, independently of the library shelf limit', () => {
     const unavailable = draftOf()
     expect(unavailable.spareShelfTypes.value).not.toContain('discovery')

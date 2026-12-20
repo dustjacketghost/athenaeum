@@ -35,7 +35,7 @@ export const WIDGET_SIZES: Record<DashboardCardType, readonly DashboardCardSize[
 
 /** Fork: whether `size` is one that `type` is drawn for. */
 export function fitsCard(type: string, size: unknown): size is DashboardCardSize {
-  return (WIDGET_SIZES[type as DashboardCardType] ?? []).includes(size as DashboardCardSize)
+  return Object.hasOwn(WIDGET_SIZES, type) && WIDGET_SIZES[type as DashboardCardType].includes(size as DashboardCardSize)
 }
 
 /** Fork: saved sizes this dashboard can draw. Standard sizes are left out, so a card at its default has no entry. */

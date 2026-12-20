@@ -166,8 +166,13 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
   const librariesChanged = computed(() => JSON.stringify(options.value.libraryIds) !== JSON.stringify(libraryIds.value))
 
   async function save() {
-    const { libraryIds: libraries, shelfLayout: layout, syncShelves } = options.value
+    await saveBoard()
+    // Sizes go last so a failed save above leaves the saved sizes as they were for Cancel.
     if (sizesChanged.value) await saveSizes(sizes.value)
+  }
+
+  async function saveBoard() {
+    const { libraryIds: libraries, shelfLayout: layout, syncShelves } = options.value
     if (isReset.value) {
       await resetWidgets(libraries)
       await saveShelfSettings(null, layout, syncShelves)

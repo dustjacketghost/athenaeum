@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { useElementSize } from '@vueuse/core'
-import { Check, Pencil } from '@lucide/vue'
+import { Check, Pencil, X } from '@lucide/vue'
 
 import { formatNumber } from '@/i18n/formatters'
 import { fetchReadingGoal } from '../../api/dashboard-widget.api'
@@ -111,7 +111,42 @@ function handleCancelEdit() {
     <template #side>{{ size === 'narrow' ? '' : projection }}</template>
 
     <template #line>
-      <div class="flex min-w-0 flex-1 items-center gap-3">
+      <form v-if="editing" class="flex min-w-0 flex-1 items-center gap-2" @submit.prevent="handleSaveGoal" @keydown.esc="handleCancelEdit">
+        <label for="dashboard-reading-goal" class="truncate text-xs text-muted-foreground">{{
+          t('dashboard.widgets.readingGoal.booksPerYear')
+        }}</label>
+        <input
+          id="dashboard-reading-goal"
+          ref="inputEl"
+          v-model="goalInput"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          :max="LARGEST_GOAL"
+          required
+          class="ms-auto h-9 w-20 shrink-0 rounded-[9px] border border-input bg-background px-2.5 text-base font-bold tabular-nums text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        />
+        <button
+          type="submit"
+          :aria-label="t('common.save')"
+          :title="t('common.save')"
+          :class="[WIDGET_MAIN_ACTION, 'grid size-9 shrink-0 place-items-center p-0 disabled:opacity-60']"
+          :disabled="saving"
+        >
+          <Check :size="15" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :aria-label="t('common.cancel')"
+          :title="t('common.cancel')"
+          :class="[WIDGET_ACTION, 'grid size-9 shrink-0 place-items-center p-0']"
+          :disabled="saving"
+          @click="handleCancelEdit"
+        >
+          <X :size="15" aria-hidden="true" />
+        </button>
+      </form>
+      <div v-else class="flex min-w-0 flex-1 items-center gap-3">
         <span class="flex items-baseline gap-1.5 whitespace-nowrap">
           <span class="text-2xl font-bold tabular-nums">{{ formatNumber(completed) }}</span>
           <span class="text-xs text-muted-foreground">{{
@@ -121,6 +156,15 @@ function handleCancelEdit() {
           }}</span>
         </span>
         <WidgetBar v-if="goal !== null" :progress="percent" class="h-1.5 min-w-8 flex-1" />
+        <button
+          type="button"
+          :aria-label="goal === null ? t('dashboard.widgets.readingGoal.setGoal') : t('dashboard.widgets.readingGoal.editGoal')"
+          :title="goal === null ? t('dashboard.widgets.readingGoal.setGoal') : t('dashboard.widgets.readingGoal.editGoal')"
+          class="ms-auto grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          @click="handleStartEditing"
+        >
+          <Pencil :size="14" aria-hidden="true" />
+        </button>
       </div>
     </template>
 

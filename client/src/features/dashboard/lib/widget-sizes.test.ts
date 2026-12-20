@@ -21,6 +21,12 @@ describe('normalizeCardSizes', () => {
     expect(normalizeCardSizes(null)).toEqual({})
     expect(normalizeCardSizes(['slim'])).toEqual({})
   })
+
+  it('ignores keys every object inherits', () => {
+    expect(normalizeCardSizes(JSON.parse('{"constructor":"slim","toString":"wide","__proto__":"slim","reading-streak":"slim"}'))).toEqual({
+      'reading-streak': 'slim',
+    })
+  })
 })
 
 describe('sizeIn', () => {
