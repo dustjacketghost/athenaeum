@@ -133,6 +133,7 @@ export function initDisplaySettingsSync(): void {
         settings.coverStyle.value,
         settings.placeholderCoverStyle.value,
         settings.showBackupFiles.value,
+        settings.bookDetailsLayout.value,
       ] as const,
     () => {
       if (isApplyingServerPrefs || !isSyncEnabled()) return

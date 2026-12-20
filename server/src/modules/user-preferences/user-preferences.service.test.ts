@@ -102,6 +102,7 @@ const validDisplayPreferences: DisplayPreferences = {
   coverStyle: 'auto',
   placeholderCoverStyle: 'bauhaus',
   showBackupFiles: false,
+  bookDetailsLayout: 'original',
 };
 
 const validLocalePreferences: LocalePreferences = {
@@ -683,6 +684,23 @@ describe('UserPreferencesService', () => {
 
     await expect(
       service.upsertDisplayPreferences(11, { ...validDisplayPreferences, showBackupFiles: 'yes' } as unknown as Record<string, unknown>),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('upsertDisplayPreferences defaults bookDetailsLayout to original, accepts spread and cinematic, and rejects anything else', async () => {
+    const { bookDetailsLayout, ...withoutLayout } = validDisplayPreferences;
+    void bookDetailsLayout;
+
+    await expect(service.upsertDisplayPreferences(11, withoutLayout as unknown as Record<string, unknown>)).resolves.toBeUndefined();
+    expect(repo.upsert).toHaveBeenCalledWith(11, 'display', expect.objectContaining({ bookDetailsLayout: 'original' }));
+
+    for (const layout of ['spread', 'cinematic']) {
+      await service.upsertDisplayPreferences(11, { ...validDisplayPreferences, bookDetailsLayout: layout } as unknown as Record<string, unknown>);
+      expect(repo.upsert).toHaveBeenLastCalledWith(11, 'display', expect.objectContaining({ bookDetailsLayout: layout }));
+    }
+
+    await expect(
+      service.upsertDisplayPreferences(11, { ...validDisplayPreferences, bookDetailsLayout: 'bento' } as unknown as Record<string, unknown>),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 

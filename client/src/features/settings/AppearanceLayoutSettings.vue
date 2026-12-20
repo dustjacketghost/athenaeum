@@ -7,6 +7,7 @@ import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import {
   useDisplaySettings,
   type AuthorCoverShape,
+  type BookDetailsLayout,
   type CardInfoMode,
   type CoverSizeScope,
   type CoverStyle,
@@ -30,6 +31,7 @@ const {
   gridCardSecondaryLabel,
   cardInfoMode,
   coverStyle,
+  bookDetailsLayout,
 } = useDisplaySettings()
 
 const coverStyleOptions = computed<{ id: CoverStyle; label: string; icon: typeof BookOpen }[]>(() => [
@@ -52,6 +54,16 @@ const coverStyleOptions = computed<{ id: CoverStyle; label: string; icon: typeof
 
 function setCoverStyle(style: CoverStyle) {
   coverStyle.value = style
+}
+
+const bookDetailsLayoutOptions = computed<{ id: BookDetailsLayout; label: string }[]>(() => [
+  { id: 'original', label: t('settings.appearance.layout.bookDetailsLayout.original') },
+  { id: 'spread', label: t('settings.appearance.layout.bookDetailsLayout.spread') },
+  { id: 'cinematic', label: t('settings.appearance.layout.bookDetailsLayout.cinematic') },
+])
+
+function setBookDetailsLayout(layout: BookDetailsLayout) {
+  bookDetailsLayout.value = layout
 }
 
 const syncModeEnabled = computed(() => coverSizeScope.value === 'synced')
@@ -497,6 +509,38 @@ function handleAuthorCoverSizeInput(event: Event) {
             >
               <Square :size="12" />
               {{ t('settings.appearance.layout.authorGrid.square') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <p class="settings-group-label">
+        {{ t('settings.appearance.layout.bookPages.title') }}
+      </p>
+      <div class="settings-card">
+        <div class="settings-row">
+          <div>
+            <p class="settings-label">
+              {{ t('settings.appearance.layout.bookDetailsLayout.label') }}
+            </p>
+            <p class="settings-hint">
+              {{ t('settings.appearance.layout.bookDetailsLayout.hint') }}
+            </p>
+          </div>
+          <div class="flex items-center gap-1 self-start rounded-lg border border-border bg-muted/50 p-1" data-testid="book-details-layout-control">
+            <button
+              v-for="opt in bookDetailsLayoutOptions"
+              :key="opt.id"
+              type="button"
+              class="whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+              :class="bookDetailsLayout === opt.id ? 'bg-background shadow-xs text-foreground' : 'text-muted-foreground hover:text-foreground'"
+              :aria-pressed="bookDetailsLayout === opt.id"
+              :data-testid="`book-details-layout-${opt.id}`"
+              @click="setBookDetailsLayout(opt.id)"
+            >
+              {{ opt.label }}
             </button>
           </div>
         </div>

@@ -59,6 +59,10 @@ export type BookDetailsButtonAction = (typeof BOOK_DETAILS_BUTTON_ACTIONS)[numbe
 export const COVER_STYLES = ["auto", "audio", "ebook"] as const;
 export type CoverStyle = (typeof COVER_STYLES)[number];
 
+/** Fork. How a book's Details page is laid out: today's page, the book spread, or the cinematic spread. */
+export const BOOK_DETAILS_LAYOUTS = ["original", "spread", "cinematic"] as const;
+export type BookDetailsLayout = (typeof BOOK_DETAILS_LAYOUTS)[number];
+
 /** The artwork drawn for a book that has no cover. */
 export const PLACEHOLDER_COVER_STYLES = [
   "bauhaus",
@@ -116,4 +120,6 @@ export interface DisplayPreferences {
   placeholderCoverStyle: PlaceholderCoverStyle;
   /** Fork. Optional so a row stored before it existed still parses; absent means hidden. */
   showBackupFiles?: boolean;
+  /** Fork. Optional so a row stored before it existed still parses; absent means "original". */
+  bookDetailsLayout?: BookDetailsLayout;
 }

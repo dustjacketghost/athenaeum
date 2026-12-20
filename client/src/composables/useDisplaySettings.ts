@@ -8,6 +8,7 @@ import {
   BOOK_SPINE_OVERLAYS,
   BOOK_DETAILS_BUTTON_ACTIONS,
   COVER_STYLES,
+  BOOK_DETAILS_LAYOUTS,
   BOOK_VIEW_MODES,
   CARD_INFO_MODES,
   CARD_OVERLAY_KEYS,
@@ -25,6 +26,7 @@ import {
   type BookSpineOverlay,
   type BookDetailsButtonAction,
   type CoverStyle,
+  type BookDetailsLayout,
   type BookViewMode,
   type CardInfoMode,
   type CardOverlayKey,
@@ -46,6 +48,7 @@ export type {
   BookSpineOverlay,
   BookDetailsButtonAction,
   CoverStyle,
+  BookDetailsLayout,
   BookViewMode,
   CardInfoMode,
   CardOverlayKey,
@@ -68,6 +71,7 @@ const DEFAULT_BOOK_DETAIL_COVER_TINT: BookDetailCoverTint = 'off'
 const DEFAULT_SERIES_CARD_COVER_MODE: SeriesCardCoverMode = 'stack'
 const DEFAULT_BOOK_DETAILS_BUTTON_ACTION: BookDetailsButtonAction = 'details'
 const DEFAULT_COVER_STYLE: CoverStyle = 'auto'
+const DEFAULT_BOOK_DETAILS_LAYOUT: BookDetailsLayout = 'original'
 const DEFAULT_PLACEHOLDER_COVER_STYLE: PlaceholderCoverStyle = 'bauhaus'
 const DEFAULT_CARD_OVERLAYS: CardOverlayKey[] = ['progress-bar', 'format', 'rating', 'read-status', 'series-position']
 const DEFAULT_FORMAT_BADGE_STYLE: FormatBadgeStyle = 'underline'
@@ -126,6 +130,12 @@ function normalizeBookDetailsButtonAction(value: unknown): BookDetailsButtonActi
 
 function normalizeCoverStyle(value: unknown): CoverStyle {
   return typeof value === 'string' && COVER_STYLES.includes(value as CoverStyle) ? (value as CoverStyle) : DEFAULT_COVER_STYLE
+}
+
+function normalizeBookDetailsLayout(value: unknown): BookDetailsLayout {
+  return typeof value === 'string' && BOOK_DETAILS_LAYOUTS.includes(value as BookDetailsLayout)
+    ? (value as BookDetailsLayout)
+    : DEFAULT_BOOK_DETAILS_LAYOUT
 }
 
 function normalizeGridCardLabelField(value: unknown): GridCardLabelField {
@@ -204,6 +214,7 @@ const cardInfoMode = ref<CardInfoMode>(normalizeCardInfoMode(storage.get('cardIn
 const bookCardPrimaryAction = ref<BookCardPrimaryAction>(storage.get<string>('bookCardPrimaryAction', 'read') === 'peek' ? 'peek' : 'read')
 const openHighlightsInPeek = ref(storage.get<boolean>('openHighlightsInPeek', false) === true)
 const showBackupFiles = ref(storage.get<boolean>('showBackupFiles', false) === true)
+const bookDetailsLayout = ref<BookDetailsLayout>(normalizeBookDetailsLayout(storage.get('bookDetailsLayout', DEFAULT_BOOK_DETAILS_LAYOUT)))
 const bookDetailsButtonAction = ref<BookDetailsButtonAction>(
   normalizeBookDetailsButtonAction(storage.get('bookDetailsButtonAction', DEFAULT_BOOK_DETAILS_BUTTON_ACTION)),
 )
@@ -241,6 +252,7 @@ watch(cardInfoMode, (value) => storage.set('cardInfoMode', normalizeCardInfoMode
 watch(bookCardPrimaryAction, (value) => storage.set('bookCardPrimaryAction', value))
 watch(openHighlightsInPeek, (v) => storage.set('openHighlightsInPeek', v))
 watch(showBackupFiles, (v) => storage.set('showBackupFiles', v))
+watch(bookDetailsLayout, (value) => storage.set('bookDetailsLayout', normalizeBookDetailsLayout(value)))
 watch(bookDetailsButtonAction, (value) => storage.set('bookDetailsButtonAction', normalizeBookDetailsButtonAction(value)))
 watch(coverStyle, (value) => storage.set('coverStyle', normalizeCoverStyle(value)))
 watch(placeholderCoverStyle, (value) => storage.set('placeholderCoverStyle', normalizePlaceholderCoverStyle(value)))
@@ -279,6 +291,7 @@ export function getDisplayPreferencesSnapshot(): DisplayPreferences {
     coverStyle: normalizeCoverStyle(coverStyle.value),
     placeholderCoverStyle: normalizePlaceholderCoverStyle(placeholderCoverStyle.value),
     showBackupFiles: showBackupFiles.value === true,
+    bookDetailsLayout: normalizeBookDetailsLayout(bookDetailsLayout.value),
   }
 }
 
@@ -333,6 +346,7 @@ export function sanitizeDisplayPreferences(raw: unknown): Partial<DisplayPrefere
   }
   if (typeof obj.openHighlightsInPeek === 'boolean') out.openHighlightsInPeek = obj.openHighlightsInPeek
   if (typeof obj.showBackupFiles === 'boolean') out.showBackupFiles = obj.showBackupFiles
+  if (BOOK_DETAILS_LAYOUTS.includes(obj.bookDetailsLayout as BookDetailsLayout)) out.bookDetailsLayout = obj.bookDetailsLayout as BookDetailsLayout
   if (BOOK_DETAILS_BUTTON_ACTIONS.includes(obj.bookDetailsButtonAction as BookDetailsButtonAction)) {
     out.bookDetailsButtonAction = obj.bookDetailsButtonAction as BookDetailsButtonAction
   }
@@ -375,6 +389,7 @@ export function applyDisplayPreferences(raw: unknown): void {
   if (prefs.bookCardPrimaryAction !== undefined) bookCardPrimaryAction.value = prefs.bookCardPrimaryAction
   if (prefs.openHighlightsInPeek !== undefined) openHighlightsInPeek.value = prefs.openHighlightsInPeek
   if (prefs.showBackupFiles !== undefined) showBackupFiles.value = prefs.showBackupFiles
+  if (prefs.bookDetailsLayout !== undefined) bookDetailsLayout.value = prefs.bookDetailsLayout
   if (prefs.bookDetailsButtonAction !== undefined) bookDetailsButtonAction.value = prefs.bookDetailsButtonAction
   if (prefs.coverStyle !== undefined) coverStyle.value = prefs.coverStyle
   if (prefs.placeholderCoverStyle !== undefined) placeholderCoverStyle.value = prefs.placeholderCoverStyle
@@ -414,5 +429,6 @@ export function useDisplaySettings() {
     coverStyle,
     placeholderCoverStyle,
     showBackupFiles,
+    bookDetailsLayout,
   }
 }
