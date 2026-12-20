@@ -6,7 +6,7 @@ import { Permission, AuditAction, AuditResource } from '@bookorbit/types';
 import type { BookQuery, BulkRenameProgressEvent, JumpBucketsQuery, LibraryBookFacets, LibraryFileSyncProgressEvent } from '@bookorbit/types';
 import { KeyReadSafe } from '../../common/decorators/api-key-policy.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { RequireLibraryAccess } from '../../common/decorators/require-library-access.decorator';
+import { KeyLibraryScoped, RequireLibraryAccess } from '../../common/decorators/require-library-access.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { Auditable } from '../../common/decorators/auditable.decorator';
 import type { RequestUser } from '../../common/types/request-user';
@@ -116,6 +116,7 @@ export class LibraryController {
   }
 
   @Patch(':id')
+  @KeyLibraryScoped()
   @RequirePermission(Permission.ManageLibraries)
   @Auditable({
     action: AuditAction.LibraryUpdate,
@@ -149,6 +150,7 @@ export class LibraryController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @KeyLibraryScoped()
   @RequirePermission(Permission.ManageLibraries)
   @Auditable({
     action: AuditAction.LibraryDelete,
@@ -276,12 +278,14 @@ export class LibraryController {
   // ── Library access management ─────────────────────────────────────────────
 
   @Get(':libraryId/access')
+  @KeyLibraryScoped()
   @RequirePermission(Permission.ManageLibraries)
   getAccess(@Param('libraryId', ParseIntPipe) libraryId: number) {
     return this.libraryService.getAccess(libraryId);
   }
 
   @Post(':libraryId/access')
+  @KeyLibraryScoped()
   @RequirePermission(Permission.ManageLibraries)
   @Auditable({
     action: AuditAction.LibraryAccessGrant,
@@ -294,6 +298,7 @@ export class LibraryController {
   }
 
   @Patch(':libraryId/access/:userId')
+  @KeyLibraryScoped()
   @RequirePermission(Permission.ManageLibraries)
   @Auditable({
     action: AuditAction.LibraryAccessUpdate,
@@ -311,6 +316,7 @@ export class LibraryController {
 
   @Delete(':libraryId/access/:userId')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @KeyLibraryScoped()
   @RequirePermission(Permission.ManageLibraries)
   @Auditable({
     action: AuditAction.LibraryAccessRevoke,

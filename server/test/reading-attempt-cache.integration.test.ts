@@ -166,7 +166,6 @@ describe('Reading attempt cache integration', () => {
       readingThreshold: 5,
       finishThreshold: 98,
       strongRereadEvidence: false,
-      meaningfulActivity: true,
     });
     await expectCount(1);
   });
@@ -289,7 +288,6 @@ describe('Reading attempt cache integration', () => {
       readingThreshold: 5,
       finishThreshold: 98,
       strongRereadEvidence: false,
-      meaningfulActivity: true,
     });
     expect(fake.repo.create).not.toHaveBeenCalled();
     expect(fake.repo.update).not.toHaveBeenCalled();
@@ -314,7 +312,6 @@ describe('Reading attempt cache integration', () => {
         readingThreshold: 5,
         finishThreshold: 98,
         strongRereadEvidence: false,
-        meaningfulActivity: true,
       }),
     ).rejects.toThrow('Projection failed');
     expect(listener).not.toHaveBeenCalled();
@@ -346,7 +343,6 @@ describe('Reading attempt cache integration', () => {
       readingThreshold: 5,
       finishThreshold: 98,
       strongRereadEvidence: false,
-      meaningfulActivity: true,
     };
     await service.recordActivity(activity);
     await expectCount(0);

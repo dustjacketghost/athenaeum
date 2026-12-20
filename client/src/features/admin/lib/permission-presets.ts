@@ -23,7 +23,13 @@ export const AI_FEATURE_PERMISSIONS: Permission[] = [
 export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     id: 'libraryBooks',
-    use: [Permission.LibraryDownload, Permission.LibraryUpload, Permission.LibraryEditMetadata, Permission.LibraryGenerateReadAloud],
+    use: [
+      Permission.LibraryDownload,
+      Permission.LibraryUpload,
+      Permission.LibraryEditMetadata,
+      Permission.LibraryGenerateReadAloud,
+      Permission.DiscoverExternal,
+    ],
     manage: [Permission.LibraryDeleteBooks, Permission.LibraryMergeBooks],
   },
   {

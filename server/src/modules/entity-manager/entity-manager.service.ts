@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 
+import { UserPreferencesService } from '../user-preferences/user-preferences.service';
 import type {
   BrowseEntitiesResponse,
   DeleteResult,
@@ -60,6 +61,7 @@ export class EntityManagerService {
     private readonly publisherStrategy: PublisherStrategy,
     languageStrategy: LanguageStrategy,
     private readonly seriesStrategy: SeriesStrategy,
+    @Optional() private readonly userPreferences?: UserPreferencesService,
     @Optional() private readonly genrePolicy?: GenrePolicyService,
   ) {
     this.strategies = new Map<EntityType, EntityStrategy>([
@@ -108,7 +110,9 @@ export class EntityManagerService {
       if (libraryId && !allLibraryIds.includes(libraryId)) throw new BadRequestException('Library not accessible');
 
       const libraryIds = libraryId ? [libraryId] : allLibraryIds;
+      const titleOrder = await this.userPreferences?.getTitleOrderMode(user.id);
       const bookScope: EntityBookScope = {
+        ...(titleOrder ? { titleOrder } : {}),
         libraryIds,
         contentFilters: user.isSuperuser ? undefined : user.contentFilters,
       };
@@ -226,7 +230,9 @@ export class EntityManagerService {
     const strategy = this.getStrategy(entityType);
     const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
 
+    const titleOrder = entityType === 'series' ? await this.userPreferences?.getTitleOrderMode(user.id) : undefined;
     const result = await strategy.browse({
+      ...(titleOrder ? { titleOrder } : {}),
       libraryIds,
       search: params.search,
       page: params.page ?? 1,
@@ -563,7 +569,9 @@ export class EntityManagerService {
     if (!entity) throw new NotFoundException(`${entityType} not found`);
 
     const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    const titleOrder = await this.userPreferences?.getTitleOrderMode(user.id);
     const bookScope: EntityBookScope = {
+      ...(titleOrder ? { titleOrder } : {}),
       libraryIds,
       contentFilters: user.isSuperuser ? undefined : user.contentFilters,
     };

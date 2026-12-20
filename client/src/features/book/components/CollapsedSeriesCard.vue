@@ -2,7 +2,7 @@
 import { computed, inject, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { getBookMediaProfile, type BookCard, type CoverAspectRatio } from '@bookorbit/types'
+import { getBookMediaProfile, type BookCard, type ConcreteBookMediaKind, type CoverAspectRatio } from '@bookorbit/types'
 import { Library, Newspaper } from '@lucide/vue'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverPlaceholder from './BookCoverPlaceholder.vue'
@@ -26,6 +26,7 @@ const props = defineProps<{
   coverAspectRatio?: CoverAspectRatio
   showLabel?: boolean
   selectionMode?: boolean
+  mediaKind?: ConcreteBookMediaKind | null
 }>()
 
 const { t } = useI18n()
@@ -103,6 +104,14 @@ watch(resolvedCoverId, () => {
   singleCoverRatio.value = null
 })
 watch(
+  () => props.mediaKind ?? null,
+  () => {
+    failedCovers.value = new Set()
+    loadedCovers.value = new Set()
+    singleCoverRatio.value = null
+  },
+)
+watch(
   allCoverIds,
   (ids) => {
     const activeIds = new Set(ids)
@@ -133,14 +142,12 @@ function handleSingleCoverError() {
   singleCoverRatio.value = null
 }
 
-function coverVersionFor(bookId: number): string | null | undefined {
-  if (bookId === props.book.id) return props.book.coverVersion
-  return collapsed.value.coverUpdatedAtByBookId?.[bookId]
-}
-
 function seriesCoverUrl(bookId: number): string {
-  const medium = styledMedium.value ?? undefined
-  return coverUrl(bookId, 'thumbnail', coverVersionFor(bookId), medium, medium !== undefined)
+  const version = bookId === props.book.id ? props.book.coverVersion : collapsed.value.coverUpdatedAtByBookId?.[bookId]
+  // Fork: a cover style asks for its own kind of cover only.
+  if (styledMedium.value) return coverUrl(bookId, 'thumbnail', version, styledMedium.value, true)
+  const preference = props.mediaKind ? { preferredMediaKind: props.mediaKind } : undefined
+  return coverUrl(bookId, 'thumbnail', version, preference)
 }
 
 const seriesLocation = computed<RouteLocationRaw | null>(() =>

@@ -1,6 +1,6 @@
 {
-  "id": "ff7f96f5-295c-45c3-9441-88e619235106",
-  "prevId": "2f91a7c1-0fb3-4a54-b310-9c596e7e376e",
+  "id": "825e9248-5335-4cac-b9ed-a527053630ce",
+  "prevId": "037c671a-4d59-49a9-9f5c-9f0f22eee8e0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7866,12 +7866,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "pen_name_suggestions": {
-          "name": "pen_name_suggestions",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
         "metadata_provider": {
           "name": "metadata_provider",
           "type": "varchar(50)",
@@ -12060,12 +12054,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "page_index": {
-          "name": "page_index",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12222,40 +12210,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "bookmarks_user_book_file_page_uidx": {
-          "name": "bookmarks_user_book_file_page_uidx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "book_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "book_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "page_index",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"bookmarks\".\"page_index\" is not null and \"bookmarks\".\"deleted_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -12294,10 +12248,6 @@
         "bookmarks_origin_chk": {
           "name": "bookmarks_origin_chk",
           "value": "\"bookmarks\".\"origin\" in ('web', 'koreader', 'kobo')"
-        },
-        "bookmarks_page_index_chk": {
-          "name": "bookmarks_page_index_chk",
-          "value": "\"bookmarks\".\"page_index\" is null or (\"bookmarks\".\"page_index\" >= 0 and \"bookmarks\".\"cfi\" is null and \"bookmarks\".\"position_seconds\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -12553,64 +12503,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cawpile_variant": {
-          "name": "cawpile_variant",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_c": {
-          "name": "cawpile_c",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_a": {
-          "name": "cawpile_a",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_w": {
-          "name": "cawpile_w",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_p": {
-          "name": "cawpile_p",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_i": {
-          "name": "cawpile_i",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_l": {
-          "name": "cawpile_l",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_e": {
-          "name": "cawpile_e",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_score_tenths": {
-          "name": "cawpile_score_tenths",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false,
-          "generated": {
-            "as": "round((cawpile_c + cawpile_a + cawpile_w + cawpile_p + cawpile_i + cawpile_l + cawpile_e) * 10 / 7.0)::smallint",
-            "type": "stored"
-          }
-        },
         "book_title_snapshot": {
           "name": "book_title_snapshot",
           "type": "varchar(1000)",
@@ -12836,18 +12728,6 @@
         "reading_attempts_rating_exact_chk": {
           "name": "reading_attempts_rating_exact_chk",
           "value": "\"reading_attempts\".\"rating_exact\" is null or (\"reading_attempts\".\"rating_exact\" > 0 and \"reading_attempts\".\"rating_exact\" < 5 and \"reading_attempts\".\"rating_exact\" * 8 = floor(\"reading_attempts\".\"rating_exact\" * 8) and \"reading_attempts\".\"rating_exact\" <> floor(\"reading_attempts\".\"rating_exact\") and \"reading_attempts\".\"rating\" is not null and \"reading_attempts\".\"rating\" = greatest(1, floor(\"reading_attempts\".\"rating_exact\" + 0.5)))"
-        },
-        "reading_attempts_cawpile_variant_chk": {
-          "name": "reading_attempts_cawpile_variant_chk",
-          "value": "\"reading_attempts\".\"cawpile_variant\" is null or \"reading_attempts\".\"cawpile_variant\" in ('fiction', 'nonfiction')"
-        },
-        "reading_attempts_cawpile_complete_chk": {
-          "name": "reading_attempts_cawpile_complete_chk",
-          "value": "num_nulls(\"reading_attempts\".\"cawpile_variant\", \"reading_attempts\".\"cawpile_c\", \"reading_attempts\".\"cawpile_a\", \"reading_attempts\".\"cawpile_w\", \"reading_attempts\".\"cawpile_p\", \"reading_attempts\".\"cawpile_i\", \"reading_attempts\".\"cawpile_l\", \"reading_attempts\".\"cawpile_e\") in (0, 8)"
-        },
-        "reading_attempts_cawpile_range_chk": {
-          "name": "reading_attempts_cawpile_range_chk",
-          "value": "least(\"reading_attempts\".\"cawpile_c\", \"reading_attempts\".\"cawpile_a\", \"reading_attempts\".\"cawpile_w\", \"reading_attempts\".\"cawpile_p\", \"reading_attempts\".\"cawpile_i\", \"reading_attempts\".\"cawpile_l\", \"reading_attempts\".\"cawpile_e\") >= 1 and greatest(\"reading_attempts\".\"cawpile_c\", \"reading_attempts\".\"cawpile_a\", \"reading_attempts\".\"cawpile_w\", \"reading_attempts\".\"cawpile_p\", \"reading_attempts\".\"cawpile_i\", \"reading_attempts\".\"cawpile_l\", \"reading_attempts\".\"cawpile_e\") <= 10"
         }
       },
       "isRLSEnabled": false
@@ -13672,64 +13552,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cawpile_variant": {
-          "name": "cawpile_variant",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_c": {
-          "name": "cawpile_c",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_a": {
-          "name": "cawpile_a",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_w": {
-          "name": "cawpile_w",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_p": {
-          "name": "cawpile_p",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_i": {
-          "name": "cawpile_i",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_l": {
-          "name": "cawpile_l",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_e": {
-          "name": "cawpile_e",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cawpile_score_tenths": {
-          "name": "cawpile_score_tenths",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false,
-          "generated": {
-            "as": "round((cawpile_c + cawpile_a + cawpile_w + cawpile_p + cawpile_i + cawpile_l + cawpile_e) * 10 / 7.0)::smallint",
-            "type": "stored"
-          }
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -13827,18 +13649,6 @@
         "user_book_ratings_rating_exact_chk": {
           "name": "user_book_ratings_rating_exact_chk",
           "value": "\"user_book_ratings\".\"rating_exact\" is null or (\"user_book_ratings\".\"rating_exact\" > 0 and \"user_book_ratings\".\"rating_exact\" < 5 and \"user_book_ratings\".\"rating_exact\" * 8 = floor(\"user_book_ratings\".\"rating_exact\" * 8) and \"user_book_ratings\".\"rating_exact\" <> floor(\"user_book_ratings\".\"rating_exact\") and \"user_book_ratings\".\"rating\" is not null and \"user_book_ratings\".\"rating\" = greatest(1, floor(\"user_book_ratings\".\"rating_exact\" + 0.5)))"
-        },
-        "user_book_ratings_cawpile_variant_chk": {
-          "name": "user_book_ratings_cawpile_variant_chk",
-          "value": "\"user_book_ratings\".\"cawpile_variant\" is null or \"user_book_ratings\".\"cawpile_variant\" in ('fiction', 'nonfiction')"
-        },
-        "user_book_ratings_cawpile_complete_chk": {
-          "name": "user_book_ratings_cawpile_complete_chk",
-          "value": "num_nulls(\"user_book_ratings\".\"cawpile_variant\", \"user_book_ratings\".\"cawpile_c\", \"user_book_ratings\".\"cawpile_a\", \"user_book_ratings\".\"cawpile_w\", \"user_book_ratings\".\"cawpile_p\", \"user_book_ratings\".\"cawpile_i\", \"user_book_ratings\".\"cawpile_l\", \"user_book_ratings\".\"cawpile_e\") in (0, 8)"
-        },
-        "user_book_ratings_cawpile_range_chk": {
-          "name": "user_book_ratings_cawpile_range_chk",
-          "value": "least(\"user_book_ratings\".\"cawpile_c\", \"user_book_ratings\".\"cawpile_a\", \"user_book_ratings\".\"cawpile_w\", \"user_book_ratings\".\"cawpile_p\", \"user_book_ratings\".\"cawpile_i\", \"user_book_ratings\".\"cawpile_l\", \"user_book_ratings\".\"cawpile_e\") >= 1 and greatest(\"user_book_ratings\".\"cawpile_c\", \"user_book_ratings\".\"cawpile_a\", \"user_book_ratings\".\"cawpile_w\", \"user_book_ratings\".\"cawpile_p\", \"user_book_ratings\".\"cawpile_i\", \"user_book_ratings\".\"cawpile_l\", \"user_book_ratings\".\"cawpile_e\") <= 10"
         }
       },
       "isRLSEnabled": false
@@ -21869,13 +21679,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
-        },
-        "extractor_version": {
-          "name": "extractor_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
         }
       },
       "indexes": {
@@ -30468,353 +30271,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.scene_skip_scans": {
-      "name": "scene_skip_scans",
-      "schema": "",
-      "columns": {
-        "text_key": {
-          "name": "text_key",
-          "type": "varchar(64)",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scenes": {
-          "name": "scenes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "sections": {
-          "name": "sections",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "done": {
-          "name": "done",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "total": {
-          "name": "total",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "model": {
-          "name": "model",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cost_micros": {
-          "name": "cost_micros",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "started_by": {
-          "name": "started_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "scene_skip_scans_started_by_users_id_fk": {
-          "name": "scene_skip_scans_started_by_users_id_fk",
-          "tableFrom": "scene_skip_scans",
-          "tableTo": "users",
-          "columnsFrom": ["started_by"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.book_explicit_flags": {
-      "name": "book_explicit_flags",
-      "schema": "",
-      "columns": {
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "explicit": {
-          "name": "explicit",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "file_id": {
-          "name": "file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "book_explicit_flags_book_id_books_id_fk": {
-          "name": "book_explicit_flags_book_id_books_id_fk",
-          "tableFrom": "book_explicit_flags",
-          "tableTo": "books",
-          "columnsFrom": ["book_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "book_explicit_flags_file_id_book_files_id_fk": {
-          "name": "book_explicit_flags_file_id_book_files_id_fk",
-          "tableFrom": "book_explicit_flags",
-          "tableTo": "book_files",
-          "columnsFrom": ["file_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.age_groups": {
-      "name": "age_groups",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ages": {
-          "name": "ages",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "icon": {
-          "name": "icon",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "age_groups_name_lower_uidx": {
-          "name": "age_groups_name_lower_uidx",
-          "columns": [
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.book_age_groups": {
-      "name": "book_age_groups",
-      "schema": "",
-      "columns": {
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "age_group_id": {
-          "name": "age_group_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "book_age_groups_age_group_id_idx": {
-          "name": "book_age_groups_age_group_id_idx",
-          "columns": [
-            {
-              "expression": "age_group_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "book_age_groups_book_id_books_id_fk": {
-          "name": "book_age_groups_book_id_books_id_fk",
-          "tableFrom": "book_age_groups",
-          "tableTo": "books",
-          "columnsFrom": ["book_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "book_age_groups_age_group_id_age_groups_id_fk": {
-          "name": "book_age_groups_age_group_id_age_groups_id_fk",
-          "tableFrom": "book_age_groups",
-          "tableTo": "age_groups",
-          "columnsFrom": ["age_group_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.user_age_group_limits": {
-      "name": "user_age_group_limits",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "hidden_age_group_ids": {
-          "name": "hidden_age_group_ids",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::integer[]"
-        },
-        "hide_unassigned": {
-          "name": "hide_unassigned",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "user_age_group_limits_user_id_users_id_fk": {
-          "name": "user_age_group_limits_user_id_users_id_fk",
-          "tableFrom": "user_age_group_limits",
-          "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.release_checks": {
       "name": "release_checks",
       "schema": "",
@@ -31470,63 +30926,6 @@
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.recap_voice_preferences": {
-      "name": "recap_voice_preferences",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "provider_id": {
-          "name": "provider_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "voice_id": {
-          "name": "voice_id",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "recap_voice_preferences_user_id_users_id_fk": {
-          "name": "recap_voice_preferences_user_id_users_id_fk",
-          "tableFrom": "recap_voice_preferences",
-          "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "recap_voice_preferences_provider_id_tts_providers_id_fk": {
-          "name": "recap_voice_preferences_provider_id_tts_providers_id_fk",
-          "tableFrom": "recap_voice_preferences",
-          "tableTo": "tts_providers",
-          "columnsFrom": ["provider_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

@@ -8,7 +8,7 @@ import { basename, dirname, extname, isAbsolute, join, normalize, relative, sep 
 import type { FileRenameResult } from '@bookorbit/types';
 import { NotificationType, resolveUploadPath, sanitizePathSegment } from '@bookorbit/types';
 import { SelfWriteRegistry } from '../../common/services/self-write-registry.service';
-import { removeEmptyDirs } from '../../common/utils/file-move.utils';
+import { isInsideRoot, removeEmptyDirs } from '../../common/utils/file-move.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { pathsReferToSameEntry } from '../../common/utils/path-identity.utils';
 import { resolveSingleFileBookPath } from '../../common/utils/book-path.utils';
@@ -169,6 +169,13 @@ export class FileRenameService implements OnModuleDestroy {
 
     const currentAbsolutePath = data.file.absolutePath;
     const baseNewAbsolutePath = join(data.libraryFolderPath, resolvedRelPath);
+    if (!isInsideRoot(data.libraryFolderPath, baseNewAbsolutePath)) {
+      const reason = 'pattern resolved outside the library folder';
+      this.logger.warn(
+        `[${FILE_RENAME_EVENT}] [end] bookId=${bookId} userId=${userId} durationMs=${Date.now() - startedAt} status=skipped reason="${reason}" - rename skipped: ${reason}`,
+      );
+      return { status: 'skipped', reason, oldPath: data.file.absolutePath, newPath: baseNewAbsolutePath, durationMs: Date.now() - startedAt };
+    }
     const currentFolderPath = data.bookFolderPath;
     const isBookPerFolder = data.organizationMode === 'book_per_folder';
     const bookHasOwnFolder = isBookPerFolder && currentFolderPath !== currentAbsolutePath;

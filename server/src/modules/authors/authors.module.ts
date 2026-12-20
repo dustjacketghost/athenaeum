@@ -12,6 +12,7 @@ import { MetadataModule } from '../metadata/metadata.module';
 import { MetadataCacheModule } from '../metadata-cache/metadata-cache.module';
 import { MetadataScoreModule } from '../metadata-score/metadata-score.module';
 import { NotificationModule } from '../notification/notification.module';
+import { UserPreferencesModule } from '../user-preferences/user-preferences.module';
 import { AuthorImageStorageService } from './author-image-storage.service';
 import { AuthorPhotoFlagBackfillService } from './author-photo-flag-backfill.service';
 import { AuthorEnrichmentConfigService } from './author-enrichment-config.service';
@@ -61,6 +62,7 @@ const AUTHOR_PROVIDER_CLASSES = [
     AuditModule,
     JobsModule,
     BulkRunsModule,
+    UserPreferencesModule,
   ],
   controllers: [AuthorsController],
   providers: [

@@ -2,6 +2,7 @@ import { KoreaderReadingAttemptService } from './koreader-reading-attempt.servic
 import { Module } from '@nestjs/common';
 
 import { AchievementModule } from '../achievement/achievement.module';
+import { AppSettingsModule } from '../app-settings/app-settings.module';
 import { KoboStatusProjectionRepository } from './kobo-status-projection.repository';
 import { UserBookStatusRepository } from './user-book-status.repository';
 import { UserBookStatusService } from './user-book-status.service';
@@ -10,9 +11,10 @@ import { ReadingAttemptService } from './reading-attempt.service';
 import { ReadingAttemptBackfillService } from './reading-attempt-backfill.service';
 import { ReadingAttemptEventsModule } from './reading-attempt-events.module';
 import { AbandonedReopenRepairService } from './abandoned-reopen-repair.service';
+import { ReadingSessionLinkBackfillService } from './reading-session-link-backfill.service';
 
 @Module({
-  imports: [AchievementModule, ReadingAttemptEventsModule],
+  imports: [AchievementModule, AppSettingsModule, ReadingAttemptEventsModule],
   providers: [
     UserBookStatusService,
     UserBookStatusRepository,
@@ -22,6 +24,7 @@ import { AbandonedReopenRepairService } from './abandoned-reopen-repair.service'
     ReadingAttemptRepository,
     ReadingAttemptBackfillService,
     AbandonedReopenRepairService,
+    ReadingSessionLinkBackfillService,
   ],
   exports: [KoreaderReadingAttemptService, UserBookStatusService, ReadingAttemptService, ReadingAttemptEventsModule],
 })
