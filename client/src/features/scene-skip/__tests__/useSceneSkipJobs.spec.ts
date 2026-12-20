@@ -6,11 +6,11 @@ import * as api from '../api/scene-skip.api'
 import { SCENE_SKIP_JOBS_POLL_MS, SCENE_SKIP_SEARCH_DELAY_MS, useSceneSkipJobs } from '../composables/useSceneSkipJobs'
 
 vi.mock('../api/scene-skip.api', () => ({
-  fetchSceneSkipScans: vi.fn(),
-  fetchSceneSkipSummary: vi.fn(),
-  fetchSceneSkipQueue: vi.fn(),
-  resumeSceneSkipQueue: vi.fn(),
-  clearSceneSkipQueue: vi.fn(),
+  fetchSceneSkipScans: vi.fn<typeof api.fetchSceneSkipScans>(),
+  fetchSceneSkipSummary: vi.fn<typeof api.fetchSceneSkipSummary>(),
+  fetchSceneSkipQueue: vi.fn<typeof api.fetchSceneSkipQueue>(),
+  resumeSceneSkipQueue: vi.fn<typeof api.resumeSceneSkipQueue>(),
+  clearSceneSkipQueue: vi.fn<typeof api.clearSceneSkipQueue>(),
 }))
 
 const summary = { scans: 1, ready: 1, failed: 0, running: 0, withScenes: 1, cost: 0.02, medianCost: 0.02, models: [] }

@@ -6,9 +6,12 @@ import * as api from '../api/scene-skip.api'
 import SceneSkipRuleCard from '../components/SceneSkipRuleCard.vue'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toast = vi.hoisted(() => ({ success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>() }))
 vi.mock('vue-sonner', () => ({ toast }))
-vi.mock('../api/scene-skip.api', () => ({ fetchSceneSkipRule: vi.fn(), saveSceneSkipRule: vi.fn() }))
+vi.mock('../api/scene-skip.api', () => ({
+  fetchSceneSkipRule: vi.fn<typeof api.fetchSceneSkipRule>(),
+  saveSceneSkipRule: vi.fn<typeof api.saveSceneSkipRule>(),
+}))
 
 const groups = ref([
   { id: 1, name: 'Middle Grade' },

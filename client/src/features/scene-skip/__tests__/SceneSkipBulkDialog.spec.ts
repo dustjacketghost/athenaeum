@@ -9,12 +9,12 @@ vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key) }),
 }))
 
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const toast = vi.hoisted(() => ({ success: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>() }))
 vi.mock('vue-sonner', () => ({ toast }))
 
 vi.mock('../api/scene-skip.api', () => ({
-  estimateSceneSkipBulk: vi.fn(),
-  queueSceneSkipBulk: vi.fn(),
+  estimateSceneSkipBulk: vi.fn<typeof api.estimateSceneSkipBulk>(),
+  queueSceneSkipBulk: vi.fn<typeof api.queueSceneSkipBulk>(),
 }))
 
 const estimate: SceneSkipBulkEstimate = {

@@ -6,9 +6,9 @@ import * as api from '../api/scene-skip.api'
 import { SCENE_SKIP_POLL_MS, useSceneSkipBook } from '../composables/useSceneSkipBook'
 
 vi.mock('../api/scene-skip.api', () => ({
-  fetchSceneSkipStatus: vi.fn(),
-  fetchSceneSkipEstimate: vi.fn(),
-  startSceneSkipScan: vi.fn(),
+  fetchSceneSkipStatus: vi.fn<typeof api.fetchSceneSkipStatus>(),
+  fetchSceneSkipEstimate: vi.fn<typeof api.fetchSceneSkipEstimate>(),
+  startSceneSkipScan: vi.fn<typeof api.startSceneSkipScan>(),
 }))
 
 function status(over: Partial<SceneSkipStatus> = {}): SceneSkipStatus {
