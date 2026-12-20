@@ -19,6 +19,7 @@ const sketch = computed(() => {
   if (layout === 'sheet') return EditSheetSketch
   return detailsLayout === 'cinematic' ? DetailsCinematicSketch : DetailsSpreadSketch
 })
+const folded = computed(() => detailsLayout !== 'original')
 const previewKey = computed(() => (layout === 'details' ? `details-${detailsLayout}` : layout))
 const label = computed(() => t('settings.appearance.layout.layoutPreview', { layout: t(`settings.appearance.layout.editMetadataLayout.${layout}`) }))
 </script>
@@ -33,14 +34,15 @@ const label = computed(() => t('settings.appearance.layout.layoutPreview', { lay
       leave-to-class="opacity-0"
     >
       <LayoutPreviewFrame
-        :key="previewKey"
+        :key="`${previewKey}-${folded}`"
         :label="label"
         :chrome="layout === 'details' ? 'inline-edit' : 'edit'"
+        :folded="folded"
         :data-layout="previewKey"
         :class="{ 'opacity-35': needsAltDetails }"
       >
         <component :is="sketch" v-if="layout === 'details'" editing />
-        <component :is="sketch" v-else />
+        <component :is="sketch" v-else :editing-switch="folded" />
       </LayoutPreviewFrame>
     </Transition>
     <p

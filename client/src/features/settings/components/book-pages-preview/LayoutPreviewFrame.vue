@@ -2,11 +2,13 @@
 import { computed } from 'vue'
 import EditToolbarSketch from './EditToolbarSketch.vue'
 
-const { label, chrome } = defineProps<{ label: string; chrome: 'details' | 'edit' | 'inline-edit' }>()
+// `folded`: Book spread and Cinematic fold the Edit Metadata tab into Details.
+const { label, chrome, folded = false } = defineProps<{ label: string; chrome: 'details' | 'edit' | 'inline-edit'; folded?: boolean }>()
 
 const tabs = computed(() => {
-  const widths = chrome === 'inline-edit' ? [18, 14, 26, 22, 14] : [18, 26, 14, 26, 22, 14]
-  const active = chrome === 'edit' ? 1 : 0
+  const fold = folded || chrome === 'inline-edit'
+  const widths = fold ? [18, 14, 26, 22, 14] : [18, 26, 14, 26, 22, 14]
+  const active = chrome === 'edit' && !fold ? 1 : 0
   let x = 28
   return widths.map((width, i) => {
     const tab = { x, width, active: i === active }

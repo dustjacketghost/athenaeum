@@ -23,7 +23,7 @@ const label = computed(() => t('settings.appearance.layout.layoutPreview', { lay
       leave-active-class="transition-opacity duration-100"
       leave-to-class="opacity-0"
     >
-      <LayoutPreviewFrame :key="layout" :label="label" chrome="details" :data-layout="layout">
+      <LayoutPreviewFrame :key="layout" :label="label" chrome="details" :folded="layout !== 'original'" :data-layout="layout">
         <component :is="sketches[layout]" />
       </LayoutPreviewFrame>
     </Transition>
