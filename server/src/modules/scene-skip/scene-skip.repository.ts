@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, notExists, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { alias } from 'drizzle-orm/pg-core';
 
 import type { SceneSkipListSort } from '@bookorbit/types';
 
@@ -19,6 +20,9 @@ import {
 } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
+
+const scanned = alias(sceneSkipScans, 'scanned');
+const bookFilesWithScenes = alias(bookFiles, 'book_files_with_scenes');
 
 /** What the scan rule looks at for one book. */
 export interface SceneSkipRuleFacts {
@@ -147,6 +151,7 @@ export class SceneSkipRepository {
           scenes: [],
           sections: row.sections ?? [],
           done: 0,
+          missed: null,
           total: row.total ?? 0,
           error: null,
           model: null,
@@ -168,7 +173,10 @@ export class SceneSkipRepository {
       .where(and(eq(sceneSkipScans.textKey, textKey), eq(sceneSkipScans.state, 'running')));
   }
 
-  async finish(textKey: string, values: Pick<SceneSkipScanRow, 'state' | 'scenes' | 'done' | 'error' | 'model' | 'costMicros'>): Promise<void> {
+  async finish(
+    textKey: string,
+    values: Pick<SceneSkipScanRow, 'state' | 'scenes' | 'done' | 'error' | 'model' | 'costMicros'> & Partial<Pick<SceneSkipScanRow, 'missed'>>,
+  ): Promise<void> {
     await this.db
       .update(sceneSkipScans)
       .set({ ...values, finishedAt: sql`now()` })
@@ -192,6 +200,40 @@ export class SceneSkipRepository {
       .innerJoin(bookFileTexts, eq(bookFileTexts.textKey, sceneSkipScans.textKey))
       .innerJoin(bookFiles, eq(bookFiles.id, bookFileTexts.fileId))
       .where(and(eq(sceneSkipScans.state, 'ready'), gt(sql`jsonb_array_length(${sceneSkipScans.scenes})`, 0)));
+  }
+
+  /**
+   * Fork. Book files whose finished scan read every passage and found no scenes, with when it started,
+   * leaving out books with any file whose scan did find scenes. One text, or every scan when none is given.
+   * Scans from before missed passages were counted have none recorded and count as complete.
+   */
+  async filesWithoutScenes(textKey?: string): Promise<{ bookId: number; fileId: number; scannedAt: Date }[]> {
+    const hasScenes = this.db
+      .select({ one: sql`1` })
+      .from(sceneSkipScans)
+      .innerJoin(bookFileTexts, eq(bookFileTexts.textKey, sceneSkipScans.textKey))
+      .innerJoin(bookFilesWithScenes, eq(bookFilesWithScenes.id, bookFileTexts.fileId))
+      .where(
+        and(
+          eq(bookFilesWithScenes.bookId, bookFiles.bookId),
+          eq(sceneSkipScans.state, 'ready'),
+          gt(sql`jsonb_array_length(${sceneSkipScans.scenes})`, 0),
+        ),
+      );
+    return this.db
+      .select({ bookId: bookFiles.bookId, fileId: bookFiles.id, scannedAt: scanned.startedAt })
+      .from(scanned)
+      .innerJoin(bookFileTexts, eq(bookFileTexts.textKey, scanned.textKey))
+      .innerJoin(bookFiles, eq(bookFiles.id, bookFileTexts.fileId))
+      .where(
+        and(
+          eq(scanned.state, 'ready'),
+          eq(sql`jsonb_array_length(${scanned.scenes})`, 0),
+          sql`coalesce(${scanned.missed}, 0) = 0`,
+          textKey === undefined ? undefined : eq(scanned.textKey, textKey),
+          notExists(hasScenes),
+        ),
+      );
   }
 
   /** Scans left running by a restart can never finish. */

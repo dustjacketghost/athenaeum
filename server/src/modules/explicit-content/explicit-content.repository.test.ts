@@ -66,6 +66,18 @@ describe('ExplicitContentRepository', () => {
     expect(calls.filter((call) => call.startsWith('rows:'))).toEqual(['rows:1000', 'rows:500']);
   });
 
+  it('clears flags once per book, newest scan first, in batches, and returns the cleared books', async () => {
+    await expect(repository.clearScanned([])).resolves.toEqual([]);
+    const older = new Date('2026-12-20T10:00:00Z');
+    const newer = new Date('2026-12-21T10:00:00Z');
+    const files = Array.from({ length: 1200 }, (_, i) => ({ bookId: i + 1, fileId: 1, scannedAt: older }));
+    files.push({ bookId: 1, fileId: 2, scannedAt: newer });
+    results.push({ rows: [{ book_id: 1 }] } as unknown as unknown[], { rows: [{ book_id: '1100' }] } as unknown as unknown[]);
+    await expect(repository.clearScanned(files)).resolves.toEqual([1, 1100]);
+    expect(calls.filter((call) => call === 'execute')).toHaveLength(2);
+    expect(calls).toContain('transaction');
+  });
+
   it('names the flagged file only while the scan mark stands', async () => {
     results.push([{ explicit: true, source: 'scene_skip', fileId: 4 }], [{ explicit: true, source: 'manual', fileId: null }], []);
     await expect(repository.flaggedFile(7)).resolves.toBe(4);
