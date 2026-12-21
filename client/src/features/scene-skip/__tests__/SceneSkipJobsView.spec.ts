@@ -72,6 +72,19 @@ describe('SceneSkipJobsView', () => {
     expect(wrapper.find('[data-testid="panel"]').exists()).toBe(false)
   })
 
+  it('closes the scenes when the scan starts again and remounts them for another copy', async () => {
+    canEdit.value = true
+    items.value = [item({ key: 'a' })]
+    const wrapper = mount(SceneSkipJobsView, { global: { stubs } })
+    await wrapper.find('[data-testid="scene-skip-toggle"]').trigger('click')
+    items.value = [item({ key: 'a', bookId: 9, fileId: 12 })]
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="panel"]').text()).toBe('9/12')
+    items.value = [item({ key: 'a', state: 'running', scenes: 0 })]
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="panel"]').exists()).toBe(false)
+  })
+
   it('leaves the result as text without permission to edit metadata', () => {
     canEdit.value = false
     items.value = [item({ key: 'a' })]

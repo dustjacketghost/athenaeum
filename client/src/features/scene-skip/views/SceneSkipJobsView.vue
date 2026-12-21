@@ -291,9 +291,14 @@ async function handleClearQueue() {
               <td class="py-2 pe-3 text-end text-xs whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">{{ scannedLabel(item) }}</td>
               <td class="py-2 pe-4 text-end text-xs whitespace-nowrap text-foreground tabular-nums">{{ costLabel(item) }}</td>
             </tr>
-            <tr v-if="isOpen(item) && item.bookId !== null" :id="`scene-skip-scenes-${item.key}`" class="bg-muted/20">
+            <tr v-if="isOpen(item) && canOpen(item) && item.bookId !== null" :id="`scene-skip-scenes-${item.key}`" class="bg-muted/20">
               <td :colspan="COLUMNS.length" class="p-0">
-                <SceneSkipScenesPanel :book-id="item.bookId" :file-id="item.fileId" :can-edit="canEditMetadata" />
+                <SceneSkipScenesPanel
+                  :key="`${item.bookId}-${item.fileId}`"
+                  :book-id="item.bookId"
+                  :file-id="item.fileId"
+                  :can-edit="canEditMetadata"
+                />
               </td>
             </tr>
           </template>
