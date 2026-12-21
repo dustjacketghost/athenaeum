@@ -411,7 +411,7 @@ export class SceneSkipService implements OnModuleInit {
         return { state: 'failed', stoppedBy: stopCode, error: stop };
       }
       const scenes = finishScenes(found, plan.ranges);
-      await this.repository.finish(plan.key, { state: 'ready', scenes, done, error: null, model, costMicros });
+      await this.repository.finish(plan.key, { state: 'ready', scenes, done, missed: refused + failed, error: null, model, costMicros });
       await this.settleExplicit(plan.key, scenes.length > 0);
       this.logger.log(
         `[${EVENT}] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} scenes=${scenes.length} refused=${refused} failed=${failed} costMicros=${costMicros ?? 'unknown'} - scene scan finished`,

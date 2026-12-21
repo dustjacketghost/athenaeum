@@ -111,7 +111,7 @@ export class ExplicitContentRepository {
 
   /**
    * Clears the flag on books a scan found no scenes in, whoever set it, when it was set before that
-   * scan started. A flag set later is a newer decision and stays. Returns the books cleared.
+   * scan started. A flag set later is a newer decision and stays. All or nothing. Returns the books cleared.
    */
   async clearScanned(files: readonly CleanBookFile[]): Promise<number[]> {
     if (files.length === 0) return [];
@@ -121,24 +121,26 @@ export class ExplicitContentRepository {
       if (!seen || file.scannedAt > seen.scannedAt) byBook.set(file.bookId, file);
     }
     const values = [...byBook.values()];
-    const cleared: number[] = [];
-    for (let at = 0; at < values.length; at += BATCH) {
-      const rows = sql.join(
-        values.slice(at, at + BATCH).map((file) => sql`(${file.bookId}::int, ${file.fileId}::int, ${file.scannedAt.toISOString()}::timestamptz)`),
-        sql`, `,
-      );
-      const result = await this.db.execute<{ book_id: number }>(sql`
-        update ${bookExplicitFlags}
-        set explicit = false, source = 'scene_skip', file_id = scanned.file_id, updated_at = now()
-        from (values ${rows}) as scanned(book_id, file_id, scanned_at)
-        where ${bookExplicitFlags.bookId} = scanned.book_id
-          and ${bookExplicitFlags.explicit} = true
-          and ${bookExplicitFlags.updatedAt} < scanned.scanned_at
-        returning ${bookExplicitFlags.bookId} as book_id
-      `);
-      for (const row of result.rows) cleared.push(Number(row.book_id));
-    }
-    return cleared;
+    return this.db.transaction(async (tx) => {
+      const cleared: number[] = [];
+      for (let at = 0; at < values.length; at += BATCH) {
+        const rows = sql.join(
+          values.slice(at, at + BATCH).map((file) => sql`(${file.bookId}::int, ${file.fileId}::int, ${file.scannedAt.toISOString()}::timestamptz)`),
+          sql`, `,
+        );
+        const result = await tx.execute<{ book_id: number }>(sql`
+          update ${bookExplicitFlags}
+          set explicit = false, source = 'scene_skip', file_id = scanned.file_id, updated_at = now()
+          from (values ${rows}) as scanned(book_id, file_id, scanned_at)
+          where ${bookExplicitFlags.bookId} = scanned.book_id
+            and ${bookExplicitFlags.explicit} = true
+            and ${bookExplicitFlags.updatedAt} < scanned.scanned_at
+          returning ${bookExplicitFlags.bookId} as book_id
+        `);
+        for (const row of result.rows) cleared.push(Number(row.book_id));
+      }
+      return cleared;
+    });
   }
 
   /** The file whose scan marked the book, while the book still holds the scan's mark. */

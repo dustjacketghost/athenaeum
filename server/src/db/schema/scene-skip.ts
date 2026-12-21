@@ -16,6 +16,8 @@ export const sceneSkipScans = pgTable('scene_skip_scans', {
   scenes: jsonb('scenes').$type<SkipScene[]>().notNull().default([]),
   sections: jsonb('sections').$type<SceneSkipSection[]>().notNull().default([]),
   done: smallint('done').notNull().default(0),
+  /** Passages the model turned down or could not read. Null for scans from before this was kept. */
+  missed: smallint('missed'),
   total: smallint('total').notNull().default(0),
   error: text('error'),
   model: varchar('model', { length: 200 }),

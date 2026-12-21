@@ -151,6 +151,7 @@ export class SceneSkipRepository {
           scenes: [],
           sections: row.sections ?? [],
           done: 0,
+          missed: null,
           total: row.total ?? 0,
           error: null,
           model: null,
@@ -172,7 +173,10 @@ export class SceneSkipRepository {
       .where(and(eq(sceneSkipScans.textKey, textKey), eq(sceneSkipScans.state, 'running')));
   }
 
-  async finish(textKey: string, values: Pick<SceneSkipScanRow, 'state' | 'scenes' | 'done' | 'error' | 'model' | 'costMicros'>): Promise<void> {
+  async finish(
+    textKey: string,
+    values: Pick<SceneSkipScanRow, 'state' | 'scenes' | 'done' | 'error' | 'model' | 'costMicros'> & Partial<Pick<SceneSkipScanRow, 'missed'>>,
+  ): Promise<void> {
     await this.db
       .update(sceneSkipScans)
       .set({ ...values, finishedAt: sql`now()` })
@@ -199,8 +203,9 @@ export class SceneSkipRepository {
   }
 
   /**
-   * Fork. Book files whose finished scan found no scenes, with when it started, leaving out books
-   * with any file whose scan did find scenes. One text, or every scan when none is given.
+   * Fork. Book files whose finished scan read every passage and found no scenes, with when it started,
+   * leaving out books with any file whose scan did find scenes. One text, or every scan when none is given.
+   * Scans from before missed passages were counted have none recorded and count as complete.
    */
   async filesWithoutScenes(textKey?: string): Promise<{ bookId: number; fileId: number; scannedAt: Date }[]> {
     const hasScenes = this.db
@@ -224,6 +229,7 @@ export class SceneSkipRepository {
         and(
           eq(scanned.state, 'ready'),
           eq(sql`jsonb_array_length(${scanned.scenes})`, 0),
+          sql`coalesce(${scanned.missed}, 0) = 0`,
           textKey === undefined ? undefined : eq(scanned.textKey, textKey),
           notExists(hasScenes),
         ),

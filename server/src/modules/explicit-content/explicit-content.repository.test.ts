@@ -75,6 +75,7 @@ describe('ExplicitContentRepository', () => {
     results.push({ rows: [{ book_id: 1 }] } as unknown as unknown[], { rows: [{ book_id: '1100' }] } as unknown as unknown[]);
     await expect(repository.clearScanned(files)).resolves.toEqual([1, 1100]);
     expect(calls.filter((call) => call === 'execute')).toHaveLength(2);
+    expect(calls).toContain('transaction');
   });
 
   it('names the flagged file only while the scan mark stands', async () => {

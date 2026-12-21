@@ -1,0 +1,1 @@
+ALTER TABLE "scene_skip_scans" ADD COLUMN "missed" smallint;
