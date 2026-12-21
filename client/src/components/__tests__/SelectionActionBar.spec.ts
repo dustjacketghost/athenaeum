@@ -583,3 +583,40 @@ describe('SelectionActionBar bulk run pill', () => {
     expect(wrapper.find('[data-testid="bulk-run-hide"]').exists()).toBe(false)
   })
 })
+
+describe('SelectionActionBar select all', () => {
+  beforeEach(() => {
+    permissionState.allowed = new Set()
+    permissionState.demoRestricted = false
+  })
+
+  it('stays hidden unless the page offers it', () => {
+    const wrapper = mountBar()
+
+    expect(wrapper.find('[data-testid="action-select-all"]').exists()).toBe(false)
+  })
+
+  it('asks to select everything while some books are left out', async () => {
+    const wrapper = mountBar()
+    await wrapper.setProps({ selectAll: true, allSelected: false })
+
+    const button = wrapper.get('[data-testid="action-select-all"]')
+    expect(button.attributes('aria-label')).toBe('Select all')
+    expect(button.attributes('aria-pressed')).toBe('false')
+    await button.trigger('click')
+
+    expect(wrapper.emitted('toggle-select-all')).toEqual([[true]])
+  })
+
+  it('clears the selection once everything is selected', async () => {
+    const wrapper = mountBar()
+    await wrapper.setProps({ selectAll: true, allSelected: true })
+
+    const button = wrapper.get('[data-testid="action-select-all"]')
+    expect(button.attributes('aria-label')).toBe('Deselect all')
+    expect(button.attributes('aria-pressed')).toBe('true')
+    await button.trigger('click')
+
+    expect(wrapper.emitted('toggle-select-all')).toEqual([[false]])
+  })
+})

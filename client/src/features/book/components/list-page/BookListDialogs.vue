@@ -54,6 +54,9 @@ function handleRemoveFromCollection() {
     :link="page.linkSelection"
     :linked-selected="page.selectionHasLinked"
     :other-editions="page.selectionOtherEditions"
+    select-all
+    :all-selected="page.allLoadedSelected"
+    @toggle-select-all="page.handleSelectAllLoaded"
     @send="page.openSendBook"
     @download="page.handleDownloadFiles"
     @export-metadata="page.openMetadataExport"

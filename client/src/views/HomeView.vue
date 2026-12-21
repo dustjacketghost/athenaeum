@@ -278,6 +278,12 @@ function handleSelectAllLoaded(checked: boolean) {
   }
 }
 
+const allLoadedSelected = computed(() => {
+  if (querySelection.value) return true
+  const selectable = books.value.filter((book) => !book.collapsedSeries)
+  return selectable.length > 0 && selectable.every((book) => isSelected(book.id))
+})
+
 function activateQuerySelection() {
   querySelection.value = {
     libraryId: libraryId.value ?? undefined,
@@ -1146,6 +1152,9 @@ defineOptions({ name: 'HomeView' })
       :in-flight="inFlight"
       :query-scoped="querySelection !== null"
       :sort-title-reset-count="querySelection?.editionTotal"
+      select-all
+      :all-selected="allLoadedSelected"
+      @toggle-select-all="handleSelectAllLoaded"
       @send="sendBookOpen = true"
       @download="handleDownloadFiles"
       @export-metadata="openMetadataExport(querySelection ? 'all-matching' : 'selected')"
