@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import {
   AudioLines,
   BookOpen,
+  CheckCheck,
   Galaxy,
   Combine,
   Download,
@@ -107,6 +108,10 @@ const props = withDefaults(
     linkedSelected?: boolean
     /** Other editions of the selected books this user may delete; the confirmation offers to delete them too. */
     otherEditions?: number
+    /** Fork: show a select all toggle beside the count. */
+    selectAll?: boolean
+    /** Fork: every book on offer is already selected, so the toggle clears instead. */
+    allSelected?: boolean
   }>(),
   { metadataEditable: true, merge: null, link: null, linkedSelected: false, otherEditions: 0 },
 )
@@ -139,6 +144,8 @@ const emit = defineEmits<{
   link: []
   delete: [includeOtherEditions: boolean]
   exit: []
+  /** Fork: select every book on offer, or clear them all. */
+  'toggle-select-all': [checked: boolean]
   /** Ask the bulk run in progress to stop. */
   'cancel-in-flight': []
   /** Stop following the bulk run in progress; it goes on in the background. */
@@ -382,6 +389,14 @@ function confirmSortTitleReset() {
   if (props.count > 0 && canEditMetadata.value) emit('reset-sort-titles')
 }
 
+const selectAllLabel = computed(() =>
+  props.allSelected ? t('components.selectionActionBar.deselectAll') : t('components.selectionActionBar.selectAll'),
+)
+
+function onToggleSelectAll() {
+  emit('toggle-select-all', !props.allSelected)
+}
+
 function onReExtractCover() {
   if (props.count === 0) return
   emit('re-extract-cover')
@@ -543,6 +558,22 @@ watch(
             <span class="px-2.5 py-0.5 text-sm font-semibold tabular-nums whitespace-nowrap rounded-full bg-primary/10 text-primary">{{
               count
             }}</span>
+
+            <Tooltip v-if="selectAll">
+              <TooltipTrigger as-child>
+                <button
+                  type="button"
+                  data-testid="action-select-all"
+                  :aria-label="selectAllLabel"
+                  :aria-pressed="allSelected"
+                  :class="[BTN_ICON, FOCUS_RING, allSelected ? 'bg-primary/15 text-primary hover:bg-primary/25' : BTN_MUTED]"
+                  @click="onToggleSelectAll"
+                >
+                  <CheckCheck :size="ICON_SIZE" aria-hidden="true" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top">{{ selectAllLabel }}</TooltipContent>
+            </Tooltip>
 
             <div :class="DIVIDER" />
 

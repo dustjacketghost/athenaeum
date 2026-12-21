@@ -226,6 +226,11 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     else deselectAll(ids)
   }
 
+  const allLoadedSelected = computed(() => {
+    const selectable = books.value.filter((book) => !book.collapsedSeries)
+    return selectable.length > 0 && selectable.every((book) => selectedIds.value.has(book.id))
+  })
+
   function reload() {
     viewWindow.reset()
     viewWindow.refreshBuckets()
@@ -471,6 +476,7 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     handleImportTableBackup,
     handleTableDensityChange,
     handleSelectAllLoaded,
+    allLoadedSelected,
     ...shell,
     moveToLibraryOpen: moveTarget.open,
     movePayload: moveTarget.payload,
