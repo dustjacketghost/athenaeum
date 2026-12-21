@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import SceneSkipCard from '@/features/scene-skip/components/SceneSkipCard.vue'
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
 import LayoutActions from './parts/LayoutActions.vue'
 import LayoutColophon from './parts/LayoutColophon.vue'
@@ -82,7 +83,10 @@ const editing = useEditMetadataSheetOptional() !== null
           {{ ctx.hasPersonalNote ? ctx.personalNotePreview : t('book.detail.details.reviewNotWritten') }}
         </p>
       </section>
-      <StoryGuideCard :book-id="ctx.book.id" :book-title="ctx.book.title" />
+      <div class="flex min-w-0 flex-col">
+        <StoryGuideCard :book-id="ctx.book.id" :book-title="ctx.book.title" />
+        <SceneSkipCard :book-id="ctx.book.id" />
+      </div>
     </div>
 
     <LayoutShelf />
