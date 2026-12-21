@@ -79,6 +79,10 @@ export const IMPORT_EDITS = [
   // CAWPILE's Characters, Writing, Plot and Intrigue have their own icons, apart from these icons' other uses.
   ...CAWPILE_FILES.flatMap((file) => CAWPILE_EXTRAS.map(([name, extra]) => [file, name, extra])),
 
+  // Scene skip results: a clear book and a book with scenes found each have their own icon.
+  ['features/scene-skip/components/SceneSkipCardBody.vue', 'ShieldCheck', 'scene-skip-clear'],
+  ['features/scene-skip/components/SceneSkipCardBody.vue', 'ShieldAlert', 'scene-skip-found'],
+
   // Retry is one arrow everywhere. Refresh, reset and rebuild keep theirs.
   ['views/DashboardView.vue', 'RefreshCw', 'RotateCw'],
   ['features/book-dock/components/BookDockListBar.vue', 'RefreshCw', 'RotateCw'],

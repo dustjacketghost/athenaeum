@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { EyeOff, Loader2, RotateCw, ScanSearch, TriangleAlert } from '@lucide/vue'
+import { EyeOff, Loader2, RotateCw, ScanSearch, ShieldAlert, ShieldCheck, TriangleAlert } from '@lucide/vue'
 
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -20,6 +20,8 @@ const confirmOpen = ref(false)
 
 const shown = computed(() => status.value !== null && status.value.fileId !== null)
 const finished = computed(() => status.value?.state === 'ready' || status.value?.state === 'failed')
+const foundNone = computed(() => status.value?.state === 'ready' && status.value.scenes.length === 0)
+const foundSome = computed(() => status.value?.state === 'ready' && status.value.scenes.length > 0)
 
 const line = computed(() => {
   const current = status.value
@@ -74,7 +76,9 @@ async function confirmScan() {
       <span class="flex size-[34px] shrink-0 items-center justify-center rounded-[10px] bg-primary/10 text-primary" aria-hidden="true">
         <Loader2 v-if="running" class="size-[17px] animate-spin motion-reduce:animate-none" />
         <TriangleAlert v-else-if="status?.state === 'failed'" class="size-[17px] text-warning" />
-        <EyeOff v-else class="size-[17px]" />
+        <ShieldCheck v-else-if="foundNone" class="size-[17px]" data-testid="scene-skip-icon-none" />
+        <ShieldAlert v-else-if="foundSome" class="size-[17px]" data-testid="scene-skip-icon-found" />
+        <EyeOff v-else class="size-[17px]" data-testid="scene-skip-icon-idle" />
       </span>
       <div class="min-w-0 flex-1">
         <h3 :id="headingId" class="truncate text-[13.5px] leading-4 font-semibold tracking-tight text-foreground">{{ t('sceneSkip.card.title') }}</h3>

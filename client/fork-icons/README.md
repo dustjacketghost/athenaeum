@@ -14,8 +14,9 @@ Dockerfile runs `apply.mjs` on the build's copy of `client/` just before `vite b
 - renames the package version in the build's copy (`1.84.0` becomes `1.84.0-fork.<digest of the
 drawings>`). Stored icon names are drawn from files in a folder named after that version, which
   browsers and the offline cache keep forever, so new drawings need a new folder name;
-- adds three drawings that have no Lucide name (`job-author`, `job-authors`,
-  `job-not-interested`) as files that are imported by path, so the icon picker does not list them;
+- adds drawings that have no Lucide name (`job-author`, `job-authors`, `job-not-interested`, the
+  CAWPILE boxes, and `scene-skip-clear` and `scene-skip-found` for the Scene skip card's results)
+  as files that are imported by path, so the icon picker does not list them;
 - draws every icon at three quarters of the weight the page asks for: the default becomes 1.5
   (the weight of the chosen families) and a place that asks for a bolder icon stays bolder in
   proportion;
