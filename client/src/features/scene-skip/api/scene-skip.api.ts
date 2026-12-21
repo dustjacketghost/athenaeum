@@ -1,14 +1,17 @@
 import type {
+  BookExplicitInfo,
   SceneSkipBulkEstimate,
   SceneSkipBulkRequest,
   SceneSkipBulkResult,
   SceneSkipEstimate,
   SceneSkipList,
   SceneSkipListSort,
+  SceneSkipPassages,
   SceneSkipQueueStatus,
   SceneSkipRule,
   SceneSkipStatus,
   SceneSkipSummary,
+  SetBookExplicitRequest,
 } from '@bookorbit/types'
 
 import { apiJson, jsonBody } from '@/lib/api-json'
@@ -25,6 +28,20 @@ export function fetchSceneSkipEstimate(bookId: number): Promise<SceneSkipEstimat
 
 export function startSceneSkipScan(bookId: number, again: boolean): Promise<SceneSkipStatus> {
   return apiJson(`/api/v1/books/${bookId}/scene-skip`, jsonBody('POST', { again, anyway: true }), 'sceneSkip.errors.scan')
+}
+
+export function fetchSceneSkipPassages(bookId: number, fileId: number | null): Promise<SceneSkipPassages> {
+  const query = fileId === null ? '' : `?fileId=${fileId}`
+  return apiJson(`/api/v1/books/${bookId}/scene-skip/passages${query}`, undefined, 'sceneSkip.errors.scenes')
+}
+
+export function fetchBookExplicit(bookId: number): Promise<BookExplicitInfo> {
+  return apiJson(`/api/v1/books/${bookId}/explicit`, undefined, 'sceneSkip.errors.scenes')
+}
+
+export function saveBookExplicit(bookId: number, explicit: boolean): Promise<BookExplicitInfo> {
+  const body: SetBookExplicitRequest = { explicit }
+  return apiJson(`/api/v1/books/${bookId}/explicit`, jsonBody('PUT', body), 'sceneSkip.errors.explicit')
 }
 
 export function estimateSceneSkipBulk(request: SceneSkipBulkRequest): Promise<SceneSkipBulkEstimate> {

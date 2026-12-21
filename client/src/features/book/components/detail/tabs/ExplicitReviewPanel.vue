@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, CircleAlert, ExternalLink, RotateCw, X } from '@lucide/vue'
-import type { ExplicitScenePassage, SceneSkipPassages } from '@bookorbit/types'
+import { Check, CircleAlert, RotateCw, X } from '@lucide/vue'
+import type { SceneSkipPassages } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/i18n/formatters'
+import ScenePassageList from '@/features/scene-skip/components/ScenePassageList.vue'
 
 const props = defineProps<{ bookId: number; passages: SceneSkipPassages | null; saving: boolean; failed: boolean }>()
 
@@ -23,12 +24,6 @@ const summary = computed(() => {
     ? t('book.detail.editMetadata.explicitReview.summaryOn', { date: formatDate(new Date(scannedAt)), count })
     : t('book.detail.editMetadata.explicitReview.summary', { count })
 })
-
-function readerLink(passage: ExplicitScenePassage) {
-  const fileId = props.passages?.fileId
-  if (!fileId || !passage.cfi) return null
-  return { name: 'reader', params: { bookId: props.bookId, fileId }, query: { cfi: passage.cfi } }
-}
 
 function handleKeep() {
   emit('keep')
@@ -56,24 +51,13 @@ function handleRetry() {
         {{ t('book.detail.editMetadata.explicitReview.retry') }}
       </Button>
     </p>
-    <ol v-if="passages && passages.passages.length > 0" class="mt-1.5">
-      <li v-for="(passage, index) in passages.passages" :key="index" class="flex items-start gap-2 border-t border-border py-1.5 first:border-t-0">
-        <span class="w-24 flex-none text-[11px] font-semibold text-muted-foreground">
-          <span class="block truncate">{{ passage.chapter ?? t('book.detail.editMetadata.explicitReview.noChapter') }}</span>
-          {{ t('book.detail.editMetadata.explicitReview.percentIn', { percent: passage.percent }) }}
-        </span>
-        <q class="flex-1 text-[13px] leading-snug italic">{{ passage.first }}</q>
-        <RouterLink
-          v-if="readerLink(passage)"
-          :to="readerLink(passage)!"
-          class="inline-flex flex-none items-center gap-1 text-xs font-semibold text-primary hover:underline"
-        >
-          {{ t('book.detail.editMetadata.explicitReview.open') }}
-          <ExternalLink :size="12" aria-hidden="true" />
-        </RouterLink>
-        <span v-else class="flex-none text-xs text-muted-foreground">{{ t('book.detail.editMetadata.explicitReview.notFound') }}</span>
-      </li>
-    </ol>
+    <ScenePassageList
+      v-if="passages && passages.passages.length > 0"
+      class="mt-1.5"
+      :book-id="bookId"
+      :file-id="passages.fileId"
+      :passages="passages.passages"
+    />
     <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
       <Button size="sm" :disabled="saving || !ready" @click="handleKeep">
         <Check :size="14" aria-hidden="true" />

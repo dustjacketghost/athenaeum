@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, EyeOff, Play, Search, X } from '@lucide/vue'
-import type { SceneSkipListItem, SceneSkipListSort } from '@bookorbit/types'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, EyeOff, Play, Search, X } from '@lucide/vue'
+import { Permission, type SceneSkipListItem, type SceneSkipListSort } from '@bookorbit/types'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatAiDollars } from '@/features/ai/lib/ai-format'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { formatDate, formatNumber } from '@/i18n/formatters'
 import { errorMessage } from '@/lib/api-json'
 import SceneSkipRuleCard from '../components/SceneSkipRuleCard.vue'
+import SceneSkipScenesPanel from '../components/SceneSkipScenesPanel.vue'
 import { SCENE_SKIP_PAGE_SIZE, useSceneSkipJobs } from '../composables/useSceneSkipJobs'
 
 interface Column {
@@ -32,6 +34,9 @@ const COLUMNS: readonly Column[] = [
 const { t } = useI18n()
 const jobs = useSceneSkipJobs()
 const { query, sort, direction, offset, items, total, loading, failed, searching, summary, queue, queueBusy } = jobs
+const { hasPermission } = usePermissions()
+const canEditMetadata = computed(() => hasPermission(Permission.LibraryEditMetadata))
+const openKey = ref<string | null>(null)
 
 const tiles = computed(() => [
   { id: 'scanned', value: summary.value ? formatNumber(summary.value.ready) : null },
@@ -80,6 +85,18 @@ function resultClass(item: SceneSkipListItem): string {
   if (item.state === 'failed') return 'text-destructive'
   if (item.state === 'ready' && item.scenes > 0) return 'text-foreground font-medium'
   return 'text-muted-foreground'
+}
+
+function canOpen(item: SceneSkipListItem): boolean {
+  return canEditMetadata.value && item.state === 'ready' && item.scenes > 0 && item.bookId !== null
+}
+
+function isOpen(item: SceneSkipListItem): boolean {
+  return openKey.value === item.key
+}
+
+function toggleScenes(item: SceneSkipListItem) {
+  openKey.value = isOpen(item) ? null : item.key
 }
 
 function scannedLabel(item: SceneSkipListItem): string {
@@ -236,28 +253,55 @@ async function handleClearQueue() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in items" :key="item.key" class="border-t border-border first:border-t-0" data-testid="scene-skip-row">
-            <td class="max-w-0 py-2 ps-4 pe-3 text-sm">
-              <RouterLink
-                v-if="bookLink(item)"
-                :to="bookLink(item)!"
-                class="block truncate text-foreground hover:underline"
-                :title="item.title ?? ''"
-              >
-                {{ item.title ?? t('sceneSkip.jobs.untitled') }}
-              </RouterLink>
-              <span v-else class="block truncate text-muted-foreground">{{ t('sceneSkip.jobs.noBook') }}</span>
-              <span v-if="item.startedBy" class="block truncate text-xs text-muted-foreground">{{
-                t('sceneSkip.jobs.by', { name: item.startedBy })
-              }}</span>
-            </td>
-            <td class="py-2 pe-3 text-xs whitespace-nowrap" :class="resultClass(item)" :title="item.error ?? undefined">{{ resultLabel(item) }}</td>
-            <td class="max-w-0 py-2 pe-3 text-xs text-muted-foreground max-lg:hidden">
-              <span class="block truncate" :title="item.model ?? ''">{{ item.model }}</span>
-            </td>
-            <td class="py-2 pe-3 text-end text-xs whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">{{ scannedLabel(item) }}</td>
-            <td class="py-2 pe-4 text-end text-xs whitespace-nowrap text-foreground tabular-nums">{{ costLabel(item) }}</td>
-          </tr>
+          <template v-for="item in items" :key="item.key">
+            <tr class="border-t border-border first:border-t-0" data-testid="scene-skip-row">
+              <td class="max-w-0 py-2 ps-4 pe-3 text-sm">
+                <RouterLink
+                  v-if="bookLink(item)"
+                  :to="bookLink(item)!"
+                  class="block truncate text-foreground hover:underline"
+                  :title="item.title ?? ''"
+                >
+                  {{ item.title ?? t('sceneSkip.jobs.untitled') }}
+                </RouterLink>
+                <span v-else class="block truncate text-muted-foreground">{{ t('sceneSkip.jobs.noBook') }}</span>
+                <span v-if="item.startedBy" class="block truncate text-xs text-muted-foreground">{{
+                  t('sceneSkip.jobs.by', { name: item.startedBy })
+                }}</span>
+              </td>
+              <td class="py-2 pe-3 text-xs whitespace-nowrap" :class="resultClass(item)" :title="item.error ?? undefined">
+                <button
+                  v-if="canOpen(item)"
+                  type="button"
+                  class="-mx-1.5 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  :aria-expanded="isOpen(item)"
+                  :aria-controls="`scene-skip-scenes-${item.key}`"
+                  :title="t('sceneSkip.jobs.scenes.show')"
+                  data-testid="scene-skip-toggle"
+                  @click="toggleScenes(item)"
+                >
+                  {{ resultLabel(item) }}
+                  <ChevronDown class="size-3 transition-transform" :class="isOpen(item) ? 'rotate-180' : ''" aria-hidden="true" />
+                </button>
+                <template v-else>{{ resultLabel(item) }}</template>
+              </td>
+              <td class="max-w-0 py-2 pe-3 text-xs text-muted-foreground max-lg:hidden">
+                <span class="block truncate" :title="item.model ?? ''">{{ item.model }}</span>
+              </td>
+              <td class="py-2 pe-3 text-end text-xs whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">{{ scannedLabel(item) }}</td>
+              <td class="py-2 pe-4 text-end text-xs whitespace-nowrap text-foreground tabular-nums">{{ costLabel(item) }}</td>
+            </tr>
+            <tr v-if="isOpen(item) && canOpen(item) && item.bookId !== null" :id="`scene-skip-scenes-${item.key}`" class="bg-muted/20">
+              <td :colspan="COLUMNS.length" class="p-0">
+                <SceneSkipScenesPanel
+                  :key="`${item.bookId}-${item.fileId}`"
+                  :book-id="item.bookId"
+                  :file-id="item.fileId"
+                  :can-edit="canEditMetadata"
+                />
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
     </section>
