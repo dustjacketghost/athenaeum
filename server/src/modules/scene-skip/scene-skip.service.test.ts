@@ -28,6 +28,8 @@ const read = {
   sections: [{ s: 0, title: 'One', chars: sectionText.length, h: 'h', start: 0, end: sectionText.length, words: 600 }],
 };
 
+const scannedAt = new Date('2026-12-21T10:00:00Z');
+
 describe('SceneSkipService', () => {
   let service: SceneSkipService;
   const repository = {
@@ -39,10 +41,11 @@ describe('SceneSkipService', () => {
     failStale: vi.fn(),
     filesWithText: vi.fn(),
     filesWithScenes: vi.fn(),
+    filesWithoutScenes: vi.fn(),
     costHistory: vi.fn(),
   };
   const rule = { matches: vi.fn() };
-  const explicit = { markScanned: vi.fn(), flaggedFile: vi.fn() };
+  const explicit = { markScanned: vi.fn(), clearScanned: vi.fn(), flaggedFile: vi.fn() };
   const locator = { placeQuotes: vi.fn() };
   const books = { verifyBookAccess: vi.fn() };
   const texts = { file: vi.fn(), cached: vi.fn(), read: vi.fn(), current: vi.fn() };
@@ -66,6 +69,8 @@ describe('SceneSkipService', () => {
       { bookId: 2, fileId: 9 },
     ]);
     explicit.markScanned.mockResolvedValue([1, 2]);
+    repository.filesWithoutScenes.mockResolvedValue([{ bookId: 1, fileId: 4, scannedAt }]);
+    explicit.clearScanned.mockResolvedValue([1]);
     rule.matches.mockResolvedValue(true);
     repository.costHistory.mockResolvedValue({ scans: 0, costMicros: 0, chars: 0 });
     const moduleRef = await Test.createTestingModule({
@@ -213,11 +218,13 @@ describe('SceneSkipService', () => {
     ]);
   });
 
-  it('marks nothing when the scan finds no scenes, and keeps the scan when marking fails', async () => {
+  it('clears the flag instead of marking when the scan finds no scenes, and keeps the scan when marking fails', async () => {
     ai.complete.mockResolvedValue({ json: { scenes: [] }, finish: 'stop', model: 'deepseek', usage: { input: 1, output: 1, cost: 0 }, text: '' });
     await service.scan(1, undefined, false, user);
     await service.idle();
     expect(explicit.markScanned).not.toHaveBeenCalled();
+    expect(repository.filesWithoutScenes).toHaveBeenCalledWith('k1');
+    expect(explicit.clearScanned).toHaveBeenCalledWith([{ bookId: 1, fileId: 4, scannedAt }]);
 
     repository.find.mockResolvedValue({
       textKey: 'k1',
@@ -230,6 +237,17 @@ describe('SceneSkipService', () => {
       finishedAt: null,
     });
     explicit.markScanned.mockRejectedValue(new Error('db down'));
+    await expect(service.scan(1, undefined, false, user)).resolves.toMatchObject({ state: 'ready' });
+  });
+
+  it('clears the flag from a finished scan with no scenes it hands back, and keeps the scan when clearing fails', async () => {
+    const empty = { textKey: 'k1', state: 'ready', scenes: [], sections: [], done: 1, total: 1, error: null, finishedAt: null };
+    repository.find.mockResolvedValue(empty);
+    await expect(service.scan(1, undefined, false, user)).resolves.toMatchObject({ state: 'ready' });
+    expect(explicit.clearScanned).toHaveBeenCalledWith([{ bookId: 1, fileId: 4, scannedAt }]);
+    expect(explicit.markScanned).not.toHaveBeenCalled();
+
+    explicit.clearScanned.mockRejectedValue(new Error('db down'));
     await expect(service.scan(1, undefined, false, user)).resolves.toMatchObject({ state: 'ready' });
   });
 

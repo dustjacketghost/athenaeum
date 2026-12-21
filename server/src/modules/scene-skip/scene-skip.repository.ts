@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, notExists, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { alias } from 'drizzle-orm/pg-core';
 
 import type { SceneSkipListSort } from '@bookorbit/types';
 
@@ -19,6 +20,9 @@ import {
 } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
+
+const scanned = alias(sceneSkipScans, 'scanned');
+const bookFilesWithScenes = alias(bookFiles, 'book_files_with_scenes');
 
 /** What the scan rule looks at for one book. */
 export interface SceneSkipRuleFacts {
@@ -192,6 +196,38 @@ export class SceneSkipRepository {
       .innerJoin(bookFileTexts, eq(bookFileTexts.textKey, sceneSkipScans.textKey))
       .innerJoin(bookFiles, eq(bookFiles.id, bookFileTexts.fileId))
       .where(and(eq(sceneSkipScans.state, 'ready'), gt(sql`jsonb_array_length(${sceneSkipScans.scenes})`, 0)));
+  }
+
+  /**
+   * Fork. Book files whose finished scan found no scenes, with when it started, leaving out books
+   * with any file whose scan did find scenes. One text, or every scan when none is given.
+   */
+  async filesWithoutScenes(textKey?: string): Promise<{ bookId: number; fileId: number; scannedAt: Date }[]> {
+    const hasScenes = this.db
+      .select({ one: sql`1` })
+      .from(sceneSkipScans)
+      .innerJoin(bookFileTexts, eq(bookFileTexts.textKey, sceneSkipScans.textKey))
+      .innerJoin(bookFilesWithScenes, eq(bookFilesWithScenes.id, bookFileTexts.fileId))
+      .where(
+        and(
+          eq(bookFilesWithScenes.bookId, bookFiles.bookId),
+          eq(sceneSkipScans.state, 'ready'),
+          gt(sql`jsonb_array_length(${sceneSkipScans.scenes})`, 0),
+        ),
+      );
+    return this.db
+      .select({ bookId: bookFiles.bookId, fileId: bookFiles.id, scannedAt: scanned.startedAt })
+      .from(scanned)
+      .innerJoin(bookFileTexts, eq(bookFileTexts.textKey, scanned.textKey))
+      .innerJoin(bookFiles, eq(bookFiles.id, bookFileTexts.fileId))
+      .where(
+        and(
+          eq(scanned.state, 'ready'),
+          eq(sql`jsonb_array_length(${scanned.scenes})`, 0),
+          textKey === undefined ? undefined : eq(scanned.textKey, textKey),
+          notExists(hasScenes),
+        ),
+      );
   }
 
   /** Scans left running by a restart can never finish. */

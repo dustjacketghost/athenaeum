@@ -9,7 +9,7 @@ import type { BookExplicitFlagRow } from '../../db/schema';
 import { BookService } from '../book/book.service';
 import { BookFolderFilesService } from '../file-write/folder-files/book-folder-files.service';
 import { NotificationService } from '../notification/notification.service';
-import { ExplicitContentRepository, type ScannedBookFile } from './explicit-content.repository';
+import { ExplicitContentRepository, type CleanBookFile, type ScannedBookFile } from './explicit-content.repository';
 
 /** Notification titles hold 255 characters; the rest of the title text takes 27. */
 const TITLE_ROOM = 200;
@@ -49,7 +49,7 @@ export class ExplicitContentService {
     return this.repository.flaggedFile(bookId);
   }
 
-  /** A person's choice, which later scans leave alone. */
+  /** A person's choice. A later scan never marks over it, but one that finds no scenes clears it. */
   async set(bookId: number, explicit: boolean, user: RequestUser): Promise<BookExplicitInfo> {
     await this.books.verifyBookAccess(bookId, user, 'editor');
     const row = await this.repository.setManual(bookId, explicit);
@@ -109,6 +109,17 @@ export class ExplicitContentService {
       await this.askForReview(marked);
     }
     return marked;
+  }
+
+  /** Removes the flag from books a scan found no scenes in, unless it was set after that scan started. */
+  async clearScanned(files: readonly CleanBookFile[]): Promise<number[]> {
+    const cleared = await this.repository.clearScanned(files);
+    for (const bookId of cleared) this.folderFiles.schedule(bookId);
+    if (cleared.length > 0) {
+      this.bookChanges.notify({ bookIds: cleared });
+      this.logger.log(`[explicit.clear_scanned] [end] files=${files.length} cleared=${cleared.length} - explicit flag removed by scene skip`);
+    }
+    return cleared;
   }
 
   /** Tells the admins each newly marked book is waiting to be checked. A failed notice leaves the mark. */

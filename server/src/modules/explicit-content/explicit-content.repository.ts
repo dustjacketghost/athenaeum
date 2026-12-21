@@ -18,6 +18,11 @@ export interface ScannedBookFile {
   fileId: number;
 }
 
+/** A book file whose finished scan found no scenes, and when that scan started. */
+export interface CleanBookFile extends ScannedBookFile {
+  scannedAt: Date;
+}
+
 @Injectable()
 export class ExplicitContentRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
@@ -79,7 +84,10 @@ export class ExplicitContentRepository {
     return visible;
   }
 
-  /** Marks books the scan found scenes in. A book that already has a decision keeps it. Returns the books newly marked. */
+  /**
+   * Marks books the scan found scenes in. A book that already has a decision keeps it, unless an
+   * earlier scan cleared it. Returns the books newly marked.
+   */
   async markScanned(files: readonly ScannedBookFile[]): Promise<number[]> {
     if (files.length === 0) return [];
     const byBook = new Map<number, number>();
@@ -90,11 +98,47 @@ export class ExplicitContentRepository {
       const rows = await this.db
         .insert(bookExplicitFlags)
         .values(values.slice(at, at + BATCH))
-        .onConflictDoNothing()
+        .onConflictDoUpdate({
+          target: bookExplicitFlags.bookId,
+          set: { explicit: true, fileId: sql`excluded.file_id`, updatedAt: sql`now()` },
+          setWhere: and(eq(bookExplicitFlags.source, 'scene_skip'), eq(bookExplicitFlags.explicit, false)),
+        })
         .returning({ bookId: bookExplicitFlags.bookId });
       for (const row of rows) marked.push(row.bookId);
     }
     return marked;
+  }
+
+  /**
+   * Clears the flag on books a scan found no scenes in, whoever set it, when it was set before that
+   * scan started. A flag set later is a newer decision and stays. Returns the books cleared.
+   */
+  async clearScanned(files: readonly CleanBookFile[]): Promise<number[]> {
+    if (files.length === 0) return [];
+    const byBook = new Map<number, CleanBookFile>();
+    for (const file of files) {
+      const seen = byBook.get(file.bookId);
+      if (!seen || file.scannedAt > seen.scannedAt) byBook.set(file.bookId, file);
+    }
+    const values = [...byBook.values()];
+    const cleared: number[] = [];
+    for (let at = 0; at < values.length; at += BATCH) {
+      const rows = sql.join(
+        values.slice(at, at + BATCH).map((file) => sql`(${file.bookId}::int, ${file.fileId}::int, ${file.scannedAt.toISOString()}::timestamptz)`),
+        sql`, `,
+      );
+      const result = await this.db.execute<{ book_id: number }>(sql`
+        update ${bookExplicitFlags}
+        set explicit = false, source = 'scene_skip', file_id = scanned.file_id, updated_at = now()
+        from (values ${rows}) as scanned(book_id, file_id, scanned_at)
+        where ${bookExplicitFlags.bookId} = scanned.book_id
+          and ${bookExplicitFlags.explicit} = true
+          and ${bookExplicitFlags.updatedAt} < scanned.scanned_at
+        returning ${bookExplicitFlags.bookId} as book_id
+      `);
+      for (const row of result.rows) cleared.push(Number(row.book_id));
+    }
+    return cleared;
   }
 
   /** The file whose scan marked the book, while the book still holds the scan's mark. */

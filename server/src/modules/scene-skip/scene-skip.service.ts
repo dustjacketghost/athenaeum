@@ -121,6 +121,7 @@ export class SceneSkipService implements OnModuleInit {
     if (failed > 0) this.logger.log(`[${EVENT}] [end] stale=${failed} - scans left running by a restart marked failed`);
     // Fork: scans finished before books were marked explicit, or before a copy of the text was added.
     await this.markExplicit(() => this.repository.filesWithScenes());
+    await this.clearExplicit(() => this.repository.filesWithoutScenes());
   }
 
   async status(bookId: number, fileId: number | undefined, user: RequestUser): Promise<SceneSkipStatus> {
@@ -163,7 +164,7 @@ export class SceneSkipService implements OnModuleInit {
     const plan = await this.plan(full);
     const existing = await this.repository.find(plan.key);
     if (existing && (existing.state === 'running' || (existing.state === 'ready' && !again))) {
-      if (existing.state === 'ready' && existing.scenes.length > 0) await this.markExplicit(() => this.repository.filesWithText(plan.key));
+      if (existing.state === 'ready') await this.settleExplicit(plan.key, existing.scenes.length > 0);
       return { status: toStatus(existing, file.id, STARTED_VIEW), finished: this.running.get(plan.key) ?? null };
     }
     const choice = await this.slotChoice();
@@ -261,6 +262,24 @@ export class SceneSkipService implements OnModuleInit {
     } catch (error) {
       this.logger.warn(
         `[explicit.mark_scanned] [fail] errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - books not marked explicit`,
+      );
+    }
+  }
+
+  /** Marks the books with this text explicit when the scan found scenes, and clears them when it found none. */
+  private settleExplicit(textKey: string, found: boolean): Promise<void> {
+    return found
+      ? this.markExplicit(() => this.repository.filesWithText(textKey))
+      : this.clearExplicit(() => this.repository.filesWithoutScenes(textKey));
+  }
+
+  /** Like marking, clearing is extra to the scan, so a failure is logged and the scan keeps its result. */
+  private async clearExplicit(files: () => Promise<{ bookId: number; fileId: number; scannedAt: Date }[]>): Promise<void> {
+    try {
+      await this.explicit.clearScanned(await files());
+    } catch (error) {
+      this.logger.warn(
+        `[explicit.clear_scanned] [fail] errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - explicit flags not cleared`,
       );
     }
   }
@@ -393,7 +412,7 @@ export class SceneSkipService implements OnModuleInit {
       }
       const scenes = finishScenes(found, plan.ranges);
       await this.repository.finish(plan.key, { state: 'ready', scenes, done, error: null, model, costMicros });
-      if (scenes.length > 0) await this.markExplicit(() => this.repository.filesWithText(plan.key));
+      await this.settleExplicit(plan.key, scenes.length > 0);
       this.logger.log(
         `[${EVENT}] [end] bookId=${bookId} durationMs=${Date.now() - startedAt} scenes=${scenes.length} refused=${refused} failed=${failed} costMicros=${costMicros ?? 'unknown'} - scene scan finished`,
       );

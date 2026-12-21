@@ -22,6 +22,7 @@ describe('ExplicitContentService', () => {
     setManualMany: vi.fn(),
     visibleIds: vi.fn(),
     markScanned: vi.fn(),
+    clearScanned: vi.fn(),
     titles: vi.fn(),
     flaggedFile: vi.fn(),
     reviewers: vi.fn(),
@@ -95,6 +96,22 @@ describe('ExplicitContentService', () => {
     expect(repository.markScanned).toHaveBeenCalledWith(files);
     expect(folderFiles.schedule).toHaveBeenCalledExactlyOnceWith(5);
     expect(bookChanges.notify).toHaveBeenCalledExactlyOnceWith({ bookIds: [5] });
+  });
+
+  it('rewrites metadata.json for the books a scan cleared, and changes nothing when none were', async () => {
+    const files = [{ bookId: 5, fileId: 8, scannedAt: new Date('2026-12-21T10:00:00Z') }];
+    repository.clearScanned.mockResolvedValue([5]);
+    await expect(service.clearScanned(files)).resolves.toEqual([5]);
+    expect(repository.clearScanned).toHaveBeenCalledWith(files);
+    expect(folderFiles.schedule).toHaveBeenCalledExactlyOnceWith(5);
+    expect(bookChanges.notify).toHaveBeenCalledExactlyOnceWith({ bookIds: [5] });
+    expect(notifications.notify).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    repository.clearScanned.mockResolvedValue([]);
+    await expect(service.clearScanned(files)).resolves.toEqual([]);
+    expect(folderFiles.schedule).not.toHaveBeenCalled();
+    expect(bookChanges.notify).not.toHaveBeenCalled();
   });
 
   it('asks the admins to review each newly marked book, linking to Edit Metadata', async () => {
