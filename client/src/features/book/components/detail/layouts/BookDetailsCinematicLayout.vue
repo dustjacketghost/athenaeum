@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight } from '@lucide/vue'
+import SceneSkipCard from '@/features/scene-skip/components/SceneSkipCard.vue'
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
 import LayoutActions from './parts/LayoutActions.vue'
 import LayoutColophon from './parts/LayoutColophon.vue'
@@ -90,7 +91,10 @@ const readingLogLocation = computed(() => ({ name: 'book-detail', params: { book
         <EditColophon v-if="editing" heading-style="title" />
         <LayoutColophon v-else heading-style="title" />
         <LayoutFormatsCard />
-        <StoryGuideCard :book-id="ctx.book.id" :book-title="ctx.book.title" />
+        <div class="flex min-w-0 flex-col">
+          <StoryGuideCard :book-id="ctx.book.id" :book-title="ctx.book.title" />
+          <SceneSkipCard :book-id="ctx.book.id" />
+        </div>
       </div>
     </div>
 

@@ -45,6 +45,7 @@ const globalStubs = {
     ResetReadingStateDialog: true,
     DiscoverRow: true,
     StoryGuideCard: true,
+    SceneSkipCard: true,
     HardcoverBookSyncGridItem: true,
     StorygraphBookSyncGridItem: true,
   },
@@ -149,6 +150,14 @@ describe('Book details layouts', () => {
     expect(wrapper.find('[data-test="details-layout"]').exists()).toBe(false)
     expect(wrapper.find(`[data-test="${testId}"]`).exists()).toBe(true)
     expect(wrapper.get('h1').text()).toBe('Ten Things')
+  })
+
+  it.each(['original', 'spread', 'cinematic'] as const)('shows the story guide and scene skip cards in the %s layout', (layout) => {
+    bookDetailsLayout.value = layout
+    const wrapper = mount(DetailsTab, { props: { book: makeBook({ id: 7 }) }, global: globalStubs })
+
+    expect(wrapper.findComponent({ name: 'StoryGuideCard' }).props('bookId')).toBe(7)
+    expect(wrapper.findComponent({ name: 'SceneSkipCard' }).props('bookId')).toBe(7)
   })
 
   it('averages the rated sites and moves sites with no rating to the more menu', async () => {
