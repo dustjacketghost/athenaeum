@@ -23325,7 +23325,20 @@
       "failed": "Failed",
       "untitled": "Untitled",
       "noBook": "Book removed",
-      "by": "By {name}"
+      "by": "By {name}",
+      "scenes": {
+        "show": "Show the scenes",
+        "loading": "Loading the scenes",
+        "loadFailed": "The scenes could not be loaded.",
+        "none": "No scenes to show. The book may have changed since the scan.",
+        "notExplicit": "Not marked explicit",
+        "bySceneSkip": "Marked by Scene skip, not reviewed yet",
+        "byHand": "Marked by hand",
+        "byFile": "From the book's metadata.json",
+        "keep": "Keep",
+        "remove": "Remove flag",
+        "mark": "Mark explicit"
+      }
     },
     "rule": {
       "title": "Which books the app scans",
@@ -23345,7 +23358,9 @@
       "estimate": "The cost could not be worked out.",
       "scan": "The scan could not start.",
       "queue": "The books could not be queued.",
-      "saveRule": "The scan rule could not be saved."
+      "saveRule": "The scan rule could not be saved.",
+      "scenes": "The scenes could not be loaded.",
+      "explicit": "The Explicit flag could not be saved."
     }
   },
   "magazines": {
