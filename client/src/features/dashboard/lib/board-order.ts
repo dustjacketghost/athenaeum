@@ -1,4 +1,4 @@
-import { SCROLLER_TYPE, WIDGET_TYPE, type ScrollerConfig, type DashboardShelfType } from '@bookorbit/types'
+import { SCROLLER_TYPE, WIDGET_TYPE, type DashboardCardSize, type ScrollerConfig, type DashboardShelfType } from '@bookorbit/types'
 import type { ShelfCoverShape } from './shelf-tiles'
 
 import type { DashboardWidgetType } from './widget-lineup'
@@ -21,11 +21,17 @@ export interface ShelfItem {
 
 export type BoardItem = CardItem | ShelfItem
 
+/** Fork: where a block stands on the grid of a page whose cards have sizes. */
+export interface BlockArea {
+  gridColumn: string
+  gridRow: string
+}
+
 export type BoardBlock =
   /** Cards of one `row` stand side by side. */
-  | { kind: 'card'; key: string; type: DashboardCardType; basis: string; row: string }
+  | { kind: 'card'; key: string; type: DashboardCardType; basis: string; row: string; size?: DashboardCardSize; area?: BlockArea }
   | { kind: 'swipe'; key: string; types: DashboardCardType[] }
-  | { kind: 'shelf'; key: string; item: ShelfItem; shared: boolean }
+  | { kind: 'shelf'; key: string; item: ShelfItem; shared: boolean; area?: BlockArea }
 
 /** Rows of cards that come before the first shelf. */
 const LEADING_ROWS = 2

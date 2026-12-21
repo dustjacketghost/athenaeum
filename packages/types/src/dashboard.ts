@@ -139,6 +139,15 @@ export interface WidgetConfig {
   order: number;
 }
 
+/**
+ * Fork: the sizes a dashboard card can take, in halves of a standard card: slim (2 wide, 1 high),
+ * strip (4x1), narrow (1x2), card (2x2, the standard), wide (4x2) and tall (2x4).
+ */
+export const DASHBOARD_CARD_SIZES = ["slim", "strip", "narrow", "card", "wide", "tall"] as const;
+export type DashboardCardSize = (typeof DASHBOARD_CARD_SIZES)[number];
+/** Fork: the size of each dashboard card. Cards left out are standard. */
+export type DashboardCardSizes = Partial<Record<WidgetType, DashboardCardSize>>;
+
 export interface DashboardConfig {
   readingGoal?: number;
   widgets?: WidgetConfig[];

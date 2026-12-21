@@ -89,6 +89,19 @@ function labelOf(book: ChallengeBook): string {
       <template v-else>{{ goal }}</template>
     </template>
 
+    <template #line>
+      <div v-if="data" class="flex min-w-0 flex-1 items-center gap-3">
+        <span class="grid min-w-0 flex-1 gap-1.5">
+          <span class="flex items-baseline gap-2">
+            <span class="truncate text-[13.5px] font-semibold text-foreground">{{ goal }}</span>
+            <Check v-if="data.completed" :size="13" class="shrink-0 text-primary" aria-hidden="true" />
+          </span>
+          <WidgetBar :progress="progress" class="h-1" />
+        </span>
+        <span class="shrink-0 text-xs tabular-nums text-muted-foreground">{{ formatNumber(data.progress) }} / {{ formatNumber(data.target) }}</span>
+      </div>
+    </template>
+
     <div v-if="data" ref="rowEl" class="flex min-h-0 flex-1 items-end" :style="{ gap: `${row.gap}px` }">
       <RouterLink
         v-for="book in books"

@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   resetWidgets: vi.fn<(...args: unknown[]) => Promise<void>>(),
   saveLibraryScope: vi.fn<(...args: unknown[]) => Promise<void>>(),
   saveShelfSettings: vi.fn<(...args: unknown[]) => Promise<void>>(),
+  sizes: null as unknown as { value: Record<string, string> },
+  saveSizes: vi.fn<(...args: unknown[]) => Promise<void>>(),
 }))
 
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => mocks.mayRequest }) }))
@@ -25,6 +27,9 @@ vi.mock('../useDashboardWidgets', () => ({
     resetWidgets: mocks.resetWidgets,
     saveLibraryScope: mocks.saveLibraryScope,
   }),
+}))
+vi.mock('../useDashboardCardSizes', () => ({
+  useDashboardCardSizes: () => ({ sizes: mocks.sizes, saveSizes: mocks.saveSizes }),
 }))
 vi.mock('../useDashboardConfig', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../useDashboardConfig')>()),
@@ -71,7 +76,48 @@ describe('useDashboardDraft', () => {
     mocks.shelvesChosen = ref(true)
     mocks.sync = ref(false)
     mocks.mayRequest = true
-    for (const save of [mocks.saveWidgets, mocks.resetWidgets, mocks.saveLibraryScope, mocks.saveShelfSettings]) save.mockReset().mockResolvedValue()
+    mocks.sizes = ref({})
+    for (const save of [mocks.saveWidgets, mocks.resetWidgets, mocks.saveLibraryScope, mocks.saveShelfSettings, mocks.saveSizes])
+      save.mockReset().mockResolvedValue()
+  })
+
+  it('sizes cards in the draft and saves only the sizes when nothing else changed', async () => {
+    mocks.sizes = ref({ 'reading-streak': 'slim' })
+    const draft = draftOf(cardItem('reading-streak'), cardItem('reading-goal'))
+
+    expect(draft.sizeOf('reading-streak')).toBe('slim')
+    expect(draft.isDirty.value).toBe(false)
+
+    draft.setSize('reading-goal', 'narrow')
+    draft.setSize('reading-streak', 'card')
+
+    expect(draft.isDirty.value).toBe(true)
+    await draft.save()
+    expect(mocks.saveSizes).toHaveBeenCalledWith({ 'reading-goal': 'narrow' })
+    expect(mocks.saveWidgets).not.toHaveBeenCalled()
+    expect(mocks.saveShelfSettings).not.toHaveBeenCalled()
+  })
+
+  it('puts every card back to its standard size on reset', async () => {
+    mocks.sizes = ref({ 'reading-streak': 'wide' })
+    const draft = draftOf(cardItem('reading-streak'))
+
+    draft.reset()
+
+    expect(draft.sizeOf('reading-streak')).toBe('card')
+    await draft.save()
+    expect(mocks.saveSizes).toHaveBeenCalledWith({})
+  })
+
+  it('keeps the saved sizes when the rest of a reset fails to save', async () => {
+    mocks.sizes = ref({ 'reading-streak': 'wide' })
+    mocks.resetWidgets.mockRejectedValueOnce(new Error('offline'))
+    const draft = draftOf(cardItem('reading-streak'))
+
+    draft.reset()
+
+    await expect(draft.save()).rejects.toThrow('offline')
+    expect(mocks.saveSizes).not.toHaveBeenCalled()
   })
 
   it('offers discovery only when allowed, independently of the library shelf limit', () => {

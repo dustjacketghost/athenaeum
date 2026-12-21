@@ -14854,6 +14854,16 @@
       "moved": "{name}: position {position} of {total}",
       "remove": "Remove {name}",
       "removed": "{name} removed",
+      "sizeOf": "{name} size",
+      "sized": "{name}: {size}",
+      "sizes": {
+        "slim": "Slim",
+        "strip": "Strip",
+        "narrow": "Narrow",
+        "card": "Standard",
+        "wide": "Wide",
+        "tall": "Tall"
+      },
       "emptyPage": "Your dashboard is empty. Add something from below.",
       "nothingShown": "There is nothing on your dashboard. Customize it to add cards and shelves.",
       "waiting": {
@@ -14981,6 +14991,7 @@
         "title": "Currently Reading",
         "empty": "No books in progress. Start reading one to see it here.",
         "continue": "Continue",
+        "continueBook": "Continue {title}",
         "listen": "Listen",
         "timeLeft": "{time} left",
         "percentRead": "{percent} read",
@@ -15062,6 +15073,7 @@
         "goalMet": "Goal of {goal} met",
         "toGo": "{count, plural, one {# more to reach {goal}} other {# more to reach {goal}}}",
         "byNewYear": "{count} by New Year",
+        "ofGoal": "of {goal}",
         "history": "Books finished in {year}"
       },
       "readingStreak": {
@@ -15151,6 +15163,7 @@
         "audiobook": "Audiobook",
         "inLibrary": "In library",
         "open": "Open Book Requests",
+        "books": "{count, plural, one {# book} other {# books}}",
         "more": "{count, plural, one {# more on Book Requests} other {# more on Book Requests}}"
       }
     }

@@ -29,6 +29,8 @@ const comparison = computed(() => {
   }
 })
 const total = computed(() => formatSpan(data.value?.totalSeconds ?? 0))
+/** Fork: the slim card draws the week as bars, tallest for the day with the most reading. */
+const most = computed(() => Math.max(1, ...(data.value?.days ?? []).map((day) => day.seconds)))
 
 const days = computed(() =>
   (data.value?.days ?? []).map((day, index, all) => {
@@ -74,6 +76,25 @@ function dayLabel(day: YourWeekDay, name: string): string {
         </i18n-t>
       </template>
       <b v-else class="font-[650] text-foreground">{{ total }}</b>
+    </template>
+
+    <template #line>
+      <RouterLink
+        v-if="data"
+        :to="{ name: 'reading-history' }"
+        class="flex min-w-0 flex-1 items-center gap-3 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <span class="text-xl font-bold whitespace-nowrap tabular-nums text-foreground">{{ total }}</span>
+        <span class="ms-auto flex h-7 shrink-0 items-end gap-1" aria-hidden="true">
+          <span
+            v-for="day in days"
+            :key="day.date"
+            class="w-2 rounded-[2px]"
+            :class="day.seconds > 0 ? 'bg-primary' : 'bg-muted'"
+            :style="{ height: `${Math.max(12, (day.seconds / most) * 100)}%` }"
+          />
+        </span>
+      </RouterLink>
     </template>
 
     <ol class="grid min-h-0 flex-1 grid-cols-[repeat(7,minmax(0,1fr))] gap-1.5">

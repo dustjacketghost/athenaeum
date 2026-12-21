@@ -1,11 +1,23 @@
 import { computed, ref, type Ref } from 'vue'
-import { SCROLLER_TYPE, SCROLLER_TYPES, WIDGET_TYPE, type DashboardShelfLayout, type ScrollerConfig, type DashboardShelfType } from '@bookorbit/types'
+import {
+  SCROLLER_TYPE,
+  SCROLLER_TYPES,
+  WIDGET_TYPE,
+  type DashboardCardSize,
+  type DashboardCardSizes,
+  type DashboardShelfLayout,
+  type ScrollerConfig,
+  type DashboardShelfType,
+  type WidgetType,
+} from '@bookorbit/types'
 
 import { usePermissions } from '@/features/auth/composables/usePermissions'
-import { cardItem, orderBoard, shelfItem, splitOrder, type BoardItem } from '../lib/board-order'
+import { cardItem, orderBoard, shelfItem, splitOrder, type BoardItem, type DashboardCardType } from '../lib/board-order'
+import { DEFAULT_CARD_SIZE, normalizeCardSizes, sameCardSizes, sizeIn } from '../lib/widget-sizes'
 import { DASHBOARD_WIDGET_TYPES, DEFAULT_WIDGETS, type DashboardWidgetType } from '../lib/widget-lineup'
 import { dashboardShelves, DEFAULT_SCROLLERS, DEFAULT_SHELF_LAYOUT, SCROLLER_LABELS, useDashboardConfig } from './useDashboardConfig'
 import { useDashboardWidgets } from './useDashboardWidgets'
+import { useDashboardCardSizes } from './useDashboardCardSizes'
 
 export interface DashboardOptions {
   libraryIds: number[] | null
@@ -20,6 +32,7 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
   const { widgets, libraryIds, saveWidgets, resetWidgets, saveLibraryScope } = useDashboardWidgets()
   const { scrollers, shelfLayout, shelvesChosen, syncAcrossSessions, saveShelfSettings, MAX_SCROLLERS } = useDashboardConfig()
   const { hasPermission } = usePermissions()
+  const { sizes: savedSizes, saveSizes } = useDashboardCardSizes()
 
   const items = ref<BoardItem[]>([])
   /** Shelves off the page that keep the name and size they had. */
@@ -27,6 +40,8 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
   const options = ref<DashboardOptions>({ libraryIds: null, shelfLayout: DEFAULT_SHELF_LAYOUT, syncShelves: false })
   const isArranged = ref(false)
   const isReset = ref(false)
+  /** Fork: card sizes while arranging. */
+  const sizes = ref<DashboardCardSizes>({})
 
   function begin(arrangement: BoardItem[]) {
     items.value = arrangement
@@ -36,6 +51,7 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
       shelfLayout: shelfLayout.value,
       syncShelves: syncAcrossSessions.value,
     }
+    sizes.value = { ...savedSizes.value }
     isArranged.value = false
     isReset.value = false
   }
@@ -116,6 +132,16 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
     arrange(keys.flatMap((key) => byKey.get(key) ?? []))
   }
 
+  function sizeOf(type: DashboardCardType): DashboardCardSize {
+    return sizeIn(sizes.value, type)
+  }
+
+  /** Fork: gives a card one of the sizes it is drawn for. */
+  function setSize(type: DashboardCardType, size: DashboardCardSize) {
+    const { [type as WidgetType]: _previous, ...rest } = sizes.value
+    sizes.value = normalizeCardSizes(size === DEFAULT_CARD_SIZE ? rest : { ...rest, [type]: size })
+  }
+
   function setShelfRows(key: string, rows: number) {
     arrange(items.value.map((item) => (item.kind === 'shelf' && item.key === key ? shelfItem({ ...item.shelf, rows }) : item)))
   }
@@ -129,15 +155,23 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
       { columns: DEFAULT_COLUMNS, shelvesPerRow: perRow(DEFAULT_SHELF_LAYOUT) },
     )
     spareShelves.value = DEFAULT_SCROLLERS.filter((shelf) => !shelf.enabled).map((shelf) => ({ ...shelf }))
+    sizes.value = {}
     isArranged.value = true
     isReset.value = true
   }
 
   const optionsChanged = computed(() => options.value.shelfLayout !== shelfLayout.value || options.value.syncShelves !== syncAcrossSessions.value)
-  const isDirty = computed(() => isArranged.value || librariesChanged.value || optionsChanged.value)
+  const sizesChanged = computed(() => !sameCardSizes(sizes.value, savedSizes.value))
+  const isDirty = computed(() => isArranged.value || librariesChanged.value || optionsChanged.value || sizesChanged.value)
   const librariesChanged = computed(() => JSON.stringify(options.value.libraryIds) !== JSON.stringify(libraryIds.value))
 
   async function save() {
+    await saveBoard()
+    // Sizes go last so a failed save above leaves the saved sizes as they were for Cancel.
+    if (sizesChanged.value) await saveSizes(sizes.value)
+  }
+
+  async function saveBoard() {
     const { libraryIds: libraries, shelfLayout: layout, syncShelves } = options.value
     if (isReset.value) {
       await resetWidgets(libraries)
@@ -169,6 +203,9 @@ export function useDashboardDraft(discoveryEnabled: Ref<boolean> = ref(false)) {
   return {
     items,
     options,
+    sizes,
+    sizeOf,
+    setSize,
     isFull,
     isDirty,
     librariesChanged,

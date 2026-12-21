@@ -10,6 +10,7 @@ import { formatNumber } from '@/i18n/formatters'
 import { seriesLocation } from '@/features/series/lib/series-location'
 import { fetchYourSeries } from '../../api/dashboard-widget.api'
 import { useWidgetData } from '../../composables/useWidgetData'
+import { useWidgetSize } from '../../composables/useWidgetSize'
 import { bookLocation, readLocation } from '../../lib/book-links'
 import { coverRow, windowAround } from '../../lib/cover-row'
 import { WIDGET_ACTION, WIDGET_BOOK_TITLE, WIDGET_MAIN_ACTION } from '../../lib/widget-actions'
@@ -27,15 +28,14 @@ const NARROW_ROW = { width: 208, height: 60 }
 const { t } = useI18n()
 const { data, loading, error, refresh } = useWidgetData(fetchYourSeries)
 
+const { size } = useWidgetSize()
+
 const at = ref(0)
 const series = computed(() => data.value?.series ?? [])
 const entry = computed(() => series.value[at.value] ?? series.value[0] ?? null)
-const focus = computed(() => Math.max(0, entry.value?.slots.findIndex((slot) => slot.book?.bookId === entry.value?.currentBookId) ?? 0))
+const focus = computed(() => (entry.value ? focusOf(entry.value) : 0))
 const current = computed(() => (entry.value?.currentBookId == null ? null : (entry.value.slots[focus.value]?.book ?? null)))
-/** A finished series shows the first book it has. */
-const face = computed(
-  () => current.value ?? entry.value?.slots.find((slot) => slot.book?.hasCover)?.book ?? entry.value?.slots.find((slot) => slot.book)?.book,
-)
+const face = computed(() => (entry.value ? faceOf(entry.value) : undefined))
 const actionIcon = computed(() => (current.value?.fileFormat && isAudioFormat(current.value.fileFormat) ? Headphones : Play))
 
 const rowEl = ref<HTMLElement | null>(null)
@@ -57,6 +57,24 @@ const tally = computed(() => {
   if (missingCount > 0) return t('dashboard.widgets.yourSeries.missing', { count: missingCount }, missingCount)
   return t('dashboard.widgets.yourSeries.readOf', { read: formatNumber(finishedCount), total: formatNumber(ownedCount) })
 })
+
+function focusOf(series: YourSeriesEntry): number {
+  return Math.max(
+    0,
+    series.slots.findIndex((slot) => slot.book?.bookId === series.currentBookId),
+  )
+}
+
+/** A finished series shows the first book it has. */
+function faceOf(series: YourSeriesEntry) {
+  const reading = series.currentBookId == null ? null : (series.slots[focusOf(series)]?.book ?? null)
+  return reading ?? series.slots.find((slot) => slot.book?.hasCover)?.book ?? series.slots.find((slot) => slot.book)?.book
+}
+
+/** Fork: the tall card lists every series, each with what comes next in it. */
+const listed = computed(() =>
+  size.value === 'tall' ? series.value.map((item) => ({ item, face: faceOf(item), note: noteOf(item, item.slots[focusOf(item)] ?? null) })) : [],
+)
 
 /** The book being read, else the one to read next, else that all are read. */
 function noteOf({ unit, currentBookId, currentStarted, finishedCount }: YourSeriesEntry, slot: YourSeriesSlot | null): string {
@@ -82,10 +100,34 @@ function slotKey(slot: YourSeriesSlot, place: number): string {
     @retry="refresh"
   >
     <template #side>
-      <WidgetSwitch v-model="at" :total="series.length" />
+      <span v-if="size === 'tall'">{{ formatNumber(series.length) }}</span>
+      <WidgetSwitch v-else v-model="at" :total="series.length" />
     </template>
 
-    <div v-if="entry && face" class="flex min-h-0 flex-1 gap-4">
+    <ul v-if="size === 'tall'" class="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 [scrollbar-width:thin]">
+      <li v-for="row in listed" :key="row.item.seriesId">
+        <RouterLink
+          :to="seriesLocation(row.item.seriesId)"
+          class="flex items-center gap-3 rounded-md p-1 transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <WidgetCover v-if="row.face" :book="row.face" mini class="h-12 w-8 rounded-[3px]" />
+          <span class="grid min-w-0 flex-1">
+            <span class="truncate text-[13.5px] font-semibold text-foreground">{{ row.item.name }}</span>
+            <span class="truncate text-xs text-muted-foreground">{{ row.note }}</span>
+            <span class="mt-1 flex gap-0.5" aria-hidden="true">
+              <span
+                v-for="slot in row.item.slots"
+                :key="slot.book?.bookId ?? `missing-${slot.seriesIndex}`"
+                class="h-1 max-w-4 flex-1 rounded-full"
+                :class="slot.book && slot.book.progress >= 100 ? 'bg-primary' : slot.book ? 'bg-muted-foreground/40' : 'bg-muted'"
+              />
+            </span>
+          </span>
+        </RouterLink>
+      </li>
+    </ul>
+
+    <div v-else-if="entry && face" class="flex min-h-0 flex-1 gap-4">
       <RouterLink
         :to="bookLocation(face.bookId)"
         :aria-label="face.title ?? t('dashboard.common.untitled')"
