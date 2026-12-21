@@ -143,7 +143,7 @@ const menuItem =
         </template>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center" :class="inline ? 'gap-2' : 'gap-1.5'">
         <BookPeekButton :book-id="ctx.book.id" :files="ctx.peekFiles" />
         <div v-if="ctx.canDownload" class="w-12">
           <BookDownloadButton :files="ctx.book.files" :book-id="ctx.book.id" :format-priority="ctx.book.formatPriority" />

@@ -4,6 +4,8 @@ import EditToolbarSketch from './EditToolbarSketch.vue'
 import SketchLines from './SketchLines.vue'
 import SketchLock from './SketchLock.vue'
 
+const { editingSwitch = false } = defineProps<{ editingSwitch?: boolean }>()
+
 type Row =
   | { kind: 'section'; y: number; w: number }
   | { kind: 'row'; y: number; label: number; value: number; tone?: string; chips?: number[]; chipStyle?: 'plain' | 'colored' | 'checkbox' }
@@ -40,7 +42,7 @@ function chipClass(style: 'plain' | 'colored' | 'checkbox' | undefined, index: n
 
 <template>
   <g>
-    <EditToolbarSketch :y="20" />
+    <EditToolbarSketch :y="20" :editing-switch="editingSwitch" />
     <EditCoverColumnSketch />
 
     <rect x="66" y="34" width="154" height="162" rx="3" class="fill-card stroke-border" stroke-width="0.75" />

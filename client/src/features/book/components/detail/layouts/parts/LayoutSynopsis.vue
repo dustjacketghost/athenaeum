@@ -23,16 +23,16 @@ const folded = computed(() => foldable.value && !ctx.descriptionExpanded)
 
 <template>
   <section :aria-label="t('book.detail.details.synopsis')">
-    <h2 v-if="heading" class="mb-3 bd-serif text-2xl italic text-foreground">{{ heading }}</h2>
+    <h2 v-if="heading" class="mb-3 text-2xl font-semibold text-foreground">{{ heading }}</h2>
     <div
       v-if="ctx.book.description"
       :id="`book-${ctx.book.id}-layout-synopsis`"
       data-test="layout-synopsis"
-      class="layout-synopsis description-content bd-serif text-[1.0625rem] leading-[1.85] text-foreground"
+      class="layout-synopsis description-content text-[1.0625rem] leading-[1.85] text-foreground"
       :class="{ 'layout-synopsis--folded': folded }"
       v-html="ctx.safeDescription"
     />
-    <p v-else class="bd-serif text-base italic text-muted-foreground">{{ t('book.detail.details.noDescription') }}</p>
+    <p v-else class="text-base text-muted-foreground">{{ t('book.detail.details.noDescription') }}</p>
     <button
       v-if="foldable"
       type="button"

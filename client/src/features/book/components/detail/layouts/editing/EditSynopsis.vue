@@ -14,7 +14,7 @@ const { t } = useI18n()
 <template>
   <section :aria-label="t('book.detail.details.synopsis')" data-field="description" data-test="layout-synopsis-editing">
     <div class="mb-2 flex items-center gap-2">
-      <h2 v-if="heading" class="bd-serif text-2xl italic text-foreground">{{ heading }}</h2>
+      <h2 v-if="heading" class="text-2xl font-semibold text-foreground">{{ heading }}</h2>
       <span v-else class="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">{{ t('book.detail.details.synopsis') }}</span>
       <SheetLockButton
         class="ms-auto"

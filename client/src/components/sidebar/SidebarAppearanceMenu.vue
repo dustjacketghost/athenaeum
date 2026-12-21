@@ -18,6 +18,7 @@ import SurfaceBrightnessPicker from '@/components/SurfaceBrightnessPicker.vue'
 import SurfaceOpacityPicker from '@/components/SurfaceOpacityPicker.vue'
 import SurfacePalettePicker from '@/components/SurfacePalettePicker.vue'
 import ThemePicker from '@/components/ThemePicker.vue'
+import BookPagesLayoutPicker from '@/components/BookPagesLayoutPicker.vue'
 import { ACCENT_OPTIONS } from '@/lib/theme-accent-meta'
 import { GLOW_TEXTURES } from '@/lib/theme-styles'
 import { BACKGROUND_OPTIONS, RADIUS_OPTIONS, useThemeStore } from '@/stores/theme'
@@ -33,6 +34,8 @@ defineProps<{
 const { t } = useI18n()
 const themeStore = useThemeStore()
 const INTERFACE_TWEAKS: InterfaceTweakKind[] = ['boxDepth', 'boxOutline', 'interfaceFont', 'interfaceTextSize']
+// Fork: quick switches for the book page layouts.
+const BOOK_PAGE_LAYOUTS = ['bookDetailsLayout', 'editMetadataLayout'] as const
 /** Solid and Ombre offer their own color themes, which bring their own accent and surfaces. */
 const colorThemeGroup = computed(() => themeStore.appearanceControls.colorThemes)
 const showAccent = computed(() => themeStore.appearanceControls.accent)
@@ -95,6 +98,10 @@ function openSheet() {
       >
         <div class="space-y-4">
           <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">{{ t('components.appHeader.appearance') }}</p>
+          <div v-for="kind in BOOK_PAGE_LAYOUTS" :key="kind" class="space-y-2" :data-testid="`panel-layout-${kind}`">
+            <span class="text-[13px] text-muted-foreground">{{ t(`settings.appearance.layout.${kind}.label`) }}</span>
+            <BookPagesLayoutPicker :kind="kind" />
+          </div>
           <div class="space-y-2">
             <span class="text-[13px] text-muted-foreground">{{ t('components.appHeader.theme') }}</span>
             <ThemePicker block />
@@ -169,6 +176,12 @@ function openSheet() {
         <SheetDescription class="sr-only">{{ t('components.appHeader.appearanceDescription') }}</SheetDescription>
       </SheetHeader>
       <div class="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <section class="space-y-3 rounded-lg border border-border bg-card p-3" data-testid="sheet-book-page-layouts">
+          <div v-for="(kind, index) in BOOK_PAGE_LAYOUTS" :key="kind" class="space-y-2" :class="index > 0 ? 'border-t border-border pt-3' : ''">
+            <h3 class="text-sm font-medium text-foreground">{{ t(`settings.appearance.layout.${kind}.label`) }}</h3>
+            <BookPagesLayoutPicker :kind="kind" />
+          </div>
+        </section>
         <section class="space-y-2 rounded-lg border border-border bg-card p-3">
           <h3 class="text-sm font-medium text-foreground">{{ t('components.appHeader.theme') }}</h3>
           <ThemePicker touch />

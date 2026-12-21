@@ -4,6 +4,8 @@ import EditToolbarSketch from './EditToolbarSketch.vue'
 import SketchLines from './SketchLines.vue'
 import SketchLock from './SketchLock.vue'
 
+const { editingSwitch = false } = defineProps<{ editingSwitch?: boolean }>()
+
 const identityFields = [
   { y: 45, h: 9, w: 60 },
   { y: 61, h: 9, w: 54 },
@@ -29,7 +31,7 @@ const catalogFields = [
 
 <template>
   <g>
-    <EditToolbarSketch :y="20" />
+    <EditToolbarSketch :y="20" :editing-switch="editingSwitch" />
     <EditCoverColumnSketch />
 
     <rect x="66" y="34" width="108" height="162" rx="3" class="fill-card stroke-border" stroke-width="0.75" />

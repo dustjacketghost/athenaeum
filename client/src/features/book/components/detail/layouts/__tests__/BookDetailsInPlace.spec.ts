@@ -194,13 +194,20 @@ describe('Editing on the Details page', () => {
     expect(push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 7 }, query: { tab: 'edit' } })
   })
 
-  it('shows no Editing switch when another Edit Metadata layout is chosen', async () => {
-    editMetadataLayout.value = 'sheet'
+  it.each(['original', 'sheet'] as const)('opens the %s Edit Metadata layout as a whole page from the Editing switch', async (editLayout) => {
+    editMetadataLayout.value = editLayout
+    const reading = mountDetails(makeBook(), false)
+    await flushPromises()
+    expect(reading.find('[data-testid="details-editing-switch"]').exists()).toBe(true)
+    reading.unmount()
+
     const wrapper = mountDetails(makeBook(), true)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="details-editing-switch"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="details-editing-switch"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="details-layout-spread"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="layout-identity-editing"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="edit-metadata-sheet"]').exists()).toBe(editLayout === 'sheet')
   })
 
   it.each(['spread', 'cinematic'] as const)('edits the %s layout in place and saves what is typed', async (layout) => {

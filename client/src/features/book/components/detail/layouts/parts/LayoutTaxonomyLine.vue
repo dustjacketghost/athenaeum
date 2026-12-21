@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { Pencil } from '@lucide/vue'
 import TaxonomyIcon from '@/features/age-groups/components/TaxonomyIcon.vue'
 import { useAgeGroupDisplay } from '@/features/age-groups/composables/useAgeGroupDisplay'
 import { genreIconFor } from '@/features/age-groups/lib/genre-icons'
@@ -13,11 +12,10 @@ const FOLDED_COUNT = 6
 
 type Word = { key: string; kind: 'genre' | 'tag'; name: string; id: number | null }
 
-/** Fork. Genres then tags as one serif line under the byline; long lists fold and open in place. */
+/** Fork. Genres then tags as one line under the byline; long lists fold and open in place. */
 const ctx = useBookDetailsLayout()
 const { t } = useI18n()
 const { genreMode } = useAgeGroupDisplay()
-const { handleEditGenresAndTags } = ctx
 
 const expanded = ref(false)
 watch(
@@ -52,8 +50,8 @@ function toggleExpanded() {
 </script>
 
 <template>
-  <div v-if="words.length || ctx.canEditOwnEdition" class="flex items-start gap-3" data-test="layout-taxonomy">
-    <p class="min-w-0 flex-1 bd-serif text-[1.0625rem] leading-relaxed text-foreground">
+  <div v-if="words.length" class="flex items-start gap-3" data-test="layout-taxonomy">
+    <p class="min-w-0 flex-1 text-[1.0625rem] leading-relaxed text-foreground">
       <template v-for="(word, index) in shownWords" :key="word.key">
         <span v-if="index > 0" class="mx-1 text-muted-foreground" aria-hidden="true">·</span>
         <component
@@ -77,16 +75,5 @@ function toggleExpanded() {
         {{ expanded ? t('book.detail.layouts.fewerTags') : t('book.detail.details.moreCount', { count: hiddenCount }) }}
       </button>
     </p>
-    <button
-      v-if="ctx.canEditOwnEdition"
-      type="button"
-      class="mt-1 inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      :aria-label="t('book.detail.details.genresAndTags')"
-      :title="t('book.detail.details.genresAndTags')"
-      @click="handleEditGenresAndTags"
-    >
-      <Pencil class="size-3" aria-hidden="true" />
-      {{ t('common.edit') }}
-    </button>
   </div>
 </template>

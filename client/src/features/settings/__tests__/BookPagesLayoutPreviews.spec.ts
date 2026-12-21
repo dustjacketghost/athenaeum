@@ -43,6 +43,16 @@ describe('EditMetadataLayoutPreview', () => {
     expect(previewOf(wrapper).classes()).toContain('opacity-35')
   })
 
+  it.each<[EditMetadataLayout, BookDetailsLayout, boolean]>([
+    ['original', 'original', false],
+    ['original', 'cinematic', true],
+    ['sheet', 'original', false],
+    ['sheet', 'spread', true],
+  ])('opens %s editing from the Editing switch on the Details tab with %s details: %s', (layout, detailsLayout, folded) => {
+    const wrapper = mount(EditMetadataLayoutPreview, { props: { layout, detailsLayout } })
+    expect(wrapper.find('[data-testid="sketch-editing-switch"]').exists()).toBe(folded)
+  })
+
   it('only gives the editing marks to the Details page layouts', () => {
     const sheet = mount(EditMetadataLayoutPreview, { props: { layout: 'sheet', detailsLayout: 'spread' } })
     const inPlace = mount(EditMetadataLayoutPreview, { props: { layout: 'details', detailsLayout: 'spread' } })

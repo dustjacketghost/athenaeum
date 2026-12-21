@@ -36,7 +36,7 @@ function markIconFailed(key: string) {
       {{ card ? t('book.detail.layouts.aroundTheWeb') : t('book.detail.layouts.reviews') }}
     </p>
     <div class="mt-1.5 flex flex-wrap items-baseline gap-x-2" :class="card ? 'flex-col' : ''">
-      <span class="bd-serif text-5xl font-semibold leading-none text-foreground tabular-nums" data-test="layout-average">{{ average }}</span>
+      <span class="text-5xl font-semibold leading-none text-foreground tabular-nums" data-test="layout-average">{{ average }}</span>
       <span class="text-xs text-muted-foreground" :class="card ? 'mt-1.5' : ''">{{
         t('book.detail.layouts.averageOf', { count: rated.length })
       }}</span>
