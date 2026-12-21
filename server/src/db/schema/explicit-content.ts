@@ -6,7 +6,8 @@ import { bookFiles, books } from './books';
 
 /**
  * Fork. Whether a book has explicit sexual content, and who decided. A book with no row has never
- * been marked either way. A person's choice is kept as a row too, so a later scan leaves it alone.
+ * been marked either way. A person's choice is kept as a row too, so a later scan does not mark
+ * over it; a later scan that finds no scenes clears any flag.
  */
 export const bookExplicitFlags = pgTable('book_explicit_flags', {
   bookId: integer('book_id')

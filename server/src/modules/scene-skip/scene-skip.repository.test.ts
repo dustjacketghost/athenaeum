@@ -52,6 +52,13 @@ describe('SceneSkipRepository', () => {
     expect(calls.filter((call) => call === 'execute')).toHaveLength(2);
   });
 
+  it('lists files whose scan found no scenes, for one text or all', async () => {
+    const scannedAt = new Date('2026-12-21T10:00:00Z');
+    results.push([{ bookId: 4, fileId: 9, scannedAt }], []);
+    await expect(repository.filesWithoutScenes('k')).resolves.toEqual([{ bookId: 4, fileId: 9, scannedAt }]);
+    await expect(repository.filesWithoutScenes()).resolves.toEqual([]);
+  });
+
   it('reads book texts with their cached sizes and scan states', async () => {
     results.push({
       rows: [{ book_id: 4, file_id: 9, format: 'epub', role: 'content', text_key: 'k', words: null, page_count: '310', scan_state: 'ready' }],
