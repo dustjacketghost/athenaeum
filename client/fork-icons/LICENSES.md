@@ -16,6 +16,11 @@ colour) and, for coolicons and Kubai Icons, in line weight (2 thinned to 1.5; Ic
 | Lucide      | Lucide Contributors | https://lucide.dev                                       | ISC       |
 | Athenaeum   | this project        | `drawn.json`                                             | AGPL-3.0  |
 
+Two drawings in `drawn.json` are changed copies of other families' icons: `hot` from Boxicons
+(https://github.com/box-icons/boxicons-core, MIT) and `protect` from IconPark
+(https://github.com/bytedance/IconPark, Apache-2.0). Their license texts are in `NOTICES.txt`
+under the Athenaeum entry.
+
 Solar is licensed under Creative Commons Attribution 4.0 International
 (https://creativecommons.org/licenses/by/4.0/). The app credits it in About.
 

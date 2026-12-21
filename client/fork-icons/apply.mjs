@@ -82,6 +82,7 @@ export const IMPORT_EDITS = [
   // Scene skip results: a clear book and a book with scenes found each have their own icon.
   ['features/scene-skip/components/SceneSkipCardBody.vue', 'ShieldCheck', 'scene-skip-clear'],
   ['features/scene-skip/components/SceneSkipCardBody.vue', 'ShieldAlert', 'scene-skip-found'],
+  ['features/scene-skip/components/SceneSkipCardBody.vue', 'TriangleAlert', 'scene-skip-failed'],
 
   // Retry is one arrow everywhere. Refresh, reset and rebuild keep theirs.
   ['views/DashboardView.vue', 'RefreshCw', 'RotateCw'],

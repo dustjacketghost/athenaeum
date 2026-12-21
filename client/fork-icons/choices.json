@@ -378,7 +378,8 @@
     "cawpile-writing": "mynaui:pen",
     "cawpile-plot": "athenaeum:route-split",
     "cawpile-intrigue": "iconoven:incognito",
-    "scene-skip-clear": "solar:shield-check-linear",
-    "scene-skip-found": "hugeicons:alert-02"
+    "scene-skip-clear": "athenaeum:protect",
+    "scene-skip-found": "athenaeum:hot",
+    "scene-skip-failed": "solar:danger-triangle-linear"
   }
 }
