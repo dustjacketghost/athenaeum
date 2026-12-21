@@ -1,8 +1,9 @@
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import { computed, ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SceneSkipListItem } from '@bookorbit/types'
 
+import { SCENE_SKIP_COLUMN_WIDTHS_KEY } from '../composables/useSceneSkipColumnWidths'
 import SceneSkipJobsView from '../views/SceneSkipJobsView.vue'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -90,5 +91,54 @@ describe('SceneSkipJobsView', () => {
     items.value = [item({ key: 'a' })]
     const wrapper = mount(SceneSkipJobsView, { global: { stubs } })
     expect(wrapper.find('[data-testid="scene-skip-toggle"]').exists()).toBe(false)
+  })
+
+  it('shows the time of the scan as well as the day', () => {
+    items.value = [item({ key: 'a' })]
+    const wrapper = mount(SceneSkipJobsView, { global: { stubs } })
+    expect(wrapper.find('td[data-col="scanned"]').text()).toMatch(/2026.*\d{1,2}:\d{2}/)
+  })
+
+  describe('column widths', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      localStorage.clear()
+    })
+
+    function screen(wide: boolean) {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn((query: string) => ({ matches: wide, media: query, addEventListener: vi.fn<() => void>(), removeEventListener: vi.fn<() => void>() })),
+      )
+    }
+
+    it('offers a handle on every column but the last, and no reset until a width is set', () => {
+      screen(true)
+      items.value = [item({ key: 'a' })]
+      const wrapper = mount(SceneSkipJobsView, { global: { stubs } })
+      const handles = wrapper.findAll('[data-testid="scene-skip-resize"]')
+      expect(handles.map((handle) => handle.attributes('data-col'))).toEqual(['book', 'result', 'model', 'scanned'])
+      expect(wrapper.find('[data-testid="scene-skip-reset-widths"]').exists()).toBe(false)
+    })
+
+    it('uses saved widths and puts them back on reset', async () => {
+      screen(true)
+      localStorage.setItem(SCENE_SKIP_COLUMN_WIDTHS_KEY, JSON.stringify({ book: 420 }))
+      items.value = [item({ key: 'a' })]
+      const wrapper = mount(SceneSkipJobsView, { global: { stubs } })
+      expect(wrapper.find('th[data-col="book"]').attributes('style')).toContain('width: 420px')
+      await wrapper.find('[data-testid="scene-skip-reset-widths"]').trigger('click')
+      expect(wrapper.find('th[data-col="book"]').attributes('style')).toBeUndefined()
+      expect(wrapper.find('[data-testid="scene-skip-reset-widths"]').exists()).toBe(false)
+    })
+
+    it('keeps phones on the normal layout with no handles', () => {
+      screen(false)
+      localStorage.setItem(SCENE_SKIP_COLUMN_WIDTHS_KEY, JSON.stringify({ book: 420 }))
+      items.value = [item({ key: 'a' })]
+      const wrapper = mount(SceneSkipJobsView, { global: { stubs } })
+      expect(wrapper.findAll('[data-testid="scene-skip-resize"]')).toHaveLength(0)
+      expect(wrapper.find('th[data-col="book"]').attributes('style')).toBeUndefined()
+    })
   })
 })
