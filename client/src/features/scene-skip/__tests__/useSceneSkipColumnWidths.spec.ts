@@ -2,6 +2,7 @@ import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  SCENE_SKIP_COLUMN_DEFAULT_PX,
   SCENE_SKIP_COLUMN_MIN_PX,
   SCENE_SKIP_FILL_MIN_PX,
   SCENE_SKIP_COLUMN_STEP_PX,
@@ -81,10 +82,55 @@ describe('useSceneSkipColumnWidths', () => {
     await nextTick()
     expect(stored()).toEqual({ book: 300, result: 180 })
     expect(widths.widthStyle('result')).toEqual({ width: '180px' })
-    expect(widths.widthStyle('scanned')).toBeUndefined()
+    expect(widths.widthStyle('scanned')).toEqual({ width: `${SCENE_SKIP_COLUMN_DEFAULT_PX}px` })
+    expect(widths.widthStyle('cost')).toBeUndefined()
     expect(widths.active.value).toBe(true)
-    expect(widths.tableStyle.value).toEqual({ tableLayout: 'fixed', minWidth: `${300 + 180 + SCENE_SKIP_FILL_MIN_PX}px` })
+    expect(widths.tableStyle.value).toEqual({
+      tableLayout: 'fixed',
+      minWidth: `${300 + 180 + SCENE_SKIP_COLUMN_DEFAULT_PX + SCENE_SKIP_FILL_MIN_PX}px`,
+    })
     scope.stop()
+  })
+
+  it('follows only the pointer that started the drag', () => {
+    const { widths, scope } = setup()
+    expect(widths.startResize('result', 500, 1)).toBe(true)
+    expect(widths.startResize('book', 500, 2)).toBe(false)
+    widths.moveResize(600, 2)
+    widths.endResize(2)
+    expect(widths.resizing.value).toBe('result')
+    widths.moveResize(520, 1)
+    widths.endResize(1)
+    expect(widths.resizing.value).toBeNull()
+    expect(widths.widthOf('result')).toBe(140)
+    scope.stop()
+  })
+
+  it('keeps a width that is wider than the drag limit when another column is changed', () => {
+    SHOWN.book = 900
+    const { widths, scope } = setup()
+    widths.nudge('result', 1)
+    expect(widths.widthOf('book')).toBe(900)
+    SHOWN.book = 300
+    scope.stop()
+  })
+
+  it('still works when the browser refuses site storage', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'localStorage')!
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('denied', 'SecurityError')
+      },
+    })
+    try {
+      const { widths, scope } = setup()
+      widths.nudge('book', 1)
+      expect(widths.widthOf('book')).toBe(300 + SCENE_SKIP_COLUMN_STEP_PX)
+      scope.stop()
+    } finally {
+      Object.defineProperty(window, 'localStorage', descriptor)
+    }
   })
 
   it('never makes a column narrower than the smallest width', () => {
@@ -127,7 +173,7 @@ describe('useSceneSkipColumnWidths', () => {
     )
     localStorage.setItem(SCENE_SKIP_COLUMN_WIDTHS_KEY, JSON.stringify({ book: 300, scanned: 200 }))
     const { widths, scope } = setup()
-    expect(widths.tableStyle.value?.minWidth).toBe(`${300 + SCENE_SKIP_FILL_MIN_PX}px`)
+    expect(widths.tableStyle.value?.minWidth).toBe(`${300 + SCENE_SKIP_COLUMN_DEFAULT_PX + SCENE_SKIP_FILL_MIN_PX}px`)
     scope.stop()
   })
 

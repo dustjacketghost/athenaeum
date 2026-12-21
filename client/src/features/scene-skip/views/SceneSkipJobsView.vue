@@ -96,17 +96,18 @@ function handleColumn(event: Event): string | null {
 
 function handleResizeStart(event: PointerEvent) {
   const id = handleColumn(event)
-  if (!id || event.button !== 0 || !widths.startResize(id, event.clientX)) return
+  if (!id || event.button !== 0 || !widths.startResize(id, event.clientX, event.pointerId)) return
   event.preventDefault()
   ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
 }
 
 function handleResizeMove(event: PointerEvent) {
-  widths.moveResize(event.clientX)
+  if ((event.buttons & 1) === 0) widths.endResize(event.pointerId)
+  else widths.moveResize(event.clientX, event.pointerId)
 }
 
-function handleResizeEnd() {
-  widths.endResize()
+function handleResizeEnd(event: PointerEvent) {
+  widths.endResize(event.pointerId)
 }
 
 function handleResizeKey(event: KeyboardEvent) {

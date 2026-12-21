@@ -1,10 +1,12 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import { useLocalStorage, useMediaQuery } from '@vueuse/core'
 
 export const SCENE_SKIP_COLUMN_WIDTHS_KEY = 'bookorbit.sceneSkipJobs.columnWidths'
 export const SCENE_SKIP_COLUMN_MIN_PX = 64
 export const SCENE_SKIP_COLUMN_MAX_PX = 720
 export const SCENE_SKIP_COLUMN_STEP_PX = 16
+/** For a column that was hidden on the screen where the other widths were set. */
+export const SCENE_SKIP_COLUMN_DEFAULT_PX = 160
 /** Room for the drag handle beside a header label when a column is fitted to its contents. */
 const FIT_HANDLE_PX = 12
 /** The least the last column, which takes the room left over, is squeezed to before the table scrolls. */
@@ -33,6 +35,16 @@ function contentWidth(part: HTMLElement): number {
   return text > 0 ? text + horizontalPadding(part) : part.scrollWidth
 }
 
+// Browsers that refuse site storage throw on reading `localStorage`, so widths then last until the page closes.
+function widthStore(): Ref<Record<string, number>> {
+  try {
+    void window.localStorage
+  } catch {
+    return ref({})
+  }
+  return useLocalStorage<Record<string, number>>(SCENE_SKIP_COLUMN_WIDTHS_KEY, {})
+}
+
 /**
  * Fork: column widths the reader set on the Scene skip scans table, kept in this browser. Cells carry
  * `data-col`, and the parts of a cell that may be cut short carry `data-fit` so a column can be fitted to
@@ -40,7 +52,7 @@ function contentWidth(part: HTMLElement): number {
  * the last column, which is never given one, takes the room left; past the card's width the table scrolls.
  */
 export function useSceneSkipColumnWidths(table: Ref<HTMLTableElement | null>, columns: readonly SceneSkipResizableColumn[]) {
-  const stored = useLocalStorage<Record<string, number>>(SCENE_SKIP_COLUMN_WIDTHS_KEY, {})
+  const stored = widthStore()
   const wideEnough = useMediaQuery('(min-width: 40rem)')
   const shown = columns.map((column) => ({ id: column.id, shown: column.shownWhen ? useMediaQuery(column.shownWhen) : null }))
   const resizable = columns.map((column) => column.id)
@@ -50,13 +62,22 @@ export function useSceneSkipColumnWidths(table: Ref<HTMLTableElement | null>, co
   const active = computed(() => wideEnough.value && customized.value)
   const tableStyle = computed(() => {
     if (!active.value) return undefined
-    const set = shown.reduce((sum, column) => (column.shown && !column.shown.value ? sum : sum + (stored.value[column.id] ?? 0)), 0)
+    const set = shown.reduce((sum, column) => (column.shown && !column.shown.value ? sum : sum + laidOutWidth(column.id)), 0)
     return { tableLayout: 'fixed' as const, minWidth: `${set + SCENE_SKIP_FILL_MIN_PX}px` }
   })
 
   let startX = 0
   let startWidth = 0
   let direction = 1
+  let pointer: number | null = null
+
+  watch(wideEnough, (wide) => {
+    if (!wide) endResize()
+  })
+
+  function laidOutWidth(id: string): number {
+    return stored.value[id] ?? SCENE_SKIP_COLUMN_DEFAULT_PX
+  }
 
   function headerCell(id: string): HTMLElement | null {
     return table.value?.querySelector<HTMLElement>(`th[data-col="${id}"]`) ?? null
@@ -72,11 +93,10 @@ export function useSceneSkipColumnWidths(table: Ref<HTMLTableElement | null>, co
   }
 
   function widthStyle(id: string): { width: string } | undefined {
-    const px = active.value ? stored.value[id] : undefined
-    return px === undefined ? undefined : { width: `${px}px` }
+    return active.value && resizable.includes(id) ? { width: `${laidOutWidth(id)}px` } : undefined
   }
 
-  function setWidth(id: string, px: number) {
+  function storeWidth(id: string, px: number) {
     stored.value = { ...stored.value, [id]: clamp(px) }
   }
 
@@ -86,7 +106,7 @@ export function useSceneSkipColumnWidths(table: Ref<HTMLTableElement | null>, co
     for (const id of resizable) {
       if (next[id] !== undefined) continue
       const px = shownWidth(id)
-      if (px !== null) next[id] = clamp(px)
+      if (px !== null) next[id] = Math.round(px)
     }
     stored.value = next
   }
@@ -96,24 +116,31 @@ export function useSceneSkipColumnWidths(table: Ref<HTMLTableElement | null>, co
     return cell !== null && getComputedStyle(cell).direction === 'rtl'
   }
 
-  function startResize(id: string, clientX: number): boolean {
-    if (!wideEnough.value) return false
+  function startResize(id: string, clientX: number, pointerId: number | null = null): boolean {
+    if (!wideEnough.value || resizing.value !== null) return false
     const width = widthOf(id)
     if (width === null) return false
     holdShownWidths()
     resizing.value = id
+    pointer = pointerId
     startX = clientX
     startWidth = width
     direction = isRtl(id) ? -1 : 1
     return true
   }
 
-  function moveResize(clientX: number) {
-    if (resizing.value) setWidth(resizing.value, startWidth + direction * (clientX - startX))
+  function owns(pointerId: number | null): boolean {
+    return pointer === null || pointerId === null || pointer === pointerId
   }
 
-  function endResize() {
+  function moveResize(clientX: number, pointerId: number | null = null) {
+    if (resizing.value && owns(pointerId)) storeWidth(resizing.value, startWidth + direction * (clientX - startX))
+  }
+
+  function endResize(pointerId: number | null = null) {
+    if (!owns(pointerId)) return
     resizing.value = null
+    pointer = null
   }
 
   function nudge(id: string, steps: number) {
@@ -121,7 +148,7 @@ export function useSceneSkipColumnWidths(table: Ref<HTMLTableElement | null>, co
     const width = widthOf(id)
     if (width === null) return
     holdShownWidths()
-    setWidth(id, width + (isRtl(id) ? -steps : steps) * SCENE_SKIP_COLUMN_STEP_PX)
+    storeWidth(id, width + (isRtl(id) ? -steps : steps) * SCENE_SKIP_COLUMN_STEP_PX)
   }
 
   function fit(id: string) {
@@ -133,11 +160,11 @@ export function useSceneSkipColumnWidths(table: Ref<HTMLTableElement | null>, co
     }
     if (widest === 0) return
     holdShownWidths()
-    setWidth(id, Math.ceil(widest))
+    storeWidth(id, Math.ceil(widest))
   }
 
   function reset() {
-    resizing.value = null
+    endResize()
     stored.value = {}
   }
 
