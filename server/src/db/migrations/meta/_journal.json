@@ -1583,6 +1583,13 @@
       "when": 1797883813269,
       "tag": "0225_scene_skip_missed",
       "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1797920385622,
+      "tag": "0226_storygraph_ratings",
+      "breakpoints": true
     }
   ]
 }

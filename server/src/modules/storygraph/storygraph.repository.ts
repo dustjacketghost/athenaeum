@@ -206,6 +206,16 @@ export class StorygraphRepository {
     });
   }
 
+  /** Fork: every book the person can reach, unread ones too, in id order. StoryGraph ratings walk these. */
+  async findBookSyncDataBatch(
+    userId: number,
+    accessScope: StorygraphBookAccessScope | undefined,
+    limit: number,
+    afterBookId?: number,
+  ): Promise<BookSyncData[]> {
+    return this.findBookSyncDataForUser(userId, { includeUnread: true, accessScope, afterBookId, limit });
+  }
+
   async countSyncableBooks(
     userId: number,
     accessScope: StorygraphBookAccessScope | undefined,

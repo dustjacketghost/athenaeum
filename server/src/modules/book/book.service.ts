@@ -58,6 +58,7 @@ import {
   DEFAULT_FORMAT_PRIORITY,
   MetadataProviderKey,
   Permission,
+  STORYGRAPH_RATING_PROVIDER,
   cawpileScore,
   cawpileStars,
   customSortFieldIds,
@@ -3741,6 +3742,22 @@ export class BookService {
     const changed = await this.bookRepo.upsertCommunityRatings(id, ratings);
     if (changed) await this.scoreService.calculateAndSave(id);
     return { status: changed ? 'updated' : 'unchanged', outboundRequests: cache.outboundRequests };
+  }
+
+  /**
+   * Fork: stores the StoryGraph average rating read for a book, or removes it when StoryGraph shows
+   * none. The StoryGraph module calls this after checking the person may reach the book. A book whose
+   * ratings are locked is left alone.
+   */
+  async saveStorygraphRating(id: number, rating: number | null): Promise<'updated' | 'unchanged' | 'skipped'> {
+    const found = await this.bookRepo.findById(id);
+    if (!found || found.book.book_metadata?.lockedFields?.includes('communityRating')) return 'skipped';
+    const changed =
+      rating === null
+        ? await this.bookRepo.deleteCommunityRating(id, STORYGRAPH_RATING_PROVIDER)
+        : await this.bookRepo.upsertCommunityRatings(id, [{ provider: STORYGRAPH_RATING_PROVIDER, rating, ratingCount: null }]);
+    if (changed) await this.scoreService.calculateAndSave(id);
+    return changed ? 'updated' : 'unchanged';
   }
 
   async refreshMetadata(

@@ -200,6 +200,7 @@ export interface BookDetailsLayoutContext {
   editionProgress: EditionProgress[]
   resettingFileIds: number[]
   handleEditionReset: (key: string) => void
+  handleStorygraphRatingChanged: () => void
 
   discoverRow: DiscoverRowHandle
   supportsDiscovery: boolean

@@ -17,6 +17,7 @@ const PROVIDER_HEX: Record<string, string> = {
   lubimyczytac: '#f47373',
   aladin: '#3E7FFF',
   audiobookdb: '#c2410c',
+  storygraph: '#14B8A6',
   auto: '#8B5CF6',
 }
 
@@ -39,6 +40,7 @@ export const PROVIDER_SHORT_LABELS: Record<string, string> = {
   lubimyczytac: 'LubimyCzytac',
   aladin: 'Aladin',
   audiobookdb: 'AudiobookDB',
+  storygraph: 'StoryGraph',
   auto: 'Fetched',
 }
 
