@@ -7,6 +7,7 @@ import type {
   StorygraphEdition,
   StorygraphLinkedBook,
   StorygraphLinkResult,
+  StorygraphRematchResult,
   StorygraphSettings,
   StorygraphSyncPendingSummary,
   UpdateStorygraphBookSyncPayload,
@@ -19,7 +20,7 @@ import { distinctUntilChanged, filter, map, merge, Observable, of, Subject } fro
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { RequestUser } from '../../common/types/request-user';
 import { LibraryService } from '../library/library.service';
-import { StorygraphBookMatchService } from './storygraph-book-match.service';
+import { StorygraphBookMatchService, type StorygraphSearchFailure } from './storygraph-book-match.service';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
 import { type BookSyncData, type StorygraphBookAccessScope, StorygraphRepository } from './storygraph.repository';
 import { StorygraphSettingsService } from './storygraph-settings.service';
@@ -113,19 +114,47 @@ export class StorygraphSyncService {
 
   // Clears a (possibly wrong) cached match and forces a fresh match + sync attempt, even if
   // status/progress haven't changed since the last sync.
-  async rematchBook(userId: number, bookId: number): Promise<StorygraphSyncBookResult> {
+  async rematchBook(userId: number, bookId: number): Promise<StorygraphRematchResult> {
+    if (!(await this.settingsService.getCookiesForUser(userId))) {
+      const stored = await this.settingsService.getStoredCookies(userId);
+      if (stored) return this.rematchWithSyncOff(userId, stored, bookId);
+    }
     await this.repo.clearBookMatch(userId, bookId);
     return this.syncBook(userId, bookId);
+  }
+
+  /** Fork: searches again without sending anything to StoryGraph. A search that gets no answer keeps the match there was. */
+  private async rematchWithSyncOff(userId: number, cookies: StorygraphCookies, bookId: number): Promise<StorygraphRematchResult> {
+    const book = await this.repo.findBookSyncData(userId, bookId);
+    if (!book) return 'skipped';
+    const previous = await this.repo.findBookState(userId, bookId);
+    await this.repo.clearBookMatch(userId, bookId);
+
+    const failures: StorygraphSearchFailure[] = [];
+    const match = await this.matchService.matchBook(userId, cookies, book, (failure) => failures.push(failure));
+    if (match) return 'matched';
+    if (failures.length === 0) return 'not_found';
+
+    await this.repo.upsertBookState({
+      userId,
+      bookId,
+      storygraphBookId: previous?.storygraphBookId ?? null,
+      matchMethod: previous?.matchMethod ?? null,
+      matchError: previous?.matchError ?? null,
+      lastSyncedAt: previous?.lastSyncedAt ?? null,
+    });
+    return failures.includes('session_expired') ? 'session_expired' : 'unavailable';
   }
 
   // Links a book directly to a StoryGraph URL/id the user supplied, bypassing search/scoring
   // entirely - the user is telling us exactly which book is correct.
   async linkBookManually(userId: number, bookId: number, input: string): Promise<StorygraphLinkResult> {
-    const cookies = await this.settingsService.getCookiesForUser(userId);
-    if (!cookies) return { success: false };
+    const cookies = await this.settingsService.getStoredCookies(userId);
+    if (!cookies) return { success: false, reason: 'not_connected' };
 
-    const resolved = await this.matchService.resolveManualInput(userId, cookies, input);
-    if (!resolved) return { success: false };
+    let failure: StorygraphSearchFailure | undefined;
+    const resolved = await this.matchService.resolveManualInput(userId, cookies, input, (reason) => (failure = reason));
+    if (!resolved) return { success: false, reason: failure ?? 'not_found' };
 
     await this.repo.upsertBookState({
       userId,
@@ -142,7 +171,7 @@ export class StorygraphSyncService {
   }
 
   async listEditions(userId: number, bookId: number): Promise<StorygraphEdition[]> {
-    const cookies = await this.settingsService.getCookiesForUser(userId);
+    const cookies = await this.settingsService.getStoredCookies(userId);
     if (!cookies) return [];
 
     const state = await this.repo.findBookState(userId, bookId);
@@ -152,15 +181,15 @@ export class StorygraphSyncService {
   }
 
   async setEdition(userId: number, bookId: number, editionId: string): Promise<{ success: boolean }> {
-    const cookies = await this.settingsService.getCookiesForUser(userId);
-    if (!cookies) return { success: false };
+    const [syncCookies, stored] = await Promise.all([this.settingsService.getCookiesForUser(userId), this.settingsService.getStoredCookies(userId)]);
+    if (!stored) return { success: false };
 
     const state = await this.repo.findBookState(userId, bookId);
     const currentId = state?.storygraphBookId;
     if (!currentId) return { success: false };
 
-    const switched = await this.matchService.switchEdition(userId, cookies, currentId, editionId);
-    if (!switched) return { success: false };
+    // Switching the edition changes the person's StoryGraph shelf, so with sync off it is only noted here.
+    if (syncCookies && !(await this.matchService.switchEdition(userId, syncCookies, currentId, editionId))) return { success: false };
 
     await this.repo.upsertBookState({
       userId,

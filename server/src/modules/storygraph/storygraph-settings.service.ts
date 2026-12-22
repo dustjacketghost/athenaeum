@@ -132,6 +132,13 @@ export class StorygraphSettingsService {
     }
   }
 
+  /** Fork: the saved sign-in whether or not sync is on, for lookups that only read from StoryGraph. */
+  async getStoredCookies(userId: number): Promise<StorygraphCookies | null> {
+    const [settings, hasSyncPermission] = await Promise.all([this.repo.findSettings(userId), this.repo.userHasStorygraphSyncPermission(userId)]);
+    if (!hasSyncPermission || !settings?.sessionCookie || !settings.rememberToken) return null;
+    return { sessionCookie: settings.sessionCookie, rememberToken: settings.rememberToken };
+  }
+
   async getCookiesForUser(userId: number): Promise<StorygraphCookies | null> {
     const [settings, hasSyncPermission] = await Promise.all([this.repo.findSettings(userId), this.repo.userHasStorygraphSyncPermission(userId)]);
     if (!hasSyncPermission) return null;

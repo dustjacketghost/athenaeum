@@ -184,7 +184,12 @@ export class StorygraphBookMatchService {
    * Resolves a manually-provided StoryGraph URL or book id directly, with no search/scoring
    * involved - the user is telling us exactly which book is correct, so we just verify it exists.
    */
-  async resolveManualInput(userId: number, cookies: StorygraphCookies, input: string): Promise<{ storygraphBookId: string; title: string } | null> {
+  async resolveManualInput(
+    userId: number,
+    cookies: StorygraphCookies,
+    input: string,
+    onFailure?: (failure: StorygraphSearchFailure) => void,
+  ): Promise<{ storygraphBookId: string; title: string } | null> {
     const startedAt = Date.now();
     const bookId = this.extractBookIdFromInput(input);
     if (!bookId) return null;
@@ -193,10 +198,22 @@ export class StorygraphBookMatchService {
       // The id can be pasted directly by the user, so encode it before putting it in the path.
       // A stray ?, #, or / would otherwise change which URL we request.
       const response = await this.client.get(userId, cookies, `/books/${encodeURIComponent(bookId)}`);
-      if (response.redirectedToSignIn || response.status !== 200) return null;
+      if (response.redirectedToSignIn) {
+        onFailure?.('session_expired');
+        return null;
+      }
+      if (response.status === 404) return null;
+      if (response.status !== 200) {
+        onFailure?.('unavailable');
+        this.logger.warn(
+          `[storygraph.manual_link] [fail] userId=${userId} input="${sanitizeLogValue(input)}" durationMs=${Date.now() - startedAt} errorClass=HttpStatus error="status ${response.status}" - StoryGraph book page not served`,
+        );
+        return null;
+      }
 
       return { storygraphBookId: bookId, title: this.parseBookTitle(response.html) };
     } catch (err) {
+      onFailure?.('unavailable');
       const errorClass = err instanceof Error ? err.constructor.name : 'Error';
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.warn(

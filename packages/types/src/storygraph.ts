@@ -99,8 +99,15 @@ export interface StorygraphLinkedBook {
   matchError: string | null;
 }
 
+/** Fork: why StoryGraph gave no answer about a book, or `not_found` when it answered that it has no such book. */
+export type StorygraphLookupFailure = "not_connected" | "session_expired" | "unavailable" | "not_found";
+
+/** Fork: `matched` is a match found while sync is off, so nothing was sent to StoryGraph. */
+export type StorygraphRematchResult = "synced" | "skipped" | "failed" | "matched" | StorygraphLookupFailure;
+
 export interface StorygraphLinkResult {
   success: boolean;
+  reason?: StorygraphLookupFailure;
   storygraphBookId?: string;
   title?: string;
 }

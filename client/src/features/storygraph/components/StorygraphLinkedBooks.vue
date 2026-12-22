@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ChevronDown, ChevronUp, CheckCircle2, AlertCircle, ExternalLink, HelpCircle, Loader2, RefreshCw, Link2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-import type { StorygraphEdition, StorygraphLinkedBook } from '@bookorbit/types'
+import type { StorygraphEdition, StorygraphLinkedBook, StorygraphLookupFailure } from '@bookorbit/types'
 import {
   fetchStorygraphEditions,
   fetchStorygraphLinkedBooks,
@@ -11,6 +11,7 @@ import {
   rematchStorygraphBook,
   setStorygraphEdition,
 } from '../api/storygraph.api'
+import { refreshStorygraphBookRating } from '../api/storygraph-ratings.api'
 import { useStorygraphSync } from '../composables/useStorygraphSync'
 
 function editionUrl(edition: StorygraphEdition): string {
@@ -86,6 +87,19 @@ function statusLabel(book: StorygraphLinkedBook): string {
   return 'Not linked yet'
 }
 
+const FAILURE_MESSAGES: Record<StorygraphLookupFailure, string> = {
+  not_connected: 'Connect StoryGraph first',
+  session_expired: 'StoryGraph signed you out. Paste fresh cookies above.',
+  unavailable: 'StoryGraph is turning requests away right now. Try again later.',
+  not_found: 'Could not find that StoryGraph book',
+}
+
+// The rating saved so far may belong to the book this one used to be linked to. Best effort:
+// ratings can be switched off, and the next daily check reads it otherwise.
+function refreshRating(bookId: number) {
+  refreshStorygraphBookRating(bookId).catch(() => {})
+}
+
 async function handleLink(book: StorygraphLinkedBook) {
   const input = (linkInputs[book.bookId] ?? '').trim()
   if (!input) {
@@ -99,9 +113,10 @@ async function handleLink(book: StorygraphLinkedBook) {
       toast.success(`Linked: ${result.title || result.storygraphBookId}`)
       linkInputs[book.bookId] = ''
       delete editionsByBookId[book.bookId]
+      refreshRating(book.bookId)
       await loadBooks()
     } else {
-      toast.error('Could not find that StoryGraph book')
+      toast.error(FAILURE_MESSAGES[result.reason ?? 'not_found'])
     }
   } catch {
     toast.error('Failed to link StoryGraph book')
@@ -115,8 +130,12 @@ async function handleRematch(book: StorygraphLinkedBook) {
   try {
     const { result } = await rematchStorygraphBook(book.bookId)
     if (result === 'synced') toast.success('Re-matched and synced with StoryGraph')
+    else if (result === 'matched') toast.success('Matched with StoryGraph')
     else if (result === 'failed') toast.error('StoryGraph re-match failed, check the server logs')
-    else toast.info('StoryGraph sync is not connected for your account')
+    else if (result === 'skipped') toast.info('StoryGraph sync is not connected for your account')
+    else if (result === 'not_found') toast.info('StoryGraph has no match for this book')
+    else toast.error(FAILURE_MESSAGES[result])
+    if (result === 'synced' || result === 'matched') refreshRating(book.bookId)
     delete editionsByBookId[book.bookId]
     await loadBooks()
   } catch {
@@ -143,6 +162,7 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
     if (success) {
       toast.success(`Switched to ${edition.format}`)
       delete editionsByBookId[book.bookId]
+      refreshRating(book.bookId)
       await loadBooks()
     } else {
       toast.error('Failed to switch edition')
@@ -203,9 +223,11 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
         <div v-if="expandedBookId === book.bookId" class="mt-3 space-y-3 pl-1">
           <p v-if="!book.storygraphBookId" class="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-relaxed">
             <HelpCircle class="size-3.5 shrink-0 mt-0.5" />
-            This book couldn't be matched to StoryGraph automatically. Use "Try auto-match" to search again, or paste the book's StoryGraph URL, or
-            its StoryGraph book ID (the code after <code class="px-1 rounded-xs bg-muted">/books/</code> in the URL, not an ISBN), below for an exact
-            link.
+            <span>
+              This book couldn't be matched to StoryGraph automatically. Use "Try auto-match" to search again, or paste the book's StoryGraph URL, or
+              its StoryGraph book ID (the code after <code class="px-1 rounded-xs bg-muted">/books/</code> in the URL, not an ISBN), below for an
+              exact link.
+            </span>
           </p>
           <div class="flex gap-2">
             <input

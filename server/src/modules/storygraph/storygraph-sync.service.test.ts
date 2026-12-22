@@ -37,6 +37,7 @@ const mockMatchService = {
 
 const mockSettingsService = {
   getCookiesForUser: vi.fn(),
+  getStoredCookies: vi.fn(),
   getSettings: vi.fn(),
 };
 
@@ -593,11 +594,45 @@ describe('StorygraphSyncService', () => {
       expect(mockRepo.clearBookMatch).toHaveBeenCalledWith(1, 1);
       expect(result).toBe('skipped');
     });
+
+    describe('with sync off', () => {
+      const previous = { storygraphBookId: 'old-id', matchMethod: 'manual', matchError: null, lastSyncedAt: null };
+
+      beforeEach(() => {
+        mockSettingsService.getCookiesForUser.mockResolvedValue(null);
+        mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
+        mockRepo.findBookSyncData.mockResolvedValue(readingBook);
+        mockRepo.findBookState.mockResolvedValue(previous);
+      });
+
+      it('searches again without syncing', async () => {
+        mockMatchService.matchBook.mockResolvedValue({ storygraphBookId: 'new-id', matchMethod: 'isbn' });
+
+        expect(await makeService().rematchBook(1, 1)).toBe('matched');
+        expect(mockRepo.clearBookMatch).toHaveBeenCalledWith(1, 1);
+        expect(mockClient.post).not.toHaveBeenCalled();
+      });
+
+      it('says when StoryGraph has no such book', async () => {
+        mockMatchService.matchBook.mockResolvedValue(null);
+        expect(await makeService().rematchBook(1, 1)).toBe('not_found');
+      });
+
+      it.each(['session_expired', 'unavailable'])('keeps the old match when the search gets no answer: %s', async (failure) => {
+        mockMatchService.matchBook.mockImplementation((_userId, _cookies, _book, onSearchFailure) => {
+          onSearchFailure(failure);
+          return Promise.resolve(null);
+        });
+
+        expect(await makeService().rematchBook(1, 1)).toBe(failure);
+        expect(mockRepo.upsertBookState).toHaveBeenCalledWith({ userId: 1, bookId: 1, ...previous });
+      });
+    });
   });
 
   describe('linkBookManually', () => {
     it('resolves the input, saves the match, and re-syncs', async () => {
-      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
       mockMatchService.resolveManualInput.mockResolvedValue({ storygraphBookId: 'canonical-id', title: 'Real Title' });
       mockRepo.findSyncableBook.mockResolvedValue(readingBook);
       mockRepo.findBookState.mockResolvedValue(null);
@@ -605,7 +640,12 @@ describe('StorygraphSyncService', () => {
 
       const result = await makeService().linkBookManually(1, 1, 'https://app.thestorygraph.com/books/canonical-id');
 
-      expect(mockMatchService.resolveManualInput).toHaveBeenCalledWith(1, cookies, 'https://app.thestorygraph.com/books/canonical-id');
+      expect(mockMatchService.resolveManualInput).toHaveBeenCalledWith(
+        1,
+        cookies,
+        'https://app.thestorygraph.com/books/canonical-id',
+        expect.any(Function),
+      );
       expect(mockRepo.upsertBookState).toHaveBeenCalledWith(
         expect.objectContaining({ userId: 1, bookId: 1, storygraphBookId: 'canonical-id', matchMethod: 'manual', lastSyncedAt: null }),
       );
@@ -613,24 +653,47 @@ describe('StorygraphSyncService', () => {
     });
 
     it('returns failure when there are no cookies configured', async () => {
-      mockSettingsService.getCookiesForUser.mockResolvedValue(null);
+      mockSettingsService.getStoredCookies.mockResolvedValue(null);
       const result = await makeService().linkBookManually(1, 1, 'canonical-id');
-      expect(result).toEqual({ success: false });
+      expect(result).toEqual({ success: false, reason: 'not_connected' });
       expect(mockMatchService.resolveManualInput).not.toHaveBeenCalled();
     });
 
     it('returns failure when the input cannot be resolved', async () => {
-      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
       mockMatchService.resolveManualInput.mockResolvedValue(null);
       const result = await makeService().linkBookManually(1, 1, 'garbage-input');
-      expect(result).toEqual({ success: false });
+      expect(result).toEqual({ success: false, reason: 'not_found' });
+      expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
+    });
+
+    it('links with sync off without sending anything to StoryGraph', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(null);
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
+      mockMatchService.resolveManualInput.mockResolvedValue({ storygraphBookId: 'canonical-id', title: 'Real Title' });
+
+      const result = await makeService().linkBookManually(1, 1, 'canonical-id');
+
+      expect(result).toEqual({ success: true, storygraphBookId: 'canonical-id', title: 'Real Title' });
+      expect(mockRepo.upsertBookState).toHaveBeenCalledWith(expect.objectContaining({ storygraphBookId: 'canonical-id', matchMethod: 'manual' }));
+      expect(mockClient.post).not.toHaveBeenCalled();
+    });
+
+    it.each(['session_expired', 'unavailable'])('passes on why StoryGraph gave no answer: %s', async (failure) => {
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
+      mockMatchService.resolveManualInput.mockImplementation((_userId, _cookies, _input, onFailure) => {
+        onFailure(failure);
+        return Promise.resolve(null);
+      });
+
+      expect(await makeService().linkBookManually(1, 1, 'canonical-id')).toEqual({ success: false, reason: failure });
       expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
     });
   });
 
   describe('listEditions', () => {
     it('returns editions for the currently linked StoryGraph book', async () => {
-      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
       mockRepo.findBookState.mockResolvedValue({ storygraphBookId: 'canonical-id' });
       mockMatchService.getEditions.mockResolvedValue([
         { id: 'ed-1', title: 'Hardcover', format: 'Hardcover', pages: 688, isAudio: false, language: 'English' },
@@ -643,14 +706,14 @@ describe('StorygraphSyncService', () => {
     });
 
     it('returns an empty list when there are no cookies configured', async () => {
-      mockSettingsService.getCookiesForUser.mockResolvedValue(null);
+      mockSettingsService.getStoredCookies.mockResolvedValue(null);
       const result = await makeService().listEditions(1, 1);
       expect(result).toEqual([]);
       expect(mockMatchService.getEditions).not.toHaveBeenCalled();
     });
 
     it('returns an empty list when the book has no linked StoryGraph match yet', async () => {
-      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
       mockRepo.findBookState.mockResolvedValue(null);
       const result = await makeService().listEditions(1, 1);
       expect(result).toEqual([]);
@@ -661,6 +724,7 @@ describe('StorygraphSyncService', () => {
   describe('setEdition', () => {
     it('switches the edition, saves it, and re-syncs', async () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
       mockRepo.findBookState.mockResolvedValue({ storygraphBookId: 'canonical-id' });
       mockMatchService.switchEdition.mockResolvedValue(true);
       mockRepo.findSyncableBook.mockResolvedValue(readingBook);
@@ -677,20 +741,33 @@ describe('StorygraphSyncService', () => {
 
     it('returns failure when there are no cookies configured', async () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(null);
+      mockSettingsService.getStoredCookies.mockResolvedValue(null);
       const result = await makeService().setEdition(1, 1, 'ed-2');
       expect(result).toEqual({ success: false });
     });
 
     it('returns failure when the book has no linked StoryGraph match yet', async () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
       mockRepo.findBookState.mockResolvedValue(null);
       const result = await makeService().setEdition(1, 1, 'ed-2');
       expect(result).toEqual({ success: false });
       expect(mockMatchService.switchEdition).not.toHaveBeenCalled();
     });
 
+    it('notes the edition here without switching it on StoryGraph when sync is off', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(null);
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
+      mockRepo.findBookState.mockResolvedValue({ storygraphBookId: 'canonical-id' });
+
+      expect(await makeService().setEdition(1, 1, 'ed-2')).toEqual({ success: true });
+      expect(mockMatchService.switchEdition).not.toHaveBeenCalled();
+      expect(mockRepo.upsertBookState).toHaveBeenCalledWith(expect.objectContaining({ storygraphBookId: 'ed-2' }));
+    });
+
     it('returns failure when the switch itself fails', async () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
       mockRepo.findBookState.mockResolvedValue({ storygraphBookId: 'canonical-id' });
       mockMatchService.switchEdition.mockResolvedValue(false);
       const result = await makeService().setEdition(1, 1, 'ed-2');

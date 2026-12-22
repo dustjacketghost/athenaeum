@@ -257,6 +257,29 @@ describe('StorygraphRatingsService', () => {
     expect(bookService.saveStorygraphRating.mock.calls).toEqual([[4, null]]);
   });
 
+  it('drops the old rating on a refresh after the book was linked elsewhere in Settings', async () => {
+    const { service, client, repository, bookService } = makeService([book(4)]);
+    repository.findCheck.mockResolvedValueOnce({ storygraphBookId: 'wrong' }).mockResolvedValue({
+      storygraphBookId: 'sg-4',
+      outcome: 'unrated',
+      checkedAt: new Date(),
+    });
+    client.get.mockResolvedValue(page(200, '<p>No reviews</p>'));
+
+    await service.refreshBook(user, 4);
+
+    expect(bookService.saveStorygraphRating.mock.calls).toEqual([[4, null]]);
+  });
+
+  it('says StoryGraph turned the request away instead of blaming the pasted link', async () => {
+    const { service, matcher } = makeService([book(4)]);
+    matcher.resolveManualInput.mockImplementation((_userId, _cookies, _input, onFailure) => {
+      onFailure('unavailable');
+      return Promise.resolve(null);
+    });
+    await expect(service.linkBook(user, 4, 'picked')).rejects.toThrow('turning requests away');
+  });
+
   it('keeps the saved rating and says so when a single refresh is turned away', async () => {
     const { service, client, repository, bookService } = makeService([book(4)]);
     client.get.mockResolvedValue(page(403));
