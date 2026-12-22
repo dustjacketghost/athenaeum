@@ -67,3 +67,4 @@ export * from './new-releases';
 export * from './user-ai-allowances';
 export * from './recap-voices';
 export * from './storygraph-ratings';
+export * from './how-it-ends';

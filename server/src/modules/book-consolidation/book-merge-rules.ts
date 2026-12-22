@@ -106,6 +106,8 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'taxonomy_waiting_books.book_id': 'union',
   // Fork: when a book was last looked up on StoryGraph. The rating itself fills; the kept book is looked up on the next pass.
   'storygraph_rating_checks.book_id': 'drop',
+  // Fork: a summary of the unread rest starts where the reader stopped in that copy; it can be written again.
+  'book_endings.book_id': 'drop',
 };
 
 /** Columns whose foreign key is ON DELETE SET NULL. Deleting the source would orphan them, so none may be left to the delete. */

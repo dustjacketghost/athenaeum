@@ -129,6 +129,7 @@ import { VisionScanModule } from './modules/vision-scan/vision-scan.module';
 import { ReadingHelpModule } from './modules/reading-help/reading-help.module';
 import { StoryEditsModule } from './modules/story-edits/story-edits.module';
 import { StoryGuidesModule } from './modules/story-guides/story-guides.module';
+import { HowItEndsModule } from './modules/how-it-ends/how-it-ends.module';
 import { SceneSkipModule } from './modules/scene-skip/scene-skip.module';
 import { ExplicitContentModule } from './modules/explicit-content/explicit-content.module';
 import { AgeGroupsModule } from './modules/age-groups/age-groups.module';
@@ -280,6 +281,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     StoryGuidesModule,
     StoryRecapModule,
     SceneSkipModule,
+    HowItEndsModule,
     ExplicitContentModule,
     AgeGroupsModule,
     TaxonomyListsModule,
