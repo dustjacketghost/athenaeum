@@ -120,6 +120,7 @@ export * from "./shelf-match";
 export * from "./vision-scan";
 export * from "./reading-help";
 export * from "./scene-skip";
+export * from "./how-it-ends";
 export * from "./explicit-content";
 export * from "./age-group";
 export * from "./taxonomy-lists";
