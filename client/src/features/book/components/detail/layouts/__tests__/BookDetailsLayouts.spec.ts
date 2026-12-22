@@ -2,6 +2,7 @@ import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-u
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookDetail } from '@bookorbit/types'
 import DetailsTab from '@/features/book/components/detail/tabs/DetailsTab.vue'
+import { currentRatingScale } from '@/features/book/lib/rating-scale'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { api } from '@/lib/api'
 
@@ -177,7 +178,12 @@ describe('Book details layouts', () => {
       attachTo: document.body,
     })
 
-    expect(wrapper.get('[data-test="layout-average"]').text()).toBe('4.3')
+    expect(wrapper.get('[data-test="layout-average"]').text()).toBe('4.3/5')
+    currentRatingScale.value = 'ten'
+    await flushPromises()
+    expect(wrapper.get('[data-test="layout-average"]').text()).toBe('8.6/10')
+    expect(wrapper.findAll('[data-test="layout-rated-site"]').map((site) => site.text())).toEqual(['8', '9.2'])
+    currentRatingScale.value = 'five'
     expect(wrapper.text()).toContain('average of 2 sites')
     expect(wrapper.findAll('[data-test="layout-rated-site"]')).toHaveLength(2)
 

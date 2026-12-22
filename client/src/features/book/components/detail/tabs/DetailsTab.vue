@@ -97,7 +97,7 @@ import { useKoreaderBookProgress } from '@/features/koreader/composables/useKore
 import KoreaderResetHoldNotice from '@/features/koreader/components/KoreaderResetHoldNotice.vue'
 import PersonalRatingStars from '@/features/book/components/PersonalRatingStars.vue'
 import { currentRatingScale } from '@/features/book/lib/rating-scale'
-import { formatCommunityRatingValue } from '@/features/book/lib/community-rating'
+import { formatCommunityRatingValue, formatCommunityScore } from '@/features/book/lib/community-rating'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import HardcoverBookSyncGridItem from '@/features/hardcover/components/HardcoverBookSyncGridItem.vue'
@@ -474,7 +474,7 @@ const communityRatingByProvider = computed(() => {
   const map: Record<string, { score: string; tooltip: string }> = {}
   for (const rating of props.book.communityRatings) {
     if (rating.rating == null || !Number.isFinite(rating.rating) || rating.rating <= 0) continue
-    const score = Number.isInteger(rating.rating) ? rating.rating.toFixed(0) : rating.rating.toFixed(1)
+    const score = formatCommunityScore(rating.rating)
     const label = providerShortLabel(rating.provider, providerLabels.value[rating.provider])
     const value = formatCommunityRatingValue(rating.rating, rating.ratingCount)
     map[rating.provider] = { score, tooltip: `${label} ${value}` }

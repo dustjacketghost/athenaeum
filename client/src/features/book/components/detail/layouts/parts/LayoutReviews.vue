@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber } from '@/i18n/formatters'
+import { toScaleValue, useCurrentRatingScale } from '@/features/book/lib/rating-scale'
 import { useBookDetailsLayout } from '../context'
 
 /**
@@ -12,12 +13,13 @@ withDefaults(defineProps<{ card?: boolean }>(), { card: false })
 
 const ctx = useBookDetailsLayout()
 const { t } = useI18n()
+const { scale, max } = useCurrentRatingScale()
 
 const rated = computed(() => ctx.communityRatings.filter((rating) => rating.rating != null && Number.isFinite(rating.rating) && rating.rating > 0))
 const average = computed(() => {
   if (!rated.value.length) return null
   const total = rated.value.reduce((sum, rating) => sum + (rating.rating ?? 0), 0)
-  return formatNumber(total / rated.value.length, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  return formatNumber(toScaleValue(total / rated.value.length, scale.value), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 })
 
 function markIconFailed(key: string) {
@@ -36,7 +38,9 @@ function markIconFailed(key: string) {
       {{ card ? t('book.detail.layouts.aroundTheWeb') : t('book.detail.layouts.reviews') }}
     </p>
     <div class="mt-1.5 flex flex-wrap items-baseline gap-x-2" :class="card ? 'flex-col' : ''">
-      <span class="text-5xl font-semibold leading-none text-foreground tabular-nums" data-test="layout-average">{{ average }}</span>
+      <span class="text-5xl font-semibold leading-none text-foreground tabular-nums" data-test="layout-average"
+        >{{ average }}<span class="text-lg font-normal text-muted-foreground">/{{ max }}</span></span
+      >
       <span class="text-xs text-muted-foreground" :class="card ? 'mt-1.5' : ''">{{
         t('book.detail.layouts.averageOf', { count: rated.length })
       }}</span>

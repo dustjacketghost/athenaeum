@@ -1,16 +1,23 @@
 import type { BookCommunityRating, MetadataProviderInfo } from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
 import { getProviderLabel } from './metadata-fetch'
+import { currentRatingScale, scaleMax, toScaleValue } from './rating-scale'
+
+/** Fork. Site ratings are stored out of 5; this is the score on the reader's own rating scale, so it compares with theirs. */
+export function formatCommunityScore(rating: number): string {
+  const score = toScaleValue(rating, currentRatingScale.value)
+  return Number.isInteger(score) ? score.toFixed(0) : score.toFixed(1)
+}
 
 export function formatCommunityRatingValue(rating: number | null | undefined, count?: number | null): string {
   if (rating == null || !Number.isFinite(rating)) return ''
   // Fork. A site that lists the book before anyone rates it reports 0, which is not a real 0-star average.
   if (rating <= 0) return 'no ratings yet'
 
-  const ratingText = Number.isInteger(rating) ? rating.toFixed(0) : rating.toFixed(1)
-  if (count == null || !Number.isFinite(count)) return `${ratingText} / 5`
+  const ratingText = `${formatCommunityScore(rating)} / ${scaleMax(currentRatingScale.value)}`
+  if (count == null || !Number.isFinite(count)) return ratingText
 
-  return `${ratingText} / 5 (${formatNumber(count)} ratings)`
+  return `${ratingText} (${formatNumber(count)} ratings)`
 }
 
 export function formatCommunityRatingLine(rating: BookCommunityRating, providers: readonly MetadataProviderInfo[] = []): string {

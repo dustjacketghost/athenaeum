@@ -778,6 +778,20 @@ describe('DetailsTab cover surface', () => {
     expect(tooltips.some((t) => t.includes('4.3 / 5') && t.includes('12,345'))).toBe(true)
   })
 
+  it('fork: shows site ratings out of 10 to a reader on the ten-point scale', async () => {
+    currentRatingScale.value = 'ten'
+    try {
+      const wrapper = mountDetails(
+        makeBook({ communityRatings: [{ provider: 'amazon', rating: 4.2, ratingCount: 10, updatedAt: '2026-06-25T00:00:00.000Z' }] }),
+      )
+      await flushPromises()
+      expect(wrapper.text()).toContain('8.4')
+      expect(wrapper.findAll('[title]').some((el) => el.attributes('title')?.includes('8.4 / 10'))).toBe(true)
+    } finally {
+      currentRatingScale.value = 'five'
+    }
+  })
+
   it('keeps the compact personal stars interactive while CAWPILE is off', async () => {
     const wrapper = mountDetails(makeBook({ rating: 4 }))
     await flushPromises()

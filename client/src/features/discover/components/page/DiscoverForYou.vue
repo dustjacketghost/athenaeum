@@ -8,13 +8,15 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select } from '@/components/ui/select'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { formatConjunctionList, formatList, formatNumber } from '@/i18n/formatters'
+import { formatConjunctionList, formatList } from '@/i18n/formatters'
 import { useDiscovery, useDiscoverySources } from '../../composables/useDiscovery'
 import { DISCOVERY_RATING_MATCH_MODES, useDiscoveryFilters, type DiscoveryFormat } from '../../composables/useDiscoveryFilters'
 import { useDiscoveryMessage } from '../../composables/useDiscoveryMessage'
 import { useCanRequestFromDiscovery, useDiscoveryRequests } from '../../composables/useDiscoveryRequests'
 import { seedPath, seedQuery, type DiscoverySeedChoice } from '../../lib/seeds'
 import { sourceLabelKey } from '../../lib/sources'
+import { formatSiteScore } from '../../lib/site-score'
+import { starsPerUnit, toScaleValue, useCurrentRatingScale } from '@/features/book/lib/rating-scale'
 import DiscoveryDetailsSheet from '../DiscoveryDetailsSheet.vue'
 import DiscoveryGrid from '../DiscoveryGrid.vue'
 import DiscoverSeedPicker from './DiscoverSeedPicker.vue'
@@ -45,9 +47,10 @@ const showIntro = computed(() => !loading.value && !outcome.value && !asking.val
 const asked = computed(() => props.choice.kind === 'books' || props.choice.kind === 'like')
 const FORMATS: DiscoveryFormat[] = ['all', 'audio', 'book']
 const ratingId = useId()
+const { scale: ratingScale, max: ratingMax } = useCurrentRatingScale()
 const ratingSummary = computed(() => {
   const cutoffs = ratingCutoffs.value.map(({ source, minimum }) =>
-    t('discover.page.siteRatingCutoff', { source: t(sourceLabelKey(source)), rating: formatRating(minimum) }),
+    t('discover.page.siteRatingCutoff', { source: t(sourceLabelKey(source)), rating: formatSiteScore(minimum) }),
   )
   return cutoffs.length ? formatList(cutoffs) : t('discover.page.anyRating')
 })
@@ -65,18 +68,18 @@ function setFormat(format: DiscoveryFormat) {
   filters.value = { ...filters.value, format }
 }
 function setRating(source: DiscoverySource, event: Event) {
-  setMinRating(source, (event.currentTarget as HTMLInputElement).valueAsNumber)
+  setMinRating(source, (event.currentTarget as HTMLInputElement).valueAsNumber * starsPerUnit(ratingScale.value))
 }
 function setRatingMatch(value: string | number) {
   const ratingMatch = DISCOVERY_RATING_MATCH_MODES.find((mode) => mode === value)
   if (ratingMatch) filters.value = { ...filters.value, ratingMatch }
 }
-function formatRating(rating: number) {
-  return formatNumber(rating, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+function sliderValue(source: DiscoverySource) {
+  return toScaleValue(minRatings.value[source] ?? 0, ratingScale.value)
 }
 function ratingLabel(source: DiscoverySource) {
   const minimum = minRatings.value[source]
-  return minimum ? t('discover.page.atLeast', { rating: formatRating(minimum) }) : t('discover.page.anyRating')
+  return minimum ? t('discover.page.atLeast', { rating: formatSiteScore(minimum) }) : t('discover.page.anyRating')
 }
 function toggleSequels() {
   filters.value = { ...filters.value, skipSequels: !filters.value.skipSequels }
@@ -133,9 +136,9 @@ function retry() {
               :id="`${ratingId}-${source}`"
               type="range"
               min="0"
-              max="5"
+              :max="ratingMax"
               step="0.1"
-              :value="minRatings[source] ?? 0"
+              :value="sliderValue(source)"
               :aria-valuetext="ratingLabel(source)"
               class="h-7 w-full cursor-pointer rounded-md accent-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               @input="setRating(source, $event)"

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import type { DiscoverSuggestion } from '@bookorbit/types'
+import { currentRatingScale } from '@/features/book/lib/rating-scale'
 import { i18n } from '@/i18n'
 import DiscoveryCard from '../components/DiscoveryCard.vue'
 import { discoveryCardLabel, type DiscoveryCardInfo } from '../lib/card-info'
@@ -52,7 +53,7 @@ describe('Discover card info', () => {
     expect(card().get('[data-testid="discover-card-rating"]').text()).toBe('4.3')
   })
 
-  it('puts each site rating beside its icon in one chip, and the sites alone only for an unrated book', () => {
+  it('puts each site rating beside its icon in one chip, and the sites alone only for an unrated book', async () => {
     const goodreadsLink = { source: 'goodreads' as const, id: '42', url: 'https://www.goodreads.com/book/show/42' }
     const both = mount(DiscoveryCard, {
       props: {
@@ -80,6 +81,12 @@ describe('Discover card info', () => {
     expect(details).toContain('4.6 out of 5 on Audible')
     expect(details).toContain('4.1 out of 5 on Goodreads')
     expect(details).not.toContain('2,000')
+
+    currentRatingScale.value = 'ten'
+    await nextTick()
+    expect(both.findAll('[data-testid="discover-card-site-rating"]').map((entry) => entry.text())).toEqual(['9.2', '8.2'])
+    expect(both.get('[data-testid="discover-card-details"]').text()).toContain('9.2 out of 10 on Audible')
+    currentRatingScale.value = 'five'
 
     const oneSite = card()
     expect(oneSite.get('[data-testid="discover-card-rating"]').text()).toBe('4.3')

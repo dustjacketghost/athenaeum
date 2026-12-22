@@ -7,6 +7,7 @@ import { i18n } from '@/i18n'
 import DiscoverView from '../views/DiscoverView.vue'
 import { forgetDiscoveryShelves } from '../composables/useDiscovery'
 import { toWork } from '../lib/works'
+import { currentRatingScale } from '@/features/book/lib/rating-scale'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 
 const mocks = vi.hoisted(() => ({
@@ -230,6 +231,16 @@ describe('Discover page', () => {
     await goodreadsSlider!.setValue('0')
     expect(wrapper.findAll('[data-work-key]')).toHaveLength(2)
     expect(trigger.text()).toBe('Audible 4.5+')
+
+    currentRatingScale.value = 'ten'
+    await flushPromises()
+    expect(trigger.text()).toBe('Audible 9.0+')
+    expect(audibleSlider!.element.max).toBe('10')
+    expect(audibleSlider!.element.value).toBe('9')
+    await audibleSlider!.setValue('8.6')
+    expect(trigger.text()).toBe('Audible 8.6+')
+    expect(JSON.parse(localStorage.getItem('bookorbit:7:discover-filters')!)).toMatchObject({ minRatings: { audible: 4.3 } })
+    currentRatingScale.value = 'five'
     await flushPromises()
     expect(JSON.parse(localStorage.getItem('bookorbit:7:discover-filters')!)).toMatchObject({ ratingMatch: 'any' })
   })
