@@ -192,6 +192,9 @@ overrides:
   '@typescript-eslint/utils': ^8.76.0
   brace-expansion@>=2.0.0 <2.1.6: ^2.1.8
   brace-expansion@>=5.0.0 <5.0.11: ^5.1.6
+  cheerio>parse5: ^8.1.1
+  cheerio>parse5-htmlparser2-tree-adapter: 8.0.0
+  cheerio>parse5-parser-stream: ^8.1.1
   engine.io: ^6.6.13
   esbuild: ^0.28.2
   fastify: ^5.12.10
@@ -201,7 +204,6 @@ overrides:
   form-data: ^4.0.7
   glob@<14.0.6: ^14.0.9
   minimatch@>=7.0.0 <11.0.10: ^11.0.13
-  parse5@>=7.0.0 <8.1.1: ^8.1.1
   piscina: ^4.9.4
   qs: ^6.17.2
   tar: ^8.1.9
@@ -7826,11 +7828,8 @@ packages:
   parse5-htmlparser2-tree-adapter@6.0.1:
     resolution: {integrity: sha512-qPuWvbLgvDGilKc5BoicRovlT4MtYT6JfJyBOMDsKoiT+GiuP5qyrPCnR9HcPECIJJmZh5jRndyNThnhhb/vlA==}
 
-  parse5-htmlparser2-tree-adapter@7.1.0:
-    resolution: {integrity: sha512-ruw5xyKs6lrpo9x9rCZqZZnIUntICjQAd0Wsmp396Ul9lN/h+ifgVV1x1gZHi8euej6wTfpqX8j+BFQxF0NS/g==}
-
-  parse5-parser-stream@7.1.2:
-    resolution: {integrity: sha512-JyeQc9iwFLn5TbvvqACIF/VXG6abODeB3Fwmv/TGdLk2LfbWkaySGY72at4+Ty7EkPZj854u4CrICqNk2qIbow==}
+  parse5-htmlparser2-tree-adapter@8.0.0:
+    resolution: {integrity: sha512-h4bXApvAdtcuv3MPcLQUCSQ2bJg9pG3cS5LwlXDJqweH06+0DjXVu1zwpjlbyu9tNsHiNnm4TM0nvTsGxQi5pw==}
 
   parse5-parser-stream@8.1.1:
     resolution: {integrity: sha512-hMcVbbUJcQmP8rURWUdYrT1flRiBiBVjq/RYGguJpDUgIXSqdYKlE0CxthmdMWoSlBAuL5bUBa73g0pttSy7Hw==}
@@ -14488,8 +14487,8 @@ snapshots:
       encoding-sniffer: 0.2.1
       htmlparser2: 10.1.0
       parse5: 8.1.1
-      parse5-htmlparser2-tree-adapter: 7.1.0
-      parse5-parser-stream: 7.1.2
+      parse5-htmlparser2-tree-adapter: 8.0.0
+      parse5-parser-stream: 8.1.1
       undici: 7.30.5
       whatwg-mimetype: 4.0.0
 
@@ -16856,13 +16855,9 @@ snapshots:
     dependencies:
       parse5: 6.0.1
 
-  parse5-htmlparser2-tree-adapter@7.1.0:
+  parse5-htmlparser2-tree-adapter@8.0.0:
     dependencies:
       domhandler: 5.0.3
-      parse5: 8.1.1
-
-  parse5-parser-stream@7.1.2:
-    dependencies:
       parse5: 8.1.1
 
   parse5-parser-stream@8.1.1:
