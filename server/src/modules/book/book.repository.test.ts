@@ -1,5 +1,5 @@
 import { BookRepository } from './book.repository';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { workCountSql } from '../../db/book-work-key';
 import { audiobookProgress, bookLinks, bookMetadata, books, koreaderDeviceProgress, koreaderProgressResets, readingProgress } from '../../db/schema';
@@ -1178,6 +1178,25 @@ describe('BookRepository', () => {
     expect(db.delete).toHaveBeenCalledTimes(1);
     expect(db.insert).not.toHaveBeenCalled();
     expect(updateBuilder.set).toHaveBeenCalledWith({ updatedAt: expect.any(Date) });
+  });
+
+  it('replaceCommunityRatings keeps a StoryGraph rating unless the new list carries one', async () => {
+    const deleteBuilder = { where: vi.fn().mockResolvedValue(undefined) };
+    const updateBuilder = { set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }) };
+    const db = {
+      delete: vi.fn().mockReturnValue(deleteBuilder),
+      insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
+      update: vi.fn().mockReturnValue(updateBuilder),
+    };
+    const repo = new BookRepository(db as never);
+    const rendered = () => new PgDialect().sqlToQuery(deleteBuilder.where.mock.lastCall![0] as SQL);
+
+    await repo.replaceCommunityRatings(10, [{ provider: 'amazon', rating: 4.8, ratingCount: 10 }]);
+    expect(rendered().sql).toContain('"provider" <>');
+    expect(rendered().params).toContain('storygraph');
+
+    await repo.replaceCommunityRatings(10, [{ provider: 'storygraph', rating: 4.1, ratingCount: null }]);
+    expect(rendered().sql).not.toContain('"provider"');
   });
 
   it('returns empty pattern metadata without hitting DB when no book ids are provided', async () => {

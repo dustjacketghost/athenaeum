@@ -66,3 +66,4 @@ export * from './taxonomy-lists';
 export * from './new-releases';
 export * from './user-ai-allowances';
 export * from './recap-voices';
+export * from './storygraph-ratings';

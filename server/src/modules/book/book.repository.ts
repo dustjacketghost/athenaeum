@@ -23,6 +23,7 @@ import {
   PLAIN_EPUB_FILTER_FORMAT,
   READ_ALONG_FORMAT_PRIORITY,
   STORY_GUIDE_FEATURE,
+  STORYGRAPH_RATING_PROVIDER,
   getBookMediaKind,
   isAudioFormat,
   isComicFormat,
@@ -2997,7 +2998,14 @@ export class BookRepository {
     executor: MetadataUpdateExecutor = this.db,
   ): Promise<void> {
     const now = new Date();
-    await executor.delete(bookCommunityRatings).where(eq(bookCommunityRatings.bookId, bookId));
+    // Fork: a StoryGraph rating comes from the StoryGraph sign-in, never from a metadata source, so a
+    // save or fetch that does not carry one leaves it in place.
+    const keepStorygraph = !ratings.some((rating) => rating.provider === STORYGRAPH_RATING_PROVIDER);
+    await executor
+      .delete(bookCommunityRatings)
+      .where(
+        and(eq(bookCommunityRatings.bookId, bookId), keepStorygraph ? ne(bookCommunityRatings.provider, STORYGRAPH_RATING_PROVIDER) : undefined),
+      );
     if (ratings.length > 0) {
       await executor.insert(bookCommunityRatings).values(
         ratings.map((rating) => ({
@@ -3042,6 +3050,17 @@ export class BookRepository {
       if (changed) await tx.update(books).set({ updatedAt: now }).where(eq(books.id, bookId));
       return changed;
     });
+  }
+
+  /** Fork: removes one provider's rating from a book. Returns whether there was one. */
+  async deleteCommunityRating(bookId: number, provider: string): Promise<boolean> {
+    const removed = await this.db
+      .delete(bookCommunityRatings)
+      .where(and(eq(bookCommunityRatings.bookId, bookId), eq(bookCommunityRatings.provider, provider)))
+      .returning({ bookId: bookCommunityRatings.bookId });
+    if (removed.length === 0) return false;
+    await this.db.update(books).set({ updatedAt: new Date() }).where(eq(books.id, bookId));
+    return true;
   }
 
   async bulkUpdateMetadataFields(

@@ -13,6 +13,9 @@ export interface StorygraphBookMatch {
   matchMethod: 'isbn' | 'title' | 'cached';
 }
 
+/** Fork: why a search gave no answer at all, as opposed to answering that it has no such book. */
+export type StorygraphSearchFailure = 'session_expired' | 'unavailable';
+
 interface CandidateQuality {
   editionCount: number;
   isUserAdded: boolean;
@@ -36,7 +39,12 @@ export class StorygraphBookMatchService {
     private readonly client: StorygraphClientService,
   ) {}
 
-  async matchBook(userId: number, cookies: StorygraphCookies, book: BookSyncData): Promise<StorygraphBookMatch | null> {
+  async matchBook(
+    userId: number,
+    cookies: StorygraphCookies,
+    book: BookSyncData,
+    onSearchFailure?: (failure: StorygraphSearchFailure) => void,
+  ): Promise<StorygraphBookMatch | null> {
     const cached = await this.repo.findBookState(userId, book.bookId);
     if (cached?.storygraphBookId && !cached.matchError) {
       return { storygraphBookId: cached.storygraphBookId, matchMethod: 'cached' };
@@ -45,15 +53,15 @@ export class StorygraphBookMatchService {
     let match: StorygraphBookMatch | null = null;
 
     if (book.isbn13) {
-      match = await this.searchForBook(userId, cookies, book.isbn13, book, 'isbn');
+      match = await this.searchForBook(userId, cookies, book.isbn13, book, 'isbn', onSearchFailure);
     }
 
     if (!match && book.isbn10) {
-      match = await this.searchForBook(userId, cookies, book.isbn10, book, 'isbn');
+      match = await this.searchForBook(userId, cookies, book.isbn10, book, 'isbn', onSearchFailure);
     }
 
     if (!match && book.title && book.authorName) {
-      match = await this.searchForBook(userId, cookies, `${book.title} ${book.authorName}`, book, 'title');
+      match = await this.searchForBook(userId, cookies, `${book.title} ${book.authorName}`, book, 'title', onSearchFailure);
     }
 
     if (match) {
@@ -82,11 +90,15 @@ export class StorygraphBookMatchService {
     searchTerm: string,
     book: BookSyncData,
     matchMethod: 'isbn' | 'title',
+    onSearchFailure?: (failure: StorygraphSearchFailure) => void,
   ): Promise<StorygraphBookMatch | null> {
     const startedAt = Date.now();
     try {
       const response = await this.client.get(userId, cookies, `/browse?search_term=${encodeURIComponent(searchTerm)}`);
-      if (response.redirectedToSignIn || response.status !== 200) return null;
+      if (response.redirectedToSignIn || response.status !== 200) {
+        onSearchFailure?.(response.redirectedToSignIn ? 'session_expired' : 'unavailable');
+        return null;
+      }
 
       const candidateIds = this.parseResultIds(response.html, MAX_MATCH_CANDIDATES);
       if (candidateIds.length === 0) return null;
@@ -95,6 +107,7 @@ export class StorygraphBookMatchService {
 
       return { storygraphBookId: bookId, matchMethod };
     } catch (err) {
+      onSearchFailure?.('unavailable');
       const errorClass = err instanceof Error ? err.constructor.name : 'Error';
       const error = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.warn(

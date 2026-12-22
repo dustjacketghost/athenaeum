@@ -5,6 +5,7 @@ import {
   CAWPILE_SCORE_MAX,
   CAWPILE_SCORE_MIN,
   COMMUNITY_RATING_PROVIDER_KEYS,
+  STORYGRAPH_RATING_PROVIDER,
   cawpileSlotOfField,
   isBuiltInMetadataProviderKey,
   type CommunityRatingProvider,
@@ -56,7 +57,10 @@ const providerOptions = computed<{ value: CommunityRatingProvider; label: string
   const external = Object.keys(providerLabels.value).filter((key) => !isBuiltInMetadataProviderKey(key))
   return [
     { value: 'any', label: t('book.filter.anyProvider') },
-    ...[...COMMUNITY_RATING_PROVIDER_KEYS, ...external].map((key) => ({ value: key, label: providerShortLabel(key, providerLabels.value[key]) })),
+    ...[...COMMUNITY_RATING_PROVIDER_KEYS, STORYGRAPH_RATING_PROVIDER, ...external].map((key) => ({
+      value: key,
+      label: providerShortLabel(key, providerLabels.value[key]),
+    })),
   ]
 })
 

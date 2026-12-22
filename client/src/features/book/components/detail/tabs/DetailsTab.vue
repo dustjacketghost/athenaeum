@@ -102,6 +102,7 @@ import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import HardcoverBookSyncGridItem from '@/features/hardcover/components/HardcoverBookSyncGridItem.vue'
 import StorygraphBookSyncGridItem from '@/features/storygraph/components/StorygraphBookSyncGridItem.vue'
+import StorygraphRatingGridItem from '@/features/storygraph/components/StorygraphRatingGridItem.vue'
 import BookEditionsCard, { type EditionProgress } from '@/features/book/components/detail/details/BookEditionsCard.vue'
 import HeroReadingProgress from '@/features/book/components/detail/details/HeroReadingProgress.vue'
 import BookReadingActivityCard from '@/features/book/components/detail/details/BookReadingActivityCard.vue'
@@ -903,6 +904,10 @@ const heroProgress = computed<number | null>(() => {
   return partial.length ? Math.max(...partial.map((entry) => entry.percentage)) : null
 })
 
+function handleStorygraphRatingChanged() {
+  emit('refetch')
+}
+
 function handleEditionReset(key: string) {
   const row = editionProgress.value.find((entry) => entry.key === key)
   if (row) void handleResetFileProgress(row)
@@ -1511,6 +1516,7 @@ provideBookDetailsLayout({
   editionProgress,
   resettingFileIds,
   handleEditionReset,
+  handleStorygraphRatingChanged,
   discoverRow,
   supportsDiscovery,
   canChangeMainEdition,
@@ -2396,6 +2402,7 @@ provideBookDetailsLayout({
           </div>
           <HardcoverBookSyncGridItem :book-id="book.id" />
           <StorygraphBookSyncGridItem :book-id="book.id" />
+          <StorygraphRatingGridItem :book-id="book.id" @changed="handleStorygraphRatingChanged" />
         </dl>
       </section>
 

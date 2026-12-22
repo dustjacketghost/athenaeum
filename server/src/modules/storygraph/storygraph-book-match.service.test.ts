@@ -74,6 +74,24 @@ describe('StorygraphBookMatchService', () => {
     expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
   });
 
+  it('reports a search that got no answer, but not one that found nothing', async () => {
+    mockRepo.findBookState.mockResolvedValue(undefined);
+    const book = { ...baseBook, title: null } as any;
+    const onSearchFailure = vi.fn();
+
+    mockClient.get.mockResolvedValueOnce({ status: 200, redirectedToSignIn: false, html: '' });
+    await makeService().matchBook(1, cookies, book, onSearchFailure);
+    expect(onSearchFailure).not.toHaveBeenCalled();
+
+    mockClient.get.mockResolvedValueOnce({ status: 200, redirectedToSignIn: true, html: '' });
+    await makeService().matchBook(1, cookies, book, onSearchFailure);
+    mockClient.get.mockResolvedValueOnce({ status: 403, redirectedToSignIn: false, html: '' });
+    await makeService().matchBook(1, cookies, book, onSearchFailure);
+    mockClient.get.mockRejectedValueOnce(new Error('timeout'));
+    await makeService().matchBook(1, cookies, book, onSearchFailure);
+    expect(onSearchFailure.mock.calls).toEqual([['session_expired'], ['unavailable'], ['unavailable']]);
+  });
+
   it('re-searches when cached state has a match error', async () => {
     mockRepo.findBookState.mockResolvedValue({ storygraphBookId: null, matchError: 'no_match' });
     mockSearchAndCandidates(searchHtml('abc-123'));

@@ -6,6 +6,7 @@ import MetadataScoreBadge from '@/features/metadata-score/components/MetadataSco
 import MetadataScoreBreakdown from '@/features/metadata-score/components/MetadataScoreBreakdown.vue'
 import HardcoverBookSyncGridItem from '@/features/hardcover/components/HardcoverBookSyncGridItem.vue'
 import StorygraphBookSyncGridItem from '@/features/storygraph/components/StorygraphBookSyncGridItem.vue'
+import StorygraphRatingGridItem from '@/features/storygraph/components/StorygraphRatingGridItem.vue'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useBookDetailsLayout } from '../context'
@@ -138,6 +139,7 @@ const value = 'mt-0.5 text-[0.95rem] text-foreground break-words'
       </div>
       <HardcoverBookSyncGridItem :book-id="ctx.book.id" />
       <StorygraphBookSyncGridItem :book-id="ctx.book.id" />
+      <StorygraphRatingGridItem :book-id="ctx.book.id" @changed="ctx.handleStorygraphRatingChanged" />
       <div v-for="field in ctx.filledCustomMetadata" :key="field.fieldId" class="min-w-0">
         <dt :class="label">{{ field.label }}</dt>
         <dd :class="value">
