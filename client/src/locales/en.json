@@ -23328,6 +23328,9 @@
       "untitled": "Untitled",
       "noBook": "Book removed",
       "by": "By {name}",
+      "resetWidths": "Reset column widths",
+      "resizeColumn": "Resize the {column} column",
+      "resizeHint": "Drag to resize, double-click to fit",
       "scenes": {
         "show": "Show the scenes",
         "loading": "Loading the scenes",
