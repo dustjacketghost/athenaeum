@@ -53,4 +53,10 @@ describe('HowItEndsRepository', () => {
     results.push([{ bookId: 1 }]);
     await expect(repository.failStale()).resolves.toBe(1);
   });
+
+  it('adds up what earlier summaries cost', async () => {
+    await expect(repository.costHistory('m')).resolves.toEqual({ summaries: 0, stretches: 0, costMicros: 0 });
+    results.push([{ summaries: 2, stretches: 12, costMicros: 30_000 }]);
+    await expect(repository.costHistory('m')).resolves.toEqual({ summaries: 2, stretches: 12, costMicros: 30_000 });
+  });
 });

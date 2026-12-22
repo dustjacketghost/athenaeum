@@ -44,6 +44,7 @@ describe('HowItEndsService', () => {
     progress: vi.fn(),
     finish: vi.fn(),
     failStale: vi.fn(),
+    costHistory: vi.fn(),
   };
   const books = { verifyBookAccess: vi.fn() };
   const texts = { file: vi.fn(), cached: vi.fn(), current: vi.fn(), read: vi.fn() };
@@ -67,6 +68,7 @@ describe('HowItEndsService', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     repository.find.mockResolvedValue(null);
+    repository.costHistory.mockResolvedValue({ summaries: 0, stretches: 0, costMicros: 0 });
     repository.linkedBookIds.mockResolvedValue([]);
     repository.files.mockResolvedValue([
       { id: 3, bookId: 1, format: 'm4b', role: 'content' },
@@ -114,9 +116,35 @@ describe('HowItEndsService', () => {
       done: notesCalls().length,
       missed: 0,
       error: null,
-      model: 'careful-model',
+      model: 'careful',
       costMicros: 1_000 * (notesCalls().length + 1),
     });
+  });
+
+  it('works out the cost without writing anything', async () => {
+    const prices: Record<string, object> = { fast: { input: 0.2, output: 0.8 }, careful: { input: 1, output: 5 } };
+    ai.resolveSlot.mockImplementation((slot: string) => Promise.resolve({ slot, connectionId: 1, model: slot, prices: prices[slot] }));
+    const all = await service.estimate(1, undefined, user);
+    const last = await service.estimate(1, 4, user);
+    expect(all.from).toBe(2);
+    expect(last.from).toBe(4);
+    expect(last.cost).toBeGreaterThan(0.015);
+    expect(all.cost).toBeGreaterThan(last.cost!);
+    expect(all.cost).toBeLessThan(0.05);
+    expect(repository.costHistory).toHaveBeenCalledWith('careful');
+    expect(ai.complete).not.toHaveBeenCalled();
+    expect(repository.start).not.toHaveBeenCalled();
+  });
+
+  it('prices the fast model alone when there is no careful one', async () => {
+    ai.resolveSlot.mockImplementation((slot: string) =>
+      slot === 'careful'
+        ? Promise.reject(new AiError('slot-empty', 'none'))
+        : Promise.resolve({ slot, connectionId: 1, model: slot, prices: { input: 1, output: 1 } }),
+    );
+    await expect(service.estimate(1, undefined, user)).resolves.toMatchObject({ from: 2, cost: expect.any(Number) });
+    expect(repository.costHistory).toHaveBeenCalledWith('fast');
+    await expect(service.estimate(1, undefined, reader)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('starts from the chapter that was asked for', async () => {
@@ -233,7 +261,7 @@ describe('HowItEndsService', () => {
     await service.write(1, 4, user);
     await service.idle();
     expect(endingCalls().map((request) => request.slot)).toEqual(['fast']);
-    expect(repository.finish).toHaveBeenLastCalledWith(7, 1, expect.objectContaining({ state: 'ready', model: 'fast-model' }));
+    expect(repository.finish).toHaveBeenLastCalledWith(7, 1, expect.objectContaining({ state: 'ready', model: 'fast' }));
   });
 
   describe('status', () => {

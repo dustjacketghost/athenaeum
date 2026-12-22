@@ -42,3 +42,11 @@ export interface HowItEndsRequest {
   /** The chapter to start from; where the caller stopped when left out. */
   from?: number;
 }
+
+/** `GET books/:bookId/how-it-ends/estimate?from=`: what writing it would cost. */
+export interface HowItEndsEstimate {
+  /** The chapter it would start from. */
+  from: number;
+  /** Dollars; null when the models' prices are not known. */
+  cost: number | null;
+}

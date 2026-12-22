@@ -1,12 +1,12 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { Permission, type HowItEndsStatus } from '@bookorbit/types';
+import { Permission, type HowItEndsEstimate, type HowItEndsStatus } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import { AiAllowanceGuard } from '../ai/ai-allowance.guard';
-import { HowItEndsDto } from './dto/how-it-ends.dto';
+import { HowItEndsDto, HowItEndsQueryDto } from './dto/how-it-ends.dto';
 import { HowItEndsService } from './how-it-ends.service';
 
 /** Each one reads the rest of a book with the AI model; a few starts a minute is plenty. */
@@ -21,6 +21,17 @@ export class HowItEndsController {
   @Get()
   status(@Param('bookId', ParseIntPipe) bookId: number, @CurrentUser() user: RequestUser): Promise<HowItEndsStatus> {
     return this.service.status(bookId, user);
+  }
+
+  /** What writing one would cost, before the caller decides. */
+  @Get('estimate')
+  @RequirePermission(Permission.LibraryGenerateStoryGuide)
+  estimate(
+    @Param('bookId', ParseIntPipe) bookId: number,
+    @Query() query: HowItEndsQueryDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<HowItEndsEstimate> {
+    return this.service.estimate(bookId, query.from, user);
   }
 
   /** Starts writing one in the background; poll the status for the result. */

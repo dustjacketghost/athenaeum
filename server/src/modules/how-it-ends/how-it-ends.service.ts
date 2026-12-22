@@ -7,7 +7,7 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Permission, STORY_GUIDE_FEATURE, isContentBookFile, type HowItEndsStatus } from '@bookorbit/types';
+import { Permission, STORY_GUIDE_FEATURE, isContentBookFile, type HowItEndsEstimate, type HowItEndsStatus } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -20,6 +20,7 @@ import { chapterIndexFromSpineStep, parseCfi } from '../position-converter/cfi.u
 import { textStep } from '../story-guides/pipeline/text-step';
 import { StoryTextService, type StoryTextRead } from '../story-guides/story-text.service';
 import { isStoryTextFormat, type StoryTextFile } from '../story-guides/story-text.types';
+import { estimateEndingCost } from './how-it-ends-estimate';
 import {
   ENDING_MAX_OUTPUT_TOKENS,
   ENDING_SCHEMA,
@@ -91,6 +92,14 @@ interface Source {
   spot: EndingSpot | null;
 }
 
+interface Plan {
+  source: Source;
+  cached: BookFileTextRow | null;
+  start: StartPoint;
+  chunks: string[];
+  fast: AiSlotChoice;
+}
+
 /**
  * Fork. "How does it end?": what happens in the rest of a book its reader gave up on. The unread
  * part of the ebook is read in stretches with the fast model, and the notes on them are turned into
@@ -129,6 +138,36 @@ export class HowItEndsService implements OnModuleInit {
 
   /** Starts writing from section `from`, or from where the reader stopped. */
   async write(bookId: number, from: number | undefined, user: RequestUser): Promise<HowItEndsStatus> {
+    const { source, cached, start, chunks, fast } = await this.plan(bookId, from, user);
+    const row = await this.repository.start({ userId: user.id, bookId, fromSection: start.section, total: chunks.length });
+    if (row) {
+      const run = this.run(bookId, user.id, chunks, fast)
+        .catch((error: unknown) => {
+          this.logger.error(
+            `[${EVENT}] [fail] bookId=${bookId} userId=${user.id} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - summary could not record its end`,
+          );
+        })
+        .finally(() => this.running.delete(run));
+      this.running.add(run);
+    }
+    return this.toStatus(row ?? (await this.repository.find(user.id, bookId)), source, cached, true);
+  }
+
+  /** What writing from section `from` would cost. Nothing is sent to the AI models. */
+  async estimate(bookId: number, from: number | undefined, user: RequestUser): Promise<HowItEndsEstimate> {
+    const { start, chunks, fast } = await this.plan(bookId, from, user);
+    const writer = (await this.carefulChoice()) ?? fast;
+    const history = await this.repository.costHistory(writer.model);
+    return { from: start.section, cost: estimateEndingCost(chunks, { notes: fast.prices, ending: writer.prices }, history) };
+  }
+
+  /** Waits for summaries this process started; for tests. */
+  async idle(): Promise<void> {
+    await Promise.all([...this.running]);
+  }
+
+  /** Everything a summary needs before the first request: who may, which ebook, and the stretches to read. */
+  private async plan(bookId: number, from: number | undefined, user: RequestUser): Promise<Plan> {
     if (!mayWriteEndings(user)) throw new ForbiddenException('You do not have permission to have summaries written');
     await this.books.verifyBookAccess(bookId, user);
     const source = await this.source(bookId, user);
@@ -144,24 +183,7 @@ export class HowItEndsService implements OnModuleInit {
     if (chunks.length > MAX_CHUNKS) {
       throw new UnprocessableEntityException(coded('HOW_IT_ENDS_TOO_LONG', 'Too much of this ebook is left to read at once. Pick a later chapter'));
     }
-
-    const row = await this.repository.start({ userId: user.id, bookId, fromSection: start.section, total: chunks.length });
-    if (row) {
-      const run = this.run(bookId, user.id, chunks, fast)
-        .catch((error: unknown) => {
-          this.logger.error(
-            `[${EVENT}] [fail] bookId=${bookId} userId=${user.id} errorClass=${error instanceof Error ? error.name : 'Error'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - summary could not record its end`,
-          );
-        })
-        .finally(() => this.running.delete(run));
-      this.running.add(run);
-    }
-    return this.toStatus(row ?? (await this.repository.find(user.id, bookId)), source, cached, true);
-  }
-
-  /** Waits for summaries this process started; for tests. */
-  async idle(): Promise<void> {
-    await Promise.all([...this.running]);
+    return { source, cached, start, chunks, fast };
   }
 
   private toStatus(row: BookEndingRow | null, source: Source, cached: BookFileTextRow | null, canWrite: boolean): HowItEndsStatus {
@@ -242,6 +264,13 @@ export class HowItEndsService implements OnModuleInit {
       }
       throw error;
     }
+  }
+
+  private carefulChoice(): Promise<AiSlotChoice | null> {
+    return this.ai.resolveSlot('careful').catch((error: unknown) => {
+      if (isAiError(error) && error.code === 'slot-empty') return null;
+      throw error;
+    });
   }
 
   private async run(bookId: number, userId: number, chunks: readonly string[], fast: AiSlotChoice): Promise<void> {
@@ -332,10 +361,7 @@ export class HowItEndsService implements OnModuleInit {
 
   /** The careful model writes better prose; the fast one stands in when there is none or it declines. */
   private async writeEnding(notes: readonly (string | null)[], fast: AiSlotChoice, userId: number, bill: Bill): Promise<WrittenEnding> {
-    const careful = await this.ai.resolveSlot('careful').catch((error: unknown) => {
-      if (isAiError(error) && error.code === 'slot-empty') return null;
-      throw error;
-    });
+    const careful = await this.carefulChoice();
     let last: Error = new EndingStopped(FAILED);
     for (const choice of careful ? [careful, fast] : [fast]) {
       try {
@@ -354,7 +380,8 @@ export class HowItEndsService implements OnModuleInit {
         const declined = result.finish === 'refused' || result.finish === 'filtered';
         const written = declined ? null : parseEnding(result.json);
         if (written) {
-          bill.model = result.model;
+          // The name the slot goes by: a provider may answer with a dated one that no later estimate would find.
+          bill.model = choice.model;
           return written;
         }
         last = new EndingStopped(declined ? REFUSED : FAILED);

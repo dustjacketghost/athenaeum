@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { audiobookProgress, bookEndings, bookFiles, readingProgress, type BookEndingRow } from '../../db/schema';
+import type { EndingCostHistory } from './how-it-ends-estimate';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -124,6 +125,19 @@ export class HowItEndsRepository {
       .update(bookEndings)
       .set({ ...values, finishedAt: sql`now()` })
       .where(and(eq(bookEndings.userId, userId), eq(bookEndings.bookId, bookId)));
+  }
+
+  /** What finished summaries by `model` cost, for estimating the next one. */
+  async costHistory(model: string): Promise<EndingCostHistory> {
+    const [row] = await this.db
+      .select({
+        summaries: sql<number>`count(*)::int`,
+        stretches: sql<number>`coalesce(sum(${bookEndings.total}), 0)::int`,
+        costMicros: sql<number>`coalesce(sum(${bookEndings.costMicros}), 0)::float8`,
+      })
+      .from(bookEndings)
+      .where(and(eq(bookEndings.state, 'ready'), eq(bookEndings.model, model), isNotNull(bookEndings.costMicros)));
+    return row ?? { summaries: 0, stretches: 0, costMicros: 0 };
   }
 
   /** Summaries a restart cut off can be asked for again. */
