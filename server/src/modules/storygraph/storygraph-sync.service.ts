@@ -117,7 +117,7 @@ export class StorygraphSyncService {
   async rematchBook(userId: number, bookId: number): Promise<StorygraphRematchResult> {
     if (!(await this.settingsService.getCookiesForUser(userId))) {
       const stored = await this.settingsService.getStoredCookies(userId);
-      if (stored) return this.rematchWithSyncOff(userId, stored, bookId);
+      return stored ? this.rematchWithSyncOff(userId, stored, bookId) : 'not_connected';
     }
     await this.repo.clearBookMatch(userId, bookId);
     return this.syncBook(userId, bookId);

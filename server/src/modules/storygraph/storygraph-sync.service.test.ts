@@ -586,13 +586,14 @@ describe('StorygraphSyncService', () => {
       expect(mockRepo.upsertBookState).toHaveBeenCalledWith(expect.objectContaining({ storygraphBookId: 'correct-id' }));
     });
 
-    it('returns skipped when the user has no cookies configured', async () => {
+    it('keeps the match and says so when the user has no cookies configured', async () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(null);
+      mockSettingsService.getStoredCookies.mockResolvedValue(null);
 
       const result = await makeService().rematchBook(1, 1);
 
-      expect(mockRepo.clearBookMatch).toHaveBeenCalledWith(1, 1);
-      expect(result).toBe('skipped');
+      expect(mockRepo.clearBookMatch).not.toHaveBeenCalled();
+      expect(result).toBe('not_connected');
     });
 
     describe('with sync off', () => {
@@ -632,6 +633,8 @@ describe('StorygraphSyncService', () => {
 
   describe('linkBookManually', () => {
     it('resolves the input, saves the match, and re-syncs', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.findBookSyncData.mockResolvedValue(readingBook);
       mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
       mockMatchService.resolveManualInput.mockResolvedValue({ storygraphBookId: 'canonical-id', title: 'Real Title' });
       mockRepo.findSyncableBook.mockResolvedValue(readingBook);
@@ -649,6 +652,8 @@ describe('StorygraphSyncService', () => {
       expect(mockRepo.upsertBookState).toHaveBeenCalledWith(
         expect.objectContaining({ userId: 1, bookId: 1, storygraphBookId: 'canonical-id', matchMethod: 'manual', lastSyncedAt: null }),
       );
+      expect(mockMatchService.matchBook).toHaveBeenCalledTimes(1);
+      expect(mockMatchService.matchBook.mock.calls[0]![1]).toEqual(cookies);
       expect(result).toEqual({ success: true, storygraphBookId: 'canonical-id', title: 'Real Title' });
     });
 

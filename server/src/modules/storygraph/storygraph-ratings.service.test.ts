@@ -259,16 +259,13 @@ describe('StorygraphRatingsService', () => {
 
   it('drops the old rating on a refresh after the book was linked elsewhere in Settings', async () => {
     const { service, client, repository, bookService } = makeService([book(4)]);
-    repository.findCheck.mockResolvedValueOnce({ storygraphBookId: 'wrong' }).mockResolvedValue({
-      storygraphBookId: 'sg-4',
-      outcome: 'unrated',
-      checkedAt: new Date(),
-    });
+    repository.findCheck.mockResolvedValue({ storygraphBookId: 'wrong', outcome: 'rated', checkedAt: new Date() });
     client.get.mockResolvedValue(page(200, '<p>No reviews</p>'));
 
     await service.refreshBook(user, 4);
 
     expect(bookService.saveStorygraphRating.mock.calls).toEqual([[4, null]]);
+    expect(bookService.saveStorygraphRating.mock.invocationCallOrder[0]).toBeLessThan(repository.saveCheck.mock.invocationCallOrder[0]!);
   });
 
   it('says StoryGraph turned the request away instead of blaming the pasted link', async () => {

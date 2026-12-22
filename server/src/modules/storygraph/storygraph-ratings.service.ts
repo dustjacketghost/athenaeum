@@ -157,13 +157,7 @@ export class StorygraphRatingsService {
   /** Looks the book up again now, whenever it was last looked at. */
   async refreshBook(user: RequestUser, bookId: number): Promise<StorygraphBookRating> {
     const { cookies, book } = await this.prepareBook(user, bookId);
-    const before = await this.repository.findCheck(bookId);
-    const outcome = await this.checkAndSave(user.id, cookies, book, true);
-    if (outcome === 'unrated' && before?.storygraphBookId) {
-      const after = await this.repository.findCheck(bookId);
-      // The book was linked to another StoryGraph book since, so the saved rating belongs to the old one.
-      if (after?.storygraphBookId !== before.storygraphBookId) await this.bookService.saveStorygraphRating(bookId, null);
-    }
+    await this.checkAndSave(user.id, cookies, book, true);
     return this.bookRating(user.id, bookId);
   }
 
@@ -275,8 +269,8 @@ export class StorygraphRatingsService {
   }
 
   /**
-   * Checks one book and stores what was found. Only a rating that was read replaces the saved one: a
-   * miss, an empty page or an error leaves it alone. A stop reason is thrown for the pass to handle.
+   * Checks one book and stores what was found. A miss, an empty page or an error leaves the saved
+   * rating alone, unless the empty page is for another StoryGraph book than the rating came from. A stop reason is thrown for the pass to handle.
    */
   private async checkAndSave(userId: number, cookies: StorygraphCookies, book: BookSyncData, single: boolean): Promise<StorygraphRatingOutcome> {
     const startedAt = Date.now();
@@ -289,7 +283,16 @@ export class StorygraphRatingsService {
       throw new BadRequestException(FAILURE_MESSAGES.unavailable);
     }
     try {
-      if (result.rating !== null) await this.bookService.saveStorygraphRating(book.bookId, result.rating);
+      if (result.rating !== null) {
+        await this.bookService.saveStorygraphRating(book.bookId, result.rating);
+      } else if (result.outcome === 'unrated') {
+        // Linked to another StoryGraph book since the last look, so the saved rating belongs to the old
+        // one. Cleared before the check is saved: the saved check is what tells the two apart.
+        const previous = await this.repository.findCheck(book.bookId);
+        if (previous?.storygraphBookId && previous.storygraphBookId !== result.storygraphBookId) {
+          await this.bookService.saveStorygraphRating(book.bookId, null);
+        }
+      }
       await this.repository.saveCheck({ bookId: book.bookId, userId, storygraphBookId: result.storygraphBookId, outcome: result.outcome });
     } catch (error) {
       if (single) throw error;

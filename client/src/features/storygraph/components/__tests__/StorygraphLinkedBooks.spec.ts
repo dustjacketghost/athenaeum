@@ -301,4 +301,18 @@ describe('StorygraphLinkedBooks', () => {
     await flushPromises()
     expect(toastSpy).toHaveBeenCalledWith(message)
   })
+
+  it('holds Link back while an auto-match for the same book is still searching', async () => {
+    let finish!: (value: { result: string }) => void
+    mocks.rematchStorygraphBook.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    const wrapper = mountList()
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
+    const button = (label: string) => wrapper.findAll('button').find((b) => b.text().trim() === label)!
+    await button('Try auto-match').trigger('click')
+    expect(button('Link').attributes('disabled')).toBeDefined()
+    finish({ result: 'matched' })
+    await flushPromises()
+    expect(button('Link').attributes('disabled')).toBeUndefined()
+  })
 })

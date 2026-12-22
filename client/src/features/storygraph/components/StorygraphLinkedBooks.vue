@@ -65,6 +65,11 @@ async function handleRetryLoadBooks(): Promise<void> {
   await loadBooks()
 }
 
+// One at a time per book: a slow search that finishes last would undo a link made meanwhile.
+function isMatching(bookId: number): boolean {
+  return Boolean(linking[bookId] || rematching[bookId] || settingEdition[bookId])
+}
+
 function toggleExpanded(bookId: number) {
   expandedBookId.value = expandedBookId.value === bookId ? null : bookId
 }
@@ -236,14 +241,14 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
               placeholder="Paste a StoryGraph URL or book ID"
               class="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/50"
             />
-            <Button size="sm" type="button" :disabled="linking[book.bookId]" @click="handleLink(book)">
+            <Button size="sm" type="button" :disabled="isMatching(book.bookId)" @click="handleLink(book)">
               <Loader2 v-if="linking[book.bookId]" class="size-3 animate-spin" />
               <Link2 v-else class="size-3" />
               Link
             </Button>
           </div>
 
-          <Button variant="outline" size="sm" type="button" :disabled="rematching[book.bookId]" @click="handleRematch(book)">
+          <Button variant="outline" size="sm" type="button" :disabled="isMatching(book.bookId)" @click="handleRematch(book)">
             <Loader2 v-if="rematching[book.bookId]" class="size-3 animate-spin" />
             <RefreshCw v-else class="size-3" />
             Try auto-match
@@ -308,7 +313,7 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
                     variant="outline"
                     size="sm"
                     type="button"
-                    :disabled="settingEdition[book.bookId] || edition.id === book.storygraphBookId"
+                    :disabled="isMatching(book.bookId) || edition.id === book.storygraphBookId"
                     @click="handleSetEdition(book, edition)"
                   >
                     {{ edition.id === book.storygraphBookId ? 'Current' : 'Use this' }}
