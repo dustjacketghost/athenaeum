@@ -29,6 +29,7 @@ import { useDiscoveryMarks } from '../composables/useDiscoveryMarks'
 import { splitBlurb } from '../lib/blurb'
 import { seedQuery } from '../lib/seeds'
 import { providerIconPath } from '@/features/book/lib/provider-icons'
+import { formatSiteScore, siteScoreLabel } from '../lib/site-score'
 import { discoverySiteRatings, knownLinks, sourceLabelKey } from '../lib/sources'
 
 const props = defineProps<{ item: DiscoverSuggestion | null; canRequest: boolean }>()
@@ -82,13 +83,12 @@ function handleOpen(open: boolean) {
   if (!open) emit('close')
 }
 
-const score = (rating: number) => formatNumber(rating, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const siteName = (source: DiscoverySource) => t(sourceLabelKey(source))
 const ratingCount = (count: number, short: boolean) =>
   t('discover.sheet.ratingCount', { n: count, count: short ? formatCompactNumber(count) : formatNumber(count) })
 
 function ratingLabel(entry: DiscoverSiteRating) {
-  const label = t('discover.ratingOn', { score: score(entry.rating), source: siteName(entry.source) })
+  const label = siteScoreLabel(t, entry.rating, entry.source)
   return entry.count ? `${label}, ${ratingCount(entry.count, false)}` : label
 }
 
@@ -189,7 +189,7 @@ function muteSeries() {
               data-testid="discover-sheet-rating"
             >
               <span class="flex items-center gap-1.5 text-base font-semibold" aria-hidden="true">
-                <img :src="providerIconPath(entry.source)" class="size-4" alt="" />{{ score(entry.rating)
+                <img :src="providerIconPath(entry.source)" class="size-4" alt="" />{{ formatSiteScore(entry.rating)
                 }}<Star class="size-3.5 fill-current text-warning" />
               </span>
               <span v-if="entry.count" class="text-xs text-muted-foreground" aria-hidden="true">

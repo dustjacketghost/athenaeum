@@ -1,5 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import type { StorygraphBookRating } from '@bookorbit/types'
+import { currentRatingScale, toScaleValue } from '@/features/book/lib/rating-scale'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { fetchStorygraphBookRating, linkStorygraphBookRating, refreshStorygraphBookRating } from '../api/storygraph-ratings.api'
 
@@ -16,7 +17,7 @@ export function useStorygraphBookRating(bookId: Ref<number>, onChanged: () => vo
   const label = computed(() => {
     const current = state.value
     if (!current) return ''
-    if (current.rating !== null) return current.rating.toFixed(2)
+    if (current.rating !== null) return toScaleValue(current.rating, currentRatingScale.value).toFixed(2)
     switch (current.outcome) {
       case 'rated':
         return 'Locked'

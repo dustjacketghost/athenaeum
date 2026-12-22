@@ -10,6 +10,7 @@ import { providerIconPath } from '@/features/book/lib/provider-icons'
 import { shelfCover } from '@/features/dashboard/lib/shelf-tiles'
 import { useDiscoveryMarks } from '../composables/useDiscoveryMarks'
 import { discoveryCardLabel, HOVER_CARD_INFO, type DiscoveryCardInfo } from '../lib/card-info'
+import { formatSiteScore, siteScoreLabel } from '../lib/site-score'
 import { discoverySiteRatings, knownLinks, sourceLabelKey } from '../lib/sources'
 
 /**
@@ -38,13 +39,12 @@ const CHIP =
 /** The saved mark and the hide button are one shape, mirrored in the two top corners. */
 const CORNER =
   'flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-background/95 shadow-sm backdrop-blur-sm pointer-fine:size-8'
-const rating = computed(() => props.item.rating && formatNumber(props.item.rating, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
+const rating = computed(() => props.item.rating && formatSiteScore(props.item.rating))
 const audio = computed(() => props.item.coverShape === 'square')
 const cover = computed(() => shelfCover(props.item.coverShape))
 const authorLine = computed(() => formatList(props.item.authors) || null)
 const links = computed(() => (props.showSources ? knownLinks(props.item.links) : []))
 const sourceNames = computed(() => formatConjunctionList(links.value.map((link) => t(sourceLabelKey(link.source)))))
-const score = (value: number) => formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 /**
  * Each site's own rating beside its icon, wherever the list names its sites: two numbers from two
  * sites never need a key. With one site turned on, the one rating stands alone.
@@ -52,8 +52,8 @@ const score = (value: number) => formatNumber(value, { minimumFractionDigits: 1,
 const siteRatings = computed(() => (props.showSources ? discoverySiteRatings(props.item) : []))
 const ratingLabel = computed(() =>
   siteRatings.value.length
-    ? formatList(siteRatings.value.map((entry) => t('discover.ratingOn', { score: score(entry.rating), source: t(sourceLabelKey(entry.source)) })))
-    : t('discover.rating', { score: rating.value }),
+    ? formatList(siteRatings.value.map((entry) => siteScoreLabel(t, entry.rating, entry.source)))
+    : siteScoreLabel(t, props.item.rating ?? 0),
 )
 /** One count fits beside one rating; two ratings share the line without them. */
 const ratingCount = computed(() => (siteRatings.value.length > 1 ? undefined : (siteRatings.value[0]?.count ?? props.item.ratingCount)))
@@ -136,7 +136,7 @@ function dismiss() {
           <Star class="size-3 shrink-0 fill-current text-warning" />
           <template v-if="siteRatings.length">
             <span v-for="entry in siteRatings" :key="entry.source" class="flex shrink-0 items-center gap-0.5" data-testid="discover-card-site-rating"
-              >{{ score(entry.rating) }}<img :src="providerIconPath(entry.source)" class="size-3" alt=""
+              >{{ formatSiteScore(entry.rating) }}<img :src="providerIconPath(entry.source)" class="size-3" alt=""
             /></span>
           </template>
           <template v-else>{{ rating }}</template>
@@ -182,7 +182,7 @@ function dismiss() {
                     :key="entry.source"
                     aria-hidden="true"
                     class="flex shrink-0 items-center gap-0.5 text-cover-chip-foreground"
-                    >{{ score(entry.rating) }}<img :src="providerIconPath(entry.source)" class="size-[1.1em]" alt=""
+                    >{{ formatSiteScore(entry.rating) }}<img :src="providerIconPath(entry.source)" class="size-[1.1em]" alt=""
                   /></span>
                 </template>
                 <span v-else aria-hidden="true" class="text-cover-chip-foreground">{{ rating }}</span>

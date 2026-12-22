@@ -118,6 +118,8 @@
     "unavailable": "Suggestions are temporarily unavailable.",
     "rating": "{score} out of 5",
     "ratingOn": "{score} out of 5 on {source}",
+    "ratingOfTen": "{score} out of 10",
+    "ratingOnOfTen": "{score} out of 10 on {source}",
     "viewOn": "View on {source}",
     "source": "Suggested by {sources}",
     "hours": "{hours} hr {minutes} min",
@@ -22714,7 +22716,7 @@
     },
     "setting": {
       "label": "Rating scale",
-      "hint": "How you see and give personal ratings. Your ratings stay the same when you switch: 4 stars shows as 8 out of 10.",
+      "hint": "How you see and give ratings, and how ratings from other sites show. Your ratings stay the same when you switch: 4 stars shows as 8 out of 10.",
       "five": "5 stars",
       "fiveHint": "Quarter stars, like 4.25",
       "ten": "10 points",

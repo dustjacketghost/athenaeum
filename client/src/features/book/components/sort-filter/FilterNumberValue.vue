@@ -14,6 +14,7 @@ import {
 } from '@bookorbit/types'
 import { useMetadataProviderLabels } from '@/features/book/composables/useMetadataProviderLabels'
 import { fieldLabel } from '@/features/book/lib/filter-labels'
+import { starsPerUnit, toScaleValue, useCurrentRatingScale } from '@/features/book/lib/rating-scale'
 import {
   BYTES_PER_MIB,
   NUMBER_PRESETS,
@@ -30,7 +31,8 @@ import { choiceChip, fieldInput, unitText } from './filter-styles'
 /**
  * A number filter: quick picks where a field has them (page counts, metadata score), the rating
  * provider as chips for community ratings, then the value itself, with a second box for "between".
- * File sizes are typed in megabytes and stored in bytes. A CAWPILE score or slot only takes a value
+ * File sizes are typed in megabytes and stored in bytes. Community ratings are typed on the reader's
+ * rating scale and stored out of 5. A CAWPILE score or slot only takes a value
  * the server accepts; anything else leaves the rule without one and marks the box invalid.
  */
 const props = defineProps<{
@@ -47,6 +49,8 @@ const { labels: providerLabels } = useMetadataProviderLabels()
 const label = computed(() => fieldLabel(props.rule.field))
 const presets = computed<readonly NumberPreset[]>(() => NUMBER_PRESETS[props.rule.field as StaticRuleField] ?? [])
 const isFileSize = computed(() => props.rule.field === 'fileSize')
+const isCommunityRating = computed(() => props.rule.field === 'communityRating')
+const { scale: ratingScale, max: ratingMax } = useCurrentRatingScale()
 const between = computed(() => props.rule.operator === 'between')
 const provider = computed<CommunityRatingProvider | null>(() =>
   props.rule.field === 'communityRating' || props.rule.field === 'communityRatingCount' ? (props.rule.provider ?? 'any') : null,
@@ -76,7 +80,7 @@ const limits = computed(() => {
     case 'fileSize':
       return { min: '0', step: '0.1', max: undefined }
     case 'communityRating':
-      return { min: '0', step: '0.1', max: '5' }
+      return { min: '0', step: '0.1', max: String(ratingMax.value) }
     case 'communityRatingCount':
       return { min: '0', step: '1', max: undefined }
     case 'metadataScore':
@@ -97,6 +101,7 @@ const rangeHint = computed(() => {
 function shown(value: Rule['value'] | Rule['valueTo']): string {
   if (value === undefined || value === null || value === '') return ''
   if (isFileSize.value && typeof value === 'number') return String(Math.round((value / BYTES_PER_MIB) * 100) / 100)
+  if (isCommunityRating.value && typeof value === 'number') return String(toScaleValue(value, ratingScale.value))
   if (isCawpileScore.value && typeof value === 'number') return value.toFixed(1)
   return String(value)
 }
@@ -107,6 +112,7 @@ function parsed(raw: string | number): number | undefined {
   const n = Number(text)
   if (!Number.isFinite(n)) return undefined
   if (valueCheck.value && !valueCheck.value(n)) return undefined
+  if (isCommunityRating.value) return n * starsPerUnit(ratingScale.value)
   return isFileSize.value ? Math.round(n * BYTES_PER_MIB) : n
 }
 
@@ -222,6 +228,7 @@ function presetLabel(preset: NumberPreset) {
         />
       </template>
       <span v-if="isFileSize" :class="unitText">{{ t('book.filter.unit.megabytes') }}</span>
+      <span v-else-if="isCommunityRating" :class="unitText">/{{ ratingMax }}</span>
     </div>
     <p
       v-if="rangeHint"

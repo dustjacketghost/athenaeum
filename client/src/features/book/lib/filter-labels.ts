@@ -16,6 +16,7 @@ import { providerShortLabel } from '@/lib/provider-colors'
 import { formatBytes } from '@/lib/formatting'
 import { formatKeyName } from './book-formats'
 import { formatCawpileScore } from './cawpile'
+import { formatRatingOnScale, currentRatingScale } from './rating-scale'
 import { readStatusLabel } from './read-status-label'
 import { useAgeGroups } from '@/features/age-groups/composables/useAgeGroups'
 
@@ -96,6 +97,10 @@ export function ruleToParts(rule: Rule): { field: string; operator: string; valu
     const valueTo = typeof rule.valueTo === 'number' ? formatBytes(rule.valueTo) : null
     return { field, operator, value: valueTo === null ? value : `${value} - ${valueTo}` }
   }
+  if (rule.field === 'communityRating') {
+    const value = communityRatingValueLabel(rule.value)
+    return { field, operator, value: rule.valueTo === undefined ? value : `${value} - ${communityRatingValueLabel(rule.valueTo)}` }
+  }
   if (isCawpileRuleField(rule.field)) {
     const value = cawpileValueLabel(rule.field, rule.value)
     return { field, operator, value: rule.valueTo === undefined ? value : `${value} - ${cawpileValueLabel(rule.field, rule.valueTo)}` }
@@ -109,6 +114,11 @@ export function ruleToParts(rule: Rule): { field: string; operator: string; valu
         .join(', ')
     : String(rule.value ?? '')
   return { field, operator, value: rule.valueTo !== undefined ? `${val} - ${rule.valueTo}` : val }
+}
+
+/** Fork. A site rating is stored out of 5 and reads on the reader's own rating scale. */
+function communityRatingValueLabel(value: unknown): string {
+  return typeof value === 'number' ? formatRatingOnScale(value, currentRatingScale.value) : String(value ?? '')
 }
 
 /** A list value as people read it: read statuses by their translated names, formats by their codes. */

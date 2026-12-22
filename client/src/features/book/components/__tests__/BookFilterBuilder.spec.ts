@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CUSTOM_FIELD_TYPE_OPERATORS, type CustomMetadataFieldSummary, type GroupRule, type Rule } from '@bookorbit/types'
 import { providerShortLabel } from '@/lib/provider-colors'
 import { activateI18nLocale } from '@/i18n'
+import { currentRatingScale } from '@/features/book/lib/rating-scale'
 import BookFilterBuilder from '../BookFilterBuilder.vue'
 
 vi.mock('@/features/library/composables/useLibraries', () => ({
@@ -341,6 +342,25 @@ describe('BookFilterBuilder', () => {
       .trigger('click')
 
     expect(lastUpdate(wrapper)).toEqual(group({ type: 'rule', field: 'communityRating', operator: 'lt', value: 3, provider: 'hardcover' }))
+  })
+
+  it('fork: takes a community rating on the ten-point scale and keeps it out of 5', async () => {
+    currentRatingScale.value = 'ten'
+    try {
+      const wrapper = mountBuilder({
+        modelValue: group({ type: 'rule', field: 'communityRating', operator: 'gte', value: 4, provider: 'goodreads' }),
+      })
+      const input = wrapper.get('[data-testid="filter-rule-editor"] input[type="number"]')
+      expect((input.element as HTMLInputElement).value).toBe('8')
+      expect(input.attributes('max')).toBe('10')
+      expect(rows(wrapper)[0]!.get('[data-testid="filter-builder-value"]').text()).toContain('8')
+
+      await input.setValue('7.5')
+      expect(lastUpdate(wrapper)).toEqual(group({ type: 'rule', field: 'communityRating', operator: 'gte', value: 3.75, provider: 'goodreads' }))
+      expect((input.element as HTMLInputElement).value).toBe('7.5')
+    } finally {
+      currentRatingScale.value = 'five'
+    }
   })
 
   it('reads a community rating without a provider as any provider', () => {
