@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 import { parseStorygraphAverageRating, StorygraphRatingsService } from './storygraph-ratings.service';
+import type { StorygraphSearchFailure } from './storygraph-book-match.service';
 import type { BookSyncData } from './storygraph.repository';
 
 const user = { id: 7, isSuperuser: true, active: true, contentFilters: undefined } as never;
@@ -30,7 +31,6 @@ function makeService(books: BookSyncData[], checks: Array<{ bookId: number; outc
     findCheck: vi.fn().mockResolvedValue(undefined),
     findChecks: vi.fn((ids: number[]) => Promise.resolve(checks.filter((check) => ids.includes(check.bookId)))),
     saveCheck: vi.fn().mockResolvedValue(undefined),
-    forgetChecks: vi.fn().mockResolvedValue(undefined),
     countRated: vi.fn().mockResolvedValue(0),
     findRating: vi.fn().mockResolvedValue(null),
   };
@@ -46,9 +46,14 @@ function makeService(books: BookSyncData[], checks: Array<{ bookId: number; outc
   };
   const client = { get: vi.fn() };
   const matcher = {
-    matchBook: vi.fn((_userId: number, _cookies: unknown, entry: BookSyncData) =>
-      Promise.resolve({ storygraphBookId: `sg-${entry.bookId}`, matchMethod: 'isbn' }),
-    ),
+    matchBook: vi.fn<
+      (
+        userId: number,
+        cookies: unknown,
+        entry: BookSyncData,
+        onSearchFailure?: (failure: StorygraphSearchFailure) => void,
+      ) => Promise<{ storygraphBookId: string; matchMethod: string } | null>
+    >((_userId, _cookies, entry) => Promise.resolve({ storygraphBookId: `sg-${entry.bookId}`, matchMethod: 'isbn' })),
     resolveManualInput: vi.fn(),
   };
   const bookService = { saveStorygraphRating: vi.fn().mockResolvedValue('updated') };
@@ -91,10 +96,7 @@ describe('StorygraphRatingsService', () => {
     await service.start(user);
     await service.whenIdle(7);
 
-    expect(bookService.saveStorygraphRating.mock.calls).toEqual([
-      [1, 4.12],
-      [2, null],
-    ]);
+    expect(bookService.saveStorygraphRating.mock.calls).toEqual([[1, 4.12]]);
     expect(repository.saveCheck.mock.calls.map(([row]) => [row.bookId, row.outcome])).toEqual([
       [1, 'rated'],
       [2, 'unrated'],
@@ -117,21 +119,84 @@ describe('StorygraphRatingsService', () => {
     expect(matcher.matchBook.mock.calls.map((call) => (call[2] as BookSyncData).bookId)).toEqual([2]);
   });
 
-  it('stops when the sign-in has run out and takes back the misses it could not trust', async () => {
-    const { service, client, matcher, repository } = makeService([1, 2, 3, 4, 5, 6].map(book));
-    matcher.matchBook.mockResolvedValue(null);
-    let journal = 0;
-    client.get.mockImplementation(() => {
-      journal += 1;
-      return Promise.resolve(journal === 1 ? page(200) : page(200, '', true));
+  it('stops when a search is sent to the sign-in page, without calling the book missing', async () => {
+    const { service, client, matcher, repository, bookService } = makeService([1, 2, 3].map(book));
+    client.get.mockResolvedValue(page(200));
+    matcher.matchBook.mockImplementation((_userId, _cookies, _entry, onSearchFailure) => {
+      onSearchFailure?.('session_expired');
+      return Promise.resolve(null);
     });
 
     await service.start(user);
     await service.whenIdle(7);
 
-    expect(repository.forgetChecks).toHaveBeenCalledWith([1, 2, 3, 4, 5]);
-    expect(matcher.matchBook).toHaveBeenCalledTimes(5);
-    expect((await service.status(7)).run).toMatchObject({ stoppedReason: 'session_expired', noMatch: 5 });
+    expect(matcher.matchBook).toHaveBeenCalledTimes(1);
+    expect(repository.saveCheck).not.toHaveBeenCalled();
+    expect(bookService.saveStorygraphRating).not.toHaveBeenCalled();
+    expect((await service.status(7)).run).toMatchObject({ stoppedReason: 'session_expired', noMatch: 0 });
+  });
+
+  it('tells a failed search from a missing book, and gives up after five failures in a row', async () => {
+    const { service, client, matcher, repository, bookService } = makeService([1, 2, 3, 4, 5, 6, 7, 8].map(book));
+    client.get.mockResolvedValue(page(200));
+    matcher.matchBook.mockImplementation((_userId, _cookies, entry, onSearchFailure) => {
+      if (entry.bookId !== 1) onSearchFailure?.('unavailable');
+      return Promise.resolve(null);
+    });
+
+    await service.start(user);
+    await service.whenIdle(7);
+
+    expect(repository.saveCheck.mock.calls.map(([row]) => [row.bookId, row.outcome])).toEqual([
+      [1, 'no_match'],
+      [2, 'failed'],
+      [3, 'failed'],
+      [4, 'failed'],
+      [5, 'failed'],
+      [6, 'failed'],
+    ]);
+    expect(bookService.saveStorygraphRating).not.toHaveBeenCalled();
+    expect((await service.status(7)).run).toMatchObject({ stoppedReason: 'blocked', noMatch: 1, failed: 5 });
+  });
+
+  it('uses the sign-in as it is now for every book, and stops once StoryGraph is disconnected', async () => {
+    const { service, client, matcher, storygraph } = makeService([1, 2, 3].map(book));
+    let settings: { sessionCookie: string; rememberToken: string } | undefined = { sessionCookie: 'first', rememberToken: 'r' };
+    storygraph.findSettings.mockImplementation(() => Promise.resolve(settings));
+    client.get.mockImplementation((_userId: number, _cookies: unknown, path: string) => {
+      settings = path === '/journal' ? { sessionCookie: 'renewed', rememberToken: 'r' } : undefined;
+      return Promise.resolve(path === '/journal' ? page(200) : reviews('4'));
+    });
+
+    await service.start(user);
+    await service.whenIdle(7);
+
+    expect(matcher.matchBook).toHaveBeenCalledTimes(1);
+    expect(matcher.matchBook.mock.calls[0]![1]).toEqual({ sessionCookie: 'renewed', rememberToken: 'r' });
+    expect((await service.status(7)).run).toMatchObject({ processed: 1, cancelled: true, stoppedReason: null });
+  });
+
+  it('carries on when a book is deleted while it is being looked up', async () => {
+    const { service, client, repository } = makeService([book(1), book(2)]);
+    client.get.mockImplementation((_userId: number, _cookies: unknown, path: string) =>
+      Promise.resolve(path === '/journal' ? page(200) : reviews('4')),
+    );
+    repository.saveCheck.mockRejectedValueOnce(new Error('violates foreign key constraint'));
+
+    await service.start(user);
+    await service.whenIdle(7);
+
+    expect((await service.status(7)).run).toMatchObject({ processed: 2, rated: 1, failed: 1, stoppedReason: null });
+  });
+
+  it('starts one pass when two starts arrive together', async () => {
+    const { service, client } = makeService([]);
+    client.get.mockResolvedValue(page(200));
+
+    await Promise.all([service.start(user), service.start(user)]);
+    await service.whenIdle(7);
+
+    expect(client.get).toHaveBeenCalledTimes(1);
   });
 
   it('does not start when StoryGraph refuses the sign-in up front', async () => {
@@ -179,6 +244,26 @@ describe('StorygraphRatingsService', () => {
     );
     expect(client.get).toHaveBeenCalledWith(7, expect.anything(), '/books/picked/community_reviews');
     expect(bookService.saveStorygraphRating).toHaveBeenCalledWith(4, 4.5);
+  });
+
+  it('drops the old rating when a book is pointed at another StoryGraph book that has none', async () => {
+    const { service, client, matcher, storygraph, bookService } = makeService([book(4)]);
+    storygraph.findBookState.mockResolvedValue({ storygraphBookId: 'wrong' });
+    matcher.resolveManualInput.mockResolvedValue({ storygraphBookId: 'picked', title: 'Book 4' });
+    client.get.mockResolvedValue(page(200, '<p>No reviews</p>'));
+
+    await service.linkBook(user, 4, 'picked');
+
+    expect(bookService.saveStorygraphRating.mock.calls).toEqual([[4, null]]);
+  });
+
+  it('keeps the saved rating and says so when a single refresh is turned away', async () => {
+    const { service, client, repository, bookService } = makeService([book(4)]);
+    client.get.mockResolvedValue(page(403));
+
+    await expect(service.refreshBook(user, 4)).rejects.toThrow('turning requests away');
+    expect(bookService.saveStorygraphRating).not.toHaveBeenCalled();
+    expect(repository.saveCheck).not.toHaveBeenCalled();
   });
 
   it('tells the person to sign in again when a single refresh finds the sign-in expired', async () => {

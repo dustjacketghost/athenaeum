@@ -18,6 +18,8 @@ export function useStorygraphBookRating(bookId: Ref<number>, onChanged: () => vo
     if (!current) return ''
     if (current.rating !== null) return current.rating.toFixed(2)
     switch (current.outcome) {
+      case 'rated':
+        return 'Locked'
       case 'unrated':
         return 'No rating yet'
       case 'no_match':

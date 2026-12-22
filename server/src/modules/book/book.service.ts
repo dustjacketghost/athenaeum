@@ -3745,8 +3745,8 @@ export class BookService {
   }
 
   /**
-   * Fork: stores the StoryGraph average rating read for a book, or removes it when StoryGraph shows
-   * none. The StoryGraph module calls this after checking the person may reach the book. A book whose
+   * Fork: stores the StoryGraph average rating read for a book, or removes it when the book is pointed
+   * at another StoryGraph book. The StoryGraph module calls this after checking the person may reach the book. A book whose
    * ratings are locked is left alone.
    */
   async saveStorygraphRating(id: number, rating: number | null): Promise<'updated' | 'unchanged' | 'skipped'> {

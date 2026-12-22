@@ -67,20 +67,17 @@ export class StorygraphRatingsRepository {
       });
   }
 
-  async forgetChecks(bookIds: number[]): Promise<void> {
-    if (bookIds.length === 0) return;
-    await this.db.delete(schema.storygraphRatingChecks).where(inArray(schema.storygraphRatingChecks.bookId, bookIds));
-  }
-
-  async countRated(userId: number): Promise<number> {
+  /** Books with a saved rating that this person's sign-in last looked up, however that last look went. */
+  async countRated(userId: number, provider: string): Promise<number> {
     const [row] = await this.db
       .select({ value: count() })
       .from(schema.storygraphRatingChecks)
+      .innerJoin(schema.bookCommunityRatings, eq(schema.bookCommunityRatings.bookId, schema.storygraphRatingChecks.bookId))
       .where(
         and(
           eq(schema.storygraphRatingChecks.userId, userId),
-          eq(schema.storygraphRatingChecks.outcome, 'rated'),
-          isNotNull(schema.storygraphRatingChecks.storygraphBookId),
+          eq(schema.bookCommunityRatings.provider, provider),
+          isNotNull(schema.bookCommunityRatings.rating),
         ),
       );
     return row?.value ?? 0;

@@ -51,6 +51,7 @@ describe('useStorygraphBookRating', () => {
   })
 
   it.each([
+    ['rated', 'Locked'],
     ['unrated', 'No rating yet'],
     ['no_match', 'Not found'],
     ['failed', 'Could not check'],

@@ -58,7 +58,7 @@ async function handleToggle(value: boolean) {
           Shows each book's StoryGraph average with its other site ratings. Only reads, even with sync off.
         </p>
       </div>
-      <ToggleSwitch :model-value="enabled" :disabled="busy || !status" @update:model-value="handleToggle" />
+      <ToggleSwitch aria-label="StoryGraph ratings" :model-value="enabled" :disabled="busy || !status" @update:model-value="handleToggle" />
     </div>
 
     <div v-if="status && enabled" class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
@@ -73,10 +73,6 @@ async function handleToggle(value: boolean) {
           <AlertCircle class="size-3.5 shrink-0" />
           {{ stopLabel }}
         </p>
-        <p v-if="error" class="flex items-center gap-1 text-destructive">
-          <AlertCircle class="size-3.5 shrink-0" />
-          {{ error }}
-        </p>
       </div>
       <Button v-if="running" variant="outline" size="sm" type="button" :disabled="busy" @click="cancel">
         <XCircle class="size-3.5" />
@@ -87,5 +83,9 @@ async function handleToggle(value: boolean) {
         Check now
       </Button>
     </div>
+    <p v-if="error" class="flex items-center gap-1 text-xs text-destructive">
+      <AlertCircle class="size-3.5 shrink-0" />
+      {{ error }}
+    </p>
   </div>
 </template>

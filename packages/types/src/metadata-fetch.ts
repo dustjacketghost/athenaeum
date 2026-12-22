@@ -117,10 +117,12 @@ const BUILT_IN_METADATA_PROVIDER_KEYS: ReadonlySet<string> = new Set(
 /**
  * Keys an external provider may not take: every built-in, the author and cover-search sources, and
  * pseudo-providers the clients use for themselves (the iOS editor files auto-fill results under
- * `autofill`, Book Dock uses `auto`, the match view `fetched`).
+ * `autofill`, Book Dock uses `auto`, the match view `fetched`). Fork: `storygraph` holds the ratings
+ * read through StoryGraph sync.
  */
 export const RESERVED_METADATA_PROVIDER_KEYS: readonly string[] = [
   ...BUILT_IN_METADATA_PROVIDER_KEYS,
+  "storygraph",
   "openlibrary",
   "googlebooks",
   "duckduckgo",

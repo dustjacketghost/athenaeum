@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import type { StorygraphRatingsStatus } from '@bookorbit/types'
 
@@ -50,6 +51,38 @@ describe('useStorygraphRatings', () => {
 
     expect(mockStatus).toHaveBeenCalledTimes(2)
     expect(ratings.status.value?.ratedBooks).toBe(12)
+  })
+
+  it('ignores a slow poll that a newer action has overtaken', async () => {
+    let answerPoll!: (value: StorygraphRatingsStatus) => void
+    mockStatus.mockImplementationOnce(() => new Promise((resolve) => (answerPoll = resolve)))
+    mockStatus.mockResolvedValue(status({ running: true }))
+    mockStart.mockResolvedValue(status({ running: true }))
+    const ratings = useStorygraphRatings()
+
+    const slowPoll = ratings.load()
+    await ratings.start()
+    answerPoll(status({ running: false }))
+    await slowPoll
+    expect(ratings.status.value?.running).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(mockStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not start polling again after the page is left', async () => {
+    let answer!: (value: StorygraphRatingsStatus) => void
+    mockStatus.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    const scope = effectScope()
+    const ratings = scope.run(() => useStorygraphRatings())!
+
+    const pending = ratings.load()
+    scope.stop()
+    answer(status({ running: true }))
+    await pending
+    await vi.advanceTimersByTimeAsync(8000)
+
+    expect(mockStatus).toHaveBeenCalledTimes(1)
   })
 
   it('shows the server message when a change fails', async () => {

@@ -17,6 +17,9 @@ export function useStorygraphRatings() {
   const busy = ref(false)
   const error = ref<string | null>(null)
   let timer: ReturnType<typeof setTimeout> | null = null
+  let disposed = false
+  /** Bumped by every request, so an older answer never replaces a newer one. */
+  let latest = 0
 
   const allowed = computed(() => hasPermission('storygraph_sync'))
 
@@ -27,21 +30,27 @@ export function useStorygraphRatings() {
 
   function schedulePoll(): void {
     stopPolling()
-    if (status.value?.running) timer = setTimeout(() => void load(), POLL_MS)
+    if (!disposed && status.value?.running) timer = setTimeout(() => void load(), POLL_MS)
   }
 
   async function load(): Promise<void> {
     if (!allowed.value) return
+    const request = ++latest
     try {
-      status.value = await fetchStorygraphRatingsStatus()
+      const next = await fetchStorygraphRatingsStatus()
+      if (request !== latest) return
+      status.value = next
       error.value = null
     } catch (err) {
+      if (request !== latest) return
       error.value = err instanceof Error ? err.message : 'Failed to load StoryGraph ratings'
     }
     schedulePoll()
   }
 
   async function act(call: () => Promise<StorygraphRatingsStatus>): Promise<void> {
+    latest += 1
+    stopPolling()
     busy.value = true
     error.value = null
     try {
@@ -58,7 +67,12 @@ export function useStorygraphRatings() {
   const start = () => act(startStorygraphRatingsRun)
   const cancel = () => act(cancelStorygraphRatingsRun)
 
-  if (getCurrentScope()) onScopeDispose(stopPolling)
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      disposed = true
+      stopPolling()
+    })
+  }
 
   return { status, busy, error, allowed, load, setEnabled, start, cancel }
 }

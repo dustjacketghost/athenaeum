@@ -15,7 +15,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
 import { UserService } from '../user/user.service';
-import { StorygraphBookMatchService } from './storygraph-book-match.service';
+import { StorygraphBookMatchService, type StorygraphSearchFailure } from './storygraph-book-match.service';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
 import { StorygraphRatingsRepository } from './storygraph-ratings.repository';
 import { type BookSyncData, type StorygraphBookAccessScope, StorygraphRepository } from './storygraph.repository';
@@ -31,8 +31,8 @@ const RECHECK_AFTER_MS: Record<StorygraphRatingOutcome, number> = {
   no_match: 90 * DAY_MS,
   failed: DAY_MS,
 };
-/** After this many misses in a row the pass makes sure StoryGraph still lets the sign-in in. */
-const MISSES_BEFORE_PROBE = 5;
+/** After this many books in a row that StoryGraph would not answer for, the pass gives up until the next one. */
+const FAILURES_BEFORE_STOP = 5;
 
 /** The average shown on a StoryGraph book's community reviews page, or null when it has none yet. */
 export function parseStorygraphAverageRating(html: string): number | null {
@@ -81,7 +81,7 @@ export class StorygraphRatingsService {
     const [enabled, cookies, ratedBooks] = await Promise.all([
       this.repository.isEnabled(userId),
       this.cookiesFor(userId),
-      this.repository.countRated(userId),
+      this.repository.countRated(userId, STORYGRAPH_RATING_PROVIDER),
     ]);
     const run = this.runs.get(userId);
     return { enabled, connected: cookies !== null, running: this.running.has(userId), run: run ? toPublicRun(run) : null, ratedBooks };
@@ -123,7 +123,7 @@ export class StorygraphRatingsService {
       const user = await this.users.findByIdWithPermissions(userId);
       if (!user?.active) continue;
       const cookies = await this.cookiesFor(userId);
-      if (cookies) this.begin(user, cookies, 'scheduled');
+      if (cookies && (await this.repository.isEnabled(userId))) this.begin(user, cookies, 'scheduled');
     }
   }
 
@@ -142,7 +142,7 @@ export class StorygraphRatingsService {
     return {
       bookId,
       available,
-      storygraphBookId: state?.storygraphBookId ?? check?.storygraphBookId ?? null,
+      storygraphBookId: check?.storygraphBookId ?? state?.storygraphBookId ?? null,
       rating,
       outcome: check?.outcome ?? null,
       checkedAt: check?.checkedAt.toISOString() ?? null,
@@ -161,6 +161,7 @@ export class StorygraphRatingsService {
     const { cookies, book } = await this.prepareBook(user, bookId);
     const resolved = await this.matcher.resolveManualInput(user.id, cookies, input);
     if (!resolved) throw new BadRequestException('That StoryGraph book could not be found');
+    const previous = await this.storygraph.findBookState(user.id, bookId);
     await this.storygraph.upsertBookState({
       userId: user.id,
       bookId,
@@ -169,6 +170,7 @@ export class StorygraphRatingsService {
       matchError: null,
       lastSyncedAt: null,
     });
+    if (previous?.storygraphBookId !== resolved.storygraphBookId) await this.bookService.saveStorygraphRating(bookId, null);
     await this.checkAndSave(user.id, cookies, book, true);
     return this.bookRating(user.id, bookId);
   }
@@ -183,6 +185,7 @@ export class StorygraphRatingsService {
   }
 
   private begin(user: RequestUser, cookies: StorygraphCookies, trigger: StorygraphRatingsRun['trigger']): void {
+    if (this.running.has(user.id)) return;
     const run: ActiveRun = {
       trigger,
       startedAt: new Date().toISOString(),
@@ -213,10 +216,7 @@ export class StorygraphRatingsService {
       const probe = await this.probe(user.id, cookies);
       if (probe) throw new StopPass(probe);
       const scope = await this.accessScope(user);
-      // Books that came back "no match" since StoryGraph last answered properly: if the sign-in turns
-      // out to have lapsed, those answers mean nothing and are taken back.
-      let unconfirmed: number[] = [];
-      let missesInARow = 0;
+      let failuresInARow = 0;
       let afterBookId: number | undefined;
       for (;;) {
         const books = await this.storygraph.findBookSyncDataBatch(user.id, scope, BATCH_SIZE, afterBookId);
@@ -228,28 +228,22 @@ export class StorygraphRatingsService {
           const check = checks.get(book.bookId);
           if (check && Date.now() - check.checkedAt.getTime() < RECHECK_AFTER_MS[check.outcome]) continue;
 
-          const outcome = await this.checkAndSave(user.id, cookies, book, false);
+          // Read again for every book: StoryGraph renews the session as it answers, and the person may
+          // have disconnected or pasted a new sign-in since the pass began.
+          const current = await this.cookiesFor(user.id);
+          if (!current) {
+            run.cancelRequested = true;
+            return;
+          }
+          const outcome = await this.checkAndSave(user.id, current, book, false);
           run.processed += 1;
           if (outcome === 'rated') run.rated += 1;
           else if (outcome === 'unrated') run.unrated += 1;
           else if (outcome === 'no_match') run.noMatch += 1;
           else run.failed += 1;
 
-          if (outcome === 'rated' || outcome === 'unrated') {
-            unconfirmed = [];
-            missesInARow = 0;
-            continue;
-          }
-          if (outcome === 'no_match') unconfirmed.push(book.bookId);
-          missesInARow += 1;
-          if (missesInARow < MISSES_BEFORE_PROBE) continue;
-          const stop = await this.probe(user.id, cookies);
-          if (stop) {
-            await this.repository.forgetChecks(unconfirmed);
-            throw new StopPass(stop);
-          }
-          unconfirmed = [];
-          missesInARow = 0;
+          failuresInARow = outcome === 'failed' ? failuresInARow + 1 : 0;
+          if (failuresInARow >= FAILURES_BEFORE_STOP) throw new StopPass('blocked');
         }
       }
     } catch (error) {
@@ -268,23 +262,31 @@ export class StorygraphRatingsService {
     }
   }
 
-  /** Checks one book and stores what was found. A stop reason is thrown for the pass to handle. */
+  /**
+   * Checks one book and stores what was found. Only a rating that was read replaces the saved one: a
+   * miss, an empty page or an error leaves it alone. A stop reason is thrown for the pass to handle.
+   */
   private async checkAndSave(userId: number, cookies: StorygraphCookies, book: BookSyncData, single: boolean): Promise<StorygraphRatingOutcome> {
     const startedAt = Date.now();
     const result = await this.check(userId, cookies, book);
     if ('stop' in result) {
-      if (single)
-        throw new BadRequestException(
-          result.stop === 'session_expired'
-            ? 'StoryGraph signed you out. Paste fresh cookies in Settings.'
-            : 'StoryGraph is turning requests away right now. Try again later.',
-        );
+      if (single) throw new BadRequestException('StoryGraph signed you out. Paste fresh cookies in Settings.');
       throw new StopPass(result.stop);
     }
-    if (result.outcome !== 'failed') {
-      await this.bookService.saveStorygraphRating(book.bookId, result.rating);
+    if (single && result.outcome === 'failed') {
+      throw new BadRequestException('StoryGraph is turning requests away right now. Try again later.');
     }
-    await this.repository.saveCheck({ bookId: book.bookId, userId, storygraphBookId: result.storygraphBookId, outcome: result.outcome });
+    try {
+      if (result.rating !== null) await this.bookService.saveStorygraphRating(book.bookId, result.rating);
+      await this.repository.saveCheck({ bookId: book.bookId, userId, storygraphBookId: result.storygraphBookId, outcome: result.outcome });
+    } catch (error) {
+      if (single) throw error;
+      // Most likely the book was deleted while the pass was looking it up. The others still count.
+      this.logger.warn(
+        `[${BOOK_EVENT}] [fail] userId=${userId} bookId=${book.bookId} durationMs=${Date.now() - startedAt} errorClass=${error instanceof Error ? error.constructor.name : 'UnknownError'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - StoryGraph rating not saved`,
+      );
+      return 'failed';
+    }
     if (single) {
       this.logger.log(
         `[${BOOK_EVENT}] [end] userId=${userId} bookId=${book.bookId} durationMs=${Date.now() - startedAt} outcome=${result.outcome} rating=${result.rating ?? 'none'} - StoryGraph rating checked`,
@@ -296,8 +298,12 @@ export class StorygraphRatingsService {
   private async check(userId: number, cookies: StorygraphCookies, book: BookSyncData): Promise<BookCheck> {
     const startedAt = Date.now();
     try {
-      const match = await this.matcher.matchBook(userId, cookies, book);
-      if (!match) return { outcome: 'no_match', storygraphBookId: null, rating: null };
+      const failures: StorygraphSearchFailure[] = [];
+      const match = await this.matcher.matchBook(userId, cookies, book, (failure) => failures.push(failure));
+      if (!match) {
+        if (failures.includes('session_expired')) return { stop: 'session_expired' };
+        return { outcome: failures.length > 0 ? 'failed' : 'no_match', storygraphBookId: null, rating: null };
+      }
       const response = await this.client.get(userId, cookies, `/books/${encodeURIComponent(match.storygraphBookId)}/community_reviews`);
       if (response.redirectedToSignIn) return { stop: 'session_expired' };
       if (response.status === 404) return { outcome: 'no_match', storygraphBookId: match.storygraphBookId, rating: null };
