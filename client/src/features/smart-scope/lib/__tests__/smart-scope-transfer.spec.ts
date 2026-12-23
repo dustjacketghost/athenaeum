@@ -97,6 +97,17 @@ describe('smart scope templates', () => {
     expect(scopeReferences(template)).toEqual([])
   })
 
+  it('carries a StoryGraph rating rule across', () => {
+    const rated: SmartScope = {
+      ...scope,
+      filter: { type: 'group', join: 'AND', rules: [{ type: 'rule', field: 'communityRating', operator: 'gte', value: 4, provider: 'storygraph' }] },
+      defaultSort: [],
+    }
+    const template = exportScopeTemplate(rated, [])
+
+    expect(parseScopeTemplate(serializeScopeTemplate(template))?.filter).toEqual(rated.filter)
+  })
+
   it('refuses CAWPILE values the server would refuse', () => {
     const template = exportScopeTemplate({ ...scope, filter: null, defaultSort: [] }, [])
     const withRule = (rule: Record<string, unknown>) =>

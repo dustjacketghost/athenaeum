@@ -15,6 +15,7 @@ import {
   BOOK_FILTER_FORMATS,
   MetadataProviderKey,
   Permission,
+  STORYGRAPH_RATING_PROVIDER,
   type BookQuery,
   type GroupRule,
   type MetadataFetchDiagnostics,
@@ -2240,6 +2241,7 @@ describe('BookService', () => {
           communityRatings: [
             { provider: MetadataProviderKey.HARDCOVER, rating: 4.25, ratingCount: 12345 },
             { provider: MetadataProviderKey.AMAZON, rating: 4.8, ratingCount: 104451 },
+            { provider: STORYGRAPH_RATING_PROVIDER, rating: 3.91, ratingCount: null },
           ],
         },
         user,
@@ -2250,6 +2252,7 @@ describe('BookService', () => {
         [
           { provider: MetadataProviderKey.HARDCOVER, rating: 4.25, ratingCount: 12345 },
           { provider: MetadataProviderKey.AMAZON, rating: 4.8, ratingCount: 104451 },
+          { provider: STORYGRAPH_RATING_PROVIDER, rating: 3.91, ratingCount: null },
         ],
         expect.anything(),
       );
@@ -6272,6 +6275,8 @@ describe('BookService', () => {
         communityRatingRows: [
           { provider: MetadataProviderKey.AMAZON, rating: 4.8, ratingCount: 104451, updatedAt: new Date('2026-06-25T00:00:00.000Z') },
           { provider: MetadataProviderKey.HARDCOVER, rating: 4.25, ratingCount: 12345, updatedAt: new Date('2026-06-24T00:00:00.000Z') },
+          { provider: STORYGRAPH_RATING_PROVIDER, rating: 3.91, ratingCount: null, updatedAt: new Date('2026-06-23T00:00:00.000Z') },
+          { provider: 'Not A Provider', rating: 1, ratingCount: null, updatedAt: null },
         ],
       });
       userBookStatusService.findOne.mockResolvedValue({
@@ -6297,6 +6302,7 @@ describe('BookService', () => {
       expect(result.communityRatings).toEqual([
         { provider: MetadataProviderKey.AMAZON, rating: 4.8, ratingCount: 104451, updatedAt: '2026-06-25T00:00:00.000Z' },
         { provider: MetadataProviderKey.HARDCOVER, rating: 4.25, ratingCount: 12345, updatedAt: '2026-06-24T00:00:00.000Z' },
+        { provider: STORYGRAPH_RATING_PROVIDER, rating: 3.91, ratingCount: null, updatedAt: '2026-06-23T00:00:00.000Z' },
       ]);
       expect(result.audioMetadata?.chapters).toEqual([
         { title: 'Part 01', startMs: 0 },

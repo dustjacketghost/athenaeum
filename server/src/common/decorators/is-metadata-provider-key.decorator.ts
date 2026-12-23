@@ -1,5 +1,5 @@
 import { buildMessage, ValidateBy, type ValidationOptions } from 'class-validator';
-import { isMetadataProviderKeySyntax } from '@bookorbit/types';
+import { isCommunityRatingProviderSyntax, isMetadataProviderKeySyntax } from '@bookorbit/types';
 
 /**
  * A built-in provider key, or one an external provider could have. Syntax only: whether the
@@ -13,6 +13,20 @@ export function IsMetadataProviderKey(options?: ValidationOptions): PropertyDeco
       validator: {
         validate: (value: unknown) => isMetadataProviderKeySyntax(value),
         defaultMessage: buildMessage((eachPrefix) => `${eachPrefix}$property must be a metadata provider key`, options),
+      },
+    },
+    options,
+  );
+}
+
+/** Fork: a provider key, or StoryGraph's, which only ever holds a rating. Syntax only, as above. */
+export function IsCommunityRatingProvider(options?: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'isCommunityRatingProvider',
+      validator: {
+        validate: (value: unknown) => isCommunityRatingProviderSyntax(value),
+        defaultMessage: buildMessage((eachPrefix) => `${eachPrefix}$property must be a rating provider key`, options),
       },
     },
     options,

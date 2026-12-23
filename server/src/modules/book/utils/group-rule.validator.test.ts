@@ -11,6 +11,7 @@ import {
   type CustomMetadataFieldType,
   type RuleField,
   type RuleOperator,
+  STORYGRAPH_RATING_PROVIDER,
 } from '@bookorbit/types';
 
 import { validateGroupRule, groupRuleSchema } from './group-rule.validator';
@@ -292,6 +293,16 @@ describe('validateGroupRule', () => {
     };
 
     expect(() => validateGroupRule(rule)).toThrow(BadRequestException);
+  });
+
+  it('accepts the StoryGraph rating, whose key no metadata provider may take', () => {
+    const rule = {
+      type: 'group',
+      join: 'AND',
+      rules: [{ type: 'rule', field: 'communityRating', operator: 'gte', value: 4, provider: STORYGRAPH_RATING_PROVIDER }],
+    };
+
+    expect(validateGroupRule(rule)).toEqual(rule);
   });
 
   it("accepts an external provider's ratings on rating and count rules", () => {

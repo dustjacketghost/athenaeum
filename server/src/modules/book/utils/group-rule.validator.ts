@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import {
   AUTHOR_GENDERS,
-  isMetadataProviderKeySyntax,
+  isCommunityRatingProviderSyntax,
   CUSTOM_FIELD_OPERATORS,
   FIELD_OPERATORS,
   RULE_OPERATORS,
@@ -125,7 +125,7 @@ const ruleSchema: z.ZodType<Rule> = z
     // only seeds the picker.
     provider: z
       .string()
-      .refine((value): value is CommunityRatingProvider => value === 'any' || isMetadataProviderKeySyntax(value), {
+      .refine((value): value is CommunityRatingProvider => value === 'any' || isCommunityRatingProviderSyntax(value), {
         message: 'Unknown rating provider',
       })
       .optional(),

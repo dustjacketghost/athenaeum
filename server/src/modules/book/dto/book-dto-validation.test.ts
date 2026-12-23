@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { MetadataProviderKey } from '@bookorbit/types';
+import { MetadataProviderKey, STORYGRAPH_RATING_PROVIDER } from '@bookorbit/types';
 
 import { PROVIDER_ID_MAX_LENGTHS } from '../../../common/utils/provider-id.utils';
 import { isOriginalPublishedYear } from '../../../common/utils/published-date.utils';
@@ -285,6 +285,7 @@ describe('Book DTO validation', () => {
       (await errorsFor(UpdateBookMetadataDto, { communityRatings: [{ provider: MetadataProviderKey.HARDCOVER, rating: 4, ratingCount: 1.5 }] }))
         .length,
     ).toBeGreaterThan(0);
+    expect(await errorsFor(UpdateBookMetadataDto, { communityRatings: [{ provider: STORYGRAPH_RATING_PROVIDER, rating: 3.91 }] })).toHaveLength(0);
     expect((await errorsFor(UpdateBookMetadataDto, { communityRatings: [{ provider: 'unknown', rating: 4 }] })).length).toBeGreaterThan(0);
     expect((await errorsFor(UpdateBookMetadataDto, { publishedYear: 0 })).length).toBeGreaterThan(0);
     expect((await errorsFor(UpdateBookMetadataDto, { publishedYear: 999 })).length).toBeGreaterThan(0);

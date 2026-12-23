@@ -3,6 +3,7 @@ import type { ConcreteBookMediaKind, CoverMedium } from "./book";
 import type { MetadataCacheServedProvider, MetadataCandidateCacheInfo } from "./metadata-cache";
 import type { SeriesIndex } from "./series-index";
 import type { SeriesUnit } from "./series-unit";
+import { STORYGRAPH_RATING_PROVIDER } from "./storygraph-ratings";
 
 /**
  * Every provider key BookOrbit has a dedicated id field for. Most are built in; the ones in
@@ -163,6 +164,15 @@ export function isExternalMetadataProviderKeySyntax(key: string): boolean {
 /** Whether `key` is a built-in or could name an external provider. Says nothing about registration. */
 export function isMetadataProviderKeySyntax(key: unknown): key is MetadataProviderKey {
   return typeof key === "string" && (isBuiltInMetadataProviderKey(key) || isExternalMetadataProviderKeySyntax(key));
+}
+
+/**
+ * Fork: whether `key` can name where a book's community rating came from. StoryGraph's ratings sit
+ * beside the metadata providers' without StoryGraph being one, so its key is reserved above and any
+ * check on a rating's provider has to use this instead.
+ */
+export function isCommunityRatingProviderSyntax(key: unknown): key is MetadataProviderKey {
+  return key === STORYGRAPH_RATING_PROVIDER || isMetadataProviderKeySyntax(key);
 }
 
 export interface MetadataSeriesMembership {
