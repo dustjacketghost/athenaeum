@@ -199,6 +199,10 @@ export class UpdateAutomationSettingsDto {
 
   @IsOptional()
   @IsBoolean()
+  holdForNarrator?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   autoSearchEnabled?: boolean;
 
   @IsOptional()

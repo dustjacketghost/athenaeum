@@ -31,6 +31,8 @@ export type AutoReadingActivity = {
   /** When the session behind this activity began, so an abandoned book only reopens for a later one. */
   sessionStartedAt?: Date;
   openingSession?: boolean;
+  /** The reader reported the place it was already at, so nothing new was read. */
+  positionUnchanged?: boolean;
 };
 
 @Injectable()
@@ -287,6 +289,8 @@ export class UserBookStatusService {
         finishThreshold: normalizedFinishThreshold,
         strongRereadEvidence: activity.strongRereadEvidence === true,
         openingSession: activity.openingSession,
+        occurredAt: activity.occurredAt,
+        positionUnchanged: activity.positionUnchanged,
         timeZone,
         sessionStartedAt: activity.sessionStartedAt,
       });

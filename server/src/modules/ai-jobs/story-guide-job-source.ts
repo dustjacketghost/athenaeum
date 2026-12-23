@@ -13,6 +13,7 @@ import {
   type JobSubject,
 } from '@bookorbit/types';
 
+import { dailyHoursOpenAt } from '../../common/utils/daily-hours.utils';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { JobChangesService } from '../jobs/job-changes.service';
@@ -33,15 +34,21 @@ export interface StoryGuideJobRow extends SourceRow {
   job: AiJobPageRow;
 }
 
-function extraOf(failure: AiJobFailureDetails | undefined, quota: JobExtra['quota'], models: JobModelUse[] | undefined): JobExtra | null {
+function extraOf(
+  failure: AiJobFailureDetails | undefined,
+  quota: JobExtra['quota'],
+  models: JobModelUse[] | undefined,
+  startsAt: Date | null,
+): JobExtra | null {
   const providerMessage = failure?.providerMessage;
   const cause = failure?.cause;
-  if (!providerMessage && !cause && !quota && !models) return null;
+  if (!providerMessage && !cause && !quota && !models && !startsAt) return null;
   return {
     ...(providerMessage ? { providerMessage } : {}),
     ...(cause ? { cause } : {}),
     ...(quota ? { quota } : {}),
     ...(models ? { models } : {}),
+    ...(startsAt ? { startsAt: startsAt.toISOString() } : {}),
   };
 }
 
@@ -132,6 +139,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
     const holds = await this.quotaHolds(rows);
     const overall = await this.overallOf(rows);
     const uses = viewer.access.all ? await this.modelUses(rows) : new Map<string, AiJobModelUse[]>();
+    const opensAt = await this.opensAt(rows);
     return rows.map((job) => ({
       nativeId: job.id,
       key: job.key,
@@ -153,7 +161,7 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
         startedAt: job.startedAt?.toISOString() ?? null,
         pausedAt: job.pausedAt?.toISOString() ?? null,
         finishedAt: job.finishedAt?.toISOString() ?? null,
-        extra: extraOf(failures.get(job.id), quotaOf(job, holds), modelUseOf(job, uses)),
+        extra: extraOf(failures.get(job.id), quotaOf(job, holds), modelUseOf(job, uses), job.status === 'queued' ? opensAt : null),
       },
     }));
   }
@@ -203,6 +211,12 @@ export class StoryGuideJobSource implements JobSource<StoryGuideJobRow>, OnModul
       if (!holds.has(key)) holds.set(key, await this.ports.health.quota(job.feature, job.models ?? {}));
     }
     return holds;
+  }
+
+  /** When queued builds may run again; null inside their allowed hours, or with none queued to ask for. */
+  private async opensAt(rows: AiJobPageRow[]): Promise<Date | null> {
+    if (!rows.some((job) => job.status === 'queued')) return null;
+    return dailyHoursOpenAt((await this.ports.settings.get(STORY_GUIDE_FEATURE)).allowedHours);
   }
 
   async counts(query: SourceCountQuery): Promise<JobCounts> {

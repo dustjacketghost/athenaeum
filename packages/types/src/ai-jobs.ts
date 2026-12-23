@@ -33,7 +33,8 @@ export const AI_JOB_PAUSE_REASONS = [
 export type AiJobPauseReason = (typeof AI_JOB_PAUSE_REASONS)[number];
 
 /**
- * Why a job ended. `provider-down` and `quota` end a job that stayed paused for them too long.
+ * Why a job ended. `provider-down` and `quota` end a job that stayed paused for them too long;
+ * `provider-down` also ends one whose own requests kept failing while the provider passed its tests.
  * Fork: `cut-short` ends a run whose model kept running out of room.
  */
 export const AI_JOB_FAILURE_REASONS = [

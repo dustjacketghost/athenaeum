@@ -23,7 +23,7 @@ import { waitForDirectoryStability } from '../../common/utils/fs-stability.utils
 import { SUPPORTED_BOOK_FORMATS, UploadValidatorService } from '../upload/upload-validator.service';
 import { UploadStorageService } from '../upload/upload-storage.service';
 import { AppSettingsService } from '../app-settings/app-settings.service';
-import { MetadataFetchPipeline } from '../metadata-fetch/metadata-fetch-pipeline';
+import { MetadataFetchPipeline, type MetadataFetchRunOptions } from '../metadata-fetch/metadata-fetch-pipeline';
 import { isExternalProviderIdKey } from '../metadata-fetch/provider-ids/provider-id.store';
 import type { MetadataSearchParams } from '../metadata-fetch/providers/metadata-search-params';
 import type { CacheDirective } from '../../common/provider-cache/provider-cache-spec';
@@ -597,6 +597,8 @@ export class BookDockIngestService implements OnApplicationBootstrap, OnModuleDe
           medium,
           libraryId,
           cacheDirective,
+          // Fetched values win over the file's own once filed, so the file's say what it already has.
+          { genres: meta?.genres, seriesName: meta?.seriesName, seriesIndex: meta?.seriesIndex },
         );
       const ownMedium = ownAudio ? 'audio' : 'ebook';
       const otherMedium = ownAudio ? 'ebook' : 'audio';
@@ -644,10 +646,12 @@ export class BookDockIngestService implements OnApplicationBootstrap, OnModuleDe
     medium: 'ebook' | 'audio',
     libraryId: number | null,
     cacheDirective: CacheDirective,
+    statedFields: MetadataFetchRunOptions['statedFields'],
   ): Promise<MediumLookup> {
     const result = await this.metadataFetchPipeline.runWithSources(params, existingFields, libraryId ?? undefined, {
       coverMedia: { hasEbook: medium === 'ebook', hasAudio: medium === 'audio' },
       lockedCoverSlots: [medium === 'audio' ? 'ebook' : 'audio'],
+      statedFields,
       cacheDirective,
     });
     const resolved = { ...result.resolved };

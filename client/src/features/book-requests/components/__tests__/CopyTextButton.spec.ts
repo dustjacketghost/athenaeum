@@ -34,7 +34,7 @@ describe('CopyTextButton', () => {
     await button.trigger('click')
     await flushPromises()
 
-    expect(clipboard.copyToClipboard).toHaveBeenCalledWith('Hard Eight', button.element)
+    expect(clipboard.copyToClipboard).toHaveBeenCalledWith('Hard Eight')
     expect(rowClick).not.toHaveBeenCalled()
     expect(button.attributes('title')).toBe('bookRequests.copy.copied')
     vi.advanceTimersByTime(1_500)
