@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
-import type { StorygraphActiveSyncStatus, StorygraphLinkedBook } from '@bookorbit/types'
+import type { StorygraphActiveSyncStatus, StorygraphLinkedBook, StorygraphLinkResult } from '@bookorbit/types'
 import StorygraphLinkedBooks from '../StorygraphLinkedBooks.vue'
 
 const lastRunSummary = ref<StorygraphActiveSyncStatus | null>(null)
@@ -9,7 +9,7 @@ const lastRunSummary = ref<StorygraphActiveSyncStatus | null>(null)
 const mocks = vi.hoisted(() => ({
   fetchStorygraphLinkedBooks: vi.fn<() => Promise<StorygraphLinkedBook[]>>(),
   fetchStorygraphEditions: vi.fn<(bookId: number) => Promise<unknown[]>>(),
-  linkStorygraphBook: vi.fn<(bookId: number, input: string) => Promise<{ success: boolean; storygraphBookId?: string; title?: string }>>(),
+  linkStorygraphBook: vi.fn<(bookId: number, input: string) => Promise<StorygraphLinkResult>>(),
   rematchStorygraphBook: vi.fn<(bookId: number) => Promise<{ result: string }>>(),
   setStorygraphEdition: vi.fn<(bookId: number, editionId: string) => Promise<{ success: boolean }>>(),
 }))
@@ -18,6 +18,9 @@ const toastSuccess = vi.hoisted(() => vi.fn<(message: string) => void>())
 const toastError = vi.hoisted(() => vi.fn<(message: string) => void>())
 
 vi.mock('../../api/storygraph.api', () => mocks)
+
+const refreshRating = vi.hoisted(() => vi.fn<(bookId: number) => Promise<unknown>>())
+vi.mock('../../api/storygraph-ratings.api', () => ({ refreshStorygraphBookRating: refreshRating }))
 
 vi.mock('../../composables/useStorygraphSync', () => ({
   useStorygraphSync: () => ({ lastRunSummary }),
@@ -55,6 +58,7 @@ describe('StorygraphLinkedBooks', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     lastRunSummary.value = null
+    refreshRating.mockResolvedValue({})
     mocks.fetchStorygraphLinkedBooks.mockResolvedValue([makeBook()])
   })
 
@@ -248,5 +252,67 @@ describe('StorygraphLinkedBooks', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Linked: Linked Title')
     expect(toastError).not.toHaveBeenCalledWith('Failed to link StoryGraph book')
     expect(wrapper.text()).toContain('Failed to load books.')
+  })
+
+  async function linkWith(result: StorygraphLinkResult) {
+    mocks.linkStorygraphBook.mockResolvedValue(result)
+    const wrapper = mountList()
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
+    await wrapper.find('input').setValue('sg-2')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().trim() === 'Link')!
+      .trigger('click')
+    await flushPromises()
+  }
+
+  it.each([
+    ['session_expired', 'StoryGraph signed you out. Paste fresh cookies above.'],
+    ['unavailable', 'StoryGraph is turning requests away right now. Try again later.'],
+    ['not_connected', 'Connect StoryGraph first'],
+    ['not_found', 'Could not find that StoryGraph book'],
+  ] as const)('says why a link failed: %s', async (reason, message) => {
+    await linkWith({ success: false, reason })
+    expect(toastError).toHaveBeenCalledWith(message)
+    expect(refreshRating).not.toHaveBeenCalled()
+  })
+
+  it('reads the rating of the book just linked, and ignores a failure to', async () => {
+    refreshRating.mockRejectedValue(new Error('ratings are off'))
+    await linkWith({ success: true, storygraphBookId: 'sg-2', title: 'Linked Title' })
+    expect(refreshRating).toHaveBeenCalledWith(12)
+    expect(toastSuccess).toHaveBeenCalledWith('Linked: Linked Title')
+    expect(toastError).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['matched', toastSuccess, 'Matched with StoryGraph'],
+    ['unavailable', toastError, 'StoryGraph is turning requests away right now. Try again later.'],
+  ] as const)('reports an auto-match with sync off: %s', async (result, toastSpy, message) => {
+    mocks.rematchStorygraphBook.mockResolvedValue({ result })
+    const wrapper = mountList()
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Try auto-match'))!
+      .trigger('click')
+    await flushPromises()
+    expect(toastSpy).toHaveBeenCalledWith(message)
+  })
+
+  it('holds Link back while an auto-match for the same book is still searching', async () => {
+    let finish!: (value: { result: string }) => void
+    mocks.rematchStorygraphBook.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    const wrapper = mountList()
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
+    const button = (label: string) => wrapper.findAll('button').find((b) => b.text().trim() === label)!
+    await button('Try auto-match').trigger('click')
+    expect(button('Link').attributes('disabled')).toBeDefined()
+    finish({ result: 'matched' })
+    await flushPromises()
+    expect(button('Link').attributes('disabled')).toBeUndefined()
   })
 })

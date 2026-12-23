@@ -10,6 +10,7 @@ import type {
   StorygraphEdition,
   StorygraphLinkedBook,
   StorygraphLinkResult,
+  StorygraphRematchResult,
   UpdateStorygraphBookSyncPayload,
   UpsertStorygraphSettingsPayload,
 } from '@bookorbit/types'
@@ -110,7 +111,7 @@ export async function fetchStorygraphSyncPendingSummary(): Promise<StorygraphSyn
   return res.json()
 }
 
-export async function rematchStorygraphBook(bookId: number): Promise<{ result: 'synced' | 'skipped' | 'failed' }> {
+export async function rematchStorygraphBook(bookId: number): Promise<{ result: StorygraphRematchResult }> {
   const res = await api(`${BASE}/books/${bookId}/rematch`, { method: 'POST' })
   if (!res.ok) throw new Error('Failed to re-match with StoryGraph')
   return res.json()

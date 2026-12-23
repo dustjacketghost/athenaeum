@@ -238,6 +238,23 @@ describe('StorygraphSettingsService', () => {
     });
   });
 
+  describe('getStoredCookies', () => {
+    const stored = { sessionCookie: 'sess', rememberToken: 'remember', enabled: false };
+
+    it('returns the saved sign-in even when sync is off', async () => {
+      mockRepo.findSettings.mockResolvedValue(stored);
+      expect(await makeService().getStoredCookies(1)).toEqual({ sessionCookie: 'sess', rememberToken: 'remember' });
+    });
+
+    it('returns null without a sign-in or without permission', async () => {
+      mockRepo.findSettings.mockResolvedValue(undefined);
+      expect(await makeService().getStoredCookies(1)).toBeNull();
+      mockRepo.findSettings.mockResolvedValue(stored);
+      mockRepo.userHasStorygraphSyncPermission.mockResolvedValue(false);
+      expect(await makeService().getStoredCookies(1)).toBeNull();
+    });
+  });
+
   describe('getCookiesForUser', () => {
     it('returns null when no settings', async () => {
       mockRepo.findSettings.mockResolvedValue(undefined);

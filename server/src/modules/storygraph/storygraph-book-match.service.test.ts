@@ -262,6 +262,26 @@ describe('StorygraphBookMatchService', () => {
     });
   });
 
+  describe('resolveManualInput failures', () => {
+    it.each([
+      ['a sign-in redirect', { status: 200, redirectedToSignIn: true, html: '' }, [['session_expired']]],
+      ['a refused page', { status: 403, redirectedToSignIn: false, html: '' }, [['unavailable']]],
+      ['a missing book', { status: 404, redirectedToSignIn: false, html: '' }, []],
+    ])('tells %s apart', async (_label, response, expected) => {
+      mockClient.get.mockResolvedValue(response);
+      const onFailure = vi.fn();
+      expect(await makeService().resolveManualInput(1, cookies, 'canonical-id', onFailure)).toBeNull();
+      expect(onFailure.mock.calls).toEqual(expected);
+    });
+
+    it('reports a request that never got through', async () => {
+      mockClient.get.mockRejectedValue(new Error('network error'));
+      const onFailure = vi.fn();
+      await makeService().resolveManualInput(1, cookies, 'canonical-id', onFailure);
+      expect(onFailure).toHaveBeenCalledWith('unavailable');
+    });
+  });
+
   describe('getEditions', () => {
     function editionPaneHtml(opts: {
       id: string;

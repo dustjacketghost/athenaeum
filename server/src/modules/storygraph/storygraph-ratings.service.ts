@@ -34,6 +34,11 @@ const RECHECK_AFTER_MS: Record<StorygraphRatingOutcome, number> = {
 /** After this many books in a row that StoryGraph would not answer for, the pass gives up until the next one. */
 const FAILURES_BEFORE_STOP = 5;
 
+const FAILURE_MESSAGES: Record<StorygraphSearchFailure, string> = {
+  session_expired: 'StoryGraph signed you out. Paste fresh cookies in Settings.',
+  unavailable: 'StoryGraph is turning requests away right now. Try again later.',
+};
+
 /** The average shown on a StoryGraph book's community reviews page, or null when it has none yet. */
 export function parseStorygraphAverageRating(html: string): number | null {
   const text = cheerio.load(html)('.average-star-rating').first().text().trim();
@@ -159,8 +164,9 @@ export class StorygraphRatingsService {
   /** Points the book at the StoryGraph book the person pasted, then reads that book's rating. */
   async linkBook(user: RequestUser, bookId: number, input: string): Promise<StorygraphBookRating> {
     const { cookies, book } = await this.prepareBook(user, bookId);
-    const resolved = await this.matcher.resolveManualInput(user.id, cookies, input);
-    if (!resolved) throw new BadRequestException('That StoryGraph book could not be found');
+    let failure: StorygraphSearchFailure | undefined;
+    const resolved = await this.matcher.resolveManualInput(user.id, cookies, input, (reason) => (failure = reason));
+    if (!resolved) throw new BadRequestException(failure ? FAILURE_MESSAGES[failure] : 'That StoryGraph book could not be found');
     const previous = await this.storygraph.findBookState(user.id, bookId);
     await this.storygraph.upsertBookState({
       userId: user.id,
@@ -263,21 +269,30 @@ export class StorygraphRatingsService {
   }
 
   /**
-   * Checks one book and stores what was found. Only a rating that was read replaces the saved one: a
-   * miss, an empty page or an error leaves it alone. A stop reason is thrown for the pass to handle.
+   * Checks one book and stores what was found. A miss, an empty page or an error leaves the saved
+   * rating alone, unless the empty page is for another StoryGraph book than the rating came from. A stop reason is thrown for the pass to handle.
    */
   private async checkAndSave(userId: number, cookies: StorygraphCookies, book: BookSyncData, single: boolean): Promise<StorygraphRatingOutcome> {
     const startedAt = Date.now();
     const result = await this.check(userId, cookies, book);
     if ('stop' in result) {
-      if (single) throw new BadRequestException('StoryGraph signed you out. Paste fresh cookies in Settings.');
+      if (single) throw new BadRequestException(FAILURE_MESSAGES.session_expired);
       throw new StopPass(result.stop);
     }
     if (single && result.outcome === 'failed') {
-      throw new BadRequestException('StoryGraph is turning requests away right now. Try again later.');
+      throw new BadRequestException(FAILURE_MESSAGES.unavailable);
     }
     try {
-      if (result.rating !== null) await this.bookService.saveStorygraphRating(book.bookId, result.rating);
+      if (result.rating !== null) {
+        await this.bookService.saveStorygraphRating(book.bookId, result.rating);
+      } else if (result.outcome === 'unrated') {
+        // Linked to another StoryGraph book since the last look, so the saved rating belongs to the old
+        // one. Cleared before the check is saved: the saved check is what tells the two apart.
+        const previous = await this.repository.findCheck(book.bookId);
+        if (previous?.storygraphBookId && previous.storygraphBookId !== result.storygraphBookId) {
+          await this.bookService.saveStorygraphRating(book.bookId, null);
+        }
+      }
       await this.repository.saveCheck({ bookId: book.bookId, userId, storygraphBookId: result.storygraphBookId, outcome: result.outcome });
     } catch (error) {
       if (single) throw error;
