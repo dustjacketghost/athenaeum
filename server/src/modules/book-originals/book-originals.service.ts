@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { extname } from 'path';
+import { parse } from 'path';
 import type { BookDockMetadata, BookOriginal, BookOriginalDetails, BookOriginalsResponse } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -27,8 +27,6 @@ export class BookOriginalsService {
 
   async record(files: OriginalFile[]): Promise<number> {
     const fileIds = await this.repository.findFileIdsByPath(files.map((file) => file.filedPath));
-    const perFormat = new Map<string | null, number>();
-    for (const file of files) perFormat.set(file.format, (perFormat.get(file.format) ?? 0) + 1);
 
     const seen = new Set<string | null>();
     const rows = files.flatMap((file) => {
@@ -42,7 +40,7 @@ export class BookOriginalsService {
           fileName: file.fileName,
           folder: file.folder,
           format: file.format,
-          searchName: first ? searchNameOf(file, perFormat.get(file.format) ?? 1) : null,
+          searchName: first ? searchNameOf(files.filter((other) => other.format === file.format)) : null,
           fileMetadata: withoutBulk(file.fileMetadata),
           absMetadata: withoutBulk(file.absMetadata),
         },
@@ -94,9 +92,14 @@ function sharedFolder(folders: (string | null)[]): string | null {
   return shared.length > 0 ? shared.join('/') : null;
 }
 
-function searchNameOf(file: OriginalFile, filesOfFormat: number): string | null {
-  if (filesOfFormat === 1) return file.fileName.slice(0, file.fileName.length - extname(file.fileName).length) || null;
-  return file.folder?.split('/').at(-1)?.slice(0, 500) ?? null;
+function searchNameOf(sameFormat: OriginalFile[]): string | null {
+  if (sameFormat.length === 1) return parse(sameFormat[0]!.fileName).name || null;
+  return (
+    sharedFolder(sameFormat.map((other) => other.folder))
+      ?.split('/')
+      .at(-1)
+      ?.slice(0, 500) ?? null
+  );
 }
 
 /** Chapters can run to hundreds of rows and putting details back never uses them, or a looked-up cover. */

@@ -339,7 +339,7 @@ describe('EditMetadataTab cover tiles', () => {
     await flushPromises()
     const { metadata } = JSON.parse(patchCalls()[0]![1]!.body as string)
     expect(metadata).toMatchObject({ title: 'Hollow Tide', isbn13: '9780306406157', isbn10: null })
-    expect(metadata.publisher ?? 'Ace').toBe('Ace')
+    expect(metadata).not.toHaveProperty('publisher')
   })
 
   it('leaves a locked ISBN field alone when a printed ISBN is chosen', async () => {

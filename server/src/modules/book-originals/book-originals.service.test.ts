@@ -67,8 +67,14 @@ describe('BookOriginalsService', () => {
   });
 
   it('finds an audiobook in many tracks by its folder, once', async () => {
-    const tracks = ['01.mp3', '02.mp3'].map((fileName) =>
-      file({ fileName, filedPath: `/library/${fileName}`, format: 'mp3', folder: 'Audio/HollowTide_Unabridged', fileMetadata: null }),
+    const tracks = ['CD 1', 'CD 2'].map((disc) =>
+      file({
+        fileName: '01.mp3',
+        filedPath: `/library/${disc}/01.mp3`,
+        format: 'mp3',
+        folder: `Audio/HollowTide_Unabridged/${disc}`,
+        fileMetadata: null,
+      }),
     );
     repository.findFileIdsByPath.mockResolvedValue(new Map(tracks.map((track, index) => [track.filedPath, index + 1])));
     await service.record(tracks);

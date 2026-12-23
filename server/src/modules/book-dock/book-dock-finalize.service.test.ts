@@ -4794,7 +4794,8 @@ describe('BookDockFinalizeService', () => {
 
         it('saves what the files were called before the row and its leftovers go', async () => {
           const harness = makeService();
-          const originals = { record: vi.fn().mockResolvedValue(undefined) };
+          const captured = [{ filedPath: '/elsewhere.pdf' }];
+          const originals = { capture: vi.fn().mockResolvedValue(captured), save: vi.fn().mockResolvedValue(undefined) };
           Object.assign(harness.service, { dockOriginals: originals });
           harness.repo.findUnitFiles.mockResolvedValue(unitFiles('dune.epub', 'dune.pdf', 'metadata.json'));
           arrange(harness, { pattern: PATTERN, importFormats: 'preferred', formatPriority: ['pdf', 'epub'] });
@@ -4803,11 +4804,13 @@ describe('BookDockFinalizeService', () => {
           const result = await finalize(harness, unitRow({ fileName: 'dune.epub', absolutePath: dropped, format: 'epub', unitDirectory: BOOK_DIR }));
 
           expect(result.success).toBe(true);
-          const [row, files, leftBehind] = originals.record.mock.calls[0]!;
+          const [row, files, leftBehind] = originals.capture.mock.calls[0]!;
           expect(row).toMatchObject({ fileName: 'dune.epub' });
           expect(files[0]).toMatchObject({ sourcePath: `${BOOK_DIR}/dune.pdf`, format: 'pdf', role: 'content' });
           expect(leftBehind).toContain(dropped);
-          expect(originals.record.mock.invocationCallOrder[0]).toBeLessThan(cleanup.mock.invocationCallOrder[0]!);
+          expect(originals.capture.mock.invocationCallOrder[0]).toBeLessThan(harness.storage.moveToPath.mock.invocationCallOrder[0]!);
+          expect(originals.save).toHaveBeenCalledWith(row.id, captured);
+          expect(originals.save.mock.invocationCallOrder[0]).toBeLessThan(cleanup.mock.invocationCallOrder[0]!);
         });
 
         it('never deletes what a person dropped in by hand, and has it skipped instead', async () => {

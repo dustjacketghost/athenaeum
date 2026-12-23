@@ -800,6 +800,11 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         [library.id],
       );
       const keepOriginal = await this.keptFiles.keepsOriginals(row);
+      const originals = await this.dockOriginals?.capture(
+        row,
+        placement,
+        leftovers.map((file) => file.absolutePath),
+      );
       const undo: Array<() => Promise<unknown>> = [];
       let copied = 0;
       const placeAndRecord = async () => {
@@ -824,7 +829,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
           // mechanism by which a 31-track audiobook points at track one rather than at whichever
           // row happened to insert first.
           const records = await this.createUnitBookRecord(library, folder, files, persistedPath, format, bookFolderPath);
-          return { persistedPath, records, files, skippedSidecars };
+          return { persistedPath, records, fileCount: files.length, skippedSidecars };
         } catch (err) {
           await this.undoPlacement(undo);
           throw err;
@@ -838,8 +843,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         ? await this.processor.withFolderBookLock(library.id, sharedFolder, placeQuietly, joinBook?.bookId)
         : await placeQuietly();
       if (placed.failure) return placed.failure;
-      const { persistedPath: persistedDestPath, records: written, files: filedFiles, skippedSidecars } = placed;
-      const fileCount = filedFiles.length;
+      const { persistedPath: persistedDestPath, records: written, fileCount, skippedSidecars } = placed;
 
       let bookId: number;
       try {
@@ -873,12 +877,12 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         throw err;
       }
 
-      // Fork: before any write-back touches the files, and while the row still says what they were.
-      await this.dockOriginals?.record(
-        row,
-        filedFiles.map((file, index) => (index === 0 ? { ...file, destPath: persistedDestPath } : file)),
-        leftovers.map((file) => file.absolutePath),
-      );
+      if (originals) {
+        await this.dockOriginals?.save(
+          row.id,
+          originals.map((file) => (file.filedPath === destPath ? { ...file, filedPath: persistedDestPath } : file)),
+        );
+      }
       // After the metadata, whose duration it supersedes, and before any write-back touches the files.
       await this.measureAudioDurations(written.bookIds, row.id);
       this.processor.reconcileCoversAsync(written.bookIds);

@@ -30,11 +30,12 @@ export class BookDockOriginalsService {
   ) {}
 
   /**
-   * `files` has the main file first, already at its place in the library and not yet written to.
-   * `leftBehind` are the unit's files the library did not take. Never throws: the book is filed
-   * whether or not this could be saved.
+   * Called before filing moves anything, because some formats take their title from the file name
+   * when they carry none, and by then that name is the library's. `files` has the main file first.
+   * `leftBehind` are the unit's files the library does not take. Never throws: the book is filed
+   * whether or not this can be saved.
    */
-  async record(row: BookDockFileRow, files: FiledFile[], leftBehind: readonly string[]): Promise<void> {
+  async capture(row: BookDockFileRow, files: readonly FiledFile[], leftBehind: readonly string[]): Promise<OriginalFile[]> {
     const startedAt = Date.now();
     try {
       const content = files.filter((file) => file.role === 'content');
@@ -54,18 +55,26 @@ export class BookDockOriginalsService {
           ...details,
         });
       }
-      await this.originals.record(entries);
+      return entries;
     } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.logger.warn(
-        `[book_dock.save_originals] [fail] fileId=${row.id} files=${files.length} durationMs=${Date.now() - startedAt} errorClass=${error.name} error="${sanitizeLogValue(error.message)}" - original file info could not be saved`,
-      );
+      this.logFailure(row.id, files.length, startedAt, err);
+      return [];
+    }
+  }
+
+  /** Called once the files have their library rows. Never throws, for the same reason. */
+  async save(rowId: number, originals: OriginalFile[]): Promise<void> {
+    const startedAt = Date.now();
+    try {
+      await this.originals.record(originals);
+    } catch (err) {
+      this.logFailure(rowId, originals.length, startedAt, err);
     }
   }
 
   /**
-   * The dock read the main file only, and an Audiobookshelf folder's metadata.json was laid over what
-   * it read. So another format, and the main file of such a folder, are read for themselves here.
+   * The dock read one file only, which is not the main one when the library prefers another format,
+   * and laid an Audiobookshelf folder's metadata.json over what it read. Anything else is read here.
    */
   private async detailsOf(
     row: BookDockFileRow,
@@ -73,10 +82,17 @@ export class BookDockOriginalsService {
     isMain: boolean,
     fromAudiobookshelf: boolean,
   ): Promise<Pick<OriginalFile, 'fileMetadata' | 'absMetadata'>> {
-    if (isMain && !fromAudiobookshelf) return { fileMetadata: row.embeddedMetadata, absMetadata: null };
-    const fileMetadata = file.format ? await this.metadata.readFileDetails(file.destPath, file.format) : null;
-    if (!isMain || isDeepStrictEqual(fileMetadata, row.embeddedMetadata)) return { fileMetadata, absMetadata: null };
+    if (file.sourcePath === row.absolutePath && !fromAudiobookshelf) return { fileMetadata: row.embeddedMetadata, absMetadata: null };
+    const fileMetadata = file.format ? await this.metadata.readFileDetails(file.sourcePath, file.format) : null;
+    if (!isMain || !fromAudiobookshelf || isDeepStrictEqual(fileMetadata, row.embeddedMetadata)) return { fileMetadata, absMetadata: null };
     return { fileMetadata, absMetadata: row.embeddedMetadata };
+  }
+
+  private logFailure(rowId: number, files: number, startedAt: number, err: unknown): void {
+    const error = err instanceof Error ? err : new Error(String(err));
+    this.logger.warn(
+      `[book_dock.save_originals] [fail] fileId=${rowId} files=${files} durationMs=${Date.now() - startedAt} errorClass=${error.name} error="${sanitizeLogValue(error.message)}" - original file info could not be saved`,
+    );
   }
 }
 
