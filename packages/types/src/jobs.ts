@@ -100,6 +100,8 @@ export interface JobExtra {
   quota?: Partial<AiJobQuotaWait>;
   /** Fork: each model an AI job sent to, once it ended or waits, for viewers who manage AI. */
   models?: JobModelUse[];
+  /** When queued jobs of its type may run again, sent only outside their allowed hours. */
+  startsAt?: string;
 }
 
 /** Fork: what one model did for an AI job: its tries, the ones that failed, and what they cost. */

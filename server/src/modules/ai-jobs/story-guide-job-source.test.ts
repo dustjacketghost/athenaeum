@@ -7,8 +7,9 @@ import { AiJobChanges } from './ai-job-changes.service';
 import type { AiRunningJob } from './ai-feature';
 import type { AiJobFailureDetails } from './ai-job-event.repository';
 import type { AiJobPageRow } from './ai-job.repository';
-import type { AiJobModelUse, AiQuotaHold } from './ai-jobs.ports';
+import type { AiFeatureSettings, AiJobModelUse, AiQuotaHold } from './ai-jobs.ports';
 import { StoryGuideJobSource } from './story-guide-job-source';
+import { hoursAround } from './testing/allowed-hours';
 
 const JOB_ID = '3f2a7c1e-0b5d-4e8a-9c3f-1d2e3f4a5b6c';
 
@@ -69,7 +70,8 @@ function makeSource() {
   };
   const quota = vi.fn<(feature: string, models: unknown) => Promise<AiQuotaHold | null>>(() => Promise.resolve(null));
   const byModel = vi.fn<(ids: readonly string[]) => Promise<Map<string, AiJobModelUse[]>>>(() => Promise.resolve(new Map()));
-  const ports = { health: { quota }, usage: { byModel } };
+  const settings: AiFeatureSettings = { enabled: true, buildsAtOnce: 1, allowedHours: null };
+  const ports = { health: { quota }, usage: { byModel }, settings: { get: vi.fn(() => Promise.resolve(settings)) } };
   const source = new StoryGuideJobSource(
     registry,
     changes,
@@ -81,7 +83,7 @@ function makeSource() {
     ports as never,
   );
   source.onModuleInit();
-  return { source, registry, changes, aiChanges, jobs, events, queue, quota, overall, byModel };
+  return { source, registry, changes, aiChanges, jobs, events, queue, quota, overall, byModel, settings };
 }
 
 const viewerOf = (who: RequestUser, all = false) => ({ user: who, access: { own: true, all } });
@@ -108,6 +110,22 @@ describe('StoryGuideJobSource', () => {
     expect(row).toMatchObject({ nativeId: JOB_ID, key: page().key, item: { status: 'queued', position: 3, total: null, cost: null, kind: 'build' } });
     const [managed] = await source.list(query, viewerOf(manager, true));
     expect(managed?.item.cost).toBe(2.5);
+  });
+
+  it('says when queued builds may start again, only outside their allowed hours', async () => {
+    const { source, jobs, settings } = makeSource();
+    const running = page({ id: 'a1b2c3d4-0000-4000-8000-000000000000', status: 'running', rank: 0 });
+    jobs.pageForJobs.mockResolvedValue([page(), running]);
+    const query = { view: 'queue' as const, owner: null, cutoffAt: new Date(0), after: null, typeIndex: 0, limit: 51 };
+    const extras = async () => (await source.list(query, viewerOf(builder))).map((row) => row.item.extra);
+
+    expect(await extras()).toEqual([null, null]);
+    settings.allowedHours = hoursAround(-60, 60);
+    expect(await extras()).toEqual([null, null]);
+    settings.allowedHours = hoursAround(60, 120);
+    const [waiting, other] = await extras();
+    expect(new Date(waiting!.startsAt!).getTime()).toBeGreaterThan(Date.now());
+    expect(other).toBeNull();
   });
 
   it('gives no position to a running build and keeps its counted total', async () => {

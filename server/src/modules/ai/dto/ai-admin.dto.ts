@@ -36,6 +36,7 @@ import {
   type AiSlotEffort,
 } from '@bookorbit/types';
 
+import { TIME_OF_DAY } from '../../../common/utils/daily-hours.utils';
 import { NetworkProfileDto } from '../../book-request/indexers/dto/indexer.dto';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -298,6 +299,15 @@ export class AiFeatureLimitsDto {
   overEstimateFactor?: number;
 }
 
+/** Ends that are the same are refused by the service. */
+export class AiDailyHoursDto {
+  @Matches(TIME_OF_DAY)
+  from!: string;
+
+  @Matches(TIME_OF_DAY)
+  to!: string;
+}
+
 export class UpdateAiFeatureDto {
   @IsOptional()
   @IsBoolean()
@@ -338,6 +348,12 @@ export class UpdateAiFeatureDto {
   @Min(1)
   @Max(MAX_BUILDS_PER_MONTH)
   readerRequestsPerMonth?: number | null;
+
+  /** Server time; only for a feature that builds through the job queue. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AiDailyHoursDto)
+  allowedHours?: AiDailyHoursDto | null;
 }
 
 export class UpdateAiBudgetDto {

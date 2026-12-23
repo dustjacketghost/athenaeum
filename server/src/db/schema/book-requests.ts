@@ -71,6 +71,8 @@ export const bookRequests = pgTable(
     /** The full release date when the provider gave one; requests made before this existed only have the year. */
     publishedDate: date('published_date', { mode: 'string' }),
     language: varchar('language', { length: 20 }),
+    /** Who should read an audiobook, when the requester said. Always null on an ebook. */
+    narrator: varchar('narrator', { length: 255 }),
     coverUrl: text('cover_url'),
     providerKey: varchar('provider_key', { length: 50 }),
     providerId: varchar('provider_id', { length: 255 }),

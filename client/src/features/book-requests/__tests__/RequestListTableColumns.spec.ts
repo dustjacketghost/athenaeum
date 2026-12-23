@@ -21,6 +21,7 @@ function request(overrides: Partial<BookRequestItem> = {}): BookRequestItem {
     publishedYear: 2026,
     publishedDate: '2026-12-08',
     language: 'en',
+    narrator: null,
     coverUrl: null,
     providerKey: null,
     providerId: null,

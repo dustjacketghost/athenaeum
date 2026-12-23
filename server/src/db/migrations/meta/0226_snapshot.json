@@ -1,6 +1,6 @@
 {
-  "id": "bb0b0e61-c897-410c-bbe9-7726635f7b39",
-  "prevId": "80fb83b5-7f3b-4687-8995-6cb0b0a7f85e",
+  "id": "932caf2a-1f66-40b5-8468-916d6bb23dee",
+  "prevId": "e1ddd80c-e585-4aee-bb8a-b07c98770c02",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -31264,88 +31264,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.scene_skip_queue": {
-      "name": "scene_skip_queue",
-      "schema": "",
-      "columns": {
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "file_id": {
-          "name": "file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_by": {
-          "name": "requested_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "scene_skip_queue_created_at_idx": {
-          "name": "scene_skip_queue_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "scene_skip_queue_book_id_books_id_fk": {
-          "name": "scene_skip_queue_book_id_books_id_fk",
-          "tableFrom": "scene_skip_queue",
-          "tableTo": "books",
-          "columnsFrom": ["book_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "scene_skip_queue_file_id_book_files_id_fk": {
-          "name": "scene_skip_queue_file_id_book_files_id_fk",
-          "tableFrom": "scene_skip_queue",
-          "tableTo": "book_files",
-          "columnsFrom": ["file_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "scene_skip_queue_requested_by_users_id_fk": {
-          "name": "scene_skip_queue_requested_by_users_id_fk",
-          "tableFrom": "scene_skip_queue",
-          "tableTo": "users",
-          "columnsFrom": ["requested_by"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.scene_skip_scans": {
       "name": "scene_skip_scans",
       "schema": "",
@@ -31382,12 +31300,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "missed": {
-          "name": "missed",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
         },
         "total": {
           "name": "total",
@@ -32622,134 +32534,6 @@
           "columnsFrom": ["provider_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.storygraph_rating_checks": {
-      "name": "storygraph_rating_checks",
-      "schema": "",
-      "columns": {
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "storygraph_book_id": {
-          "name": "storygraph_book_id",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "storygraph_rating_checks_user_outcome_idx": {
-          "name": "storygraph_rating_checks_user_outcome_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "outcome",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "storygraph_rating_checks_book_id_books_id_fk": {
-          "name": "storygraph_rating_checks_book_id_books_id_fk",
-          "tableFrom": "storygraph_rating_checks",
-          "tableTo": "books",
-          "columnsFrom": ["book_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "storygraph_rating_checks_user_id_users_id_fk": {
-          "name": "storygraph_rating_checks_user_id_users_id_fk",
-          "tableFrom": "storygraph_rating_checks",
-          "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.storygraph_rating_settings": {
-      "name": "storygraph_rating_settings",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "storygraph_rating_settings_user_id_users_id_fk": {
-          "name": "storygraph_rating_settings_user_id_users_id_fk",
-          "tableFrom": "storygraph_rating_settings",
-          "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

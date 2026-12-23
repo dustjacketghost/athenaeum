@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BookCheck, LayoutGrid, List, Search, X } from '@lucide/vue'
 import type { ReadingAttemptOutcome, ReadingHistorySort } from '@bookorbit/types'
+import { useLibraries } from '@/features/library/composables/useLibraries'
 import { formatNumber } from '@/i18n/formatters'
 import type { ReadingHistoryView } from '../composables/useReadingHistoryFilters'
 
@@ -13,6 +14,7 @@ const props = defineProps<{
   view: ReadingHistoryView
   bookTitle: string | null
   hideSkimmed?: boolean
+  libraryId: number | null
 }>()
 
 const search = defineModel<string>('search', { required: true })
@@ -22,9 +24,11 @@ const emit = defineEmits<{
   sort: [sort: ReadingHistorySort]
   view: [view: ReadingHistoryView]
   clearBook: []
+  library: [libraryId: number | null]
 }>()
 
 const { t } = useI18n()
+const { libraries, fetchLibraries } = useLibraries()
 
 const OUTCOMES: { value: ReadingAttemptOutcome; dot: string | null }[] = [
   { value: 'completed', dot: null },
@@ -37,6 +41,8 @@ const visibleOutcomes = computed(() =>
 const TOGGLE =
   'inline-flex h-6 items-center gap-1 rounded-xs px-2 text-[11px] 2xl:gap-1.5 2xl:px-2.5 font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
+onMounted(() => void fetchLibraries())
+
 function toggleClass(active: boolean) {
   return [TOGGLE, active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground']
 }
@@ -47,6 +53,11 @@ function handleOutcome(outcome: ReadingAttemptOutcome) {
 
 function handleSort(event: Event) {
   emit('sort', (event.target as HTMLSelectElement).value as ReadingHistorySort)
+}
+
+function handleLibrary(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  emit('library', value ? Number(value) : null)
 }
 
 function handleListView() {
@@ -109,6 +120,17 @@ function handleClearSearch() {
         <b v-if="counts" class="font-bold tabular-nums">{{ formatNumber(counts[option.value]) }}</b>
       </button>
     </div>
+
+    <select
+      v-if="libraries.length > 1 || libraryId !== null"
+      :value="libraryId ?? ''"
+      class="h-7 max-w-[9.5rem] min-w-0 shrink-0 truncate rounded-md border border-border bg-muted/40 px-2 text-[11.5px] font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      :aria-label="t('readingHistory.toolbar.library')"
+      @change="handleLibrary"
+    >
+      <option value="">{{ t('readingHistory.toolbar.allLibraries') }}</option>
+      <option v-for="library in libraries" :key="library.id" :value="library.id">{{ library.name }}</option>
+    </select>
 
     <label class="sr-only" for="reading-history-sort">{{ t('readingHistory.toolbar.order') }}</label>
     <select
