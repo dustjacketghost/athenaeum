@@ -5,6 +5,7 @@ import type { AuthUser, BookDetail, CoverMedium } from '@bookorbit/types'
 import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
 import EditMetadataTab from '../EditMetadataTab.vue'
+import OriginalInfoPopover from '../OriginalInfoPopover.vue'
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key: string) => key, locale: ref('en') }),
@@ -322,6 +323,23 @@ describe('EditMetadataTab cover tiles', () => {
     await saveButton(wrapper).trigger('click')
     await flushPromises()
     expect(JSON.parse(patchCalls()[0]![1]!.body as string).metadata).toMatchObject({ isbn10: '0306406152', isbn13: '9780306406157' })
+  })
+
+  it('puts original details back in the form, leaves locked fields, and saves them only after Save', async () => {
+    const wrapper = mountTab(makeBook({ isbn13: '9781635766264', isbn10: '1635766265', publisher: 'Ace', lockedFields: ['publisher'] }))
+    await flushPromises()
+
+    wrapper
+      .getComponent(OriginalInfoPopover)
+      .vm.$emit('putBack', { title: 'Hollow Tide', publisher: 'Saltmarsh', isbn13: '9780306406157', isbn10: null })
+    await flushPromises()
+
+    expect(patchCalls()).toHaveLength(0)
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    const { metadata } = JSON.parse(patchCalls()[0]![1]!.body as string)
+    expect(metadata).toMatchObject({ title: 'Hollow Tide', isbn13: '9780306406157', isbn10: null })
+    expect(metadata.publisher ?? 'Ace').toBe('Ace')
   })
 
   it('leaves a locked ISBN field alone when a printed ISBN is chosen', async () => {

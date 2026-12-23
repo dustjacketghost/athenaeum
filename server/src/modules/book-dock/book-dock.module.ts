@@ -20,6 +20,7 @@ import { ChapterEditorModule } from '../chapter-editor/chapter-editor.module';
 import { BookMetadataLockModule } from '../book-metadata-lock/book-metadata-lock.module';
 import { CustomMetadataModule } from '../custom-metadata/custom-metadata.module';
 import { ExplicitContentModule } from '../explicit-content/explicit-content.module';
+import { BookOriginalsModule } from '../book-originals/book-originals.module';
 import { BookDockController } from './book-dock.controller';
 import { BookDockSetupFlow } from './book-dock.setup-flow';
 import { BookDockDigestService } from './book-dock-digest.service';
@@ -36,6 +37,7 @@ import { BookDockJoinService } from './book-dock-join.service';
 import { BookDockMetadataService } from './book-dock-metadata.service';
 import { BookDockProcessingStateService } from './book-dock-processing-state.service';
 import { BookDockWatcherService } from './book-dock-watcher.service';
+import { BookDockOriginalsService } from './book-dock-originals.service';
 import { BookDockPathsService } from './book-dock-paths.service';
 import { BookDockService } from './book-dock.service';
 import { BookDockRepository } from './book-dock.repository';
@@ -66,6 +68,7 @@ import { LibraryDockRepository } from './library-dock.repository';
     BookMetadataLockModule,
     CustomMetadataModule,
     ExplicitContentModule,
+    BookOriginalsModule,
   ],
   controllers: [BookDockController, LibraryDockController],
   providers: [
@@ -87,6 +90,7 @@ import { LibraryDockRepository } from './library-dock.repository';
     BookDockDigestService,
     BookDockKeptFilesRepository,
     BookDockKeptFilesService,
+    BookDockOriginalsService,
     BookDockPathsService,
     BookDockWatcherService,
     BookDockGateway,

@@ -95,6 +95,7 @@ import { BookDockRepository, type BookDockFilter } from './book-dock.repository'
 import { BookDockDuplicateService, IDENTIFIER_MATCH_REASONS, type DuplicateMatch } from './book-dock-duplicate.service';
 import { BookDockKeptFilesService } from './book-dock-kept-files.service';
 import { BookDockExtrasService } from './book-dock-extras.service';
+import { BookDockOriginalsService } from './book-dock-originals.service';
 import { BookDockDigestService } from './book-dock-digest.service';
 import { BookDockEventsService, BOOK_DOCK_FILE_INGESTED, type BookDockOwnedFileExitReport } from './book-dock-events.service';
 import { BookDockGateway } from './book-dock.gateway';
@@ -477,6 +478,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     @Optional() private readonly selfWrites?: SelfWriteRegistry,
     @Optional() private readonly fileRename?: FileRenameService,
     @Optional() private readonly dockExtras?: BookDockExtrasService,
+    @Optional() private readonly dockOriginals?: BookDockOriginalsService,
   ) {
     this.autoFinalizeQueue = new BookDockWorkQueue(
       AUTO_FINALIZE_QUEUE_CONCURRENCY,
@@ -822,7 +824,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
           // mechanism by which a 31-track audiobook points at track one rather than at whichever
           // row happened to insert first.
           const records = await this.createUnitBookRecord(library, folder, files, persistedPath, format, bookFolderPath);
-          return { persistedPath, records, fileCount: files.length, skippedSidecars };
+          return { persistedPath, records, files, skippedSidecars };
         } catch (err) {
           await this.undoPlacement(undo);
           throw err;
@@ -836,7 +838,8 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         ? await this.processor.withFolderBookLock(library.id, sharedFolder, placeQuietly, joinBook?.bookId)
         : await placeQuietly();
       if (placed.failure) return placed.failure;
-      const { persistedPath: persistedDestPath, records: written, fileCount, skippedSidecars } = placed;
+      const { persistedPath: persistedDestPath, records: written, files: filedFiles, skippedSidecars } = placed;
+      const fileCount = filedFiles.length;
 
       let bookId: number;
       try {
@@ -870,6 +873,12 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         throw err;
       }
 
+      // Fork: before any write-back touches the files, and while the row still says what they were.
+      await this.dockOriginals?.record(
+        row,
+        filedFiles.map((file, index) => (index === 0 ? { ...file, destPath: persistedDestPath } : file)),
+        leftovers.map((file) => file.absolutePath),
+      );
       // After the metadata, whose duration it supersedes, and before any write-back touches the files.
       await this.measureAudioDurations(written.bookIds, row.id);
       this.processor.reconcileCoversAsync(written.bookIds);

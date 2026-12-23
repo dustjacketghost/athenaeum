@@ -43,4 +43,6 @@ export const BOOK_FILE_RETIRE_RULES: Readonly<Record<string, BookFileRetireRuleK
   // Fork: which file a scene skip scan marked the book from.
   'book_explicit_flags.file_id': 'repoint',
   'scene_skip_queue.file_id': 'repoint',
+  // Fork: what the file was called before it was filed.
+  'book_file_originals.book_file_id': 'survivor-wins',
 };

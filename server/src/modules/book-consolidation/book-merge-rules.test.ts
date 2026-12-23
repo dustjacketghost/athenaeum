@@ -38,7 +38,7 @@ describe('book file retire rule registry', () => {
     const keys = fileForeignKeys.map((foreignKey) => foreignKey.key);
     expect(keys.filter((key) => !(key in BOOK_FILE_RETIRE_RULES))).toEqual([]);
     expect(Object.keys(BOOK_FILE_RETIRE_RULES).filter((key) => !keys.includes(key))).toEqual([]);
-    expect(keys).toHaveLength(29);
+    expect(keys).toHaveLength(30);
     expect(BOOK_FILE_RETIRE_RULES['annotation_xpointer_failures.book_file_id']).toBe('drop');
   });
 

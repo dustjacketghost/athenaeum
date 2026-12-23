@@ -9206,6 +9206,22 @@
         "noMetadataInFile": "No metadata found in file",
         "loadFromFile": "Load from file",
         "loadFromFileTooltip": "Load metadata from the primary book file",
+        "originalInfo": {
+          "title": "Original info",
+          "loadFailed": "Could not load the original info",
+          "empty": "Nothing saved for this book. Original info is kept for books filed from the Library Dock.",
+          "file": "File",
+          "moreFiles": "{count, plural, one {and one more file} other {and # more files}}",
+          "folder": "Folder",
+          "details": {
+            "file": "Details inside the file",
+            "audiobookshelf": "Details from Audiobookshelf"
+          },
+          "series": "{name}, book {index}",
+          "copyFileName": "Copy file name",
+          "putBack": "Put these back",
+          "putBackResult": "{count, plural, =0 {Nothing to put back} one {Put back one field. Save to keep it.} other {Put back # fields. Save to keep them.}}"
+        },
         "writeToFile": "Write to file",
         "autoFill": "Auto-fill",
         "autoFillFailed": "Auto-fill failed",

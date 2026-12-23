@@ -976,6 +976,7 @@ export class BookConsolidationRepository {
       sql`y.user_id = x.user_id and y.device_id = x.device_id and y.page = x.page and y.start_time = x.start_time`,
     );
     await survivorWins(sql`book_file_hash_history`, sql`y.file_hash = x.file_hash`);
+    await survivorWins(sql`book_file_originals`, sql`true`);
     // One live bookmark per (user, book, file, page); the newer edit keeps the page, as with a progress row.
     await tx.execute(sql`
       delete from bookmarks x using bookmarks y

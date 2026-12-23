@@ -57,6 +57,7 @@ import {
   bookAuthors,
   bookCustomMetadataValues,
   bookFiles,
+  bookFileOriginals,
   bookFileTexts,
   bookGenres,
   bookCommunityRatings,
@@ -206,8 +207,21 @@ export class BookQueryBuilder {
       .innerJoin(narrators, eq(bookNarrators.narratorId, narrators.id))
       .where(and(accentInsensitiveIlike(narrators.name, pattern), useTrigramSearch ? undefined : eq(bookNarrators.bookId, books.id)));
 
+    // Fork: the name a file had before the Book Dock renamed it still finds the book.
+    const originalNameMatches = this.db
+      .select({ bookId: bookFiles.bookId })
+      .from(bookFileOriginals)
+      .innerJoin(bookFiles, eq(bookFiles.id, bookFileOriginals.bookFileId))
+      .where(and(accentInsensitiveIlike(bookFileOriginals.searchName, pattern), useTrigramSearch ? undefined : eq(bookFiles.bookId, books.id)));
+
     if (!useTrigramSearch) {
-      return or(...metadataPredicates, sql`exists (${authorMatches})`, sql`exists (${seriesMatches})`, sql`exists (${narratorMatches})`)!;
+      return or(
+        ...metadataPredicates,
+        sql`exists (${authorMatches})`,
+        sql`exists (${seriesMatches})`,
+        sql`exists (${narratorMatches})`,
+        sql`exists (${originalNameMatches})`,
+      )!;
     }
 
     // Keeping the metadata predicates together lets Postgres combine their indexes or start from the library for broad matches.
@@ -217,7 +231,10 @@ export class BookQueryBuilder {
       .from(bookMetadata)
       .innerJoin(scopedBooks, eq(scopedBooks.id, bookMetadata.bookId))
       .where(and(inArray(scopedBooks.libraryId, libraryIds), or(...metadataPredicates)));
-    return inArray(books.id, sql`(${metadataMatches} union all ${authorMatches} union all ${seriesMatches} union all ${narratorMatches})`);
+    return inArray(
+      books.id,
+      sql`(${metadataMatches} union all ${authorMatches} union all ${seriesMatches} union all ${narratorMatches} union all ${originalNameMatches})`,
+    );
   }
 
   buildOrderBy(sort: SortSpec[], userId?: number, customFieldTypes?: CustomMetadataFieldTypeMap, context?: BookSortContext): SQL[] {
