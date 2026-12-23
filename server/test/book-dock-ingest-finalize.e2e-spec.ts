@@ -221,6 +221,53 @@ describe('Book Dock ingest + finalize (e2e)', () => {
     });
   });
 
+  it('keeps the original name and details of a filed book, and finds it by them', async () => {
+    const destination = await createLibraryWithFolder(context);
+    const uploaded = await uploadBookDockFile(context, {
+      token: context.adminToken,
+      fileName: 'hollowtide_lmarsh_retail.fb2',
+      content: buildFb2Fixture({ title: 'Hollow Tide', authors: ['Lena Marsh'], description: 'Original' }),
+      contentType: 'application/xml',
+    });
+    const { id } = uploaded.json() as BookDockFile;
+    await waitForBookDockStatus(context, id, ['ready']);
+    const headers = authHeader(context.adminToken);
+    const inject = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =>
+      context.app.inject({ method, url: `/api/v1/${url}`, headers, payload });
+    await inject('PATCH', `book-dock/files/${id}`, {
+      selectedMetadata: { title: 'A Different Book', authors: ['Someone Else'] },
+      targetLibraryId: destination.libraryId,
+      targetFolderId: destination.libraryFolderId,
+    });
+
+    const filed = (await inject('POST', 'book-dock/finalize', { fileIds: [id] })).json() as BookDockFinalizeResult;
+    expect(filed.succeeded).toBe(1);
+    const bookId = filed.results[0]!.bookId!;
+
+    const originals = await inject('GET', `books/${bookId}/originals`);
+    expect(originals.statusCode).toBe(200);
+    expect(originals.json()).toMatchObject({
+      items: [
+        {
+          format: 'fb2',
+          fileName: 'hollowtide_lmarsh_retail.fb2',
+          fileCount: 1,
+          folder: null,
+          details: [{ source: 'file', metadata: { title: 'Hollow Tide', authors: ['Lena Marsh'] } }],
+        },
+      ],
+    });
+
+    for (const q of ['hollowtide_lmarsh', 'ho']) {
+      const found = await inject('POST', `libraries/${destination.libraryId}/books`, { q, pagination: { page: 0, size: 5 } });
+      expect(found.json().items.map((book: { id: number }) => book.id)).toEqual([bookId]);
+    }
+
+    const outsider = await createUserAndLogin(context, { permissions: [Permission.LibraryEditMetadata] });
+    const refused = await context.app.inject({ method: 'GET', url: `/api/v1/books/${bookId}/originals`, headers: authHeader(outsider.accessToken) });
+    expect(refused.statusCode).toBe(404);
+  });
+
   it('ingests pdf uploads and persists extracted cover files', async () => {
     const fixturePath = await createPdfFixture(context.fixture.rootPath, 'fixtures/book-dock-cover.pdf', 'Book Dock PDF Title');
     const pdfBytes = await readFile(fixturePath);

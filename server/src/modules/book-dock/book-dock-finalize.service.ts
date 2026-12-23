@@ -95,6 +95,7 @@ import { BookDockRepository, type BookDockFilter } from './book-dock.repository'
 import { BookDockDuplicateService, IDENTIFIER_MATCH_REASONS, type DuplicateMatch } from './book-dock-duplicate.service';
 import { BookDockKeptFilesService } from './book-dock-kept-files.service';
 import { BookDockExtrasService } from './book-dock-extras.service';
+import { BookDockOriginalsService } from './book-dock-originals.service';
 import { BookDockDigestService } from './book-dock-digest.service';
 import { BookDockEventsService, BOOK_DOCK_FILE_INGESTED, type BookDockOwnedFileExitReport } from './book-dock-events.service';
 import { BookDockGateway } from './book-dock.gateway';
@@ -477,6 +478,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     @Optional() private readonly selfWrites?: SelfWriteRegistry,
     @Optional() private readonly fileRename?: FileRenameService,
     @Optional() private readonly dockExtras?: BookDockExtrasService,
+    @Optional() private readonly dockOriginals?: BookDockOriginalsService,
   ) {
     this.autoFinalizeQueue = new BookDockWorkQueue(
       AUTO_FINALIZE_QUEUE_CONCURRENCY,
@@ -798,6 +800,11 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         [library.id],
       );
       const keepOriginal = await this.keptFiles.keepsOriginals(row);
+      const originals = await this.dockOriginals?.capture(
+        row,
+        placement,
+        leftovers.map((file) => file.absolutePath),
+      );
       const undo: Array<() => Promise<unknown>> = [];
       let copied = 0;
       const placeAndRecord = async () => {
@@ -870,6 +877,12 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         throw err;
       }
 
+      if (originals) {
+        await this.dockOriginals?.save(
+          row.id,
+          originals.map((file) => (file.filedPath === destPath ? { ...file, filedPath: persistedDestPath } : file)),
+        );
+      }
       // After the metadata, whose duration it supersedes, and before any write-back touches the files.
       await this.measureAudioDurations(written.bookIds, row.id);
       this.processor.reconcileCoversAsync(written.bookIds);

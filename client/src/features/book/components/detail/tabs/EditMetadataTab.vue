@@ -49,6 +49,7 @@ import IssueDateInput from './IssueDateInput.vue'
 import MetadataSearchDrawer from './MetadataSearchDrawer.vue'
 import MetadataFieldLabel from './MetadataFieldLabel.vue'
 import IsbnCandidatesPopover from './IsbnCandidatesPopover.vue'
+import OriginalInfoPopover from './OriginalInfoPopover.vue'
 import RichDescriptionEditor from './RichDescriptionEditor.vue'
 import SeriesMembershipEditor from './SeriesMembershipEditor.vue'
 import WriteAndRenameResultPanel from '../WriteAndRenameResultPanel.vue'
@@ -1018,6 +1019,14 @@ async function handleLoadFromFile() {
   toast.info(count > 0 ? t('book.detail.editMetadata.loadedFieldsFromFile', { count }) : t('book.detail.editMetadata.noMetadataInFile'))
 }
 
+/** Fork: fills the form from what a file had before it was filed. Nothing is stored until Save. */
+function handlePutBack(patch: MetadataPatch) {
+  if (formDisabled.value) return
+  const { skippedFields, updatedCount } = applyPatchToForm(patch, {})
+  if (skippedFields.length > 0) showApplyResult(skippedFields, updatedCount)
+  else toast.info(t('book.detail.editMetadata.originalInfo.putBackResult', { count: updatedCount }))
+}
+
 async function handleWriteAndRename() {
   if (dismissTimer !== null) {
     clearTimeout(dismissTimer)
@@ -1224,6 +1233,7 @@ provide(EDIT_METADATA_SHEET, {
 
         <div class="flex-1" />
 
+        <OriginalInfoPopover :book-id="book.id" :disabled="formDisabled" @put-back="handlePutBack" />
         <Tooltip>
           <TooltipTrigger as-child>
             <button

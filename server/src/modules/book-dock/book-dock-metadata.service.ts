@@ -68,6 +68,16 @@ export class BookDockMetadataService {
     }
   }
 
+  /** Fork: a file's own details without its cover or anything saved. Null when it cannot be read. */
+  async readFileDetails(absolutePath: string, format: string): Promise<BookDockMetadata | null> {
+    try {
+      const extracted = await this.extractionService.extract(absolutePath, format, { cover: false });
+      return extracted ? withoutUndefined(this.toBookDockMetadata(extracted)) : null;
+    } catch {
+      return null;
+    }
+  }
+
   private async readAbsFolderData(fileId: number, format: string): Promise<AbsFolderData | null> {
     const unitFiles = await this.repo.findUnitFiles(fileId);
     const metadataFile = unitFiles.find((file) => file.role === 'metadata' && isAbsMetadataFile(file.fileName));
