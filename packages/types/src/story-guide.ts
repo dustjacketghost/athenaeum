@@ -118,6 +118,8 @@ export interface StoryGuideJob {
   cause?: AiJobSkipReason;
   /** Managers only, queued: this job's place, 1 for next. */
   position?: number;
+  /** Managers only, queued: when builds may run again, sent only outside their allowed hours. */
+  startsAt?: string;
   phase?: string | null;
   /** Managers only, running. */
   done?: number;

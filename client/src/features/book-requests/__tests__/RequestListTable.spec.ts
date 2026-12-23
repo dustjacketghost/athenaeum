@@ -31,6 +31,7 @@ function request(overrides: Partial<BookRequestItem> = {}): BookRequestItem {
     trackingStatus: null,
     trackingStatusAuto: false,
     preferredFormats: [],
+    narrator: null,
     note: null,
     targetLibraryId: 1,
     targetLibraryName: 'Audiobooks',

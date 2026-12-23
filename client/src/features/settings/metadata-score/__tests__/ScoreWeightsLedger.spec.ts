@@ -37,16 +37,31 @@ describe('ScoreWeightsLedger', () => {
     expect(wrapper.text()).toContain('A field at zero leaves the total too')
   })
 
-  it('lays out not-scored fields compactly so their names keep the room', () => {
+  it('names the not-scored section once instead of on every row', () => {
     const row = render().get('[data-testid="score-weight-row-subtitle"]')
     expect(row.get('#score-field-subtitle').text()).toBe('Subtitle')
-    expect(row.classes()).toContain('md:grid-cols-[minmax(8rem,1fr)_92px_44px]')
     expect(row.text()).not.toContain('Not scored')
   })
 
-  it('moves a field into the not-scored section when it is zeroed', () => {
+  it('keeps a zeroed field in place, marked not scored, until the change is saved', () => {
     const wrapper = render({ weights: { ...defaults(), description: 0 } })
-    expect(wrapper.text()).toContain('Not scored (8)')
+    expect(wrapper.text()).toContain('Not scored (7)')
+    const row = wrapper.find('#score-field-description').element.closest('[style]') as HTMLElement
+    expect(row.style.getPropertyValue('--split-row')).toBe('5')
+    expect(row.textContent).toContain('Not scored')
+  })
+
+  it('moves a field into the not-scored section once its zero is saved', () => {
+    const zeroed = { ...defaults(), description: 0 }
+    expect(render({ weights: zeroed, saved: zeroed }).text()).toContain('Not scored (8)')
+  })
+
+  it('keeps every row in place while a weight climbs past others', () => {
+    const names = (weights: MetadataScoreWeights) =>
+      render({ weights })
+        .findAll('p.font-semibold')
+        .map((node) => node.text())
+    expect(names({ ...defaults(), publisher: 12, subtitle: 5 })).toEqual(names(defaults()))
   })
 
   it('renders a spinbutton per field, labelled by the visible field name', () => {
@@ -71,6 +86,25 @@ describe('ScoreWeightsLedger', () => {
     expect(empty.text()).toContain('No fields match that search.')
     await empty.find('button').trigger('click')
     expect(empty.emitted('clearQuery')).toHaveLength(1)
+  })
+
+  it('fills the first half before the second, so the ranking reads down and then across', () => {
+    const wrapper = render()
+    const rowOf = (field: string) => (wrapper.find(`#score-field-${field}`).element.closest('[style]') as HTMLElement).style
+    // 23 scoring fields split 12 and 11: Page Count closes the first half and ISBN-10 opens the second.
+    expect(rowOf('pageCount').getPropertyValue('--split-col')).toBe('1 / span 4')
+    expect(rowOf('pageCount').getPropertyValue('--split-row')).toBe('13')
+    expect(rowOf('isbn10').getPropertyValue('--split-col')).toBe('5 / span 4')
+    expect(rowOf('isbn10').getPropertyValue('--split-row')).toBe('2')
+  })
+
+  it('keeps one column when a search leaves the second half empty', () => {
+    const headers = (query: string) =>
+      render({ query })
+        .findAll('[aria-hidden="true"]')
+        .filter((node) => node.findAll('span').length === 4)
+    expect(headers('isbn')).toHaveLength(2)
+    expect(headers('kobo')).toHaveLength(1)
   })
 
   it('disables every control when the viewer cannot edit', () => {

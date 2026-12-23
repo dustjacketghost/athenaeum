@@ -20,6 +20,7 @@ local BookOrbitApi = require("bookorbit_api")
 local BookOrbitHighlightDiagnostics = require("bookorbit_highlight_diagnostics")
 local BookOrbitSweep = require("bookorbit_sweep")
 local BoardStore = require("bookorbit_board_store")
+local WifiSession = require("bookorbit_wifi_session")
 
 local MainMenu = {}
 
@@ -321,7 +322,7 @@ function MainMenu:onMenuBarIcon()
         elseif self.ui and self.ui.document then
             self:openBookSheet()
         else
-            self:browseCatalog(false)
+            self:browseCatalog()
         end
     end)
 end
@@ -330,7 +331,7 @@ function MainMenu:onMenuBarIconAfterSignIn()
     if self.ui and self.ui.document then
         self:openBookSheet()
     else
-        self:browseCatalog(false)
+        self:browseCatalog()
     end
 end
 
@@ -384,10 +385,10 @@ end
 -- ----------------------------------------------------------------- openers
 function MainMenu:openBookOrbit()
     if not self:isLoggedIn() then
-        self:openSignIn(function() self:browseCatalog(false) end)
+        self:openSignIn(function() self:browseCatalog() end)
         return
     end
-    self:browseCatalog(false)
+    self:browseCatalog()
 end
 
 function MainMenu:openSignIn(on_signed_in)
@@ -426,7 +427,7 @@ end
 
 function MainMenu:openBookDetails(book_id)
     if not book_id then return end
-    self:browseCatalog(false)
+    self:browseCatalog()
     local catalog = self.catalog_browser
     if catalog and catalog.loadBookDetail then
         UIManager:nextTick(function() catalog:loadBookDetail(book_id) end)
@@ -445,7 +446,7 @@ function MainMenu:onMenuSheetAction(page, catalog, action)
         local start = function()
             self:startSheetSync(page, catalog)
         end
-        if kind == "connect" then NetworkMgr:runWhenConnected(start) else start() end
+        if kind == "connect" then WifiSession.runWhenConnected(start, { manual = true }) else start() end
     elseif kind == "sync-stop" then
         self:confirmStopSync()
     elseif kind == "customize" then
@@ -553,7 +554,7 @@ end
 -- ------------------------------------------------------------------ Home
 function MainMenu:customizeHome(catalog)
     if not catalog then
-        self:openCatalogBrowser(false)
+        self:openCatalogBrowser()
         catalog = self.catalog_browser
     end
     if not catalog then return end
@@ -709,6 +710,7 @@ end
 function MainMenu:clearAccountCaches()
     self.settings.catalog_dashboard_cache = nil
     self.settings.catalog_detail_cache = nil
+    require("bookorbit_offline_store").removeAll()
 end
 
 function MainMenu:logout(menu)

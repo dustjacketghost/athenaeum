@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { normalizeBookDetailTab, type BookDetailTab } from '@/features/book/lib/book-detail-tabs'
 import { useDetailsEditingSwitch } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
+import { usePublicDemo } from '@/composables/usePublicDemo'
 
 const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean; hasStory?: boolean }>()
 const route = useRoute()
@@ -11,6 +12,7 @@ const router = useRouter()
 const { t } = useI18n()
 // Fork: the book spread and cinematic layouts edit through their Editing switch, so the Edit Metadata tab folds into Details.
 const editOnDetailsPage = useDetailsEditingSwitch()
+const { publicDemo } = usePublicDemo()
 
 const activeTab = computed(() => {
   const requested = normalizeBookDetailTab(route.query.tab)
@@ -23,7 +25,7 @@ const tabs = computed<{ label: string; tab: BookDetailTab }[]>(() => {
   if (props.canEditMetadata && !editOnDetailsPage.value) {
     result.push({ label: t('book.detail.tabs.editMetadata'), tab: 'edit' })
   }
-  result.push({ label: t('book.detail.tabs.files'), tab: 'files' })
+  if (!publicDemo.value) result.push({ label: t('book.detail.tabs.files'), tab: 'files' })
   if (props.hasChapters) result.push({ label: t('book.detail.tabs.chapters'), tab: 'chapters' })
   result.push({ label: t('book.detail.tabs.readingLog'), tab: 'reading-log' })
   result.push({ label: t('book.detail.tabs.highlights'), tab: 'highlights' })

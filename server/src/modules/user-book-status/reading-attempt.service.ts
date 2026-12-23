@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import type {
   ReadingAttempt,
   ReadingAttemptListResponse,
@@ -12,10 +12,11 @@ import type {
 import type { ReadingAttemptRow } from '../../db/schema';
 import { ReadingAttemptRepository, type AttemptProjection, type AttemptTransaction } from './reading-attempt.repository';
 import { ReadingAttemptEventsService } from './reading-attempt-events.service';
+import { mergeEarlierRead } from './reading-attempt-merge';
 import { READING_DATE_ERROR_CODES } from './user-book-status.constants';
 import { hasReachedProgressThreshold } from '../../common/utils/progress-threshold.utils';
-import { cawpileFromColumns, withoutCawpileColumns, type CawpileColumnValues } from '../../common/utils/cawpile.utils';
 import { toDateKeyInTimeZone } from '../../common/utils/timezone.utils';
+import { cawpileFromColumns, withoutCawpileColumns, type CawpileColumnValues, type CawpileInput } from '../../common/utils/cawpile.utils';
 
 function dateToUtcDate(value: string | null): Date | null {
   return value ? new Date(`${value}T00:00:00.000Z`) : null;
@@ -61,6 +62,9 @@ type ManualStatusOptions = {
   /** The reader's timezone, which dates their sessions and an abandoned read by its last session; looked up when absent. */
   timeZone?: string;
 };
+
+/** Stars a book takes from its latest finished read, and the CAWPILE scores that came with them. */
+export type InheritedBookRating = { rating: number; cawpile?: CawpileInput };
 
 @Injectable()
 export class ReadingAttemptService {
@@ -299,6 +303,8 @@ export class ReadingAttemptService {
     finishThreshold: number;
     strongRereadEvidence: boolean;
     openingSession?: boolean;
+    occurredAt?: Date;
+    positionUnchanged?: boolean;
     /** The reader's timezone, which files late sessions into the read they belong to. */
     timeZone?: string;
     /** When the reading session behind this activity began, if it came from one. */
@@ -306,11 +312,15 @@ export class ReadingAttemptService {
   }): Promise<UserBookStatus | null> {
     let changed = false;
     const result = await this.repo.bookTransaction<UserBookStatus | null>(input.userId, input.bookId, async (tx) => {
+      const current = await this.repo.findStatus(tx, input.userId, input.bookId);
+      // Only reading done after a book was put on hold resumes it. A device sends its status first
+      // and the position it had already reached second, which must not undo the hold.
+      if (current?.status === 'on_hold' && (input.positionUnchanged || (input.occurredAt && input.occurredAt <= current.updatedAt))) return null;
+
       let active: Awaited<ReturnType<ReadingAttemptRepository['findActive']>> | null = await this.repo.findActive(tx, input.userId, input.bookId);
       let latest = active ?? (await this.repo.findLatest(tx, input.userId, input.bookId));
       const hasCompleted = await this.repo.hasCompleted(tx, input.userId, input.bookId);
       const isFinished = hasReachedProgressThreshold(input.progress, input.finishThreshold);
-      const current = await this.repo.findStatus(tx, input.userId, input.bookId);
 
       // Stopping playback right after abandoning still saves the position and the session that was
       // running, and those must not reopen the book. Only a session begun after the abandon does.
@@ -356,6 +366,7 @@ export class ReadingAttemptService {
           userId: input.userId,
           bookId: input.bookId,
           startedOn: input.occurredOn,
+          startInferred: true,
           endedOn: input.occurredOn,
           outcome: 'completed',
           origin: input.origin,
@@ -368,6 +379,7 @@ export class ReadingAttemptService {
           userId: input.userId,
           bookId: input.bookId,
           startedOn: input.occurredOn,
+          startInferred: true,
           origin: input.origin,
         });
         changed = true;
@@ -510,6 +522,33 @@ export class ReadingAttemptService {
     });
     await this.rebuildProjection(userId, bookId, changed);
     return this.toDto({ ...row, totalSessions: 0, totalSeconds: 0 }, bookId);
+  }
+
+  /**
+   * Makes a read and the one before it a single read. Going back in a book that was already marked
+   * finished opens another read, so a listener who fell asleep before the end is left with two.
+   *
+   * The later read is the one kept: an open read is where new sessions land, and one being stored
+   * meanwhile must not join a read that is going away. `previousId` is the read the caller saw before
+   * it, so a history that changed since is refused rather than merged differently.
+   *
+   * Returns the rating the book has to take when its latest finish got its stars from the earlier read.
+   */
+  async mergeWithPrevious(userId: number, bookId: number, attemptId: number, previousId: number): Promise<InheritedBookRating | null> {
+    const bookRating = await this.repo.bookTransaction<InheritedBookRating | null>(userId, bookId, async (tx) => {
+      const read = await this.repo.findOwned(userId, bookId, attemptId, tx);
+      if (!read) throw new NotFoundException('Reading attempt not found');
+      const previous = await this.repo.findPrevious(tx, userId, bookId, read);
+      if (previous?.id !== previousId) throw new ConflictException('The reading attempts have changed');
+
+      const change = mergeEarlierRead(read, previous);
+      const merged = await this.repo.absorb(tx, userId, read.id, previous.id, change);
+      await this.adoptSessions(tx, userId, bookId, merged, undefined, true);
+      if (change.rating == null || !(await this.repo.isLatestCompleted(tx, userId, bookId, read.id))) return null;
+      return { rating: change.ratingExact ?? change.rating, cawpile: cawpileFromColumns(previous) ?? undefined };
+    });
+    await this.rebuildProjection(userId, bookId);
+    return bookRating;
   }
 
   async delete(userId: number, bookId: number, attemptId: number): Promise<void> {

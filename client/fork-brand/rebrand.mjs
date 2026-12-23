@@ -108,8 +108,8 @@ export const SOURCE_EDITS = [
  */
 export const OLD_SIGN_IN = {
   'src/features/auth/ForgotPasswordPage.vue': '661264643fc18f63',
-  'src/features/auth/LoginPage.vue': 'c5c2d8c999e3262e',
-  'src/features/auth/MagicLinkLoginView.vue': '3f6689a1c5f7e6e9',
+  'src/features/auth/LoginPage.vue': '35f58361caeb42cb',
+  'src/features/auth/MagicLinkLoginView.vue': 'a7248e4bc2f6109a',
   'src/features/auth/OidcCallbackPage.vue': 'd9c8a0fc2aa62f1f',
   'src/features/auth/RegisterPage.vue': '3f6bf4662d174e6a',
   'src/features/auth/ResetPasswordPage.vue': '80f875eb3b28a2a7',

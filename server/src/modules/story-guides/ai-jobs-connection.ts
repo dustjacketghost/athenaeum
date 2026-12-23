@@ -158,6 +158,7 @@ export function createAiJobsPorts(deps: {
           enabled: own?.enabled ?? false,
           buildsAtOnce: own?.limits?.concurrentBuilds ?? 1,
           ...(own?.limits?.overEstimateFactor !== undefined ? { overEstimateFactor: own.limits.overEstimateFactor } : {}),
+          allowedHours: own?.allowedHours ?? null,
         };
       },
     },
@@ -190,7 +191,8 @@ export const AI_JOBS_PORTS_PROVIDER: Provider = {
 
 /**
  * The AI connection's side of the engine: what it asks about jobs, and resuming paused jobs as
- * soon as a connection, slot, budget, quota or feature switch changes.
+ * soon as a connection, slot, budget, quota or feature switch changes, and starting queued ones as
+ * soon as a feature's allowed hours do.
  */
 @Injectable()
 export class AiJobsConnection implements OnModuleInit {
@@ -223,5 +225,6 @@ export class AiJobsConnection implements OnModuleInit {
     ]) {
       this.events.on(event, resume);
     }
+    this.events.on(AI_EVENTS.FEATURE_CHANGED, () => this.jobs.wake());
   }
 }
