@@ -8,7 +8,7 @@ import {
   customSortField,
   isCollectionScopedSortField,
   isCustomRuleField,
-  isMetadataProviderKeySyntax,
+  isCommunityRatingProviderSyntax,
   isRuleField,
   isSortField,
   normalizeCoverAspectRatio,
@@ -107,7 +107,7 @@ function parseRule(node: Record<string, unknown>, customFields: readonly CustomF
   if (valueTo !== undefined && !isScalar(valueTo)) return invalid()
   if (provider !== undefined) {
     if (field !== 'communityRating' && field !== 'communityRatingCount') return invalid()
-    if (typeof provider !== 'string' || (provider !== 'any' && !isMetadataProviderKeySyntax(provider))) return invalid()
+    if (typeof provider !== 'string' || (provider !== 'any' && !isCommunityRatingProviderSyntax(provider))) return invalid()
   }
 
   const rule = { type: 'rule', field, operator, ...(provider !== undefined && { provider }) } as Rule

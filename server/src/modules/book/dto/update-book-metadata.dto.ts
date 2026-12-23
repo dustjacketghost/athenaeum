@@ -13,7 +13,7 @@ import {
   type SeriesUnit,
 } from '@bookorbit/types';
 import { IsExternalProviderMap } from '../../../common/decorators/is-external-provider-map.decorator';
-import { IsMetadataProviderKey } from '../../../common/decorators/is-metadata-provider-key.decorator';
+import { IsCommunityRatingProvider } from '../../../common/decorators/is-metadata-provider-key.decorator';
 import { IssueDateDto } from '../../../common/dto/issue-date.dto';
 import { MAX_SERIES_TOTAL_BOOKS } from '../../../common/utils/series-total-books.utils';
 import { PROVIDER_ID_MAX_LENGTHS } from '../../../common/utils/provider-id.utils';
@@ -78,7 +78,7 @@ const MAX_EXTERNAL_PROVIDER_ID_LENGTH = 512;
 export class CommunityRatingDto {
   // Any provider key, not only built-ins: released iOS builds send back every rating they were
   // given, including an external provider's, whenever one rating changes.
-  @IsMetadataProviderKey() provider!: MetadataProviderKey;
+  @IsCommunityRatingProvider() provider!: MetadataProviderKey;
   @IsNumber() @Min(0) @Max(5) rating!: number;
   @IsOptional() @IsInt() @Min(0) ratingCount?: number | null;
 }

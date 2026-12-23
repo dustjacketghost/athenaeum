@@ -64,7 +64,7 @@ import {
   customSortFieldIds,
   hasCollectionScopedSort,
   isAudioFormat,
-  isMetadataProviderKeySyntax,
+  isCommunityRatingProviderSyntax,
   isSortField,
   jumpRailStrategyForSort,
   resolveUploadPath,
@@ -646,7 +646,7 @@ export class BookService {
 
     const byProvider = new Map<MetadataProviderKey, { provider: MetadataProviderKey; rating: number; ratingCount: number | null }>();
     for (const item of ratings) {
-      if (!isMetadataProviderKeySyntax(item.provider)) continue;
+      if (!isCommunityRatingProviderSyntax(item.provider)) continue;
       if (!Number.isFinite(item.rating) || item.rating < 0 || item.rating > 5) continue;
 
       const ratingCount =
@@ -662,7 +662,7 @@ export class BookService {
   ): BookCommunityRating[] {
     return rows
       .filter((row): row is { provider: MetadataProviderKey; rating: number; ratingCount: number | null; updatedAt: Date | null } =>
-        isMetadataProviderKeySyntax(row.provider),
+        isCommunityRatingProviderSyntax(row.provider),
       )
       .map((row) => ({
         provider: row.provider,
