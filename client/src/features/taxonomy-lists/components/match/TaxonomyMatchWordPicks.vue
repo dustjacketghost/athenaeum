@@ -55,16 +55,18 @@ function classifyRow(word: string) {
 }
 
 const sources = computed(() => {
-  const seen = new Set<string>()
-  const out: { candidate: MetadataCandidate; words: string[] }[] = []
-  for (const candidate of [props.candidate, ...(context?.alternatives.value ?? [])]) {
-    const key = candidateKey(candidate)
-    if (seen.has(key)) continue
-    seen.add(key)
+  const byResult = new Map<string, { candidate: MetadataCandidate; words: string[] }>()
+  // Results already picked from stay on offer, so opening another result or hiding a site keeps the picks.
+  const pickedFrom = (props.field.pickedWords ?? []).flatMap((pick) => pick.from)
+  for (const candidate of [props.candidate, ...(context?.alternatives.value ?? []), ...pickedFrom]) {
     const words = getCandidateList(candidate, props.field.key)
-    if (words.length) out.push({ candidate, words })
+    if (!words.length) continue
+    // A new search can return a picked result with other words: both its new and its picked ones count.
+    const known = byResult.get(candidateKey(candidate))
+    if (known) known.words = [...new Set([...known.words, ...words])]
+    else byResult.set(candidateKey(candidate), { candidate, words })
   }
-  return out
+  return [...byResult.values()]
 })
 
 const bank = computed(() => buildWordBank(sources.value, classifyRow))
