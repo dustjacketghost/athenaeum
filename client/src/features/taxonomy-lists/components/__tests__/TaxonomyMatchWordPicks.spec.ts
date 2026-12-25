@@ -171,6 +171,17 @@ describe('TaxonomyMatchWordPicks', () => {
     expect((await applied()).tags).toEqual(['LGBTQ+', 'Witches'])
   })
 
+  it('offers words a new search adds to a result already picked from', async () => {
+    await openHardcover()
+    await pick('tags', 'Vampires')
+
+    await wrapper.setProps({ results: [{ ...hardcover, tags: ['Slow Burn'] }, audible] })
+    await flushPromises()
+    await pick('tags', 'Slow Burn')
+
+    expect((await applied()).tags).toEqual(['LGBTQ+', 'Vampires', 'Slow Burn'])
+  })
+
   it('drops a picked word once the list change that approved it is undone', async () => {
     await openHardcover()
     await pick('tags', 'Vampires')
