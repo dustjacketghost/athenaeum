@@ -57,7 +57,9 @@ function classifyRow(word: string) {
 const sources = computed(() => {
   const seen = new Set<string>()
   const out: { candidate: MetadataCandidate; words: string[] }[] = []
-  for (const candidate of [props.candidate, ...(context?.alternatives.value ?? [])]) {
+  // Results already picked from stay on offer, so opening another result or hiding a site keeps the picks.
+  const pickedFrom = (props.field.pickedWords ?? []).flatMap((pick) => pick.from)
+  for (const candidate of [...pickedFrom, props.candidate, ...(context?.alternatives.value ?? [])]) {
     const key = candidateKey(candidate)
     if (seen.has(key)) continue
     seen.add(key)
