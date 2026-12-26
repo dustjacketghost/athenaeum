@@ -101,6 +101,14 @@ watch(
 function refreshStatistics() {
   void fetchStatistics(filters.dock)
 }
+let statisticsTimer: ReturnType<typeof setTimeout> | null = null
+/** Files being read each report a change, so a run of them asks for the counts at most twice a second. */
+function scheduleStatistics() {
+  statisticsTimer ??= setTimeout(() => {
+    statisticsTimer = null
+    refreshStatistics()
+  }, 500)
+}
 // Fork: a merged item is one book but several files, so the format counts are told apart from it.
 const booksAndFilesLabel = computed(() => {
   const stats = statistics.value
@@ -110,8 +118,8 @@ const booksAndFilesLabel = computed(() => {
 })
 const showStatistics = computed(
   () =>
-    !!statistics.value &&
-    (filters.formats.length > 0 || statistics.value.byFormat.length > 1 || statistics.value.itemCount !== statistics.value.fileCount),
+    filters.formats.length > 0 ||
+    (!!statistics.value && (statistics.value.byFormat.length > 1 || statistics.value.itemCount !== statistics.value.fileCount)),
 )
 const shownSizeBytes = computed(() => {
   if (!statistics.value) return null
@@ -308,6 +316,7 @@ let prevTotal = -1
 const unsubscribeChange = onBookDockChange(() => {
   const currentTotal = summary.value.total
   fetchFiles()
+  scheduleStatistics()
   void refreshSelectedFile()
   if (prevTotal >= 0 && currentTotal > prevTotal) {
     newFilesDetected.value = true
@@ -861,6 +870,7 @@ onMounted(async () => {
 onUnmounted(() => {
   unsubscribeChange()
   cancelConflicts()
+  if (statisticsTimer) clearTimeout(statisticsTimer)
   if (newFilesTimer) clearTimeout(newFilesTimer)
   if (applyFetchedTimer) clearTimeout(applyFetchedTimer)
   if (rescanFailedTimer) clearTimeout(rescanFailedTimer)
@@ -990,15 +1000,11 @@ onUnmounted(() => {
         />
 
         <!-- Statistics bar -->
-        <div
-          v-if="statistics && showStatistics"
-          class="flex items-center gap-3 flex-wrap text-xs text-muted-foreground"
-          data-testid="book-dock-statistics"
-        >
+        <div v-if="showStatistics" class="flex items-center gap-3 flex-wrap text-xs text-muted-foreground" data-testid="book-dock-statistics">
           <span v-if="booksAndFilesLabel" class="font-medium text-foreground tabular-nums" data-testid="book-dock-books-and-files">{{
             booksAndFilesLabel
           }}</span>
-          <BookDockFormatFilter :formats="statistics.byFormat" :active="filters.formats" @toggle="toggleFormat" />
+          <BookDockFormatFilter :formats="statistics?.byFormat ?? []" :active="filters.formats" @toggle="toggleFormat" />
         </div>
 
         <!-- Drag-and-drop overlay -->

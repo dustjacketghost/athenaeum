@@ -65,7 +65,7 @@ describe('BookDock DTO validation', () => {
       expect(await errorsFor(ListBookDockFilesDto, { formats })).toEqual([]);
       expect(await errorsFor(FinalizeBookDockDto, { formats, selectAll: true })).toEqual([]);
     }
-    for (const formats of ['', 'epub,', 'EPUB', "epub'", 1, ['epub'], Array(31).fill('epub').join(',')]) {
+    for (const formats of [null, '', 'epub,', 'EPUB', "epub'", 1, ['epub'], Array(31).fill('epub').join(',')]) {
       expect((await errorsFor(ListBookDockFilesDto, { formats })).length).toBeGreaterThan(0);
       expect((await errorsFor(BulkSetTargetDto, { formats })).length).toBeGreaterThan(0);
     }

@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { IsIn, IsOptional, IsString, Matches } from 'class-validator';
+import { IsIn, IsOptional, IsString, Matches, ValidateIf } from 'class-validator';
 import { BOOK_DOCK_HOLD_FILTERS, BOOK_DOCK_UNSORTED_FILTER, type BookDockHoldFilter } from '@bookorbit/types';
 
 import type { BookDockFilter } from '../book-dock.repository';
@@ -21,7 +21,11 @@ export function IsBookDockHoldFilter(): PropertyDecorator {
 const FORMATS_FILTER_PATTERN = /^[a-z0-9]{1,20}(,[a-z0-9]{1,20}){0,29}$/;
 
 export function IsBookDockFormatsFilter(): PropertyDecorator {
-  return applyDecorators(IsOptional(), IsString(), Matches(FORMATS_FILTER_PATTERN));
+  return applyDecorators(
+    ValidateIf((_, value) => value !== undefined),
+    IsString(),
+    Matches(FORMATS_FILTER_PATTERN),
+  );
 }
 
 export function toBookDockFilter(value: { dock?: string; hold?: string; formats?: string }): BookDockFilter | undefined {
