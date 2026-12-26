@@ -27,6 +27,7 @@ import {
 import type { BookDockFileRow } from '../../db/schema/book-dock';
 import { SelfWriteRegistry } from '../../common/services/self-write-registry.service';
 import { type IncomingIssue, RegexMetadataService } from '../metadata/regex/regex-metadata.service';
+import { BookDockFilingRun } from './book-dock-filing-runs.service';
 import { BookDockFinalizeService, libraryWatcherQuietPaths, mergeBookDockMetadata } from './book-dock-finalize.service';
 import { joinError } from './book-dock-join.service';
 
@@ -1257,6 +1258,74 @@ describe('BookDockFinalizeService', () => {
       expect(repo.findSelectionBatch).toHaveBeenCalledWith(expect.objectContaining({ readyToFile: true, filter: { dock: 4 } }));
       expect(result.total).toBe(2);
       expect(result.failed).toBe(0);
+    });
+  });
+
+  describe('following and stopping a filing (fork)', () => {
+    function setup(files: Array<Record<string, unknown>>, members = new Map<number, unknown[]>()) {
+      const made = makeService();
+      const { service, repo } = made;
+      const rows = files.map((file) => makeRow(file));
+      repo.findByIds.mockImplementation((ids: number[]) => Promise.resolve(rows.filter((row) => ids.includes(row.id))));
+      repo.findMergedMembers = vi.fn().mockResolvedValue(members);
+      (repo as any).countForFiling = vi.fn().mockResolvedValue(rows.length + [...members.values()].flat().length);
+      vi.spyOn(service as never, 'prepareFinalizeBatch').mockImplementation(
+        (batch: unknown[]) =>
+          Promise.resolve({
+            analyses: batch.map((row: any) => ({ fileId: row.id, fileName: row.fileName, row, status: 'ready' })),
+            existingDestinations: new Map(),
+          }) as never,
+      );
+      vi.spyOn(service as never, 'emitChange').mockReturnValue(undefined as never);
+      const run = new BookDockFilingRun('r1', vi.fn());
+      const filed: number[] = [];
+      const onFiled = vi.fn();
+      vi.spyOn(service as never, 'finalizePreparedCandidate').mockImplementation((analysis: any) => {
+        filed.push(analysis.fileId);
+        onFiled(analysis.fileId);
+        return Promise.resolve({ fileId: analysis.fileId, fileName: analysis.fileName, success: true, bookId: 300 + analysis.fileId }) as never;
+      });
+      const finalize = (ids: number[]) =>
+        service.finalize(7, true, true, ids, false, [], 5, 9, undefined, undefined, undefined, undefined, undefined, undefined, undefined, run);
+      return { ...made, run, filed, onFiled, finalize };
+    }
+
+    it('counts every file, a missing one included', async () => {
+      const { finalize, run, repo } = setup([{ id: 1 }, { id: 2 }]);
+      (repo as any).countForFiling.mockResolvedValue(3);
+
+      const result = await finalize([1, 2, 99]);
+
+      expect(run.progress()).toMatchObject({ total: 3, done: 3, failed: 1 });
+      expect(result).not.toHaveProperty('notStarted');
+    });
+
+    it('stops after the book it is on and says how many are left', async () => {
+      const { finalize, run, filed, onFiled, notificationService } = setup([{ id: 1 }, { id: 2 }, { id: 3 }]);
+      onFiled.mockImplementation((id: number) => {
+        if (id === 1) run.requestStop();
+      });
+
+      const result = await finalize([1, 2, 3]);
+
+      expect(filed).toEqual([1]);
+      expect(result).toMatchObject({ total: 1, succeeded: 1, failed: 0, notStarted: 2 });
+      expect(notificationService.notify).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Library Dock filing stopped', meta: expect.objectContaining({ notStarted: 2 }) }),
+      );
+    });
+
+    it('still files the files merged under a main file it already filed', async () => {
+      const member = makeRow({ id: 5, mergedIntoId: 1, fileName: 'book.m4b' });
+      const { finalize, run, filed, onFiled } = setup([{ id: 1, mergedIntoId: 1 }, { id: 2 }], new Map([[1, [member]]]));
+      onFiled.mockImplementation((id: number) => {
+        if (id === 1) run.requestStop();
+      });
+
+      const result = await finalize([1, 2]);
+
+      expect(filed).toEqual([1, 5]);
+      expect(result).toMatchObject({ total: 2, succeeded: 2, notStarted: 1 });
     });
   });
 

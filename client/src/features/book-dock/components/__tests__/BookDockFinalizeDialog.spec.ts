@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import type { BookDockFinalizeResult } from '@bookorbit/types'
+import type { BookDockFilingProgress, BookDockFinalizeResult } from '@bookorbit/types'
 import BookDockFinalizeDialog from '../BookDockFinalizeDialog.vue'
 import { i18n } from '@/i18n'
 import { makeLibrary } from '@/features/library/test/fixtures'
@@ -12,6 +12,9 @@ const finalizeResult = ref<BookDockFinalizeResult | null>(null)
 const finalizeLoading = ref(false)
 const finalizeError = ref<string | null>(null)
 const finalizeMock = vi.fn<(...args: unknown[]) => Promise<void>>()
+const runId = ref<string | null>(null)
+const filingProgress = ref<BookDockFilingProgress | null>(null)
+const stopMock = vi.fn<(runId: string) => Promise<boolean>>()
 const resetMock = vi.fn<() => void>()
 const fetchLibrariesMock = vi.fn<() => Promise<void>>()
 const libraryOptions = ref([makeLibrary({ id: 2, name: 'Main', folders: [{ id: 3, path: '/books', createdAt: '2026-01-01T00:00:00.000Z' }] })])
@@ -46,9 +49,15 @@ vi.mock('../../composables/useBookDockFinalize', () => ({
     result: finalizeResult,
     loading: finalizeLoading,
     error: finalizeError,
+    runId,
+    progress: filingProgress,
     finalize: finalizeMock,
     reset: resetMock,
   }),
+}))
+
+vi.mock('../../composables/useBookDockFilings', () => ({
+  useBookDockFilings: () => ({ stop: stopMock }),
 }))
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -91,6 +100,9 @@ describe('BookDockFinalizeDialog', () => {
     finalizeResult.value = null
     finalizeLoading.value = false
     finalizeError.value = null
+    runId.value = null
+    filingProgress.value = null
+    stopMock.mockReset().mockResolvedValue(true)
     finalizeMock.mockReset()
     resetMock.mockReset()
     fetchLibrariesMock.mockResolvedValue(undefined)
@@ -263,6 +275,87 @@ describe('BookDockFinalizeDialog', () => {
     const previewCall = apiMock.mock.calls.find(([url]) => url === '/api/v1/book-dock/finalize/preview')!
     expect(JSON.parse((previewCall[1] as RequestInit).body as string)).toEqual({ fileIds: [10, 11] })
   })
+  describe('while filing (fork)', () => {
+    const progress: BookDockFilingProgress = { runId: 'r1', status: 'filing', total: 240, done: 87, failed: 2, currentTitle: 'She Haunts Me Still' }
+
+    async function mountFiling() {
+      let settle!: () => void
+      finalizeMock.mockImplementation(() => {
+        runId.value = 'r1'
+        finalizeLoading.value = true
+        return new Promise<void>((resolve) => {
+          settle = () => {
+            finalizeLoading.value = false
+            resolve()
+          }
+        })
+      })
+      const wrapper = mountDialog()
+      await flushPromises()
+      await startButton(wrapper).trigger('click')
+      filingProgress.value = progress
+      await flushPromises()
+      return { wrapper, settle: () => settle() }
+    }
+
+    it('shows how many are filed, how many are left and the book it is on', async () => {
+      const { wrapper } = await mountFiling()
+
+      expect(wrapper.emitted('started')).toEqual([['r1']])
+      expect(wrapper.get('h2').text()).toBe('Filing 240 files')
+      expect(wrapper.text()).toContain('87 of 240')
+      expect(wrapper.text()).toContain('153 left')
+      expect(wrapper.text()).toContain('She Haunts Me Still')
+      expect(wrapper.text()).toContain('2 not filed')
+      expect(wrapper.get('[role="progressbar"]').attributes()).toMatchObject({ 'aria-valuenow': '87', 'aria-valuemax': '240' })
+      expect(wrapper.text()).not.toContain('Rename preview')
+    })
+
+    it('hides instead of closing, from Hide, the X and the backdrop', async () => {
+      const { wrapper } = await mountFiling()
+
+      await wrapper.get('[data-testid="book-dock-filing-hide"]').trigger('click')
+      await wrapper.get('.bg-scrim').trigger('click')
+      await wrapper.get('h2 + button').trigger('click')
+
+      expect(wrapper.emitted('hide')).toHaveLength(3)
+      expect(wrapper.emitted('close')).toBeUndefined()
+      expect(resetMock).not.toHaveBeenCalled()
+    })
+
+    it('stops once and says it is finishing the book it is on', async () => {
+      const { wrapper } = await mountFiling()
+
+      await wrapper.get('[data-testid="book-dock-filing-stop"]').trigger('click')
+      expect(stopMock).toHaveBeenCalledExactlyOnceWith('r1')
+
+      filingProgress.value = { ...progress, status: 'stopping' }
+      await flushPromises()
+      expect(wrapper.text()).toContain('Finishing this book, then stopping')
+      expect(wrapper.get('[data-testid="book-dock-filing-stop"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('says how many files a stop left behind', async () => {
+      const { wrapper, settle } = await mountFiling()
+      finalizeResult.value = { total: 87, succeeded: 85, failed: 2, results: [], notStarted: 153 }
+      settle()
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('85 of 87 files finalized')
+      expect(wrapper.text()).toContain('153 files are still in the Library Dock')
+    })
+
+    it('asks to be seen when the filing breaks off while hidden', async () => {
+      const { wrapper, settle } = await mountFiling()
+      await wrapper.setProps({ hidden: true })
+      finalizeError.value = 'Error 500'
+      settle()
+      await flushPromises()
+
+      expect(wrapper.emitted('reveal')).toHaveLength(1)
+    })
+  })
+
   describe('adding a file to an existing book', () => {
     const readyItem = { fileId: 11, fileName: 'ready.pdf', newName: 'Frank Herbert/Dune/ready.pdf', status: 'ready', libraryId: 2, canJoinBook: true }
 

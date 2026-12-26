@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import { X, Check, AlertCircle, Copy, Loader2, ExternalLink, FileText, Trash2, Layers } from '@lucide/vue'
 import type {
   BookDockDiscardDuplicatesResult,
@@ -14,6 +15,7 @@ import type {
 import { api } from '@/lib/api'
 import { useBookDestination } from '@/features/library/composables/useBookDestination'
 import BookDestinationFields from '@/features/library/components/BookDestinationFields.vue'
+import { useBookDockFilings } from '../composables/useBookDockFilings'
 import { useBookDockFinalize } from '../composables/useBookDockFinalize'
 import {
   joinErrorMessageKey,
@@ -21,6 +23,7 @@ import {
   type BookDockFinalizeInitialJoin,
   type BookDockJoinChoice,
 } from '../composables/useBookDockJoinChoices'
+import BookDockFilingPanel from './BookDockFilingPanel.vue'
 import BookDockFinalizePreviewRow from './BookDockFinalizePreviewRow.vue'
 import type { BookDockSelectionPayload } from '../composables/useBookDockFiles'
 
@@ -30,6 +33,8 @@ const props = defineProps<{
   selectionPayload: BookDockSelectionPayload
   selectionCount: number
   initialJoin?: BookDockFinalizeInitialJoin | null
+  /** Fork: kept on the page but out of sight while a filing goes on. */
+  hidden?: boolean
 }>()
 
 type FinalizePayload = BookDockSelectionPayload & {
@@ -41,12 +46,19 @@ type FinalizePayload = BookDockSelectionPayload & {
 const emit = defineEmits<{
   close: []
   finalized: []
+  /** Fork: a filing began, under this id. */
+  started: [runId: string]
+  /** Fork: put the window out of sight and let the filing go on. */
+  hide: []
+  /** Fork: the filing broke off while out of sight, so its error has to be seen. */
+  reveal: []
 }>()
 
 const router = useRouter()
 const destination = useBookDestination({ defaultToFirstLibrary: true })
 const { libraryId: defaultLibraryId, folderId: defaultFolderId, hasDestination, fetchLibraries, refreshLibraries } = destination
-const { result, loading, error, finalize, reset } = useBookDockFinalize()
+const { result, loading, error, runId, progress, finalize, reset } = useBookDockFinalize()
+const { stop: stopFiling } = useBookDockFilings()
 const joinChoices = useBookDockJoinChoices()
 if (props.initialJoin) joinChoices.choose(props.initialJoin.fileId, props.initialJoin)
 
@@ -189,6 +201,14 @@ const previewLoading = ref(false)
 let previewReqSeq = 0
 
 const requiresDefaultDestination = computed(() => (selectionSummary.value?.withoutDestination ?? props.selectionCount) > 0)
+/** One book has no count worth showing, so it keeps the spinner on Start. */
+const filingTotal = computed(() => progress.value?.total || effectiveSelectionCount.value)
+const showFiling = computed(() => loading.value && filingTotal.value > 1)
+const dialogTitle = computed(() => {
+  if (result.value) return t('bookDock.finalizeDialog.resultTitle')
+  if (showFiling.value) return t('bookDock.filing.title', { count: filingTotal.value })
+  return t('bookDock.finalizeDialog.title', { count: effectiveSelectionCount.value })
+})
 const canStart = computed(() => {
   if (effectiveSelectionCount.value <= 0) return false
   if (!selectionSummary.value) return false
@@ -266,11 +286,26 @@ watch([defaultLibraryId, defaultFolderId, requiresDefaultDestination, hasDestina
 
 async function start() {
   if (!canStart.value) return
-  await finalize(finalizePayload())
+  const filing = finalize(finalizePayload())
+  if (runId.value) emit('started', runId.value)
+  await filing
+  if (error.value && props.hidden) emit('reveal')
   if (result.value?.succeeded) refreshLibraries()
 }
 
+function handleHide() {
+  emit('hide')
+}
+
+async function handleStop() {
+  if (runId.value && !(await stopFiling(runId.value))) toast.error(t('bookDock.filing.stopFailed'))
+}
+
 function handleClose() {
+  if (showFiling.value) {
+    handleHide()
+    return
+  }
   if (result.value) emit('finalized')
   else emit('close')
   reset()
@@ -338,12 +373,12 @@ async function handleDiscardResultDuplicates() {
 
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 z-50 flex items-center justify-center">
+    <div v-show="!hidden" class="fixed inset-0 z-50 flex items-center justify-center">
       <div class="absolute inset-0 bg-scrim" @click="handleClose" />
       <div class="relative z-10 w-full max-w-2xl mx-4 bg-card border border-border rounded-lg shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between px-5 py-4 border-b border-border">
           <h2 class="text-base font-semibold text-foreground">
-            {{ result ? t('bookDock.finalizeDialog.resultTitle') : t('bookDock.finalizeDialog.title', { count: effectiveSelectionCount }) }}
+            {{ dialogTitle }}
           </h2>
           <button
             class="size-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
@@ -353,7 +388,9 @@ async function handleDiscardResultDuplicates() {
           </button>
         </div>
 
-        <div v-if="!result" class="px-5 py-4 space-y-4">
+        <BookDockFilingPanel v-if="showFiling" :progress="progress" :expected-total="filingTotal" @hide="handleHide" @stop="handleStop" />
+
+        <div v-else-if="!result" class="px-5 py-4 space-y-4">
           <div v-if="selectionSummary" class="rounded-lg border border-border bg-muted/20 px-3 py-2.5">
             <p class="text-xs text-muted-foreground">
               {{
@@ -510,6 +547,9 @@ async function handleDiscardResultDuplicates() {
                     ? t('bookDock.finalizeDialog.failedWithDuplicates', { failed: result.failed, count: resultDuplicateCount })
                     : t('bookDock.finalizeDialog.failedCount', { count: result.failed })
                 }}
+              </p>
+              <p v-if="result.notStarted" class="text-xs text-muted-foreground mt-0.5">
+                {{ t('bookDock.filing.stoppedLeft', { count: result.notStarted }) }}
               </p>
             </div>
           </div>

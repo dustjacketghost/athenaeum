@@ -12643,6 +12643,20 @@
       "resultTitle": "Destination Updated",
       "failed": "Failed to set destination"
     },
+    "filing": {
+      "title": "{count, plural, one {Filing # file} other {Filing # files}}",
+      "count": "{done} of {total}",
+      "stripCount": "Filing {done} of {total}",
+      "left": "{count, plural, one {# left} other {# left}}",
+      "notFiled": "{count, plural, one {# not filed} other {# not filed}}",
+      "filed": "{count, plural, =0 {None filed} one {# filed} other {# filed}}",
+      "stoppedLeft": "{count, plural, one {Stopped. # file is still in the Library Dock.} other {Stopped. # files are still in the Library Dock.}}",
+      "preparing": "Getting ready...",
+      "stopping": "Finishing this book, then stopping",
+      "stop": "Stop",
+      "stopFailed": "Could not stop the filing. Try again.",
+      "dismiss": "Dismiss"
+    },
     "finalizeDialog": {
       "title": "{count, plural, =0 {Finalize no files} one {Finalize # file} other {Finalize # files}}",
       "resultTitle": "Finalize Results",
@@ -17875,6 +17889,8 @@
       "unlockedTitle": "Achievement Unlocked!"
     },
     "fork": {
+      "dockStoppedTitle": "Library Dock filing stopped",
+      "dockStoppedMessage": "{succeeded, plural, one {# filed} other {# filed}}, {failed, plural, one {# not filed} other {# not filed}}, {left, plural, one {# left in the Library Dock} other {# left in the Library Dock}}",
       "aiAllowanceUsedUpTitle": "{username} used up their AI allowance",
       "explicitNeedsReviewTitle": "Check the explicit flag on {title}",
       "explicitNeedsReviewMessage": "Scene skip found explicit scenes and marked it explicit. Open Edit Metadata to keep or remove the flag."

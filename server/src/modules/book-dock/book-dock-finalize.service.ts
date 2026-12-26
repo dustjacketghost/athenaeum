@@ -98,6 +98,7 @@ import { BookDockExtrasService } from './book-dock-extras.service';
 import { BookDockOriginalsService } from './book-dock-originals.service';
 import { BookDockDigestService } from './book-dock-digest.service';
 import { BookDockEventsService, BOOK_DOCK_FILE_INGESTED, type BookDockOwnedFileExitReport } from './book-dock-events.service';
+import type { BookDockFilingRun } from './book-dock-filing-runs.service';
 import { BookDockGateway } from './book-dock.gateway';
 import {
   BookDockJoinService,
@@ -581,6 +582,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     readyToFile?: boolean,
     requester?: RequestUser,
     filter?: BookDockFilter,
+    run?: BookDockFilingRun,
   ): Promise<BookDockFinalizeResult> {
     const ids = selectAll ? [] : dedupeIds(fileIds ?? []);
     const overrideMap = toOverrideMap(overrides);
@@ -592,9 +594,14 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     // filing, because filing the main file removes it and with it the link to the others.
     const mergedMembers = new Map<number, BookDockFileRow[]>();
 
+    if (run) {
+      const scope = selectAll ? { excludedIds, status, search, needsReview, readyToFile, filter } : { ids };
+      run.begin(await this.repo.countForFiling({ ...scope, userId, canManageAll }));
+    }
+
     if (selectAll) {
       let afterId: number | undefined;
-      while (true) {
+      while (!run?.stopRequested) {
         const rows = await this.repo.findSelectionBatch({
           limit: BATCH_SIZE,
           afterId,
@@ -613,7 +620,8 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         const reportExit = await this.events.beforeOwnedFilesExit(rows);
         const prepared = await this.prepareFinalizeBatch(rows, defaultLibraryId, defaultFolderId, overrideMap, userId, isSuperuser, requester);
         for (const analysis of prepared.analyses) {
-          const result = await this.fileForPerson(analysis, prepared.existingDestinations, reportExit);
+          if (run?.stopRequested) break;
+          const result = await this.fileForPerson(analysis, prepared.existingDestinations, reportExit, run);
           results.push(result);
           if (result.success) succeeded++;
           else failed++;
@@ -622,7 +630,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         afterId = rows[rows.length - 1]?.id;
       }
     } else {
-      for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+      for (let i = 0; i < ids.length && !run?.stopRequested; i += BATCH_SIZE) {
         const batch = ids.slice(i, i + BATCH_SIZE);
         const rows = await this.repo.findByIds(batch, userId, canManageAll);
         await this.collectMergedMembers(rows, mergedMembers);
@@ -631,9 +639,11 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         const analysisById = new Map(prepared.analyses.map((analysis) => [analysis.fileId, analysis]));
 
         for (const fileId of batch) {
+          if (run?.stopRequested) break;
           const analysis = analysisById.get(fileId);
           if (!analysis) {
             failed++;
+            run?.fileFinished(false);
             results.push({
               fileId,
               fileName: `book-dock-file-${fileId}`,
@@ -643,7 +653,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
             continue;
           }
 
-          const result = await this.fileForPerson(analysis, prepared.existingDestinations, reportExit);
+          const result = await this.fileForPerson(analysis, prepared.existingDestinations, reportExit, run);
           results.push(result);
           if (result.success) succeeded++;
           else failed++;
@@ -651,6 +661,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       }
     }
 
+    // A stop still finishes this part: a main file already filed must not leave its other files behind.
     for (const [primaryId, members] of mergedMembers) {
       if (members.length === 0) continue;
       const primary = results.find((result) => result.fileId === primaryId);
@@ -662,6 +673,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
           for (const member of members) {
             results.push(mergedMemberNotFiled(member, primary));
             failed++;
+            run?.fileFinished(false);
           }
         }
         continue;
@@ -673,10 +685,11 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         if (analysed.has(member.id)) continue;
         results.push({ fileId: member.id, fileName: member.fileName, success: false, message: MERGED_MEMBER_NOT_FOUND_MESSAGE });
         failed++;
+        run?.fileFinished(false);
       }
       const reportMemberExit = await this.events.beforeOwnedFilesExit(members);
       for (const analysis of prepared.analyses) {
-        const result = await this.fileForPerson(analysis, prepared.existingDestinations, reportMemberExit);
+        const result = await this.fileForPerson(analysis, prepared.existingDestinations, reportMemberExit, run);
         results.push(result.success ? result : { ...result, message: mergedMemberFailureMessage(result.message) });
         if (result.success) succeeded++;
         else failed++;
@@ -688,21 +701,27 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
 
     this.emitChange();
 
+    const notStarted = run?.stopRequested ? Math.max(0, run.total - results.length) : 0;
     const failures = summarizeFailures(results);
     this.notificationService
       .notify({
         type: failed > 0 ? NotificationType.BookDockFinalizedWithErrors : NotificationType.BookDockFinalized,
-        title: failed > 0 ? 'Library Dock finalization completed with errors' : 'Library Dock finalization completed',
+        title:
+          notStarted > 0
+            ? 'Library Dock filing stopped'
+            : failed > 0
+              ? 'Library Dock finalization completed with errors'
+              : 'Library Dock finalization completed',
         message:
           failures.length > 0
             ? `${succeeded} succeeded, ${failed} failed. ${failureSentence(failures, failed)}`
-            : `${succeeded} succeeded, ${failed} failed`,
+            : `${succeeded} succeeded, ${failed} failed${notStarted > 0 ? `, ${notStarted} left in the Library Dock` : ''}`,
         scope: { kind: 'user', userId },
-        meta: { total: results.length, succeeded, failed, ...(failures.length > 0 ? { failures } : {}) },
+        meta: { total: results.length, succeeded, failed, ...(notStarted > 0 ? { notStarted } : {}), ...(failures.length > 0 ? { failures } : {}) },
       })
       .catch(() => {});
 
-    return { total: results.length, succeeded, failed, results };
+    return { total: results.length, succeeded, failed, results, ...(notStarted > 0 ? { notStarted } : {}) };
   }
 
   /**
@@ -714,7 +733,12 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     analysis: FinalizeCandidateAnalysis,
     existingDestinations: Map<string, number>,
     reportExit: BookDockOwnedFileExitReport,
+    run?: BookDockFilingRun,
   ): Promise<BookDockFinalizeFileResult> {
+    if (run) {
+      const metadata = analysis.row.selectedMetadata ?? analysis.row.embeddedMetadata;
+      run.fileStarted(metadata?.title?.trim() || analysis.fileName);
+    }
     // Fork: tracked as a whole, so shutdown also waits for the owning module to hear the file left.
     const filing = (async () => {
       const result = await this.finalizePreparedCandidate(analysis, existingDestinations);
@@ -723,7 +747,9 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     })();
     this.filingsInFlight.add(filing);
     try {
-      return await filing;
+      const result = await filing;
+      run?.fileFinished(result.success);
+      return result;
     } finally {
       this.filingsInFlight.delete(filing);
     }

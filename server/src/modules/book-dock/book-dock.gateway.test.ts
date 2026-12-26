@@ -51,6 +51,7 @@ describe('BookDockGateway', () => {
       id: 'socket-3',
       handshake: { auth: { token: 'jwt' } },
       data: {},
+      join: vi.fn(),
       emit: vi.fn(),
       disconnect: vi.fn(),
     } as any;
@@ -58,6 +59,7 @@ describe('BookDockGateway', () => {
     await gateway.handleConnection(client);
 
     expect(client.data.user).toEqual(user);
+    expect(client.join).toHaveBeenCalledWith('user:9');
     expect(client.disconnect).not.toHaveBeenCalled();
   });
 
@@ -69,5 +71,20 @@ describe('BookDockGateway', () => {
     gateway.emitChanged();
 
     expect(emit).toHaveBeenCalledWith('book-dock:changed');
+  });
+
+  it('sends filing progress only to the person filing', () => {
+    const { gateway } = makeGateway();
+    const roomEmit = vi.fn();
+    const to = vi.fn().mockReturnValue({ emit: roomEmit });
+    const emit = vi.fn();
+    gateway.server = { emit, to } as any;
+    const progress = { runId: 'r1', status: 'filing' as const, total: 3, done: 1, failed: 0, currentTitle: 'Dune' };
+
+    gateway.emitFiling(9, progress);
+
+    expect(to).toHaveBeenCalledWith('user:9');
+    expect(roomEmit).toHaveBeenCalledWith('book-dock:filing', progress);
+    expect(emit).not.toHaveBeenCalled();
   });
 });

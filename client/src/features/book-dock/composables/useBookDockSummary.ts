@@ -62,6 +62,11 @@ function getSocket(): Socket {
   return socket
 }
 
+/** Fork: filing progress arrives on the same connection. */
+export function getBookDockSocket(): Socket {
+  return getSocket()
+}
+
 export function useBookDockSummary() {
   async function fetchSummary(force = false): Promise<void> {
     if (!force && loaded) return

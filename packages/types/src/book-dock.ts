@@ -535,6 +535,30 @@ export interface BookDockFinalizeResult {
   succeeded: number;
   failed: number;
   results: BookDockFinalizeFileResult[];
+  /** Files left in the dock because the person stopped the filing. Absent when it ran to the end. */
+  notStarted?: number;
+}
+
+/** Socket event on `/book-dock`, sent only to the person filing. */
+export const BOOK_DOCK_FILING_EVENT = "book-dock:filing";
+
+/** `stopping`: asked to stop, still finishing the book it is on. */
+export type BookDockFilingStatus = "filing" | "stopping" | "finished";
+
+/** How far one filing has come. `total` counts files, the ones merged under another included. */
+export interface BookDockFilingProgress {
+  runId: string;
+  status: BookDockFilingStatus;
+  total: number;
+  done: number;
+  failed: number;
+  currentTitle: string | null;
+}
+
+export interface BookDockFilingRunState {
+  progress: BookDockFilingProgress;
+  /** Set once the filing has finished. */
+  result: BookDockFinalizeResult | null;
 }
 
 export type BookDockFinalizePreviewStatus =

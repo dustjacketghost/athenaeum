@@ -9,6 +9,7 @@ import {
   NotFoundException,
   Param,
   ParseIntPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -34,6 +35,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { BookDockService } from './book-dock.service';
 import { BookDockIngestService } from './book-dock-ingest.service';
 import { BookDockFinalizeService } from './book-dock-finalize.service';
+import { BookDockFilingRunsService, type BookDockFilingRun } from './book-dock-filing-runs.service';
 import { BookDockCombineService } from './book-dock-combine.service';
 import { BookDockWatcherService } from './book-dock-watcher.service';
 import { ListBookDockFilesDto } from './dto/list-book-dock-files.dto';
@@ -70,6 +72,7 @@ export class BookDockController {
     private readonly libraryDocks: LibraryDockService,
     private readonly combineService: BookDockCombineService,
     private readonly chapterEditor: ChapterEditorService,
+    private readonly filingRuns: BookDockFilingRunsService,
   ) {}
 
   @Get('files')
@@ -392,24 +395,45 @@ export class BookDockController {
     },
   })
   finalize(@CurrentUser() user: RequestUser, @Body() dto: FinalizeBookDockDto) {
-    const isSuperuser = user.isSuperuser;
-    return this.finalizeService.finalize(
-      user.id,
-      isSuperuser,
-      this.canManageAll(user),
-      dto.fileIds,
-      dto.selectAll,
-      dto.excludedIds,
-      dto.defaultLibraryId,
-      dto.defaultFolderId,
-      dto.overrides,
-      dto.status,
-      dto.search,
-      dto.needsReview,
-      dto.readyToFile,
-      user,
-      toBookDockFilter(dto),
-    );
+    const file = (run?: BookDockFilingRun) =>
+      this.finalizeService.finalize(
+        user.id,
+        user.isSuperuser,
+        this.canManageAll(user),
+        dto.fileIds,
+        dto.selectAll,
+        dto.excludedIds,
+        dto.defaultLibraryId,
+        dto.defaultFolderId,
+        dto.overrides,
+        dto.status,
+        dto.search,
+        dto.needsReview,
+        dto.readyToFile,
+        user,
+        toBookDockFilter(dto),
+        run,
+      );
+    return dto.runId ? this.filingRuns.track(user.id, dto.runId, file) : file();
+  }
+
+  @Get('finalize/runs')
+  @RequirePermission(Permission.BookDockAccess, Permission.LibraryUpload)
+  listFilingRuns(@CurrentUser() user: RequestUser) {
+    return this.filingRuns.active(user.id);
+  }
+
+  @Get('finalize/runs/:runId')
+  @RequirePermission(Permission.BookDockAccess, Permission.LibraryUpload)
+  getFilingRun(@CurrentUser() user: RequestUser, @Param('runId', ParseUUIDPipe) runId: string) {
+    return this.filingRuns.get(user.id, runId);
+  }
+
+  @Post('finalize/runs/:runId/stop')
+  @RequirePermission(Permission.BookDockAccess, Permission.LibraryUpload)
+  @HttpCode(HttpStatus.OK)
+  stopFilingRun(@CurrentUser() user: RequestUser, @Param('runId', ParseUUIDPipe) runId: string) {
+    return this.filingRuns.stop(user.id, runId);
   }
 
   /** Files several docked files as one book: the first as the book, the rest as its other formats. */
