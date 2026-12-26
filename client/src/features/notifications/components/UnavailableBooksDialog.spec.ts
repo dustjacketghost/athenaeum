@@ -1,20 +1,22 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { UnavailableBook } from '@bookorbit/types'
+import type { MissingResourceCleanupResult, UnavailableBook } from '@bookorbit/types'
 
 import { i18n } from '@/i18n'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import UnavailableBooksDialog from './UnavailableBooksDialog.vue'
 
 const { getUnavailableBooks, cleanMissingBooks, push } = vi.hoisted(() => ({
-  getUnavailableBooks: vi.fn(),
-  cleanMissingBooks: vi.fn(),
-  push: vi.fn(),
+  getUnavailableBooks: vi.fn<(ids: number[]) => Promise<UnavailableBook[]>>(),
+  cleanMissingBooks: vi.fn<(body: { bookIds: number[] }) => Promise<Partial<MissingResourceCleanupResult>>>(),
+  push: vi.fn<(to: string) => void>(),
 }))
 vi.mock('../api/unavailable-books', () => ({ getUnavailableBooks }))
 vi.mock('@/features/tools/api/missing-resources', () => ({ cleanMissingBooks }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
-vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }))
+vi.mock('vue-sonner', () => ({
+  toast: { success: vi.fn<(message: string) => void>(), info: vi.fn<(message: string) => void>(), error: vi.fn<(message: string) => void>() },
+}))
 
 function book(id: number, overrides: Partial<UnavailableBook> = {}): UnavailableBook {
   return {
@@ -33,7 +35,7 @@ function book(id: number, overrides: Partial<UnavailableBook> = {}): Unavailable
 const NAMED = [1, 2, 3].map((id) => ({ id, title: `Named ${id}` }))
 
 async function open(books = NAMED) {
-  const onClose = vi.fn()
+  const onClose = vi.fn<() => void>()
   const wrapper = mount(
     {
       components: { TooltipProvider, UnavailableBooksDialog },
@@ -102,7 +104,7 @@ describe('UnavailableBooksDialog', () => {
   it('offers no removal to someone who may not remove books', async () => {
     getUnavailableBooks.mockResolvedValue([book(1, { canRemove: false }), book(2, { canRemove: false })])
     current = await open(NAMED.slice(0, 2))
-    expect(() => button('Remove Book 1 from the library')).toThrow()
-    expect(() => button('Remove all 2')).toThrow()
+    expect(document.body.innerHTML).not.toContain('Remove Book 1 from the library')
+    expect(document.body.innerHTML).not.toContain('Remove all 2')
   })
 })

@@ -11,7 +11,7 @@ export interface SystemNotificationCopy {
 }
 
 interface Stored {
-  type: NotificationType
+  type: string
   message: string | null
   meta: Record<string, unknown> | null
 }
