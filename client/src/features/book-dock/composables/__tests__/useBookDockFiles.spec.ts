@@ -55,6 +55,36 @@ function lastRequest(): URLSearchParams {
   return new URLSearchParams(url.slice(url.indexOf('?') + 1))
 }
 
+describe('useBookDockFiles file types (fork)', () => {
+  it('adds and removes types, starting over from the first page with nothing selected', async () => {
+    respondWithNothing()
+    const files = useBookDockFiles()
+    files.setPage(3)
+    files.toggleSelect(1)
+
+    files.toggleFormat('epub')
+    expect(files.selectionCount.value).toBe(0)
+    expect(lastRequest().get('page')).toBe('1')
+    files.toggleFormat('pdf')
+    expect(lastRequest().get('formats')).toBe('epub,pdf')
+    files.toggleSelectAll()
+    expect(files.getSelectionPayload()).toEqual({ selectAll: true, excludedIds: [], formats: 'epub,pdf' })
+
+    files.toggleFormat('epub')
+    files.toggleFormat('pdf')
+    expect(lastRequest().has('formats')).toBe(false)
+  })
+
+  it('keeps the types when the dock and view change', () => {
+    respondWithNothing()
+    const files = useBookDockFiles()
+    files.toggleFormat('epub')
+    files.setDock(7)
+    files.setView('ready')
+    expect(Object.fromEntries(lastRequest())).toMatchObject({ dock: '7', hold: 'clear', formats: 'epub' })
+  })
+})
+
 describe('useBookDockFiles views and docks', () => {
   it.each([
     ['onHold', { hold: 'held' }],

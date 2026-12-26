@@ -290,6 +290,41 @@ describe('BookDockView statistics (fork)', () => {
     wrapper.unmount()
   })
 
+  it('filters the list by the types picked, and sizes the list to them', async () => {
+    statisticsState.value = {
+      totalSizeBytes: 3000,
+      byFormat: [
+        { format: 'epub', count: 75, sizeBytes: 1000 },
+        { format: 'm4b', count: 3038, sizeBytes: 2000 },
+      ],
+      itemCount: 3113,
+      fileCount: 3113,
+    }
+    const items = [{ id: 1, fileName: 'a.epub' }]
+    apiMock.mockImplementation(async () => ({ ok: true, json: async () => ({ items, total: 1, page: 1, size: 20 }) }) as Response)
+    const wrapper = shallowMount(BookDockView)
+    await flushPromises()
+    apiMock.mockClear()
+    wrapper.findComponent({ name: 'BookDockFormatFilter' }).vm.$emit('toggle', 'epub')
+    await flushPromises()
+
+    expect(apiMock.mock.calls.map(([url]) => url).find((url) => url.startsWith('/api/v1/book-dock/files?'))).toContain('formats=epub')
+    expect(wrapper.findComponent({ name: 'BookDockFormatFilter' }).props('active')).toEqual(['epub'])
+    expect(wrapper.findComponent({ name: 'BookDockListBar' }).props('totalSizeBytes')).toBe(1000)
+    wrapper.unmount()
+    statisticsState.value = null
+  })
+
+  it('counts the file types of the dock being shown', async () => {
+    const wrapper = shallowMount(BookDockView)
+    await flushPromises()
+    fetchStatisticsMock.mockClear()
+    wrapper.findComponent({ name: 'BookDockSwitcher' }).vm.$emit('select', 7)
+    await flushPromises()
+    expect(fetchStatisticsMock).toHaveBeenCalledWith(7)
+    wrapper.unmount()
+  })
+
   it('says only books when nothing is merged', () => {
     statisticsState.value = { totalSizeBytes: 0, byFormat: [{ format: 'epub', count: 3, sizeBytes: 0 }], itemCount: 3, fileCount: 3 }
     const wrapper = shallowMount(BookDockView)

@@ -20,6 +20,8 @@ export interface BookDockSelectionPayload {
   search?: string
   dock?: string
   hold?: BookDockHoldFilter
+  /** File types joined with commas, such as `epub,m4b`. */
+  formats?: string
 }
 
 /** The request's status and hold filters for a view; Working covers every unsettled status. */
@@ -50,6 +52,7 @@ export function useBookDockFiles() {
     dock: 'all' as BookDockKey,
     view: 'all' as BookDockView,
     reason: null as BookDockHoldReason | null,
+    formats: [] as string[],
     search: '',
     page: 1,
     limit: 20,
@@ -91,11 +94,12 @@ export function useBookDockFiles() {
     }
   }
 
-  /** The dock and view filters as the server reads them, shared by the list and select-all. */
-  function scopeFilters(): Pick<BookDockSelectionPayload, 'dock' | 'status' | 'hold'> {
+  /** The dock, view and file type filters as the server reads them, shared by the list and select-all. */
+  function scopeFilters(): Pick<BookDockSelectionPayload, 'dock' | 'status' | 'hold' | 'formats'> {
     return {
       ...(filters.dock === 'all' ? {} : { dock: String(filters.dock) }),
       ...viewFilters(filters.view, filters.reason),
+      ...(filters.formats.length ? { formats: filters.formats.join(',') } : {}),
     }
   }
 
@@ -124,6 +128,14 @@ export function useBookDockFiles() {
     filters.dock = dock
     filters.view = view
     filters.reason = null
+    filters.page = 1
+    fetchFiles()
+  }
+
+  /** Adds a file type to the ones shown, or takes it off; with none picked, every type shows. */
+  function toggleFormat(format: string) {
+    clearSelection()
+    filters.formats = filters.formats.includes(format) ? filters.formats.filter((other) => other !== format) : [...filters.formats, format]
     filters.page = 1
     fetchFiles()
   }
@@ -242,6 +254,7 @@ export function useBookDockFiles() {
     setView,
     setHoldReason,
     setDock,
+    toggleFormat,
     setSearch,
     setSort,
     setPage,

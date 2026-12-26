@@ -1,16 +1,21 @@
 import { ref } from 'vue'
 import type { BookDockStatistics } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import type { BookDockKey } from './useBookDockFiles'
 
 export function useBookDockStatistics() {
   const statistics = ref<BookDockStatistics | null>(null)
+  let requestSeq = 0
 
-  async function fetchStatistics() {
+  async function fetchStatistics(dock: BookDockKey = 'all') {
+    const request = ++requestSeq
     try {
-      const res = await api('/api/v1/book-dock/statistics')
-      if (res.ok) statistics.value = await res.json()
+      const res = await api(dock === 'all' ? '/api/v1/book-dock/statistics' : `/api/v1/book-dock/statistics?dock=${dock}`)
+      if (!res.ok) return
+      const data = (await res.json()) as BookDockStatistics
+      if (request === requestSeq) statistics.value = data
     } catch {
-      statistics.value = null
+      if (request === requestSeq) statistics.value = null
     }
   }
 

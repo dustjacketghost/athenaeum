@@ -604,8 +604,8 @@ export class BookDockService {
     return { ...summary, paused, docks: [...docks.values()], keptForSeeding };
   }
 
-  async getStatistics(userId?: number, canManageAll?: boolean) {
-    return this.repo.getStatistics(userId, canManageAll);
+  async getStatistics(userId?: number, canManageAll?: boolean, filter?: BookDockFilter) {
+    return this.repo.getStatistics(userId, canManageAll, filter);
   }
 
   async pauseProcessing(): Promise<BookDockSummary> {
