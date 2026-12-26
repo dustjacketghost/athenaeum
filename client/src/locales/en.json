@@ -12436,15 +12436,16 @@
     "card": {
       "fetchingMetadata": "Fetching metadata",
       "enrichingAuthors": "Enriching authors",
-      "metadataFetchFinished": "Metadata fetch finished",
-      "authorEnrichmentFinished": "Author enrichment finished"
+      "metadataFetchFinished": "Metadata fetched",
+      "authorEnrichmentFinished": "Authors enriched"
     },
     "label": {
       "paused": "Paused",
+      "progress": "{done} of {total}",
       "remaining": "{count} remaining",
       "processing": "{count} processing",
       "failed": "{count} failed",
-      "rateLimited": "{count} rate limited"
+      "rateLimited": "{count} waiting"
     },
     "report": {
       "bookTitle": "Failed Metadata Fetches",
