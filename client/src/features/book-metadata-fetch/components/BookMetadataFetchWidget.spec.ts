@@ -244,6 +244,63 @@ describe('BookMetadataFetchWidget', () => {
     expect(pill(wrapper).exists()).toBe(false)
   })
 
+  it('comes back when new authors join ones that were waiting out a rate limit, but not when a waiting one is retried', async () => {
+    authorStatus.value = idleAuthorStatus({ rateLimited: 2, total: 2, sessionTotal: 2 })
+    const wrapper = mountWidget()
+
+    authorStatus.value = idleAuthorStatus({ rateLimited: 1, processing: 1, total: 2, sessionTotal: 2 })
+    await nextTick()
+    expect(pill(wrapper).exists()).toBe(false)
+
+    authorStatus.value = idleAuthorStatus({ rateLimited: 2, total: 2, sessionTotal: 2 })
+    await nextTick()
+    authorStatus.value = idleAuthorStatus({ rateLimited: 2, queued: 5, total: 7, sessionTotal: 7 })
+    await nextTick()
+    expect(pill(wrapper).text()).toContain('Enriching authors')
+
+    await pass(6000)
+    expect(pill(wrapper).exists()).toBe(false)
+  })
+
+  it('shows and announces a later result even though older failures were dismissed', async () => {
+    const olderFailures = { failed: 26, latestFailureAt: '2026-08-05T10:00:00.000Z' }
+    authorStatus.value = idleAuthorStatus(olderFailures)
+    const wrapper = mountWidget()
+    await wrapper.get('button[aria-label="Dismiss author enrichment status"]').trigger('click')
+
+    authorStatus.value = idleAuthorStatus({ ...olderFailures, processing: 1, sessionTotal: 1 })
+    await nextTick()
+    expect(wrapper.get('[data-testid="run-announcement-authors"]').text()).toBe('')
+
+    authorStatus.value = idleAuthorStatus({ ...olderFailures, sessionTotal: 1, sessionDone: 1 })
+    await nextTick()
+    expect(pill(wrapper).text()).toContain('1 of 1')
+    expect(wrapper.get('[data-testid="run-announcement-authors"]').text()).toBe('Authors enriched, 1 of 1')
+
+    await pass(6000)
+    expect(pill(wrapper).exists()).toBe(false)
+  })
+
+  it('does not bring back the result of a run that was dismissed while it worked', async () => {
+    authorStatus.value = idleAuthorStatus({ queued: 2, total: 2, sessionTotal: 2 })
+    const wrapper = mountWidget()
+    await wrapper.get('button[aria-label="Dismiss author enrichment status"]').trigger('click')
+
+    authorStatus.value = idleAuthorStatus({ sessionTotal: 2, sessionDone: 2 })
+    await nextTick()
+    expect(pill(wrapper).exists()).toBe(false)
+  })
+
+  it('shows the result of a book run where some books failed', async () => {
+    bookStatus.value = idleBookStatus({ processing: 1, sessionTotal: 4, sessionDone: 3 })
+    const wrapper = mountWidget()
+
+    bookStatus.value = idleBookStatus({ failed: 1, latestFailureAt: '2026-08-05T10:00:00.000Z', sessionTotal: 4, sessionDone: 3 })
+    await nextTick()
+    expect(pill(wrapper, 'books').text()).toContain('3 of 4')
+    expect(pill(wrapper, 'books').text()).toContain('1 failed')
+  })
+
   it('stays while the mouse is on it', async () => {
     authorStatus.value = idleAuthorStatus({ queued: 2, total: 2, sessionTotal: 2 })
     const wrapper = mountWidget()

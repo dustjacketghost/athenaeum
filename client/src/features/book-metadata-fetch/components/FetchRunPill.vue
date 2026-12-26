@@ -73,6 +73,7 @@ const note = computed<{ text: string; tone: string; routine?: boolean } | null>(
   if (waiting > 0) return { text: t('bookMetadataFetch.label.rateLimited', { count: formatNumber(waiting) }), tone: 'text-amber-500' }
   return { text: t('bookMetadataFetch.label.remaining', { count: formatNumber(queued + processing) }), tone: 'text-muted-foreground', routine: true }
 })
+const finishAnnouncement = computed(() => (finished.value ? [title.value, progressLabel.value, note.value?.text].filter(Boolean).join(', ') : ''))
 /** The pill's count already says how far along a run is. */
 const pillNote = computed(() => (progressLabel.value && note.value?.routine ? null : note.value))
 
@@ -152,6 +153,7 @@ function handleOpenReport() {
 </script>
 
 <template>
+  <span role="status" class="sr-only" :data-testid="`run-announcement-${kind}`">{{ finishAnnouncement }}</span>
   <Transition
     enter-active-class="transition duration-200 ease-out motion-reduce:transition-none"
     enter-from-class="translate-y-3 opacity-0"

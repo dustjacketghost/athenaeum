@@ -33,6 +33,10 @@ function isWorking(run: FetchRun): boolean {
   return run.queued + run.processing + run.waiting > 0
 }
 
+function isOnlyWaiting(run: FetchRun): boolean {
+  return run.waiting > 0 && run.queued + run.processing === 0
+}
+
 /**
  * Shows the pill briefly when a run starts and again when it ends. The server clears its session
  * right after the last item, so the result is kept here for as long as the pill shows it.
@@ -44,23 +48,28 @@ export function useFetchRunPill(scope: MetadataCardScope, run: Ref<FetchRun>, op
   const resting = ref(false)
   const { dismissed, dismiss: dismissCard } = useMetadataCardDismissal(scope, run, working, userId)
   const documentVisibility = useDocumentVisibility()
+  let dismissedThisRun = false
 
   watch(run, (next, previous) => {
     if (isWorking(next)) {
       finished.value = null
+      if (!isWorking(previous)) dismissedThisRun = false
+      // Retries of waiting items go straight to processing, so only newly added items are queued here.
+      else if (isOnlyWaiting(previous) && next.queued > 0) resting.value = suppressed.value
       return
     }
-    if (!isWorking(previous) || next.sessionTotal === 0 || next.sessionDone < next.sessionTotal) return
+    // Cancelling clears the session first. The book session never counts failures as done, so done can stay below total.
+    if (!isWorking(previous) || next.sessionTotal === 0) return
     const result = { done: next.sessionDone, total: next.sessionTotal, failed: next.sessionFailed }
     if (suppressed.value) onFinishSuppressed(result)
-    else finished.value = result
+    else if (!dismissedThisRun) finished.value = result
   })
 
   // Items only waiting out a rate limit can sit for hours, so finding them is not a run starting.
   watch(
     working,
     (active) => {
-      resting.value = active && run.value.queued + run.value.processing === 0
+      resting.value = active && isOnlyWaiting(run.value)
     },
     { immediate: true },
   )
@@ -73,11 +82,13 @@ export function useFetchRunPill(scope: MetadataCardScope, run: Ref<FetchRun>, op
     { immediate: true },
   )
 
+  // A dismissal is remembered by the failures it covered, so it can still apply when a later run ends without new ones.
   const visible = computed(
-    () => !suppressed.value && !dismissed.value && !resting.value && (working.value || finished.value !== null || run.value.failed > 0),
+    () => !suppressed.value && !resting.value && (finished.value !== null || (!dismissed.value && (working.value || run.value.failed > 0))),
   )
 
   function dismiss() {
+    if (working.value) dismissedThisRun = true
     dismissCard()
     finished.value = null
   }
