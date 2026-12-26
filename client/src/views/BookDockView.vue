@@ -25,12 +25,14 @@ import type { BookDockViewCounts } from '@/features/book-dock/components/BookDoc
 import { useBookDockSummary } from '@/features/book-dock/composables/useBookDockSummary'
 import { useBookDockStatistics } from '@/features/book-dock/composables/useBookDockStatistics'
 import { useBookDockUpload, SUPPORTED_FORMATS, SUPPORTED_FORMATS_ACCEPT } from '@/features/book-dock/composables/useBookDockUpload'
+import { useBookDockFilings } from '@/features/book-dock/composables/useBookDockFilings'
 import { useBookDockConflicts } from '@/features/book-dock/composables/useBookDockConflicts'
 import { refetchBookDockMetadata, unmergeBookDockFile } from '@/features/book-dock/api/book-dock.api'
 import { toast } from 'vue-sonner'
 import { isAwaitingMetadataExtraction } from '@/features/book-dock/lib/file-display'
 import BookDockActionCluster from '@/features/book-dock/components/BookDockActionCluster.vue'
 import BookDockUploadFailures from '@/features/book-dock/components/BookDockUploadFailures.vue'
+import BookDockFilingStrip from '@/features/book-dock/components/BookDockFilingStrip.vue'
 import BookDockFilterBar from '@/features/book-dock/components/BookDockFilterBar.vue'
 import BookDockFileListView from '@/features/book-dock/components/BookDockFileListView.vue'
 import BookDockListBar from '@/features/book-dock/components/BookDockListBar.vue'
@@ -102,6 +104,7 @@ const showStatistics = computed(
 )
 const { addFiles, isUploading } = useBookDockUpload()
 const { isDemoRestrictedAccount, hasPermission } = usePermissions()
+const { filings, follow: followFilings, stop: stopFiling, dismiss: dismissFiling } = useBookDockFilings()
 const { conflicts, scheduleConflicts, cancelConflicts } = useBookDockConflicts()
 const { docks, admin, filing, refreshDocks, refreshFiling, dockById, uploadTargetFor, defaultUploadTarget } = useLibraryDocks()
 const route = useRoute()
@@ -235,9 +238,23 @@ const showAttention = computed(
 )
 
 const selectedFile = ref<BookDockFile | null>(null)
-const showFinalizeDialog = ref(false)
-/** Fork: the existing book "Add as format" files into, so the review starts with that join chosen. */
-const finalizeJoin = ref<BookDockFinalizeInitialJoin | null>(null)
+/**
+ * Fork: each review window with the selection it was opened for. One that is filing can be hidden,
+ * so another selection can be reviewed while it goes on.
+ */
+interface FinalizeWindow {
+  key: number
+  selectionPayload: BookDockSelectionPayload
+  selectionCount: number
+  /** The existing book "Add as format" files into, so the review starts with that join chosen. */
+  join: BookDockFinalizeInitialJoin | null
+  runId: string | null
+  hidden: boolean
+  /** Hiding gave its selection up, so closing it must not clear the one made since. */
+  selectionReleased: boolean
+}
+const finalizeWindows = ref<FinalizeWindow[]>([])
+let finalizeWindowKey = 0
 const showBulkEditDialog = ref(false)
 const showCombineDialog = ref(false)
 
@@ -423,17 +440,19 @@ function openDestinationForFile(file: BookDockFile) {
   showSetDestinationDialog.value = true
 }
 
-function openFinalizeForFile(file: BookDockFile) {
+function handleRowFile(file: BookDockFile) {
+  openFinalizeForFile(file)
+}
+
+function openFinalizeForFile(file: BookDockFile, join: BookDockFinalizeInitialJoin | null = null) {
   clearSelection()
   toggleSelect(file.id)
-  finalizeJoin.value = null
-  showFinalizeDialog.value = true
+  openFinalizeWindow(join)
 }
 
 function openAddAsFormat(file: BookDockFile) {
-  openFinalizeForFile(file)
   const bookId = file.holdReason === 'duplicate' ? file.holdDetail?.bookId : undefined
-  if (bookId !== undefined) finalizeJoin.value = { fileId: file.id, bookId, title: file.holdDetail?.matchTitle ?? null }
+  openFinalizeForFile(file, bookId === undefined ? null : { fileId: file.id, bookId, title: file.holdDetail?.matchTitle ?? null })
 }
 
 function openBulkDiscardDialog() {
@@ -568,9 +587,73 @@ function handleProcessingStateError() {
   processingStateFailedTimer = setTimeout(() => (processingStateFailed.value = false), 4000)
 }
 
+function openFinalizeWindow(join: BookDockFinalizeInitialJoin | null) {
+  finalizeWindows.value.push({
+    key: ++finalizeWindowKey,
+    selectionPayload: getSelectionPayload(),
+    selectionCount: selectionCount.value,
+    join,
+    runId: null,
+    hidden: false,
+    selectionReleased: false,
+  })
+}
+
 function openFinalize() {
-  finalizeJoin.value = null
-  showFinalizeDialog.value = true
+  openFinalizeWindow(null)
+}
+
+function closeFinalizeWindow(entry: FinalizeWindow) {
+  finalizeWindows.value = finalizeWindows.value.filter((other) => other.key !== entry.key)
+  if (entry.runId) dismissFiling(entry.runId)
+}
+
+function handleFilingStarted(entry: FinalizeWindow, runId: string) {
+  entry.runId = runId
+}
+
+function handleFilingHidden(entry: FinalizeWindow) {
+  entry.hidden = true
+  if (!entry.selectionReleased) clearSelection()
+  entry.selectionReleased = true
+}
+
+function handleFilingFinalized(entry: FinalizeWindow) {
+  closeFinalizeWindow(entry)
+  if (entry.selectionReleased) refresh()
+  else onFinalized()
+}
+
+function windowOfFiling(runId: string): FinalizeWindow | undefined {
+  return finalizeWindows.value.find((entry) => entry.runId === runId)
+}
+
+/** Filings not already on show in their own window. A single book has no count worth showing. */
+const shownFilings = computed(() =>
+  filings.value.filter((filing) => {
+    const own = windowOfFiling(filing.runId)
+    return filing.total > 1 && (!own || own.hidden)
+  }),
+)
+
+function handleFilingOpen(runId: string) {
+  const entry = windowOfFiling(runId)
+  if (entry) revealFinalizeWindow(entry)
+}
+
+function revealFinalizeWindow(entry: FinalizeWindow) {
+  entry.hidden = false
+}
+
+async function handleFilingStop(runId: string) {
+  if (!(await stopFiling(runId))) toast.error(t('bookDock.filing.stopFailed'))
+}
+
+function handleFilingDismiss(runId: string) {
+  const entry = windowOfFiling(runId)
+  if (entry) closeFinalizeWindow(entry)
+  else dismissFiling(runId)
+  void fetchStatistics()
 }
 
 function openAddToBook() {
@@ -616,7 +699,6 @@ function openSetDestination() {
 }
 
 function onFinalized() {
-  showFinalizeDialog.value = false
   clearSelection()
   refresh()
 }
@@ -749,6 +831,7 @@ onMounted(async () => {
   fetchSummary(true)
   fetchStatistics()
   subscribe()
+  followFilings()
   void refreshDocks(canManage.value)
   if (canManage.value) void refreshFiling()
 })
@@ -874,6 +957,16 @@ onUnmounted(() => {
 
         <BookDockUploadFailures />
 
+        <BookDockFilingStrip
+          v-for="filing in shownFilings"
+          :key="filing.runId"
+          :filing="filing"
+          :can-open="windowOfFiling(filing.runId) !== undefined"
+          @open="handleFilingOpen"
+          @stop="handleFilingStop"
+          @dismiss="handleFilingDismiss"
+        />
+
         <!-- Statistics bar -->
         <div
           v-if="statistics && showStatistics"
@@ -961,7 +1054,7 @@ onUnmounted(() => {
             :can-manage="canManage"
             @select="handleSelect"
             @set-destination="openDestinationForFile"
-            @file="openFinalizeForFile"
+            @file="handleRowFile"
             @add-as-format="openAddAsFormat"
             @apply-fetched="handleInlineApplyFetched"
             @open="openSheet"
@@ -990,12 +1083,17 @@ onUnmounted(() => {
     </Teleport>
 
     <BookDockFinalizeDialog
-      v-if="showFinalizeDialog"
-      :selection-payload="getSelectionPayload()"
-      :selection-count="selectionCount"
-      :initial-join="finalizeJoin"
-      @close="showFinalizeDialog = false"
-      @finalized="onFinalized"
+      v-for="entry in finalizeWindows"
+      :key="entry.key"
+      :selection-payload="entry.selectionPayload"
+      :selection-count="entry.selectionCount"
+      :initial-join="entry.join"
+      :hidden="entry.hidden"
+      @close="closeFinalizeWindow(entry)"
+      @started="handleFilingStarted(entry, $event)"
+      @hide="handleFilingHidden(entry)"
+      @reveal="revealFinalizeWindow(entry)"
+      @finalized="handleFilingFinalized(entry)"
     />
 
     <BookDockAddToBookDialog v-if="showAddToBookDialog" :files="combineFiles" @close="closeAddToBook" @added="onAddedToBook" />

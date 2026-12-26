@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
-import type { BookDockFile } from '@bookorbit/types'
+import type { BookDockFile, BookDockFilingProgress } from '@bookorbit/types'
 import { dropOf, folderEntry } from '@/lib/__tests__/helpers/epub-folder'
 import { PackagedEpub } from '@/lib/packaged-epub'
 import BookDockView from '../BookDockView.vue'
@@ -64,10 +64,11 @@ vi.mock('@/features/book-dock/composables/useBookDockSummary', () => ({
     socketConnected: ref(true),
   }),
 }))
+const fetchStatisticsMock = vi.fn<() => void>()
 const statisticsState = vi.hoisted(() => ({ value: null as unknown }))
 vi.mock('@/features/book-dock/composables/useBookDockStatistics', async () => {
   const { ref: vueRef } = await import('vue')
-  return { useBookDockStatistics: () => ({ statistics: vueRef(statisticsState.value), fetchStatistics: vi.fn<() => void>() }) }
+  return { useBookDockStatistics: () => ({ statistics: vueRef(statisticsState.value), fetchStatistics: fetchStatisticsMock }) }
 })
 const { addFilesMock } = vi.hoisted(() => ({ addFilesMock: vi.fn<(files: FileList | File[], target?: unknown) => void>() }))
 
@@ -76,6 +77,21 @@ vi.mock('@/features/book-dock/composables/useBookDockUpload', () => ({
   SUPPORTED_FORMATS: ['epub'],
   SUPPORTED_FORMATS_ACCEPT: '.epub',
 }))
+const filingsState = vi.hoisted(() => ({ list: null as unknown as { value: BookDockFilingProgress[] } }))
+const dismissFilingMock = vi.fn<(runId: string) => void>()
+const stopFilingMock = vi.fn<(runId: string) => Promise<boolean>>().mockResolvedValue(true)
+vi.mock('@/features/book-dock/composables/useBookDockFilings', async () => {
+  const { ref: vueRef } = await import('vue')
+  filingsState.list = vueRef<BookDockFilingProgress[]>([])
+  return {
+    useBookDockFilings: () => ({
+      filings: filingsState.list,
+      follow: vi.fn<() => void>(),
+      stop: stopFilingMock,
+      dismiss: dismissFilingMock,
+    }),
+  }
+})
 vi.mock('@/features/book-dock/composables/useBookDockConflicts', () => ({
   useBookDockConflicts: () => ({ conflicts: ref([]), scheduleConflicts: vi.fn<() => void>(), cancelConflicts: vi.fn<() => void>() }),
 }))
@@ -174,6 +190,86 @@ describe('BookDockView links from the command palette', () => {
     await vi.waitFor(() => expect(wrapper.findComponent({ name: 'BookDockEditorSheet' }).exists()).toBe(true))
     wrapper.unmount()
     route.query = reactive({})
+  })
+})
+
+describe('BookDockView filing progress (fork)', () => {
+  const filing: BookDockFilingProgress = { runId: 'r1', status: 'filing', total: 240, done: 87, failed: 0, currentTitle: 'Dune' }
+
+  async function mountWithWindow() {
+    const items = [{ id: 1, fileName: 'a.epub' }]
+    apiMock.mockImplementation(async () => ({ ok: true, json: async () => ({ items, total: 1, page: 1, size: 20 }) }) as Response)
+    const wrapper = shallowMount(BookDockView, { global: { stubs: { Teleport: true } } })
+    await flushPromises()
+    wrapper.findComponent({ name: 'BookDockListBar' }).vm.$emit('toggle-select-all')
+    await flushPromises()
+    wrapper.findComponent({ name: 'BookDockListBar' }).vm.$emit('finalize')
+    await flushPromises()
+    return wrapper
+  }
+
+  it('shows a filing from before the page was opened, without its window', async () => {
+    filingsState.list.value = [filing]
+    const wrapper = shallowMount(BookDockView)
+    await flushPromises()
+
+    const strip = wrapper.findComponent({ name: 'BookDockFilingStrip' })
+    expect(strip.props()).toMatchObject({ filing, canOpen: false })
+    strip.vm.$emit('stop', 'r1')
+    expect(stopFilingMock).toHaveBeenCalledWith('r1')
+    wrapper.unmount()
+    filingsState.list.value = []
+  })
+
+  it('updates the counts when a finished filing is dismissed', async () => {
+    filingsState.list.value = [{ ...filing, status: 'finished', done: 240 }]
+    const wrapper = shallowMount(BookDockView)
+    await flushPromises()
+    fetchStatisticsMock.mockClear()
+    wrapper.findComponent({ name: 'BookDockFilingStrip' }).vm.$emit('dismiss', 'r1')
+
+    expect(dismissFilingMock).toHaveBeenCalledWith('r1')
+    expect(fetchStatisticsMock).toHaveBeenCalledOnce()
+    wrapper.unmount()
+    filingsState.list.value = []
+  })
+
+  it('leaves out a filing of a single book', async () => {
+    filingsState.list.value = [{ ...filing, total: 1, done: 0 }]
+    const wrapper = shallowMount(BookDockView)
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'BookDockFilingStrip' }).exists()).toBe(false)
+    wrapper.unmount()
+    filingsState.list.value = []
+  })
+
+  it('swaps the window for the bar on Hide and back on Show, keeping what the window was opened for', async () => {
+    const wrapper = await mountWithWindow()
+    const dialog = () => wrapper.findComponent({ name: 'BookDockFinalizeDialog' })
+    const strip = () => wrapper.findComponent({ name: 'BookDockFilingStrip' })
+    dialog().vm.$emit('started', 'r1')
+    filingsState.list.value = [filing]
+    await flushPromises()
+    expect(strip().exists()).toBe(false)
+
+    dialog().vm.$emit('hide')
+    await flushPromises()
+    expect(dialog().props()).toMatchObject({ hidden: true, selectionPayload: { fileIds: [1] }, selectionCount: 1 })
+    expect(strip().props('canOpen')).toBe(true)
+    expect(wrapper.findComponent({ name: 'BookDockListBar' }).props('selectionCount')).toBe(0)
+
+    strip().vm.$emit('open', 'r1')
+    await flushPromises()
+    expect(dialog().props('hidden')).toBe(false)
+    expect(strip().exists()).toBe(false)
+
+    dialog().vm.$emit('finalized')
+    await flushPromises()
+    expect(dialog().exists()).toBe(false)
+    expect(dismissFilingMock).toHaveBeenCalledWith('r1')
+    wrapper.unmount()
+    filingsState.list.value = []
   })
 })
 

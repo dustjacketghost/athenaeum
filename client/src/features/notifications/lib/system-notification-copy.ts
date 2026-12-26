@@ -181,6 +181,10 @@ function renameOrMove(notification: Stored, meta: Meta, t: (key: string, values?
 function dockFinalized(meta: Meta, t: (key: string, values?: Record<string, unknown>) => string): SystemNotificationCopy | null {
   const succeeded = count(meta, 'succeeded')
   const failed = count(meta, 'failed')
+  const left = count(meta, 'notStarted')
+  if (succeeded !== null && failed !== null && left !== null) {
+    return { title: t(`${KEY}.fork.dockStoppedTitle`), message: t(`${KEY}.fork.dockStoppedMessage`, { succeeded, failed, left }) }
+  }
   if (succeeded !== null && failed !== null) {
     return {
       title: t(`${KEY}.bookDock.${failed > 0 ? 'finalizedWithErrorsTitle' : 'finalizedTitle'}`),

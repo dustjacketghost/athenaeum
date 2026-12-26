@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, not, notInArray, or, sql, sum, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
 import type { BookDockHoldFilter, BookDockHoldReason, ContentFilterRules } from '@bookorbit/types';
 
@@ -693,6 +693,39 @@ export class BookDockRepository {
       conditions.push(options.dockId === null ? isNull(bookDockFiles.dockId) : eq(bookDockFiles.dockId, options.dockId));
     const where = conditions.length ? and(...conditions) : undefined;
     return this.db.select().from(bookDockFiles).where(where).orderBy(asc(bookDockFiles.id)).limit(options.limit);
+  }
+
+  /** Fork: how many files a filing will go through, the ones merged under a chosen main file included. */
+  async countForFiling(options: Omit<SelectionBatchOptions, 'limit' | 'afterId' | 'dockId'> & { ids?: number[] }): Promise<number> {
+    if (options.ids?.length === 0) return 0;
+    const conditions = options.ids
+      ? [inArray(bookDockFiles.id, options.ids)]
+      : this.buildSelectionConditions(
+          options.status,
+          options.search,
+          options.userId,
+          options.canManageAll,
+          options.needsReview,
+          options.readyToFile,
+          options.filter,
+        );
+    if (options.ids && options.userId !== undefined && !options.canManageAll) conditions.push(eq(bookDockFiles.uploadedBy, options.userId));
+    if (options.excludedIds?.length) conditions.push(notInArray(bookDockFiles.id, options.excludedIds));
+
+    const member = alias(bookDockFiles, 'merged_member');
+    const [row] = await this.db
+      .select({
+        chosen: sql<number>`count(distinct ${bookDockFiles.id})::int`,
+        members: sql<number>`count(distinct ${member.id})::int`,
+      })
+      .from(bookDockFiles)
+      .leftJoin(
+        member,
+        and(eq(member.mergedIntoId, bookDockFiles.id), eq(bookDockFiles.mergedIntoId, bookDockFiles.id), ne(member.id, bookDockFiles.id)),
+      )
+      .where(and(...conditions));
+    // An id that is gone still gets its own "not found" line in the results.
+    return (options.ids?.length ?? row?.chosen ?? 0) + (row?.members ?? 0);
   }
 
   async setTargetsByIds(ids: number[], targetLibraryId: number | null, targetFolderId: number | null): Promise<number> {

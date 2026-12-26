@@ -56,6 +56,8 @@ function makeController() {
     updateBookDockSettings: vi.fn(),
   };
 
+  const filingRuns = { track: vi.fn(), active: vi.fn(), get: vi.fn(), stop: vi.fn() };
+
   const controller = new BookDockController(
     service as never,
     ingestService as never,
@@ -63,9 +65,12 @@ function makeController() {
     watcherService as never,
     appSettings as never,
     libraryDocks as never,
+    undefined as never,
+    undefined as never,
+    filingRuns as never,
   );
 
-  return { controller, service, ingestService, finalizeService, watcherService, appSettings, libraryDocks };
+  return { controller, service, ingestService, finalizeService, watcherService, appSettings, libraryDocks, filingRuns };
 }
 
 const MOCK_USER = { id: 1, isSuperuser: false, permissions: [Permission.BookDockAccess] } as any;
@@ -73,6 +78,20 @@ const MOCK_USER = { id: 1, isSuperuser: false, permissions: [Permission.BookDock
 describe('BookDockController', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('follows a filing only when the page names it (fork)', async () => {
+    const { controller, finalizeService, filingRuns } = makeController();
+    const run = { runId: 'r1' };
+    filingRuns.track.mockImplementation((_userId: number, _runId: string, file: (run: unknown) => unknown) => file(run));
+
+    await controller.finalize(MOCK_USER, { fileIds: [1] } as any);
+    expect(filingRuns.track).not.toHaveBeenCalled();
+    expect(finalizeService.finalize.mock.calls[0]?.[15]).toBeUndefined();
+
+    await controller.finalize(MOCK_USER, { fileIds: [1], runId: 'r1' } as any);
+    expect(filingRuns.track).toHaveBeenCalledWith(MOCK_USER.id, 'r1', expect.any(Function));
+    expect(finalizeService.finalize.mock.calls[1]?.[15]).toBe(run);
   });
 
   it('listFiles applies defaults and propagates the ready-to-file predicate', async () => {
@@ -363,6 +382,7 @@ describe('BookDockController', () => {
       true,
       { id: 99, isSuperuser: true, permissions: [] },
       { dock: 'unsorted' },
+      undefined,
     );
     expect(watcherService.rescan).toHaveBeenCalled();
     expect(service.pauseProcessing).toHaveBeenCalledTimes(1);

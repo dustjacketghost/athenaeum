@@ -9,6 +9,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -287,6 +288,11 @@ export class FinalizeBookDockDto {
   @ValidateNested({ each: true })
   @Type(() => FinalizeOverrideDto)
   overrides?: FinalizeOverrideDto[];
+
+  /** Fork: names this filing so its progress can be followed and it can be stopped. */
+  @IsOptional()
+  @IsUUID()
+  runId?: string;
 }
 
 export class BulkDiscardDto {

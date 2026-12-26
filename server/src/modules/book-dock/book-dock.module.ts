@@ -29,6 +29,7 @@ import { BookDockEventsService } from './book-dock-events.service';
 import { BookDockExtrasService } from './book-dock-extras.service';
 import { BookDockKeptFilesRepository } from './book-dock-kept-files.repository';
 import { BookDockKeptFilesService } from './book-dock-kept-files.service';
+import { BookDockFilingRunsService } from './book-dock-filing-runs.service';
 import { BookDockFinalizeService } from './book-dock-finalize.service';
 import { BookDockCombineService } from './book-dock-combine.service';
 import { BookDockGateway } from './book-dock.gateway';
@@ -83,6 +84,7 @@ import { LibraryDockRepository } from './library-dock.repository';
     BookDockIngestService,
     BookDockMetadataService,
     BookDockProcessingStateService,
+    BookDockFilingRunsService,
     BookDockFinalizeService,
     BookDockCombineService,
     BookDockJoinService,
