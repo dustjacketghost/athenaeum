@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { BookmarkCheck, Play, Trash2, X } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { Play, Trash2, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
+import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 const props = withDefaults(
   defineProps<{
@@ -16,6 +18,10 @@ const emit = defineEmits<{ resume: []; playFromHere: []; clearSavedPosition: [];
 const confirmClear = ref(false)
 
 const { t } = useI18n()
+
+const detail = computed(() =>
+  props.chapterIndex === null ? t('tts.resume.description') : t('tts.resume.descriptionWithChapter', { chapter: props.chapterIndex + 1 }),
+)
 
 function handleResume() {
   emit('resume')
@@ -45,62 +51,52 @@ function handleCancel() {
 </script>
 
 <template>
-  <div class="flex flex-col items-center gap-3 p-4 bg-card border border-border rounded-xl shadow-lg max-w-sm mx-auto">
-    <div class="w-full flex items-start justify-between gap-2">
-      <div>
-        <div class="font-semibold text-foreground">{{ t('tts.resume.title') }}</div>
-        <div class="text-sm text-muted-foreground mt-1">
-          {{
-            props.chapterIndex !== null ? t('tts.resume.descriptionWithChapter', { chapter: props.chapterIndex + 1 }) : t('tts.resume.description')
-          }}
-        </div>
-      </div>
-      <button
-        class="flex-shrink-0 flex items-center justify-center w-7 h-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+  <div
+    class="mx-auto flex min-h-13 w-fit max-w-full items-center gap-1 rounded-full border border-border bg-popover py-2 ps-4 pe-2 text-popover-foreground shadow-xl"
+  >
+    <template v-if="confirmClear">
+      <span class="me-2 min-w-0 truncate text-sm font-semibold">{{ t('tts.resume.clearSavedPosition') }}</span>
+      <Button size="sm" variant="ghost" class="rounded-full" @click="handleCancelClearSavedPosition">{{ t('common.cancel') }}</Button>
+      <Button size="sm" variant="destructive" class="rounded-full" @click="handleClearSavedPosition">{{ t('tts.resume.confirmClear') }}</Button>
+    </template>
+    <template v-else>
+      <span class="me-2 flex min-w-0 flex-col leading-tight">
+        <span class="truncate text-sm font-semibold">{{ t('tts.resume.title') }}</span>
+        <span class="truncate text-xs text-muted-foreground">{{ detail }}</span>
+      </span>
+      <Button size="sm" class="me-1 rounded-full" @click="handleResume">{{ t('tts.resume.resume') }}</Button>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button size="icon" variant="ghost" class="size-8 rounded-full" :aria-label="t('tts.resume.startHere')" @click="handlePlayFromHere">
+            <Play class="size-4" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('tts.resume.startHere') }}</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <Button
+            size="icon"
+            variant="destructive-ghost"
+            class="size-8 rounded-full"
+            :disabled="clearing"
+            :aria-label="clearing ? t('tts.resume.clearing') : t('tts.resume.clearSavedPosition')"
+            @click="handleRequestClearSavedPosition"
+          >
+            <Trash2 class="size-4" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('tts.resume.clearSavedPosition') }}</TooltipContent>
+      </Tooltip>
+      <Button
+        size="icon"
+        variant="ghost"
+        class="size-8 rounded-full text-muted-foreground"
         :aria-label="t('tts.resume.dismiss')"
         @click="handleCancel"
       >
-        <X class="w-4 h-4" />
-      </button>
-    </div>
-    <div class="flex gap-3 w-full">
-      <button
-        class="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
-        @click="handleResume"
-      >
-        <BookmarkCheck class="w-4 h-4" />
-        {{ t('tts.resume.resume') }}
-      </button>
-      <button
-        class="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-border text-sm font-medium hover:bg-accent transition-colors"
-        @click="handlePlayFromHere"
-      >
-        <Play class="w-4 h-4" />
-        {{ t('tts.resume.startHere') }}
-      </button>
-    </div>
-    <div v-if="confirmClear" class="w-full flex gap-2">
-      <button
-        class="flex-1 px-3 py-2 rounded-lg border border-border text-sm font-medium hover:bg-accent transition-colors"
-        @click="handleCancelClearSavedPosition"
-      >
-        {{ t('common.cancel') }}
-      </button>
-      <button
-        class="flex-1 px-3 py-2 rounded-lg bg-destructive text-destructive-foreground text-sm font-medium hover:bg-destructive/90 transition-colors disabled:opacity-60"
-        :disabled="props.clearing"
-        @click="handleClearSavedPosition"
-      >
-        {{ props.clearing ? t('tts.resume.clearing') : t('tts.resume.confirmClear') }}
-      </button>
-    </div>
-    <button
-      v-else
-      class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors"
-      @click="handleRequestClearSavedPosition"
-    >
-      <Trash2 class="w-4 h-4" />
-      {{ t('tts.resume.clearSavedPosition') }}
-    </button>
+        <X class="size-4" aria-hidden="true" />
+      </Button>
+    </template>
   </div>
 </template>

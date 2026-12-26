@@ -102,7 +102,6 @@ watch(
       <MediaOverlayMiniPlayer />
     </template>
     <Toaster
-      rich-colors
       position="bottom-center"
       :visible-toasts="5"
       :gap="8"

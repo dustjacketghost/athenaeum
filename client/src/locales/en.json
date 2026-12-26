@@ -12436,15 +12436,16 @@
     "card": {
       "fetchingMetadata": "Fetching metadata",
       "enrichingAuthors": "Enriching authors",
-      "metadataFetchFinished": "Metadata fetch finished",
-      "authorEnrichmentFinished": "Author enrichment finished"
+      "metadataFetchFinished": "Metadata fetched",
+      "authorEnrichmentFinished": "Authors enriched"
     },
     "label": {
       "paused": "Paused",
+      "progress": "{done} of {total}",
       "remaining": "{count} remaining",
       "processing": "{count} processing",
       "failed": "{count} failed",
-      "rateLimited": "{count} rate limited"
+      "rateLimited": "{count} waiting"
     },
     "report": {
       "bookTitle": "Failed Metadata Fetches",
@@ -21940,14 +21941,14 @@
       "remaining": "Stops in {minutes}m {seconds}s"
     },
     "resume": {
-      "title": "Resume TTS?",
-      "description": "You have a saved TTS position",
-      "descriptionWithChapter": "You have a saved TTS position (Chapter {chapter})",
+      "title": "Read aloud",
+      "description": "You have a saved spot",
+      "descriptionWithChapter": "From chapter {chapter}",
       "resume": "Resume",
       "startHere": "Start this page",
       "dismiss": "Dismiss",
       "clearing": "Clearing...",
-      "confirmClear": "Confirm clear",
+      "confirmClear": "Clear",
       "clearSavedPosition": "Clear saved position"
     },
     "voicePicker": {

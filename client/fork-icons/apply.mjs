@@ -58,7 +58,8 @@ export const IMPORT_EDITS = [
   ['features/author/components/AuthorPenNameChooser.vue', 'UserRound', AUTHOR],
 
   ['composables/useSidebarNav.ts', 'Users', AUTHORS],
-  ['features/book-metadata-fetch/components/BookMetadataFetchWidget.vue', 'Users', AUTHORS],
+  ['features/book-metadata-fetch/components/FetchRunPill.vue', 'Users', AUTHORS],
+  ['features/book-metadata-fetch/components/FetchRunCard.vue', 'Users', AUTHORS],
   ['features/statistics/statistics-chart-meta.ts', 'UserRound', AUTHORS],
   ['features/statistics/library/components/AuthorsCard.vue', 'UserRound', AUTHORS],
   ['features/statistics/library/components/LibraryOverviewBand.vue', 'Users', AUTHORS],
@@ -91,6 +92,7 @@ export const IMPORT_EDITS = [
   ['features/auth/LoginPage.vue', 'RefreshCw', 'RotateCw'],
   ['features/book-metadata-fetch/components/AuthorEnrichmentReportModal.vue', 'RefreshCw', 'RotateCw'],
   ['features/book-metadata-fetch/components/BookMetadataFetchReportModal.vue', 'RefreshCw', 'RotateCw'],
+  ['features/book-metadata-fetch/components/FetchRunCard.vue', 'RotateCcw', 'RotateCw'],
   ['features/library/components/LibraryCreatorAccess.vue', 'RefreshCw', 'RotateCw'],
   ['features/book-requests/components/RequestDetailPanel.vue', 'RefreshCw', 'RotateCw'],
   ['features/reader/epub/components/DictionaryPopover.vue', 'RefreshCw', 'RotateCw'],
