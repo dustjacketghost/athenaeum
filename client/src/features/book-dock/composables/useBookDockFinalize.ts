@@ -7,12 +7,12 @@ import { useBookDockFilings } from './useBookDockFilings'
 const RESULT_POLL_MS = 3000
 const RESULT_POLL_MAX_FAILURES = 20
 
-export function useBookDockFinalize() {
+export function useBookDockFinalize(expectedTotal: () => number = () => 0) {
   const result = ref<BookDockFinalizeResult | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
   const runId = ref<string | null>(null)
-  const { filings, follow, finish, dismiss } = useBookDockFilings()
+  const { filings, follow, begin, update, finish, release, dismiss } = useBookDockFilings()
   const progress = computed(() => filings.value.find((filing) => filing.runId === runId.value) ?? null)
 
   let disposed = false
@@ -32,6 +32,7 @@ export function useBookDockFinalize() {
           failures = 0
           const state = (await res.json()) as BookDockFilingRunState
           if (state.result) return state.result
+          if (!disposed) update(state.progress)
         } else failures++
       } catch {
         failures++
@@ -59,6 +60,7 @@ export function useBookDockFinalize() {
     error.value = null
     result.value = null
     follow()
+    begin(id, expectedTotal())
 
     let failure: string | null = null
     try {
@@ -82,7 +84,8 @@ export function useBookDockFinalize() {
       if (result.value) finish(id, result.value)
       else {
         error.value = failure
-        if (!disposed) dismiss(id)
+        if (disposed) release(id)
+        else dismiss(id)
       }
       loading.value = false
     }

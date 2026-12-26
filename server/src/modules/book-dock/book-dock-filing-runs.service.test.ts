@@ -52,6 +52,19 @@ describe('BookDockFilingRunsService', () => {
     ]);
   });
 
+  it('ends on the counts of the result, also when files left the dock another way', async () => {
+    const { service, sent } = makeService();
+    const filing = heldFiling();
+    const done = service.track(7, 'r1', filing.file);
+    filing.run().begin(5);
+    filing.run().fileFinished(true);
+    filing.run().fileFinished(false);
+    filing.finish({ ...RESULT, notStarted: 1 });
+    await done;
+
+    expect(sent.at(-1)?.progress).toMatchObject({ status: 'finished', total: 3, done: 2, failed: 1 });
+  });
+
   it('lists only filings of the person asking that are still going', async () => {
     const { service } = makeService();
     const mine = heldFiling();

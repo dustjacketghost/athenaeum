@@ -67,6 +67,12 @@ export function getBookDockSocket(): Socket {
   return getSocket()
 }
 
+/** Fork: on sign-out, so the next account opens its own connection. */
+export function disconnectBookDockSocket(): void {
+  socket?.disconnect()
+  socket = null
+}
+
 export function useBookDockSummary() {
   async function fetchSummary(force = false): Promise<void> {
     if (!force && loaded) return

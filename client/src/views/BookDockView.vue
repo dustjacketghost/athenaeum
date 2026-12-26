@@ -653,6 +653,7 @@ function handleFilingDismiss(runId: string) {
   const entry = windowOfFiling(runId)
   if (entry) closeFinalizeWindow(entry)
   else dismissFiling(runId)
+  void fetchStatistics()
 }
 
 function openAddToBook() {

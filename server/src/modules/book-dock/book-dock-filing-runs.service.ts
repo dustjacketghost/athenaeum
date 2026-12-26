@@ -50,7 +50,13 @@ export class BookDockFilingRun {
     this.changed();
   }
 
-  finish(): void {
+  finish(result: BookDockFinalizeResult | null): void {
+    if (result) {
+      // Files can also leave the dock another way after the count was taken.
+      this.done = result.total;
+      this.failed = result.failed;
+      this.total = result.total + (result.notStarted ?? 0);
+    }
     this.finished = true;
     this.currentTitle = null;
     this.changed();
@@ -115,7 +121,7 @@ export class BookDockFilingRunsService implements OnModuleDestroy {
       );
       throw error;
     } finally {
-      run.finish();
+      run.finish(tracked.result);
     }
   }
 

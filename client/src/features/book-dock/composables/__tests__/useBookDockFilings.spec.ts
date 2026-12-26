@@ -6,8 +6,10 @@ const apiMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>()
 vi.mock('@/lib/api', () => ({ api: (url: string, init?: RequestInit) => apiMock(url, init) }))
 
 const handlers = new Map<string, (payload?: unknown) => void>()
+const disconnectMock = vi.fn<() => void>()
 vi.mock('../useBookDockSummary', () => ({
   getBookDockSocket: () => ({ connected: false, on: (event: string, handler: (payload?: unknown) => void) => handlers.set(event, handler) }),
+  disconnectBookDockSocket: disconnectMock,
 }))
 
 const RESULT: BookDockFinalizeResult = { total: 3, succeeded: 3, failed: 0, results: [] }
@@ -23,9 +25,9 @@ function filing(patch: Partial<BookDockFilingProgress> = {}): BookDockFilingProg
 async function load() {
   vi.resetModules()
   handlers.clear()
-  const { useBookDockFilings } = await import('../useBookDockFilings')
+  const { useBookDockFilings, resetBookDockFilings } = await import('../useBookDockFilings')
   const { useBookDockFinalize } = await import('../useBookDockFinalize')
-  return { store: useBookDockFilings(), useBookDockFinalize }
+  return { store: useBookDockFilings(), resetBookDockFilings, useBookDockFinalize }
 }
 
 function send(progress: BookDockFilingProgress) {
@@ -60,6 +62,48 @@ describe('useBookDockFilings', () => {
 
     expect(store.filings.value.map((entry) => entry.runId)).toEqual(['going'])
   })
+
+  it('stays stopping when an answer from before the stop comes in late', async () => {
+    const { store } = await load()
+    store.follow()
+    send(filing())
+    apiMock.mockResolvedValue(answer(filing({ status: 'stopping' })))
+    await store.stop('r1')
+    send(filing())
+
+    expect(store.filings.value[0]!.status).toBe('stopping')
+  })
+
+  it('does not bring back a filing closed while the list was loading', async () => {
+    const { store } = await load()
+    store.follow()
+    send(filing())
+    let respond!: (response: Response) => void
+    apiMock.mockReturnValue(new Promise((resolve) => (respond = resolve)))
+    handlers.get('connect')!()
+    send(filing({ done: 3, status: 'finished' }))
+    store.dismiss('r1')
+    respond(answer([filing()]))
+    await flushPromises()
+
+    expect(store.filings.value).toEqual([])
+  })
+
+  it('leaves nothing for the next account after a sign-out', async () => {
+    const { store, resetBookDockFilings } = await load()
+    store.follow()
+    store.begin('r1', 3)
+    let respond!: (response: Response) => void
+    apiMock.mockReturnValue(new Promise((resolve) => (respond = resolve)))
+    handlers.get('connect')!()
+    resetBookDockFilings()
+    respond(answer([filing()]))
+    await flushPromises()
+    store.finish('r1', RESULT)
+
+    expect(disconnectMock).toHaveBeenCalledOnce()
+    expect(store.filings.value).toEqual([])
+  })
 })
 
 describe('useBookDockFinalize', () => {
@@ -74,17 +118,35 @@ describe('useBookDockFinalize', () => {
     expect(progress.value).toMatchObject({ status: 'finished', total: 3, done: 3 })
   })
 
+  it('has something to show from the start, and keeps it when the server has not listed it yet', async () => {
+    const { store, useBookDockFinalize } = await load()
+    let respond!: (response: Response) => void
+    apiMock.mockImplementation((url) =>
+      url === '/api/v1/book-dock/finalize' ? new Promise((resolve) => (respond = resolve)) : Promise.resolve(answer([])),
+    )
+    const { finalize, progress } = useBookDockFinalize(() => 3)
+    const done = finalize({ fileIds: [1, 2, 3] })
+    handlers.get('connect')!()
+    await flushPromises()
+    expect(progress.value).toMatchObject({ status: 'filing', total: 3, done: 0 })
+
+    respond(answer(RESULT))
+    await done
+    expect(store.filings.value[0]!.status).toBe('finished')
+  })
+
   it('waits for the result when a proxy cuts the request off', async () => {
     vi.useFakeTimers()
     const { useBookDockFinalize } = await load()
     let polls = 0
     apiMock.mockImplementation(async (url) => {
       if (url === '/api/v1/book-dock/finalize') return answer(null, 504)
-      return answer({ progress: filing(), result: ++polls < 3 ? null : RESULT })
+      return answer({ progress: filing({ runId: url.split('/').at(-1)! }), result: ++polls < 3 ? null : RESULT })
     })
-    const { finalize, result, error, loading } = useBookDockFinalize()
+    const { finalize, result, error, loading, progress } = useBookDockFinalize()
     const done = finalize({ fileIds: [1, 2, 3] })
     await vi.advanceTimersByTimeAsync(3000)
+    expect(progress.value).toMatchObject({ done: 1, total: 3, currentTitle: 'Dune' })
     expect(loading.value).toBe(true)
     await vi.advanceTimersByTimeAsync(3000)
     await done

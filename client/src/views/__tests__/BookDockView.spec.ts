@@ -64,10 +64,11 @@ vi.mock('@/features/book-dock/composables/useBookDockSummary', () => ({
     socketConnected: ref(true),
   }),
 }))
+const fetchStatisticsMock = vi.fn<() => void>()
 const statisticsState = vi.hoisted(() => ({ value: null as unknown }))
 vi.mock('@/features/book-dock/composables/useBookDockStatistics', async () => {
   const { ref: vueRef } = await import('vue')
-  return { useBookDockStatistics: () => ({ statistics: vueRef(statisticsState.value), fetchStatistics: vi.fn<() => void>() }) }
+  return { useBookDockStatistics: () => ({ statistics: vueRef(statisticsState.value), fetchStatistics: fetchStatisticsMock }) }
 })
 const { addFilesMock } = vi.hoisted(() => ({ addFilesMock: vi.fn<(files: FileList | File[], target?: unknown) => void>() }))
 
@@ -216,6 +217,19 @@ describe('BookDockView filing progress (fork)', () => {
     expect(strip.props()).toMatchObject({ filing, canOpen: false })
     strip.vm.$emit('stop', 'r1')
     expect(stopFilingMock).toHaveBeenCalledWith('r1')
+    wrapper.unmount()
+    filingsState.list.value = []
+  })
+
+  it('updates the counts when a finished filing is dismissed', async () => {
+    filingsState.list.value = [{ ...filing, status: 'finished', done: 240 }]
+    const wrapper = shallowMount(BookDockView)
+    await flushPromises()
+    fetchStatisticsMock.mockClear()
+    wrapper.findComponent({ name: 'BookDockFilingStrip' }).vm.$emit('dismiss', 'r1')
+
+    expect(dismissFilingMock).toHaveBeenCalledWith('r1')
+    expect(fetchStatisticsMock).toHaveBeenCalledOnce()
     wrapper.unmount()
     filingsState.list.value = []
   })

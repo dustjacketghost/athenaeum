@@ -57,7 +57,7 @@ const emit = defineEmits<{
 const router = useRouter()
 const destination = useBookDestination({ defaultToFirstLibrary: true })
 const { libraryId: defaultLibraryId, folderId: defaultFolderId, hasDestination, fetchLibraries, refreshLibraries } = destination
-const { result, loading, error, runId, progress, finalize, reset } = useBookDockFinalize()
+const { result, loading, error, runId, progress, finalize, reset } = useBookDockFinalize(() => effectiveSelectionCount.value)
 const { stop: stopFiling } = useBookDockFilings()
 const joinChoices = useBookDockJoinChoices()
 if (props.initialJoin) joinChoices.choose(props.initialJoin.fileId, props.initialJoin)
