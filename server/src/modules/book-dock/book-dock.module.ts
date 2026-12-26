@@ -36,6 +36,7 @@ import { BookDockGateway } from './book-dock.gateway';
 import { BookDockIngestService } from './book-dock-ingest.service';
 import { BookDockJoinService } from './book-dock-join.service';
 import { BookDockMetadataService } from './book-dock-metadata.service';
+import { BookDockMissedMatchService } from './book-dock-missed-match.service';
 import { BookDockProcessingStateService } from './book-dock-processing-state.service';
 import { BookDockWatcherService } from './book-dock-watcher.service';
 import { BookDockOriginalsService } from './book-dock-originals.service';
@@ -89,6 +90,7 @@ import { LibraryDockRepository } from './library-dock.repository';
     BookDockCombineService,
     BookDockJoinService,
     BookDockDuplicateService,
+    BookDockMissedMatchService,
     BookDockDigestService,
     BookDockKeptFilesRepository,
     BookDockKeptFilesService,

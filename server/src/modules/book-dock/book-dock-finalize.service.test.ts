@@ -346,6 +346,20 @@ function defaultPatternMetadata(): BookDockMetadata {
 }
 
 describe('BookDockFinalizeService', () => {
+  it('says a person is filing only while their batch runs, also when it fails', async () => {
+    const { service, repo } = makeService();
+    let during: boolean | undefined;
+    repo.findByIds.mockImplementation(() => {
+      during = service.isPersonFiling();
+      return Promise.reject(new Error('database away'));
+    });
+
+    await expect(service.finalize(7, true, true, [1], false, [], 5, 9)).rejects.toThrow('database away');
+
+    expect(during).toBe(true);
+    expect(service.isPersonFiling()).toBe(false);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockAccess.mockReset();

@@ -494,6 +494,7 @@ export class UploadProcessorService {
     if (METADATA_FORMATS.has(format)) {
       await this.runMetadataExtraction(bookId, absolutePath, format, 'upload.extract_metadata', startedAt, volume);
     }
+    this.scanner?.reportBooksAdded();
 
     if (!this.autoFetchOrchestrator) {
       this.logger.debug(

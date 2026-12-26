@@ -1339,6 +1339,48 @@ describe('Book Dock ingest + finalize (e2e)', () => {
       expect(await arriveInDock(upload)).toMatchObject({ holdReason: 'waiting_for_manager', holdDetail: { libraryId: destination.libraryId } });
     });
 
+    it('marks a waiting file as a match once a matching book is filed after it arrived', async () => {
+      const suffix = randomUUID().slice(0, 8);
+      const destination = await createLibraryWithFolder(context, { allowedFormats: ['fb2', 'pdf'] });
+      const metadata = { title: `Filed Later ${suffix}`, authors: ['Late Author'], description: 'Long text' };
+      const finalize = context.app.get(BookDockFinalizeService);
+      const waitingFile = await dockPdf(destination, `late-${suffix}`, metadata);
+      const kept = await dockPdf(destination, `late-kept-${suffix}`, metadata);
+      await context.db
+        .update(schema.bookDockFiles)
+        .set({ holdDetail: { keepBoth: true } })
+        .where(eq(schema.bookDockFiles.id, kept.id));
+      await finalize.triggerAutoFinalize(waitingFile.id);
+      expect(await getBookDockRow(context, waitingFile.id)).toMatchObject({ holdReason: null });
+
+      const arrival = await createBookDockRow(context, {
+        fileName: `late-${suffix}.fb2`,
+        content: buildFb2Fixture({ title: metadata.title }),
+        status: 'ready',
+        format: 'fb2',
+        embeddedMetadata: metadata,
+        targetLibraryId: destination.libraryId,
+        targetFolderId: destination.libraryFolderId,
+      });
+      const filed = await context.app.inject({
+        method: 'POST',
+        url: '/api/v1/book-dock/finalize',
+        headers: authHeader(context.adminToken),
+        payload: { fileIds: [arrival.id] },
+      });
+      const result = filed.json() as BookDockFinalizeResult;
+      expect(result).toMatchObject({ succeeded: 1 });
+
+      await waitForCondition(async () => {
+        expect(await getBookDockRow(context, waitingFile.id)).toMatchObject({
+          status: 'ready',
+          holdReason: 'duplicate',
+          holdDetail: { bookId: result.results[0]!.bookId, matchReason: 'title_author', matchFormats: ['fb2'] },
+        });
+      }, 15_000);
+      expect(await getBookDockRow(context, kept.id)).toMatchObject({ holdReason: null, holdDetail: { keepBoth: true } });
+    }, 20_000);
+
     it('never suggests a book sitting loose at the library root, and holds an explicit join to one', async () => {
       const destination = await createLibraryWithFolder(context, { allowedFormats: ['fb2', 'pdf'] });
       await context.db

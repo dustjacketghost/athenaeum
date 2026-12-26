@@ -871,7 +871,7 @@ describe('UploadProcessorService', () => {
 
   it('keeps the volume an upload was filed under once the library rules have read its path', async () => {
     const volume = { seriesUnit: 'issue', seriesVolumeIndex: '2', seriesIndex: '17' } as const;
-    const scanner = { extractMetadataWithLibraryRules: vi.fn().mockResolvedValue(true) };
+    const scanner = { extractMetadataWithLibraryRules: vi.fn().mockResolvedValue(true), reportBooksAdded: vi.fn() };
     const keepFiledVolume = vi.fn().mockResolvedValue(undefined);
     const withRules = new UploadProcessorService(
       db as any,
@@ -892,5 +892,6 @@ describe('UploadProcessorService', () => {
       [8, volume],
     ]);
     expect(keepFiledVolume.mock.invocationCallOrder[0]).toBeGreaterThan(scanner.extractMetadataWithLibraryRules.mock.invocationCallOrder[0]!);
+    expect(scanner.reportBooksAdded.mock.invocationCallOrder[0]).toBeGreaterThan(keepFiledVolume.mock.invocationCallOrder[0]!);
   });
 });
