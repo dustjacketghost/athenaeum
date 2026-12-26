@@ -45,7 +45,7 @@ import type { UpdateSeriesSortNameDto } from './dto/update-series-sort-name.dto'
 import { MagazineService } from './magazine.service';
 import { SeriesRepository, type SeriesVolumeMember } from './series.repository';
 import { computeSeriesClassGaps, computeSeriesGaps } from './utils/series-gaps.utils';
-import { buildVolumeLadder, countSeriesVolumes } from './utils/series-ladder.utils';
+import { buildVolumeLadder, countInBetweenVolumes, countSeriesVolumes } from './utils/series-ladder.utils';
 
 /** One series as its ladder: every position it should have, in reading order. */
 export interface SeriesLadderEntry {
@@ -148,6 +148,7 @@ export class SeriesService {
         ownedVolumeCount: counts.ownedVolumeCount,
         readVolumeCount: counts.readVolumeCount,
         readingVolumeCount: counts.readingVolumeCount,
+        ...(ladder.counts ? { inBetweenCount: countInBetweenVolumes(row.members) } : {}),
         volumes: ladder.volumes,
         volumesTruncated: ladder.truncated,
         gaps: ladder.gaps.slice(0, SERIES_GAP_PREVIEW_LIMIT),
@@ -407,6 +408,7 @@ export class SeriesService {
       readCount: detail.readCount,
       ownedVolumeCount: volumeCounts.ownedVolumeCount,
       readVolumeCount: volumeCounts.readVolumeCount,
+      ...(detail.members && !isMagazine ? { inBetweenCount: countInBetweenVolumes(detail.members) } : {}),
       authors: detail.authors,
       possibleGaps,
       expectedBookCount: detail.expectedBookCount ?? null,

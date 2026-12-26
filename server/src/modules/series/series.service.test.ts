@@ -657,6 +657,25 @@ describe('SeriesService', () => {
       });
     });
 
+    it('says how many owned books sit between the numbered volumes', async () => {
+      const indices = ['0.1', '1', '2', '3', '4'];
+      seriesRepo.findDetail.mockResolvedValue({
+        id: 42,
+        name: 'Dorothy Must Die',
+        bookCount: 5,
+        readCount: 0,
+        authors: [],
+        indices,
+        expectedBookCount: 4,
+        members: indices.map((seriesIndex) => ({ seriesIndex, unit: null, status: null })),
+      });
+      seriesRepo.findBookIds.mockResolvedValue({ bookIds: [], total: 5 });
+
+      const result = await service.findBooks(reqUser(), 42, {});
+
+      expect(result.seriesInfo).toMatchObject({ ownedVolumeCount: 5, inBetweenCount: 1, expectedBookCount: 4 });
+    });
+
     it('counts the chapters read beside the volumes', async () => {
       seriesRepo.findDetail.mockResolvedValue({
         id: 42,

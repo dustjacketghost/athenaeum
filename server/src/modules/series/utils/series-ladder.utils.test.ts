@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SeriesMemberRow } from '../series.repository';
 import { computeSeriesGaps, resolveLadderRange } from './series-gaps.utils';
-import { buildVolumeLadder, countSeriesVolumes } from './series-ladder.utils';
+import { buildVolumeLadder, countInBetweenVolumes, countSeriesVolumes } from './series-ladder.utils';
 
 function member(
   bookId: number,
@@ -195,6 +195,20 @@ describe('countSeriesVolumes', () => {
       readVolumeCount: 0,
       readingVolumeCount: 0,
     });
+  });
+});
+
+describe('countInBetweenVolumes', () => {
+  it('counts only the books numbered between two volumes', () => {
+    const members = [member(1, '0.1'), member(2, '1'), member(3, '2.5'), member(4, '2.5'), member(5, '3.10')];
+
+    expect(countInBetweenVolumes(members)).toBe(4);
+  });
+
+  it('leaves whole numbers, books without a number and chapters alone', () => {
+    const members = [member(1, '0'), member(2, '1.0'), member(3, null), volume(4, '4'), chapter(5, '10.5')];
+
+    expect(countInBetweenVolumes(members)).toBe(0);
   });
 });
 
