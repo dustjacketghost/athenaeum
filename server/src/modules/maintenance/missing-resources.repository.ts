@@ -5,7 +5,8 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookFiles, bookMetadata, books, libraries } from '../../db/schema';
-import { formatKeyRank, normalizeFormatPriority } from '@bookorbit/types';
+import { formatKeyRank, normalizeFormatPriority, type ContentFilterRules } from '@bookorbit/types';
+import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -64,6 +65,32 @@ export class MissingResourcesRepository {
         formats: [...row.formats].sort((a, b) => formatKeyRank(a.toLowerCase(), priority) - formatKeyRank(b.toLowerCase(), priority)),
       };
     });
+  }
+
+  /** Fork: these books as they stand now, less any this viewer's content rules hide. */
+  async findBooksForViewer(bookIds: number[], libraryIds: number[], contentFilters?: ContentFilterRules) {
+    if (bookIds.length === 0 || libraryIds.length === 0) return [];
+    return this.db
+      .select({
+        id: books.id,
+        title: bookMetadata.title,
+        authors: authorsSubquery,
+        libraryId: books.libraryId,
+        libraryName: libraries.name,
+        formats: formatsSubquery,
+        status: books.status,
+      })
+      .from(books)
+      .innerJoin(libraries, eq(libraries.id, books.libraryId))
+      .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .where(
+        and(
+          inArray(books.id, bookIds),
+          inArray(books.libraryId, libraryIds),
+          ...(contentFilters ? buildContentFilterClauses(contentFilters, this.db) : []),
+        ),
+      )
+      .orderBy(asc(books.id));
   }
 
   async findMissingBookIds(libraryIds: number[], afterId: number, limit: number): Promise<number[]> {

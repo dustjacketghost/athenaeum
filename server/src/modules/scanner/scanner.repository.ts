@@ -6,8 +6,8 @@ import {
   deleteBooksWithHashInvalidation,
 } from '../../db/book-file-hash-history';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
-import type { JobView, LibraryScanChangeType, LibraryScanFieldChange } from '@bookorbit/types';
+import { and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { Permission, type JobView, type LibraryScanChangeType, type LibraryScanFieldChange } from '@bookorbit/types';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -27,7 +27,11 @@ import {
   libraryFolders,
   scanJobChanges,
   scanJobs,
+  userAgeGroupLimits,
+  userContentFilterGenres,
+  userContentFilterTags,
   userLibraryAccess,
+  userPermissions,
   users,
 } from '../../db/schema';
 import { chunk } from '../../common/utils/batch.utils';
@@ -355,6 +359,46 @@ export class ScannerRepository {
     for (const row of accessRows) userIds.add(row.userId);
     for (const row of superuserRows) userIds.add(row.userId);
     return [...userIds];
+  }
+
+  /** Fork: active people who can open this library, and whether content rules hide some of its books from them. */
+  async findLibraryNoticeAudience(libraryId: number): Promise<Array<{ userId: number; restricted: boolean }>> {
+    const restricted = or(
+      exists(
+        this.db
+          .select({ one: sql`1` })
+          .from(userContentFilterTags)
+          .where(eq(userContentFilterTags.userId, users.id)),
+      ),
+      exists(
+        this.db
+          .select({ one: sql`1` })
+          .from(userContentFilterGenres)
+          .where(eq(userContentFilterGenres.userId, users.id)),
+      ),
+      exists(
+        this.db
+          .select({ one: sql`1` })
+          .from(userAgeGroupLimits)
+          .where(eq(userAgeGroupLimits.userId, users.id)),
+      ),
+      exists(
+        this.db
+          .select({ one: sql`1` })
+          .from(userPermissions)
+          .where(and(eq(userPermissions.userId, users.id), eq(userPermissions.permissionName, Permission.ExplicitContentBlocked))),
+      ),
+    )!;
+    const hasAccess = exists(
+      this.db
+        .select({ one: sql`1` })
+        .from(userLibraryAccess)
+        .where(and(eq(userLibraryAccess.userId, users.id), eq(userLibraryAccess.libraryId, libraryId))),
+    );
+    return this.db
+      .select({ userId: users.id, restricted: sql<boolean>`not ${users.isSuperuser} and ${restricted}` })
+      .from(users)
+      .where(and(eq(users.active, true), or(eq(users.isSuperuser, true), hasAccess)));
   }
 
   // ── Books ──────────────────────────────────────────────────────────────────
@@ -1180,6 +1224,21 @@ export class ScannerRepository {
       })
       .from(books)
       .where(inArray(books.id, bookIds));
+  }
+
+  /** Fork: which of these books are still missing from this library, with what names them. */
+  async findStillMissingBooks(libraryId: number, bookIds: number[]): Promise<Array<{ id: number; title: string | null; folderPath: string }>> {
+    const rows: Array<{ id: number; title: string | null; folderPath: string }> = [];
+    for (const batch of chunk(bookIds, LIBRARY_LOOKUP_CHUNK)) {
+      rows.push(
+        ...(await this.db
+          .select({ id: books.id, title: bookMetadata.title, folderPath: books.folderPath })
+          .from(books)
+          .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+          .where(and(inArray(books.id, batch), eq(books.libraryId, libraryId), eq(books.status, 'missing')))),
+      );
+    }
+    return rows;
   }
 
   async findBookCardData(bookIds: number[]) {

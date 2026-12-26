@@ -16,7 +16,9 @@ import { readAloudNotificationCopy } from '@/features/read-aloud/lib/read-aloud'
 import { storyGuideNotificationCopy } from '@/features/story-guide/lib/story-guide-notification-copy'
 import { NOTIFICATION_CATEGORY_ICONS } from '../lib/notification-category-groups'
 import { systemNotificationCopy } from '../lib/system-notification-copy'
+import { unavailableBookRefs } from '../lib/unavailable-books'
 import { useNotifications } from './useNotifications'
+import { useUnavailableBooksRequest } from './useUnavailableBooksRequest'
 
 export type NotificationTone = 'error' | 'warning' | 'success'
 
@@ -84,6 +86,7 @@ export function useNotificationPresentation(notification: () => NotificationItem
   const router = useRouter()
   const { t, te } = useI18n()
   const { formatRelativeTime } = useNotifications()
+  const { openUnavailableBooks } = useUnavailableBooksRequest()
 
   const copy = computed(() => notificationCopy(notification(), t, te))
 
@@ -97,10 +100,19 @@ export function useNotificationPresentation(notification: () => NotificationItem
   })
   const time = computed(() => formatRelativeTime(notification().updatedAt))
   const link = computed<RouteLocationRaw | null>(() => notification().actionUrl ?? FALLBACK_LINKS[notification().type] ?? null)
-  const actionLabel = computed(() => t(`notifications.actions.${ACTION_LABELS[notification().type] ?? 'view'}`))
+  const missingBooks = computed(() => unavailableBookRefs(notification()))
+  const actionLabel = computed(() =>
+    missingBooks.value.length > 0
+      ? t('notifications.actions.showBooks', { count: missingBooks.value.length })
+      : t(`notifications.actions.${ACTION_LABELS[notification().type] ?? 'view'}`),
+  )
 
   /** Returns whether it went anywhere, so the panel knows to get out of the way. */
   function follow(): boolean {
+    if (missingBooks.value.length > 0) {
+      openUnavailableBooks(missingBooks.value)
+      return true
+    }
     const target = link.value
     if (!target) return false
     if (typeof target === 'string' && !target.startsWith('/')) {

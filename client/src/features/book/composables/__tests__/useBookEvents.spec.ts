@@ -84,7 +84,7 @@ describe('onBookMissing', () => {
     vi.advanceTimersByTime(1000)
 
     expect(toastWarning).toHaveBeenCalledTimes(1)
-    expect(toastWarning).toHaveBeenCalledWith('1 book is no longer available on disk.')
+    expect(toastWarning).toHaveBeenCalledWith('1 book is no longer available on disk.', expect.objectContaining({ action: expect.anything() }))
     cleanup()
   })
 
@@ -100,7 +100,7 @@ describe('onBookMissing', () => {
     vi.advanceTimersByTime(1000)
 
     expect(toastWarning).toHaveBeenCalledTimes(1)
-    expect(toastWarning).toHaveBeenCalledWith('5 books are no longer available on disk.')
+    expect(toastWarning).toHaveBeenCalledWith('5 books are no longer available on disk.', expect.anything())
     cleanup()
   })
 })

@@ -37,6 +37,33 @@ export type MissingBookEntry = {
   updatedAt: string | null;
 };
 
+/** Fork: one of the books a "Book unavailable" notification names, as it stands now. */
+export type UnavailableBook = {
+  id: number;
+  title: string | null;
+  authors: string[];
+  libraryId: number;
+  libraryName: string;
+  formats: string[];
+  /** False once its files are back. */
+  missing: boolean;
+  /** Whether this viewer may remove the leftover entry from the library. */
+  canRemove: boolean;
+};
+
+export type UnavailableBooksResult = {
+  /** Books that are gone from the library, or that the viewer may not see, are left out. */
+  items: UnavailableBook[];
+};
+
+/** What a "Book unavailable" notification remembers of each book, so it can still be named once it is gone. */
+export type UnavailableBookRef = {
+  id: number;
+  title: string;
+};
+
+export const MAX_UNAVAILABLE_BOOK_REFS = 100;
+
 export type BrokenCoverSlot = {
   medium: CoverMedium;
   source: "extracted" | "custom";

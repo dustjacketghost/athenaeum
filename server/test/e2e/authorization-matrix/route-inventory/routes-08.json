@@ -1587,6 +1587,19 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/maintenance/unavailable-books.controller.ts",
+    "className": "UnavailableBooksController",
+    "methodName": "list",
+    "httpMethod": "GET",
+    "path": "/maintenance/unavailable-books",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
     "file": "server/src/modules/maintenance/missing-resources.controller.ts",
     "className": "MissingResourcesController",
     "methodName": "getSummary",

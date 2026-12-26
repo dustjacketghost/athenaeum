@@ -28,6 +28,13 @@ describe('systemNotificationCopy', () => {
       title: 'Book unavailable',
       message: '1 book is no longer available on disk.',
     })
+    const books = [
+      { id: 1, title: 'Dune' },
+      { id: 2, title: 'Emma' },
+    ]
+    expect(copy(NotificationType.BooksUnavailable, { count: 1, books: books.slice(0, 1) })?.message).toBe('Dune is no longer on disk.')
+    expect(copy(NotificationType.BooksUnavailable, { count: 2, books })?.message).toBe('Dune and Emma are no longer on disk.')
+    expect(copy(NotificationType.BooksUnavailable, { count: 5, books })?.message).toBe('Dune, Emma and 3 more are no longer on disk.')
     expect(copy(NotificationType.BooksRestored, { count: 4 })).toEqual({ title: 'Books restored', message: '4 books were restored on disk.' })
   })
 

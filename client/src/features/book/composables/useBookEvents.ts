@@ -11,6 +11,8 @@ import type {
   BookRestoredEvent,
   BookTransferredEvent,
 } from '@bookorbit/types'
+import { i18n } from '@/i18n'
+import { useUnavailableBooksRequest } from '@/features/notifications/composables/useUnavailableBooksRequest'
 import { getSocket } from '@/features/scanner/composables/useScanProgress'
 
 type BookIdsCallback = (bookIds: number[]) => void
@@ -34,7 +36,7 @@ const linksChangedCallbacks = new Set<BookLinksChangedCallback>()
 const metadataChangedCallbacks = new Set<BookMetadataChangedCallback>()
 const booksChangedCallbacks = new Set<BooksChangedCallback>()
 
-let pendingMissingCount = 0
+const pendingMissingIds = new Set<number>()
 let pendingRestoredCount = 0
 let pendingMovedCount = 0
 let missingToastTimer: ReturnType<typeof setTimeout> | null = null
@@ -42,11 +44,17 @@ let restoredToastTimer: ReturnType<typeof setTimeout> | null = null
 let movedToastTimer: ReturnType<typeof setTimeout> | null = null
 
 function flushMissingToast() {
-  if (pendingMissingCount === 0) return
-  const count = pendingMissingCount
-  pendingMissingCount = 0
+  if (pendingMissingIds.size === 0) return
+  const books = [...pendingMissingIds].map((id) => ({ id, title: '' }))
+  const count = books.length
+  pendingMissingIds.clear()
   missingToastTimer = null
-  toast.warning(count === 1 ? '1 book is no longer available on disk.' : `${count} books are no longer available on disk.`)
+  toast.warning(count === 1 ? '1 book is no longer available on disk.' : `${count} books are no longer available on disk.`, {
+    action: {
+      label: i18n.global.t('notifications.actions.showBooks', { count }),
+      onClick: () => useUnavailableBooksRequest().openUnavailableBooks(books),
+    },
+  })
 }
 
 function flushRestoredToast() {
@@ -80,7 +88,7 @@ function ensureInitialized() {
 
   socket.on('book:missing', (event: BookMissingEvent) => {
     for (const cb of missingCallbacks) cb(event.bookIds)
-    pendingMissingCount += event.bookIds.length
+    for (const id of event.bookIds) pendingMissingIds.add(id)
     clearTimeout(missingToastTimer ?? undefined)
     missingToastTimer = setTimeout(flushMissingToast, 1000)
   })
