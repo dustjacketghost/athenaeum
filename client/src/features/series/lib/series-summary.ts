@@ -97,6 +97,18 @@ export function seriesRowFacts(series: SeriesSummary): SeriesRowFacts {
   }
 }
 
+/** Fork: owned volumes the series total counts, which leaves out books between the numbers, such as a novella at 2.5. */
+export function ownedTowardTotal(ownedVolumeCount: number, inBetweenCount: number | undefined): number {
+  return Math.max(0, ownedVolumeCount - (inBetweenCount ?? 0))
+}
+
+/** Fork: the "x of y published" figures, or null where no total is known or the drawn ladder already reaches it. */
+export function seriesPublishedCount(series: SeriesSummary): { owned: number; total: number } | null {
+  const total = series.expectedBookCount
+  if (!total || total <= series.volumes.length - (series.inBetweenCount ?? 0)) return null
+  return { owned: ownedTowardTotal(seriesUnitProgress(series).ownedVolumes, series.inBetweenCount), total }
+}
+
 function percentOf(read: number, total: number): number {
   return total > 0 ? Math.round((read / total) * 100) : 0
 }

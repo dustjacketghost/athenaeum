@@ -148,6 +148,19 @@ export function countSeriesVolumes(params: {
   return tallyVolumes(groupSeriesMembers(ladderInput(params)));
 }
 
+const IN_BETWEEN_INDEX = /^\d+\.\d*[1-9]\d*$/;
+
+/**
+ * Fork: owned books that sit between the numbered volumes, such as a novella at 0.1 or 2.5. A series total counts whole
+ * volumes, so these are taken off the owned count before the two are compared. They never share a rung, so each is one
+ * of the books {@link countSeriesVolumes} counted. A book with no number at all may still be a main one and stays in.
+ */
+export function countInBetweenVolumes(members: readonly Pick<SeriesVolumeMember, 'seriesIndex' | 'unit'>[]): number {
+  return members.filter(
+    (member) => seriesUnitClass(member.unit) === 'volume' && member.seriesIndex !== null && IN_BETWEEN_INDEX.test(member.seriesIndex),
+  ).length;
+}
+
 /**
  * The volume ladder a list row draws: one slot per number the series should have, plus the books
  * that carry no usable number, at the end.

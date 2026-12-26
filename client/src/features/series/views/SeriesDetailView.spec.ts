@@ -439,6 +439,17 @@ describe('SeriesDetailView', () => {
     expect(wrapper.text()).toContain('2 of 7')
   })
 
+  it('leaves a novella between the numbers out of the ownership bar, but not out of the volume count', async () => {
+    mocks.seriesInfo = ref(makeSeriesInfo({ bookCount: 5, ownedVolumeCount: 5, inBetweenCount: 1, expectedBookCount: 4 }))
+
+    const wrapper = mountView()
+    await nextTick()
+
+    expect(wrapper.text()).toContain('5 volumes')
+    expect(wrapper.text()).toContain('4 of 4')
+    expect(wrapper.text()).not.toContain('5 of 4')
+  })
+
   describe('series units', () => {
     it('keeps the volume count and offers no kind tabs for a series of volumes alone', async () => {
       mocks.seriesInfo = ref(makeSeriesInfo({ bookCount: 3, ownedVolumeCount: 3, unitCounts: { volume: 3, chapter: 0, issue: 0 } }))

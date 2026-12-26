@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { SeriesSummary, SeriesVolumeSlot } from '@bookorbit/types'
-import { parseAddedAt, seriesAuthorLine, seriesCoverSlots, seriesExtraAuthorCount, seriesRowFacts } from './series-summary'
+import { parseAddedAt, seriesAuthorLine, seriesCoverSlots, seriesExtraAuthorCount, seriesPublishedCount, seriesRowFacts } from './series-summary'
 
 function slot(overrides: Partial<SeriesVolumeSlot> = {}): SeriesVolumeSlot {
   return { index: 1, bookId: 1, title: 'One', status: 'unread', ...overrides }
@@ -32,6 +32,26 @@ function summary(overrides: Partial<SeriesSummary> = {}): SeriesSummary {
     ...overrides,
   }
 }
+
+describe('seriesPublishedCount', () => {
+  const slots = (count: number) => Array.from({ length: count }, (_, i) => slot({ index: i + 1, bookId: i + 1 }))
+
+  it('leaves a novella between the numbers out of the owned figure', () => {
+    const series = summary({ expectedBookCount: 4, ownedVolumeCount: 4, inBetweenCount: 1, volumes: slots(4) })
+
+    expect(seriesPublishedCount(series)).toEqual({ owned: 3, total: 4 })
+  })
+
+  it('says nothing once every numbered volume is owned', () => {
+    const series = summary({ expectedBookCount: 4, ownedVolumeCount: 5, inBetweenCount: 1, volumes: slots(5) })
+
+    expect(seriesPublishedCount(series)).toBeNull()
+  })
+
+  it('counts every volume for a server that does not tell them apart', () => {
+    expect(seriesPublishedCount(summary({ expectedBookCount: 7, ownedVolumeCount: 4, volumes: slots(4) }))).toEqual({ owned: 4, total: 7 })
+  })
+})
 
 describe('seriesRowFacts', () => {
   it('reports volumes rather than books, so two editions of one volume count once', () => {

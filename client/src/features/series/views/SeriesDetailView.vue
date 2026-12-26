@@ -43,7 +43,7 @@ import { fetchSeriesBooks } from '../api/series'
 import { groupSeriesBooksByMedia } from '../composables/useSeriesBookMediaGroups'
 import { useSeriesDetail } from '../composables/useSeriesDetail'
 import { seriesPositionToken, seriesUnitCountsLabel, titleContainsPositionToken } from '../lib/series-unit-label'
-import { seriesUnitProgress } from '../lib/series-summary'
+import { ownedTowardTotal, seriesUnitProgress } from '../lib/series-summary'
 import type { SortDirection } from '../types/series'
 import { MAX_VISIBLE as MAX_STACK_VISIBLE } from '../composables/useCoverStack'
 import { seriesLocation } from '../lib/series-location'
@@ -163,6 +163,7 @@ const visibleSeriesAuthors = computed(() => (seriesInfo.value?.authors ?? []).sl
 const hiddenSeriesAuthorsCount = computed(() => Math.max(0, (seriesInfo.value?.authors.length ?? 0) - visibleSeriesAuthors.value.length))
 const ownedVolumeCount = computed(() => seriesInfo.value?.ownedVolumeCount ?? seriesInfo.value?.bookCount ?? 0)
 const readVolumeCount = computed(() => seriesInfo.value?.readVolumeCount ?? seriesInfo.value?.readCount ?? 0)
+const ownedOfTotal = computed(() => ownedTowardTotal(ownedVolumeCount.value, seriesInfo.value?.inBetweenCount))
 const unitProgress = computed(() =>
   seriesUnitProgress({
     ownedVolumeCount: ownedVolumeCount.value,
@@ -550,7 +551,7 @@ defineOptions({ name: 'SeriesDetailView' })
                 <SeriesCompletionBar :read-count="unitProgress.readTotal" :total-count="unitProgress.ownedTotal" />
                 <SeriesOwnershipBar
                   v-if="seriesInfo.expectedBookCount !== null && !unitProgress.chapterLadder"
-                  :owned-count="ownedVolumeCount"
+                  :owned-count="ownedOfTotal"
                   :expected-count="seriesInfo.expectedBookCount"
                 />
               </div>

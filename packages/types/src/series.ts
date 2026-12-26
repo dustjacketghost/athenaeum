@@ -81,6 +81,11 @@ export type SeriesSummary = {
   readVolumeCount: number;
   /** Owned logical volumes whose furthest status is reading. */
   readingVolumeCount: number;
+  /**
+   * Fork: how many of `ownedVolumeCount` sit between the numbered volumes, such as a novella at 2.5. The series total
+   * does not count those, so they are left out of "x of y". Absent when the members could not all be read.
+   */
+  inBetweenCount?: number;
   volumes: SeriesVolumeSlot[];
   volumesTruncated: boolean;
   /** Missing numbers, capped at {@link SERIES_GAP_PREVIEW_LIMIT}. */
@@ -284,6 +289,8 @@ export type SeriesDetail = {
   ownedVolumeCount?: number;
   /** Owned logical volumes whose furthest status is read. */
   readVolumeCount?: number;
+  /** Fork: how many of `ownedVolumeCount` sit between the numbered volumes; see {@link SeriesSummary.inBetweenCount}. */
+  inBetweenCount?: number;
   authors: string[];
   /** Missing volume numbers. Chapters and issues are in `chapterGaps` on servers with `series-units`. */
   possibleGaps: number[];

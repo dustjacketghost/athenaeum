@@ -10,7 +10,15 @@ import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import ActivateLink from '@/components/ActivateLink.vue'
 import SeriesVolumeTrack from './SeriesVolumeTrack.vue'
 import SeriesLibraryChip from './SeriesLibraryChip.vue'
-import { chapterGapTotal, parseAddedAt, seriesAuthorLine, seriesExtraAuthorCount, seriesRowFacts, seriesCoverSlots } from '../lib/series-summary'
+import {
+  chapterGapTotal,
+  parseAddedAt,
+  seriesAuthorLine,
+  seriesExtraAuthorCount,
+  seriesPublishedCount,
+  seriesRowFacts,
+  seriesCoverSlots,
+} from '../lib/series-summary'
 import { issueCountLatestText, issueCountText, latestIssueText, magazineLabel } from '../lib/magazine-summary'
 import { seriesLocation } from '../lib/series-location'
 import { chapterGapTokens, chapterGroupUnit, gapListPreview, seriesPositionWithTitle, volumeNumberToken } from '../lib/series-unit-label'
@@ -64,9 +72,8 @@ const chapterCaption = computed<CaptionPart[] | null>(() => {
 })
 
 const publishedNote = computed(() => {
-  const expected = props.series.expectedBookCount
-  if (!expected || expected <= props.series.volumes.length) return null
-  return t('series.card.publishedOf', { owned: facts.value.ownedVolumes, total: expected })
+  const published = seriesPublishedCount(props.series)
+  return published ? t('series.card.publishedOf', published) : null
 })
 
 const caption = computed(() => {
