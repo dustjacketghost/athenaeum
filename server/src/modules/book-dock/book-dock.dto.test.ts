@@ -60,6 +60,18 @@ describe('BookDock DTO validation', () => {
     expect(toBookDockFilter({ dock: '7', hold: 'duplicate' })).toEqual({ dock: 7, hold: 'duplicate' });
   });
 
+  it('takes one or more file types, on the list and on bulk actions', async () => {
+    for (const formats of ['epub', 'epub,m4b', 'unknown']) {
+      expect(await errorsFor(ListBookDockFilesDto, { formats })).toEqual([]);
+      expect(await errorsFor(FinalizeBookDockDto, { formats, selectAll: true })).toEqual([]);
+    }
+    for (const formats of [null, '', 'epub,', 'EPUB', "epub'", 1, ['epub'], Array(31).fill('epub').join(',')]) {
+      expect((await errorsFor(ListBookDockFilesDto, { formats })).length).toBeGreaterThan(0);
+      expect((await errorsFor(BulkSetTargetDto, { formats })).length).toBeGreaterThan(0);
+    }
+    expect(toBookDockFilter({ dock: '7', formats: 'epub,m4b' })).toEqual({ dock: 7, formats: ['epub', 'm4b'] });
+  });
+
   it('FinalizeBookDockDto requires default destination values to be complete pair', async () => {
     expect((await errorsFor(FinalizeBookDockDto, { defaultLibraryId: 1 })).length).toBeGreaterThan(0);
     expect((await errorsFor(FinalizeBookDockDto, { defaultFolderId: 2 })).length).toBeGreaterThan(0);

@@ -5,7 +5,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { PackageOpen, CheckCircle2, AlertCircle } from '@lucide/vue'
 import type { BookDockDockCounts, BookDockFile, BookDockHoldReason, BookDockSummary } from '@bookorbit/types'
 import { api } from '@/lib/api'
-import { formatBytes } from '@/lib/formatting'
 import { droppedBookFiles, pickedBookFiles } from '@/lib/packaged-epub'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { BOOK_DOCK_COMBINE_MAX_FILES, Permission } from '@bookorbit/types'
@@ -34,6 +33,7 @@ import BookDockActionCluster from '@/features/book-dock/components/BookDockActio
 import BookDockUploadFailures from '@/features/book-dock/components/BookDockUploadFailures.vue'
 import BookDockFilingStrip from '@/features/book-dock/components/BookDockFilingStrip.vue'
 import BookDockFilterBar from '@/features/book-dock/components/BookDockFilterBar.vue'
+import BookDockFormatFilter from '@/features/book-dock/components/BookDockFormatFilter.vue'
 import BookDockFileListView from '@/features/book-dock/components/BookDockFileListView.vue'
 import BookDockListBar from '@/features/book-dock/components/BookDockListBar.vue'
 // Fork: the full editor replaces BookDockFileSheet, which stays only so upstream syncs merge cleanly.
@@ -75,6 +75,7 @@ const {
   setView,
   setHoldReason,
   setDock,
+  toggleFormat,
   setSearch,
   setSort,
   setPage,
@@ -92,6 +93,22 @@ const {
 
 const { summary, fetchSummary, subscribe, onBookDockChange, socketConnected } = useBookDockSummary()
 const { statistics, fetchStatistics } = useBookDockStatistics()
+// Fork: the file type counts cover the dock being shown, since they filter its list.
+watch(
+  () => filters.dock,
+  () => refreshStatistics(),
+)
+function refreshStatistics() {
+  void fetchStatistics(filters.dock)
+}
+let statisticsTimer: ReturnType<typeof setTimeout> | null = null
+/** Files being read each report a change, so a run of them asks for the counts at most twice a second. */
+function scheduleStatistics() {
+  statisticsTimer ??= setTimeout(() => {
+    statisticsTimer = null
+    refreshStatistics()
+  }, 500)
+}
 // Fork: a merged item is one book but several files, so the format counts are told apart from it.
 const booksAndFilesLabel = computed(() => {
   const stats = statistics.value
@@ -100,8 +117,15 @@ const booksAndFilesLabel = computed(() => {
   return t('bookDock.layout.statistics.booksAndFiles', { books: stats.itemCount, files: stats.fileCount })
 })
 const showStatistics = computed(
-  () => !!statistics.value && (statistics.value.byFormat.length > 1 || statistics.value.itemCount !== statistics.value.fileCount),
+  () =>
+    filters.formats.length > 0 ||
+    (!!statistics.value && (statistics.value.byFormat.length > 1 || statistics.value.itemCount !== statistics.value.fileCount)),
 )
+const shownSizeBytes = computed(() => {
+  if (!statistics.value) return null
+  if (filters.formats.length === 0) return statistics.value.totalSizeBytes
+  return statistics.value.byFormat.reduce((sum, entry) => (filters.formats.includes(entry.format) ? sum + entry.sizeBytes : sum), 0)
+})
 const { addFiles, isUploading } = useBookDockUpload()
 const { isDemoRestrictedAccount, hasPermission } = usePermissions()
 const { filings, follow: followFilings, stop: stopFiling, dismiss: dismissFiling } = useBookDockFilings()
@@ -292,6 +316,7 @@ let prevTotal = -1
 const unsubscribeChange = onBookDockChange(() => {
   const currentTotal = summary.value.total
   fetchFiles()
+  scheduleStatistics()
   void refreshSelectedFile()
   if (prevTotal >= 0 && currentTotal > prevTotal) {
     newFilesDetected.value = true
@@ -335,7 +360,7 @@ function closeSheet() {
 function refresh() {
   fetchFiles()
   fetchSummary(true)
-  void fetchStatistics()
+  refreshStatistics()
 }
 
 function onFileUpdated(updated: BookDockFile) {
@@ -363,6 +388,7 @@ const errorCount = computed(() => {
 
 const emptyMessage = computed(() => {
   if (filters.search) return t('views.bookDock.empty.noSearchMatch', { query: filters.search })
+  if (filters.formats.length > 0) return ''
   if (activeView.value === 'onHold') return t('bookDock.layout.empty.nothingOnHold')
   if (activeView.value === 'ready') return t('bookDock.layout.empty.nothingReadyToFile')
   if (activeView.value === 'working') return t('bookDock.layout.empty.nothingWorking')
@@ -377,7 +403,11 @@ const emptyMessage = computed(() => {
   return t('views.bookDock.empty.uploadPrompt')
 })
 
-const emptyTitle = computed(() => (filters.dock === 'all' ? undefined : t('bookDock.layout.empty.dockTitle', { dock: currentDockName.value })))
+const emptyTitle = computed(() => {
+  if (filters.formats.length > 0 && !filters.search)
+    return t('bookDock.layout.empty.nothingOfFormat', { formats: filters.formats.map((format) => format.toUpperCase()).join(' / ') })
+  return filters.dock === 'all' ? undefined : t('bookDock.layout.empty.dockTitle', { dock: currentDockName.value })
+})
 const emptyUploadLabel = computed(() => t('bookDock.uploadTo', { dock: uploadTarget.value?.libraryName ?? t('bookDock.switcher.unsorted') }))
 
 const canPreviewConflicts = computed(() => hasPermission(Permission.LibraryUpload))
@@ -653,7 +683,7 @@ function handleFilingDismiss(runId: string) {
   const entry = windowOfFiling(runId)
   if (entry) closeFinalizeWindow(entry)
   else dismissFiling(runId)
-  void fetchStatistics()
+  refreshStatistics()
 }
 
 function openAddToBook() {
@@ -801,6 +831,7 @@ async function applyRouteQuery(): Promise<boolean> {
 
   if (search !== null) {
     filters.dock = 'all'
+    filters.formats = []
     setSearch(search)
   }
   const query = { ...route.query }
@@ -829,7 +860,7 @@ onMounted(async () => {
   filters.dock = parseDockKey(route.query.dock)
   if (!(await applyRouteQuery())) fetchFiles()
   fetchSummary(true)
-  fetchStatistics()
+  refreshStatistics()
   subscribe()
   followFilings()
   void refreshDocks(canManage.value)
@@ -839,6 +870,7 @@ onMounted(async () => {
 onUnmounted(() => {
   unsubscribeChange()
   cancelConflicts()
+  if (statisticsTimer) clearTimeout(statisticsTimer)
   if (newFilesTimer) clearTimeout(newFilesTimer)
   if (applyFetchedTimer) clearTimeout(applyFetchedTimer)
   if (rescanFailedTimer) clearTimeout(rescanFailedTimer)
@@ -968,22 +1000,11 @@ onUnmounted(() => {
         />
 
         <!-- Statistics bar -->
-        <div
-          v-if="statistics && showStatistics"
-          class="flex items-center gap-3 flex-wrap text-xs text-muted-foreground"
-          data-testid="book-dock-statistics"
-        >
+        <div v-if="showStatistics" class="flex items-center gap-3 flex-wrap text-xs text-muted-foreground" data-testid="book-dock-statistics">
           <span v-if="booksAndFilesLabel" class="font-medium text-foreground tabular-nums" data-testid="book-dock-books-and-files">{{
             booksAndFilesLabel
           }}</span>
-          <span
-            v-for="f in statistics.byFormat"
-            :key="f.format"
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-muted/50 tabular-nums"
-          >
-            <span class="uppercase font-medium text-foreground">{{ f.format }}</span>
-            {{ f.count }} &middot; {{ formatBytes(f.sizeBytes) }}
-          </span>
+          <BookDockFormatFilter :formats="statistics?.byFormat ?? []" :active="filters.formats" @toggle="toggleFormat" />
         </div>
 
         <!-- Drag-and-drop overlay -->
@@ -1011,7 +1032,7 @@ onUnmounted(() => {
             v-if="items.length > 0"
             :page-count="items.length"
             :total="total"
-            :total-size-bytes="statistics?.totalSizeBytes ?? null"
+            :total-size-bytes="shownSizeBytes"
             :all-on-page-selected="allOnPageSelected"
             :select-all-matching="selectAll"
             :selection-count="selectionCount"

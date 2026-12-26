@@ -93,10 +93,12 @@ function mergedPrimaryCondition(): SQL {
 /** The page's dock switcher: Unsorted, or one library dock by id. */
 export type BookDockDockFilter = number | 'unsorted';
 
-/** The page's filters beyond status and search: the dock switcher and the hold chips. */
+/** The page's filters beyond status and search: the dock switcher, the hold chips and the file types. */
 export interface BookDockFilter {
   dock?: BookDockDockFilter;
   hold?: BookDockHoldFilter;
+  /** Fork: only books with a file of one of these types; `unknown` is a file without one. */
+  formats?: string[];
 }
 
 /**
@@ -123,6 +125,20 @@ export function holdFilterCondition(hold: BookDockHoldFilter): SQL {
   if (hold === 'held') return and(ready, isNotNull(bookDockFiles.holdReason)) as SQL;
   if (hold === 'clear') return and(ready, isNull(bookDockFiles.holdReason)) as SQL;
   return and(ready, eq(bookDockFiles.holdReason, hold)) as SQL;
+}
+
+/** The name a file without a format goes by in the format counts. */
+const UNKNOWN_FORMAT = 'unknown';
+
+/** Fork: a merged item matches on any of its files, so it is found under every format it is counted in. */
+export function formatsFilterCondition(formats: string[]): SQL {
+  const matches = (column: AnyPgColumn) => {
+    const named = inArray(column, formats);
+    return formats.includes(UNKNOWN_FORMAT) ? or(named, isNull(column))! : named;
+  };
+  const member = alias(bookDockFiles, 'format_member');
+  const inMergedMember = sql`exists (select 1 from ${bookDockFiles} ${sql.identifier('format_member')} where ${member.mergedIntoId} = ${bookDockFiles.id} and ${matches(member.format)})`;
+  return or(matches(bookDockFiles.format), inMergedMember)!;
 }
 
 export interface ListOptions {
@@ -924,6 +940,7 @@ export class BookDockRepository {
   async getStatistics(
     userId?: number,
     canManageAll?: boolean,
+    filter?: Pick<BookDockFilter, 'dock'>,
   ): Promise<{
     totalSizeBytes: number;
     byFormat: { format: string; count: number; sizeBytes: number }[];
@@ -931,8 +948,12 @@ export class BookDockRepository {
     fileCount: number;
   }> {
     const visibilityCondition = userId !== undefined ? this.buildVisibilityCondition(userId, canManageAll ?? true) : undefined;
+    const dockCondition = filter?.dock === undefined ? undefined : dockFilterCondition(filter.dock);
     // Fork: a merged item is one book in the list but several files, so both are counted.
-    const [items] = await this.db.select({ total: count() }).from(bookDockFiles).where(and(shownInListCondition(), visibilityCondition));
+    const [items] = await this.db
+      .select({ total: count() })
+      .from(bookDockFiles)
+      .where(and(shownInListCondition(), visibilityCondition, dockCondition));
     const rows = await this.db
       .select({
         format: bookDockFiles.format,
@@ -940,7 +961,7 @@ export class BookDockRepository {
         totalSize: sum(bookDockFiles.fileSize),
       })
       .from(bookDockFiles)
-      .where(visibilityCondition)
+      .where(and(visibilityCondition, dockCondition && this.countedInDockCondition(dockCondition)))
       .groupBy(bookDockFiles.format);
 
     let totalSizeBytes = 0;
@@ -950,8 +971,15 @@ export class BookDockRepository {
       return { format: r.format ?? 'unknown', count: Number(r.cnt), sizeBytes };
     });
 
+    byFormat.sort((a, b) => b.count - a.count || a.format.localeCompare(b.format));
     const fileCount = byFormat.reduce((total, entry) => total + entry.count, 0);
     return { totalSizeBytes, byFormat, itemCount: Number(items?.total ?? 0), fileCount };
+  }
+
+  /** Files merged under another are counted in the dock their main file is listed in. */
+  private countedInDockCondition(dockCondition: SQL): SQL {
+    const mergedMains = this.db.select({ id: bookDockFiles.id }).from(bookDockFiles).where(and(mergedPrimaryCondition(), dockCondition));
+    return or(and(isNull(bookDockFiles.mergedIntoId), dockCondition), inArray(bookDockFiles.mergedIntoId, mergedMains))!;
   }
 
   private buildVisibilityCondition(userId: number, canManageAll: boolean): SQL | undefined {
@@ -971,6 +999,7 @@ export class BookDockRepository {
     const conditions: SQL[] = [shownInListCondition()];
     if (filter?.dock !== undefined) conditions.push(dockFilterCondition(filter.dock));
     if (filter?.hold !== undefined) conditions.push(holdFilterCondition(filter.hold));
+    if (filter?.formats?.length) conditions.push(formatsFilterCondition(filter.formats));
     if (status === 'pending') {
       conditions.push(inArray(bookDockFiles.status, ['pending', 'extracting', 'fetching']));
     } else if (status) {

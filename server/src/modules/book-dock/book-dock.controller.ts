@@ -38,6 +38,7 @@ import { BookDockFinalizeService } from './book-dock-finalize.service';
 import { BookDockFilingRunsService, type BookDockFilingRun } from './book-dock-filing-runs.service';
 import { BookDockCombineService } from './book-dock-combine.service';
 import { BookDockWatcherService } from './book-dock-watcher.service';
+import { BookDockStatisticsQueryDto } from './dto/book-dock-statistics-query.dto';
 import { ListBookDockFilesDto } from './dto/list-book-dock-files.dto';
 import { UpdateBookDockSettingsDto } from './dto/update-book-dock-settings.dto';
 import {
@@ -134,8 +135,8 @@ export class BookDockController {
   }
 
   @Get('statistics')
-  getStatistics(@CurrentUser() user: RequestUser) {
-    return this.service.getStatistics(user.id, this.canManageAll(user));
+  getStatistics(@CurrentUser() user: RequestUser, @Query() query: BookDockStatisticsQueryDto) {
+    return this.service.getStatistics(user.id, this.canManageAll(user), toBookDockFilter(query));
   }
 
   /** `readAlong=true` also says whether an EPUB carries narration, which means opening the file. */

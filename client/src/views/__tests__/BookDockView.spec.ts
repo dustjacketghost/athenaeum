@@ -66,9 +66,16 @@ vi.mock('@/features/book-dock/composables/useBookDockSummary', () => ({
 }))
 const fetchStatisticsMock = vi.fn<() => void>()
 const statisticsState = vi.hoisted(() => ({ value: null as unknown }))
+const statisticsRef = vi.hoisted(() => ({ value: null as { value: unknown } | null }))
 vi.mock('@/features/book-dock/composables/useBookDockStatistics', async () => {
   const { ref: vueRef } = await import('vue')
-  return { useBookDockStatistics: () => ({ statistics: vueRef(statisticsState.value), fetchStatistics: fetchStatisticsMock }) }
+  return {
+    useBookDockStatistics: () => {
+      const statistics = vueRef(statisticsState.value)
+      statisticsRef.value = statistics
+      return { statistics, fetchStatistics: fetchStatisticsMock }
+    },
+  }
 })
 const { addFilesMock } = vi.hoisted(() => ({ addFilesMock: vi.fn<(files: FileList | File[], target?: unknown) => void>() }))
 
@@ -287,6 +294,74 @@ describe('BookDockView statistics (fork)', () => {
     }
     const wrapper = shallowMount(BookDockView)
     expect(wrapper.get('[data-testid="book-dock-books-and-files"]').text()).toBe('1,311 books · 1,328 files')
+    wrapper.unmount()
+  })
+
+  it('filters the list by the types picked, and sizes the list to them', async () => {
+    statisticsState.value = {
+      totalSizeBytes: 3000,
+      byFormat: [
+        { format: 'epub', count: 75, sizeBytes: 1000 },
+        { format: 'm4b', count: 3038, sizeBytes: 2000 },
+      ],
+      itemCount: 3113,
+      fileCount: 3113,
+    }
+    const items = [{ id: 1, fileName: 'a.epub' }]
+    apiMock.mockImplementation(async () => ({ ok: true, json: async () => ({ items, total: 1, page: 1, size: 20 }) }) as Response)
+    const wrapper = shallowMount(BookDockView)
+    await flushPromises()
+    apiMock.mockClear()
+    wrapper.findComponent({ name: 'BookDockFormatFilter' }).vm.$emit('toggle', 'epub')
+    await flushPromises()
+
+    expect(apiMock.mock.calls.map(([url]) => url).find((url) => url.startsWith('/api/v1/book-dock/files?'))).toContain('formats=epub')
+    expect(wrapper.findComponent({ name: 'BookDockFormatFilter' }).props('active')).toEqual(['epub'])
+    expect(wrapper.findComponent({ name: 'BookDockListBar' }).props('totalSizeBytes')).toBe(1000)
+    wrapper.unmount()
+    statisticsState.value = null
+  })
+
+  it('counts again after live changes, once for a run of them', async () => {
+    const wrapper = shallowMount(BookDockView)
+    await flushPromises()
+    fetchStatisticsMock.mockClear()
+    vi.useFakeTimers()
+    const changed = onBookDockChangeMock.mock.lastCall![0]
+    changed()
+    changed()
+    vi.advanceTimersByTime(500)
+    vi.useRealTimers()
+    expect(fetchStatisticsMock).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('keeps a picked type on show when the counts are missing', async () => {
+    statisticsState.value = {
+      totalSizeBytes: 0,
+      byFormat: [
+        { format: 'epub', count: 1, sizeBytes: 0 },
+        { format: 'm4b', count: 1, sizeBytes: 0 },
+      ],
+      itemCount: 2,
+      fileCount: 2,
+    }
+    const wrapper = shallowMount(BookDockView)
+    wrapper.findComponent({ name: 'BookDockFormatFilter' }).vm.$emit('toggle', 'epub')
+    statisticsRef.value!.value = null
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'BookDockFormatFilter' }).props()).toEqual({ formats: [], active: ['epub'] })
+    wrapper.unmount()
+    statisticsState.value = null
+  })
+
+  it('counts the file types of the dock being shown', async () => {
+    const wrapper = shallowMount(BookDockView)
+    await flushPromises()
+    fetchStatisticsMock.mockClear()
+    wrapper.findComponent({ name: 'BookDockSwitcher' }).vm.$emit('select', 7)
+    await flushPromises()
+    expect(fetchStatisticsMock).toHaveBeenCalledWith(7)
     wrapper.unmount()
   })
 

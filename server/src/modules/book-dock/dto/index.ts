@@ -35,7 +35,7 @@ import {
 import { IsExternalProviderMap } from '../../../common/decorators/is-external-provider-map.decorator';
 import { IsMetadataProviderKey } from '../../../common/decorators/is-metadata-provider-key.decorator';
 import { NormalizeIdentifier } from '../../../common/decorators/normalize-identifier.decorator';
-import { IsBookDockFilter, IsBookDockHoldFilter } from './book-dock-filter';
+import { IsBookDockFilter, IsBookDockFormatsFilter, IsBookDockHoldFilter } from './book-dock-filter';
 import { BookDockExtrasFieldsDto } from './book-dock-extras.dto';
 
 @ValidatorConstraint({ name: 'hasCompleteDefaultDestination', async: false })
@@ -273,6 +273,9 @@ export class FinalizeBookDockDto {
   @IsBookDockHoldFilter()
   hold?: string;
 
+  @IsBookDockFormatsFilter()
+  formats?: string;
+
   @IsOptional()
   @ValidateIf((_, value) => value !== undefined)
   @IsInt()
@@ -331,6 +334,9 @@ export class BulkDiscardDto {
 
   @IsBookDockHoldFilter()
   hold?: string;
+
+  @IsBookDockFormatsFilter()
+  formats?: string;
 }
 
 export class PreviewNamesDto {
@@ -369,6 +375,9 @@ export class PreviewNamesDto {
 
   @IsBookDockHoldFilter()
   hold?: string;
+
+  @IsBookDockFormatsFilter()
+  formats?: string;
 
   @IsOptional()
   @ValidateIf((_, value) => value !== undefined)
@@ -412,6 +421,9 @@ export class BulkRetryFetchDto {
 
   @IsBookDockHoldFilter()
   hold?: string;
+
+  @IsBookDockFormatsFilter()
+  formats?: string;
 }
 
 export class BulkApplyFetchedDto {
@@ -450,6 +462,9 @@ export class BulkApplyFetchedDto {
 
   @IsBookDockHoldFilter()
   hold?: string;
+
+  @IsBookDockFormatsFilter()
+  formats?: string;
 }
 
 export class BulkSetTargetDto {
@@ -488,6 +503,9 @@ export class BulkSetTargetDto {
 
   @IsBookDockHoldFilter()
   hold?: string;
+
+  @IsBookDockFormatsFilter()
+  formats?: string;
 
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
@@ -536,6 +554,9 @@ export class SelectionSummaryDto {
 
   @IsBookDockHoldFilter()
   hold?: string;
+
+  @IsBookDockFormatsFilter()
+  formats?: string;
 }
 
 export class BulkEditBookDockDto {
@@ -574,6 +595,9 @@ export class BulkEditBookDockDto {
 
   @IsBookDockHoldFilter()
   hold?: string;
+
+  @IsBookDockFormatsFilter()
+  formats?: string;
 
   @ValidateNested()
   @IsObject()
