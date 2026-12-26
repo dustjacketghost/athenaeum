@@ -6259,11 +6259,14 @@ describe('scan cost on large libraries', () => {
       const repo = repoForNewBooks();
       const done = awaitScan(repo);
       const { service } = makeService(repo);
+      const booksAdded = vi.fn();
+      service.onBooksAdded(booksAdded);
 
       await service.startScan(1, 'manual');
       await done;
       await settle();
 
+      expect(booksAdded).toHaveBeenCalled();
       expect(mockGateway.hasLibraryListeners).toHaveBeenCalledWith(1);
       expect(repo.findBookCardData).not.toHaveBeenCalled();
       expect(mockGateway.emitBooksAdded).not.toHaveBeenCalled();

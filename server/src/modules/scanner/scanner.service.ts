@@ -494,6 +494,7 @@ export class ScannerService implements OnApplicationBootstrap {
   // ── Live book emission buffer ──────────────────────────────────────────────
   private readonly bookEmitBuffer = new Map<number, number[]>();
   private readonly bookEmitTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private readonly booksAddedListeners: Array<() => void> = [];
 
   // ── Watcher change notification buffer (debounced, 30s) ───────────────────
   private readonly watcherNotifyBuffer = new Map<number, { added: number; removed: number }>();
@@ -641,6 +642,16 @@ export class ScannerService implements OnApplicationBootstrap {
     for (const bookId of bookIds) this.bufferBookForEmit(libraryId, bookId);
   }
 
+  /** Fork. Called after books became part of a library with their details read, however they got there. */
+  onBooksAdded(listener: () => void): void {
+    this.booksAddedListeners.push(listener);
+  }
+
+  /** Fork. For books added outside a scan and shown some other way than {@link announceBooksAdded}, such as an upload. */
+  reportBooksAdded(): void {
+    for (const listener of this.booksAddedListeners) listener();
+  }
+
   private bufferBookForEmit(libraryId: number, bookId: number): void {
     let ids = this.bookEmitBuffer.get(libraryId);
     if (!ids) {
@@ -670,6 +681,7 @@ export class ScannerService implements OnApplicationBootstrap {
     const ids = this.bookEmitBuffer.get(libraryId);
     this.bookEmitBuffer.delete(libraryId);
     if (!ids || ids.length === 0) return;
+    this.reportBooksAdded();
     // Every open web tab joins every library's room, so an empty room means nobody is looking.
     if (!this.scanGateway.hasLibraryListeners(libraryId)) return;
 

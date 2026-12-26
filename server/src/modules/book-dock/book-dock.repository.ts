@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, not,
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
-import type { BookDockHoldFilter, BookDockHoldReason, ContentFilterRules } from '@bookorbit/types';
+import type { BookDockHoldFilter, BookDockHoldReason, BookDockMetadata, ContentFilterRules } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import { accentInsensitiveIlike, buildSearchPattern } from '../../common/utils/accent-insensitive-search.utils';
@@ -63,6 +63,21 @@ function needsReviewCondition(): SQL {
     eq(bookDockFiles.status, 'ready'),
     or(isNull(bookDockFiles.targetLibraryId), isNull(bookDockFiles.targetFolderId), lt(bookDockFiles.confidence, NEEDS_REVIEW_CONFIDENCE_BELOW)),
   ) as SQL;
+}
+
+/** Fork: the holds worked out after the check for a matching library book, so a match takes their place. */
+const HOLDS_A_MATCH_REPLACES: BookDockHoldReason[] = ['low_confidence', 'waiting_for_manager', 'destination_conflict'];
+
+export type BookDockMatchCheckRow = Pick<
+  BookDockFileRow,
+  'id' | 'dockId' | 'targetLibraryId' | 'embeddedMetadata' | 'fetchedMetadata' | 'selectedMetadata'
+>;
+
+/** Matching reads titles, authors and ids; the long text would only make a page of rows heavy. */
+function withoutBulkyFields(
+  column: typeof bookDockFiles.embeddedMetadata | typeof bookDockFiles.fetchedMetadata | typeof bookDockFiles.selectedMetadata,
+) {
+  return sql<BookDockMetadata | null>`${column} - '{description,chapters}'::text[]`;
 }
 
 /** Fork: files merged under another are filed with it and shown only through it. */
@@ -357,6 +372,35 @@ export class BookDockRepository {
       .orderBy(asc(bookDockFiles.id))
       .limit(limit);
     return rows.map((row) => row.id);
+  }
+
+  /**
+   * Fork. Files waiting for a person that no library book was found for, oldest first, a page at a
+   * time. Holds that come before the match check are left out: a match would not change them.
+   */
+  async findFilesForMatchCheck(limit: number, afterId = 0): Promise<BookDockMatchCheckRow[]> {
+    return this.db
+      .select({
+        id: bookDockFiles.id,
+        dockId: bookDockFiles.dockId,
+        targetLibraryId: bookDockFiles.targetLibraryId,
+        embeddedMetadata: withoutBulkyFields(bookDockFiles.embeddedMetadata),
+        fetchedMetadata: withoutBulkyFields(bookDockFiles.fetchedMetadata),
+        selectedMetadata: withoutBulkyFields(bookDockFiles.selectedMetadata),
+      })
+      .from(bookDockFiles)
+      .where(
+        and(
+          eq(bookDockFiles.status, 'ready'),
+          eq(bookDockFiles.autoFinalizeSuppressed, false),
+          shownInListCondition(),
+          or(isNull(bookDockFiles.holdReason), inArray(bookDockFiles.holdReason, HOLDS_A_MATCH_REPLACES)),
+          sql`${bookDockFiles.holdDetail} ->> 'keepBoth' is distinct from 'true'`,
+          gt(bookDockFiles.id, afterId),
+        ),
+      )
+      .orderBy(asc(bookDockFiles.id))
+      .limit(limit);
   }
 
   async findById(id: number): Promise<BookDockFileRow | undefined> {

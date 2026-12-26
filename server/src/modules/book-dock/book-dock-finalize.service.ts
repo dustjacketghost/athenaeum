@@ -442,6 +442,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
   private readonly logger = new Logger(BookDockFinalizeService.name);
   /** Fork: filings under way, so shutdown can let them finish or roll back before the process exits. */
   private readonly filingsInFlight = new Set<Promise<unknown>>();
+  private personFilings = 0;
   private shuttingDown = false;
   private readonly autoFinalizeQueue: BookDockWorkQueue;
   /** Works out again why files wait, after an edit. Never files anything. */
@@ -566,6 +567,16 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     else this.logger.log(log);
   }
 
+  /** Fork. Whether a batch a person asked for is being filed right now. */
+  isPersonFiling(): boolean {
+    return this.personFilings > 0;
+  }
+
+  private beginPersonFiling(): Disposable {
+    this.personFilings++;
+    return { [Symbol.dispose]: () => void this.personFilings-- };
+  }
+
   async finalize(
     userId: number,
     isSuperuser: boolean,
@@ -584,6 +595,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
     filter?: BookDockFilter,
     run?: BookDockFilingRun,
   ): Promise<BookDockFinalizeResult> {
+    using _filing = this.beginPersonFiling();
     const ids = selectAll ? [] : dedupeIds(fileIds ?? []);
     const overrideMap = toOverrideMap(overrides);
 
@@ -3112,7 +3124,7 @@ function separateLookedUpCover(
   return { metadata: Object.keys(rest).length > 0 ? rest : null, lookedUpCoverUrl: coverUrl };
 }
 
-function resolveAutoFinalizeMetadata(
+export function resolveAutoFinalizeMetadata(
   mode: BookDockAutoFinalizeMetadataMode,
   embedded: BookDockMetadata | null | undefined,
   fetched: BookDockMetadata | null | undefined,
