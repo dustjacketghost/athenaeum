@@ -1,6 +1,7 @@
 import { NotificationType } from '@bookorbit/types'
 
 import { formatConjunctionList } from '@/i18n/formatters'
+import { unavailableBookRefs } from './unavailable-books'
 
 const KEY = 'notifications'
 
@@ -51,6 +52,14 @@ export function systemNotificationCopy(
       const books = count(meta, 'count')
       if (books === null) return null
       const kind = notification.type === NotificationType.BooksUnavailable ? 'unavailable' : 'restored'
+      const [first, second] = unavailableBookRefs(notification)
+      if (first && (books === 1 || second)) {
+        const form = books === 1 ? 'one' : books === 2 ? 'two' : 'many'
+        return {
+          title: t(`${KEY}.scanning.unavailableTitle`, { count: books }),
+          message: t(`${KEY}.fork.unavailable.${form}`, { first: first.title, second: second?.title ?? '', more: books - 2 }),
+        }
+      }
       return { title: t(`${KEY}.scanning.${kind}Title`, { count: books }), message: t(`${KEY}.scanning.${kind}Message`, { count: books }) }
     }
     case NotificationType.MetadataFetchCompleted:

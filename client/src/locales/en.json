@@ -17675,7 +17675,8 @@
       "viewRequests": "View requests",
       "openLibrary": "Open library",
       "openBook": "Open book",
-      "emailSettings": "Email settings"
+      "emailSettings": "Email settings",
+      "showBooks": "{count, plural, one {Show book} other {Show books}}"
     },
     "empty": "No notifications yet",
     "emptyTitle": "You are all caught up",
@@ -17894,7 +17895,24 @@
       "dockStoppedMessage": "{succeeded, plural, one {# filed} other {# filed}}, {failed, plural, one {# not filed} other {# not filed}}, {left, plural, one {# left in the Library Dock} other {# left in the Library Dock}}",
       "aiAllowanceUsedUpTitle": "{username} used up their AI allowance",
       "explicitNeedsReviewTitle": "Check the explicit flag on {title}",
-      "explicitNeedsReviewMessage": "Scene skip found explicit scenes and marked it explicit. Open Edit Metadata to keep or remove the flag."
+      "explicitNeedsReviewMessage": "Scene skip found explicit scenes and marked it explicit. Open Edit Metadata to keep or remove the flag.",
+      "unavailable": {
+        "one": "{first} is no longer on disk.",
+        "two": "{first} and {second} are no longer on disk.",
+        "many": "{first}, {second} and {more} more are no longer on disk.",
+        "description": "Books whose files could not be found",
+        "missing": "Missing from disk",
+        "back": "Back in your library",
+        "removed": "No longer in your library",
+        "remove": "Remove {title} from the library",
+        "removeTooltip": "Remove from library",
+        "removeAll": "Remove all {count}",
+        "confirmTitle": "{count, plural, one {Remove {title}?} other {Remove # books?}}",
+        "confirmMessage": "{count, plural, one {Its details, reading progress and cover are removed too.} other {Their details, reading progress and covers are removed too.}} This cannot be undone.",
+        "confirm": "Remove",
+        "loadFailed": "These books did not load.",
+        "allGone": "These books are no longer in your library."
+      }
     },
     "bookRequests": {
       "submittedTitle": "New book request",

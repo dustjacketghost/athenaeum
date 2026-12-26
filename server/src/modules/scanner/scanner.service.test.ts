@@ -137,6 +137,8 @@ function makeRepo(overrides: Record<string, unknown> = {}) {
     realignAudioTrackOrder: vi.fn().mockResolvedValue(0),
     findBookById: vi.fn().mockResolvedValue(null),
     findBooksByIds: vi.fn().mockResolvedValue([]),
+    findStillMissingBooks: vi.fn().mockResolvedValue([]),
+    findLibraryNoticeAudience: vi.fn().mockResolvedValue([]),
     findBookCardData: vi.fn().mockResolvedValue({ rows: [], authorRows: [], fileRows: [], genreRows: [] }),
     deleteBookFile: vi.fn().mockResolvedValue(undefined),
     updateBookFolderPath: vi.fn().mockResolvedValue(undefined),
@@ -862,38 +864,78 @@ describe('folders the walk could not read', () => {
 });
 
 describe('books unavailable notifications', () => {
-  it('buffers and deduplicates missing book notifications', () => {
-    const repo = makeRepo();
+  const missingBooks = (...titles: Array<string | null>) =>
+    vi.fn().mockResolvedValue(titles.map((title, index) => ({ id: index + 1, title, folderPath: `/library/Author/Folder ${index + 1}` })));
+
+  it('names the books, and lists them for the notification to open', async () => {
+    const repo = makeRepo({
+      findStillMissingBooks: missingBooks('Dune', null, 'Emma'),
+      findLibraryNoticeAudience: vi.fn().mockResolvedValue([{ userId: 5, restricted: false }]),
+    });
     const { service, notificationService } = makeService(repo);
 
     service.bufferBooksUnavailableNotification(9, [1, 2, 2]);
     service.bufferBooksUnavailableNotification(9, [3]);
     (service as any).flushBooksUnavailableNotification(9);
 
+    await vi.waitFor(() => expect(notificationService.notify).toHaveBeenCalled());
+    expect(repo.findStillMissingBooks).toHaveBeenCalledWith(9, [1, 2, 3]);
+    expect(notificationService.notify).toHaveBeenCalledTimes(1);
     expect(notificationService.notify).toHaveBeenCalledWith({
       type: NotificationType.BooksUnavailable,
       title: 'Books unavailable',
-      message: '3 books are no longer available on disk.',
+      message: 'Dune, Folder 2 and 1 more are no longer on disk.',
       actionUrl: '/library/9',
-      scope: { kind: 'library', libraryId: 9 },
-      meta: { libraryId: 9, count: 3 },
+      scope: { kind: 'users', userIds: [5] },
+      meta: {
+        libraryId: 9,
+        count: 3,
+        books: [
+          { id: 1, title: 'Dune' },
+          { id: 2, title: 'Folder 2' },
+          { id: 3, title: 'Emma' },
+        ],
+      },
     });
   });
 
-  it('uses singular copy for one unavailable book', () => {
-    const repo = makeRepo();
+  it('does not name books to someone whose content rules may hide them', async () => {
+    const repo = makeRepo({
+      findStillMissingBooks: missingBooks('Dune'),
+      findLibraryNoticeAudience: vi.fn().mockResolvedValue([
+        { userId: 5, restricted: false },
+        { userId: 6, restricted: true },
+      ]),
+    });
+    const { service, notificationService } = makeService(repo);
+
+    service.bufferBooksUnavailableNotification(4, [1]);
+    (service as any).flushBooksUnavailableNotification(4);
+
+    await vi.waitFor(() => expect(notificationService.notify).toHaveBeenCalledTimes(2));
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Dune is no longer on disk.', scope: { kind: 'users', userIds: [5] } }),
+    );
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Book unavailable',
+        message: '1 book is no longer available on disk.',
+        scope: { kind: 'users', userIds: [6] },
+        meta: { libraryId: 4, count: 1 },
+      }),
+    );
+  });
+
+  it('stays quiet about a book that was moved or removed on purpose before the notification went out', async () => {
+    const repo = makeRepo({ findStillMissingBooks: vi.fn().mockResolvedValue([]) });
     const { service, notificationService } = makeService(repo);
 
     service.bufferBooksUnavailableNotification(4, [12]);
     (service as any).flushBooksUnavailableNotification(4);
 
-    expect(notificationService.notify).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Book unavailable',
-        message: '1 book is no longer available on disk.',
-        meta: { libraryId: 4, count: 1 },
-      }),
-    );
+    await vi.waitFor(() => expect(repo.findStillMissingBooks).toHaveBeenCalledWith(4, [12]));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(notificationService.notify).not.toHaveBeenCalled();
   });
 
   it('buffers and deduplicates restored book notifications', () => {

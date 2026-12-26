@@ -28,8 +28,9 @@ import type {
   ScanJobStatus,
   ScanProgressEvent,
   ScanTriggeredBy,
+  UnavailableBookRef,
 } from '@bookorbit/types';
-import { FOLDER_SERIES_REGEX_METADATA, NotificationType, resolveRegexMetadataConfig } from '@bookorbit/types';
+import { FOLDER_SERIES_REGEX_METADATA, MAX_UNAVAILABLE_BOOK_REFS, NotificationType, resolveRegexMetadataConfig } from '@bookorbit/types';
 import { AchievementEventsService, ACHIEVEMENT_EVENT_LIBRARY_CATALOG_CHANGED } from '../achievement/achievement-events.service';
 import { BookMetadataFetchOrchestratorService } from '../book-metadata-fetch/book-metadata-fetch-orchestrator.service';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
@@ -370,6 +371,13 @@ function hasMetadataSourceChanged(file: RegisteredFile): boolean {
 
 function formatBooksUnavailableMessage(count: number): string {
   return count === 1 ? '1 book is no longer available on disk.' : `${count} books are no longer available on disk.`;
+}
+
+/** Fork: names the books, two at most, so the notification says which ones without being opened. */
+function formatNamedBooksUnavailableMessage(titles: string[], count: number): string {
+  if (count === 1) return `${titles[0]} is no longer on disk.`;
+  if (count === 2) return `${titles[0]} and ${titles[1]} are no longer on disk.`;
+  return `${titles[0]}, ${titles[1]} and ${count - 2} more are no longer on disk.`;
 }
 
 function formatBooksRestoredMessage(count: number): string {
@@ -803,19 +811,53 @@ export class ScannerService implements OnApplicationBootstrap {
     this.booksUnavailableNotifyBuffer.delete(libraryId);
     if (bookIds.length === 0) return;
 
-    const count = bookIds.length;
-    this.notificationService
-      .notify({
-        type: NotificationType.BooksUnavailable,
-        title: count === 1 ? 'Book unavailable' : 'Books unavailable',
-        message: formatBooksUnavailableMessage(count),
-        actionUrl: `/library/${libraryId}`,
-        scope: { kind: 'library', libraryId },
-        meta: { libraryId, count },
-      })
-      .catch(() => {});
+    this.notifyBooksUnavailable(libraryId, bookIds).catch((err) => {
+      this.logger.warn(
+        `[scanner.notify_books_unavailable] [fail] libraryId=${libraryId} count=${bookIds.length} errorClass=${err instanceof Error ? err.name : 'Error'} error="${sanitizeLogValue(err instanceof Error ? err.message : String(err))}" - failed to notify about missing books`,
+      );
+    });
 
     this.emitLibraryCatalogChangedForLibrary(libraryId);
+  }
+
+  /**
+   * Fork: a moved file is marked missing before its new path is matched, and a book can be removed
+   * on purpose meanwhile, so only books still missing by now are reported. Titles go only to people
+   * without content rules; someone a book may be hidden from is told how many, not which.
+   */
+  private async notifyBooksUnavailable(libraryId: number, bookIds: number[]): Promise<void> {
+    const missing = await this.scannerRepo.findStillMissingBooks(libraryId, bookIds);
+    if (missing.length === 0) return;
+
+    const count = missing.length;
+    const refs: UnavailableBookRef[] = missing
+      .slice(0, MAX_UNAVAILABLE_BOOK_REFS)
+      .map((book) => ({ id: book.id, title: book.title?.trim() || basename(book.folderPath) }));
+    const audience = await this.scannerRepo.findLibraryNoticeAudience(libraryId);
+    const idsOf = (restricted: boolean) => audience.filter((person) => person.restricted === restricted).map((person) => person.userId);
+    const restrictedIds = idsOf(true);
+    const notice = {
+      type: NotificationType.BooksUnavailable,
+      title: count === 1 ? 'Book unavailable' : 'Books unavailable',
+      actionUrl: `/library/${libraryId}`,
+    };
+
+    await this.notificationService.notify({
+      ...notice,
+      message: formatNamedBooksUnavailableMessage(
+        refs.map((ref) => ref.title),
+        count,
+      ),
+      scope: { kind: 'users', userIds: idsOf(false) },
+      meta: { libraryId, count, books: refs },
+    });
+    if (restrictedIds.length === 0) return;
+    await this.notificationService.notify({
+      ...notice,
+      message: formatBooksUnavailableMessage(count),
+      scope: { kind: 'users', userIds: restrictedIds },
+      meta: { libraryId, count },
+    });
   }
 
   bufferBooksRestoredNotification(libraryId: number, bookIds: number[]): void {

@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { Permission } from '@bookorbit/types';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -68,6 +69,7 @@ describe('MissingResourcesService', () => {
       clearCoverSource: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(ids.length)),
       findExistingBookIds: vi.fn().mockResolvedValue([]),
       findContentFilePaths: vi.fn().mockResolvedValue([]),
+      findBooksForViewer: vi.fn().mockResolvedValue([]),
       ...overrides,
     };
     const libraryService = {
@@ -481,6 +483,41 @@ describe('MissingResourcesService', () => {
 
       expect(result).toMatchObject({ cleaned: 0, skipped: 1 });
       expect(store.get(user.id)?.orphanedCoverDirs).toHaveLength(1);
+    });
+  });
+
+  describe('listUnavailableBooks', () => {
+    const row = (id: number, libraryId: number, status: string) => ({
+      id,
+      title: `Book ${id}`,
+      authors: [],
+      libraryId,
+      libraryName: `Library ${libraryId}`,
+      formats: ['epub'],
+      status,
+    });
+    const rows = [row(1, 1, 'missing'), row(2, 1, 'present'), row(3, 2, 'missing')];
+    const reader = { id: 8, isSuperuser: false, permissions: [Permission.LibraryDeleteBooks], contentFilters: { hideExplicit: true } };
+
+    it('offers removal only for books still missing from a library the viewer may edit', async () => {
+      const { service, repo } = setup({ findBooksForViewer: vi.fn().mockResolvedValue(rows) });
+
+      const { items } = await service.listUnavailableBooks(reader as never, [1, 2, 3]);
+
+      expect(repo.findBooksForViewer).toHaveBeenCalledWith([1, 2, 3], [1, 2], reader.contentFilters);
+      expect(items.map(({ id, missing, canRemove }) => ({ id, missing, canRemove }))).toEqual([
+        { id: 1, missing: true, canRemove: true },
+        { id: 2, missing: false, canRemove: false },
+        { id: 3, missing: true, canRemove: false },
+      ]);
+    });
+
+    it.each([[[]], [[Permission.LibraryDeleteBooks, Permission.DemoRestricted]]])('offers no removal with permissions %j', async (permissions) => {
+      const { service } = setup({ findBooksForViewer: vi.fn().mockResolvedValue(rows) });
+
+      const { items } = await service.listUnavailableBooks({ ...reader, permissions } as never, [1, 2, 3]);
+
+      expect(items.some((item) => item.canRemove)).toBe(false);
     });
   });
 });

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
-import { COVER_MEDIA } from '@bookorbit/types';
+import { COVER_MEDIA, Permission } from '@bookorbit/types';
 import { ConfigService } from '@nestjs/config';
 import { rm, stat } from 'fs/promises';
 import { join } from 'path';
@@ -13,6 +13,7 @@ import type {
   MissingResourcePage,
   MissingResourcesSummary,
   OrphanedCoverDirEntry,
+  UnavailableBooksResult,
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -54,6 +55,21 @@ export class MissingResourcesService {
     private readonly readingAttemptEvents: ReadingAttemptEventsService,
   ) {
     this.coversRoot = join(config.get<string>('storage.appDataPath')!, 'covers');
+  }
+
+  /** Fork: the books a "Book unavailable" notification named, for anyone who may see them. */
+  async listUnavailableBooks(user: RequestUser, bookIds: number[]): Promise<UnavailableBooksResult> {
+    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    const mayRemove =
+      (user.isSuperuser || user.permissions.includes(Permission.LibraryDeleteBooks)) && !user.permissions?.includes(Permission.DemoRestricted);
+    const editable = new Set(mayRemove ? await this.libraryService.findEditableLibraryIds(user) : []);
+    const rows = await this.repo.findBooksForViewer(bookIds, libraryIds, user.isSuperuser ? undefined : user.contentFilters);
+    return {
+      items: rows.map(({ status, ...row }) => {
+        const missing = status === 'missing';
+        return { ...row, missing, canRemove: missing && editable.has(row.libraryId) };
+      }),
+    };
   }
 
   async getSummary(user: RequestUser): Promise<MissingResourcesSummary> {

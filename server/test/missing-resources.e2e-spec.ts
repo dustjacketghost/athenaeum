@@ -1,3 +1,4 @@
+import { NotificationType, Permission } from '@bookorbit/types';
 import { and, eq, inArray } from 'drizzle-orm';
 import { readFile, rm, writeFile } from 'fs/promises';
 import { join } from 'path';
@@ -8,8 +9,11 @@ import {
   closeMetadataWriteE2EContext,
   createLibraryWithFolder,
   createMetadataWriteE2EContext,
+  createUserAndLogin,
+  grantLibraryAccess,
   locateBookFileByRelPath,
   triggerAndWaitForLibraryScan,
+  waitForCondition,
   type MetadataWriteE2EContext,
 } from './e2e/metadata-write/metadata-write-harness';
 import { createEpubFixture, createPdfFixture, writeFixtureFile } from './e2e/metadata-write/metadata-write-fixture-builder';
@@ -253,5 +257,68 @@ describe('Missing Resources slot covers (e2e)', { timeout: SCENARIO_TIMEOUT_MS }
       .from(schema.books)
       .where(eq(schema.books.libraryId, library.libraryId));
     expect(afterRescan).toEqual([{ id: glass.bookId, status: 'present' }]);
+  });
+
+  it('names books that went missing, shows them to people who may see them, and removes them', async () => {
+    const library = await createLibraryWithFolder(ctx, { name: 'Unavailable books' });
+    await createEpubFixture(library.folderPath, 'gone/gone.epub', { title: 'Gone Book' });
+    await createEpubFixture(library.folderPath, 'kept/kept.epub', { title: 'Kept Book' });
+    await triggerAndWaitForLibraryScan(ctx, library.libraryId);
+    const gone = await locateBookFileByRelPath(ctx, library.libraryId, 'gone/gone.epub');
+    const kept = await locateBookFileByRelPath(ctx, library.libraryId, 'kept/kept.epub');
+
+    const reader = await createUserAndLogin(ctx);
+    const restricted = await createUserAndLogin(ctx);
+    for (const person of [reader, restricted]) await grantLibraryAccess(ctx, person.userId, library.libraryId, 'viewer');
+    await ctx.db.insert(schema.userPermissions).values({ userId: restricted.userId, permissionName: Permission.ExplicitContentBlocked });
+
+    await rm(join(library.folderPath, 'gone'), { recursive: true, force: true });
+    await triggerAndWaitForLibraryScan(ctx, library.libraryId);
+
+    const noticeFor = async (userId: number) => {
+      const [row] = await ctx.db
+        .select()
+        .from(schema.notifications)
+        .where(and(eq(schema.notifications.userId, userId), eq(schema.notifications.type, NotificationType.BooksUnavailable)));
+      return row;
+    };
+    await waitForCondition(async () => {
+      expect(await noticeFor(restricted.userId)).toBeDefined();
+    });
+    expect(await noticeFor(reader.userId)).toMatchObject({
+      message: 'Gone Book is no longer on disk.',
+      meta: { libraryId: library.libraryId, count: 1, books: [{ id: gone.bookId, title: 'Gone Book' }] },
+    });
+    expect(await noticeFor(restricted.userId)).toMatchObject({
+      message: '1 book is no longer available on disk.',
+      meta: { libraryId: library.libraryId, count: 1 },
+    });
+
+    const list = async (token: string, ids = `${gone.bookId},${kept.bookId}`) =>
+      ctx.app.inject({ method: 'GET', url: `/api/v1/maintenance/unavailable-books?ids=${ids}`, headers: authHeader(token) });
+    expect((await list(ctx.adminToken)).json()).toMatchObject({
+      items: [
+        { id: gone.bookId, title: 'Gone Book', missing: true, canRemove: true },
+        { id: kept.bookId, title: 'Kept Book', missing: false, canRemove: false },
+      ],
+    });
+    expect((await list(reader.accessToken)).json()).toMatchObject({
+      items: [
+        { id: gone.bookId, canRemove: false },
+        { id: kept.bookId, canRemove: false },
+      ],
+    });
+    const outsider = await createUserAndLogin(ctx);
+    expect((await list(outsider.accessToken)).json()).toEqual({ items: [] });
+    expect((await list(ctx.adminToken, 'x')).statusCode).toBe(400);
+
+    const cleaned = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/maintenance/missing-resources/books/clean',
+      headers: authHeader(ctx.adminToken),
+      payload: { bookIds: [gone.bookId] },
+    });
+    expect(cleaned.json()).toMatchObject({ cleaned: 1 });
+    expect((await list(ctx.adminToken, String(gone.bookId))).json()).toEqual({ items: [] });
   });
 });

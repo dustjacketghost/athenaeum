@@ -8,10 +8,11 @@ import { CoverSweepStore } from './cover-sweep.store';
 import { MissingResourcesController } from './missing-resources.controller';
 import { MissingResourcesRepository } from './missing-resources.repository';
 import { MissingResourcesService } from './missing-resources.service';
+import { UnavailableBooksController } from './unavailable-books.controller';
 
 @Module({
   imports: [BookModule, BookCoverStoreModule, LibraryModule, ReadingAttemptEventsModule],
-  controllers: [MissingResourcesController],
+  controllers: [MissingResourcesController, UnavailableBooksController],
   providers: [MissingResourcesService, MissingResourcesRepository, CoverSweepStore],
 })
 export class MaintenanceModule {}
