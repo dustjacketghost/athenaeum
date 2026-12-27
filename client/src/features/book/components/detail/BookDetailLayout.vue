@@ -9,10 +9,11 @@ const props = withDefaults(
     canEditMetadata?: boolean
     coverTint?: CoverTint | null
     hasChapters?: boolean
+    chaptersProtected?: boolean
     hasStory?: boolean
     parentLibrary?: { id: number; name: string } | null
   }>(),
-  { coverTint: null, hasChapters: false, hasStory: false, parentLibrary: null },
+  { coverTint: null, hasChapters: false, chaptersProtected: false, hasStory: false, parentLibrary: null },
 )
 
 const tintVars = computed(() => coverTintVars(props.coverTint))
@@ -32,6 +33,7 @@ const tintVars = computed(() => coverTintVars(props.coverTint))
       :book-id="bookId"
       :can-edit-metadata="canEditMetadata"
       :has-chapters="hasChapters"
+      :chapters-protected="chaptersProtected"
       :has-story="hasStory"
       :parent-library="parentLibrary"
     />

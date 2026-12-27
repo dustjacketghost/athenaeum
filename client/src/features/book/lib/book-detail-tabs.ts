@@ -18,6 +18,12 @@ export function hasChaptersTab(book: Pick<BookDetail, 'files'> | null | undefine
   return hasAudioFile(book.files) || hasReadAlongFile(book.files)
 }
 
+/** Fork: rescans leave these chapters alone. Narration read from a read-along EPUB has nothing to protect. */
+export function hasProtectedChapters(book: Pick<BookDetail, 'files' | 'lockedFields'> | null | undefined): boolean {
+  if (!book) return false
+  return hasAudioFile(book.files) && book.lockedFields.includes('chapters')
+}
+
 /** Fork: the Story tab has a series to recap the earlier books of. */
 export function hasSeriesRecap(book: Pick<BookDetail, 'seriesMemberships'> | null | undefined): boolean {
   return (book?.seriesMemberships ?? []).some((membership) => membership.seriesIndex !== null)

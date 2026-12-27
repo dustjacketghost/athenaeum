@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BookDetail } from '@bookorbit/types'
-import { hasChaptersTab } from '../book-detail-tabs'
+import { hasChaptersTab, hasProtectedChapters } from '../book-detail-tabs'
 
 type TabBook = Pick<BookDetail, 'audioMetadata' | 'files'>
 
@@ -37,5 +37,23 @@ describe('hasChaptersTab', () => {
   it('stays off for a plain EPUB whose detail carries narrators', () => {
     const narrated = { narrators: [{ id: 1, name: 'Narrator One', sortName: null, displayOrder: 0 }], durationSeconds: null }
     expect(hasChaptersTab(book([{ id: 1, format: 'epub', role: 'content' }], narrated))).toBe(false)
+  })
+})
+
+describe('hasProtectedChapters', () => {
+  const M4B = { id: 1, format: 'm4b', role: 'content' }
+
+  function lockable(files: Array<Record<string, unknown>>, lockedFields: BookDetail['lockedFields']) {
+    return { files, lockedFields } as unknown as Pick<BookDetail, 'files' | 'lockedFields'>
+  }
+
+  it('follows the chapters lock of an audiobook', () => {
+    expect(hasProtectedChapters(lockable([M4B], ['title', 'chapters']))).toBe(true)
+    expect(hasProtectedChapters(lockable([M4B], ['title']))).toBe(false)
+  })
+
+  it('is off without a book, and for read-along narration that has no chapters to protect', () => {
+    expect(hasProtectedChapters(null)).toBe(false)
+    expect(hasProtectedChapters(lockable([READ_ALONG], ['chapters']))).toBe(false)
   })
 })
