@@ -535,7 +535,7 @@ export class ProviderOperationExecutor {
     })();
     try {
       const outcome = await raceAbort(live, request.signal);
-      if (outcome === ABORTED) return { source: 'none', liveOutcome: 'timeout', outboundRequests: record.outboundRequests };
+      if (outcome === ABORTED) return { source: 'none', liveOutcome: 'timeout', outboundRequests: record.outboundRequests, problem: record.problem };
       if (outcome.kind === 'ok') {
         return { value: outcome.value, source: 'live', liveOutcome: 'ok', outboundRequests: record.outboundRequests, problem: record.problem };
       }

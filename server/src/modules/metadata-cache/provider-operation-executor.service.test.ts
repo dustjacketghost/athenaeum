@@ -5,6 +5,7 @@ import {
   markProviderDegraded,
   markProviderFailed,
   markProviderTruncated,
+  reportProviderProblem,
 } from '../../common/provider-cache/provider-call-context';
 import type { CacheDirective, CacheKeyDescriptor, ProviderCacheSpec } from '../../common/provider-cache/provider-cache-spec';
 import type { ProviderOperationRequest } from './provider-operation-executor.service';
@@ -289,6 +290,21 @@ describe('ProviderOperationExecutor', () => {
 
     expect(await staying).toMatchObject({ source: 'live', value: [{ id: 'a' }] });
   });
+
+  it.each([['with the cache', makeSpec()] as const, ['without the cache', undefined] as const])(
+    'keeps what the provider reported before a timeout, %s',
+    async (_label, spec) => {
+      const deadline = new AbortController();
+      const live = vi.fn(() => {
+        reportProviderProblem({ reason: 'refused', httpStatus: 503 });
+        return new Promise<Item[]>(() => undefined);
+      });
+      const pending = harness.executor.execute(request(live, { spec, signal: deadline.signal }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      deadline.abort();
+      expect(await pending).toMatchObject({ liveOutcome: 'timeout', problem: { reason: 'refused', httpStatus: 503 } });
+    },
+  );
 
   it('does not store what a cancelled call returned after every caller left', async () => {
     let release!: () => void;
