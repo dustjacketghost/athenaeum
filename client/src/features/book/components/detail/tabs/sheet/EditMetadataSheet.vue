@@ -41,7 +41,7 @@ const {
   includeNarrators,
   includeAudioMetadata,
   isIssue,
-  isPrimaryComic,
+  showComicDetails,
   searchAuthors,
   searchNarrators,
   searchSeriesName,
@@ -456,7 +456,7 @@ function handleTitleLockToggle() {
             <SheetCustomFields />
           </template>
 
-          <template v-if="isPrimaryComic">
+          <template v-if="showComicDetails">
             <h3 :class="GROUP_HEADING">{{ t('book.detail.editMetadata.sheet.comic') }}</h3>
             <SheetComicRows />
           </template>

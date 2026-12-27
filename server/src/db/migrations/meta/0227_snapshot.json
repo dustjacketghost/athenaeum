@@ -1,6 +1,6 @@
 {
-  "id": "ca809abf-8799-430b-8254-5c9fa24aa150",
-  "prevId": "932caf2a-1f66-40b5-8468-916d6bb23dee",
+  "id": "932caf2a-1f66-40b5-8468-916d6bb23dee",
+  "prevId": "e1ddd80c-e585-4aee-bb8a-b07c98770c02",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -31253,88 +31253,6 @@
           "tableFrom": "story_so_far",
           "tableTo": "books",
           "columnsFrom": ["through_book_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.scene_skip_queue": {
-      "name": "scene_skip_queue",
-      "schema": "",
-      "columns": {
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "file_id": {
-          "name": "file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_by": {
-          "name": "requested_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "scene_skip_queue_created_at_idx": {
-          "name": "scene_skip_queue_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "scene_skip_queue_book_id_books_id_fk": {
-          "name": "scene_skip_queue_book_id_books_id_fk",
-          "tableFrom": "scene_skip_queue",
-          "tableTo": "books",
-          "columnsFrom": ["book_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "scene_skip_queue_file_id_book_files_id_fk": {
-          "name": "scene_skip_queue_file_id_book_files_id_fk",
-          "tableFrom": "scene_skip_queue",
-          "tableTo": "book_files",
-          "columnsFrom": ["file_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "scene_skip_queue_requested_by_users_id_fk": {
-          "name": "scene_skip_queue_requested_by_users_id_fk",
-          "tableFrom": "scene_skip_queue",
-          "tableTo": "users",
-          "columnsFrom": ["requested_by"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"

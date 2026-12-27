@@ -1,6 +1,6 @@
 {
-  "id": "825e9248-5335-4cac-b9ed-a527053630ce",
-  "prevId": "037c671a-4d59-49a9-9f5c-9f0f22eee8e0",
+  "id": "037c671a-4d59-49a9-9f5c-9f0f22eee8e0",
+  "prevId": "85a4d89d-9a2f-44b5-b07f-9ccbf98e50e4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -30878,54 +30878,6 @@
           "columnsFrom": ["owned_book_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.user_ai_allowances": {
-      "name": "user_ai_allowances",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "monthly_limit_micros": {
-          "name": "monthly_limit_micros",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "notified_month": {
-          "name": "notified_month",
-          "type": "varchar(7)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "user_ai_allowances_user_id_users_id_fk": {
-          "name": "user_ai_allowances_user_id_users_id_fk",
-          "tableFrom": "user_ai_allowances",
-          "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

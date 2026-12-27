@@ -1,6 +1,6 @@
 {
-  "id": "baf2956f-948e-40be-9674-b3bf5dfc2cde",
-  "prevId": "df4c5645-30ab-41a3-9def-099d845d836c",
+  "id": "df4c5645-30ab-41a3-9def-099d845d836c",
+  "prevId": "825e9248-5335-4cac-b9ed-a527053630ce",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -30360,69 +30360,6 @@
           "tableFrom": "scene_skip_scans",
           "tableTo": "users",
           "columnsFrom": ["started_by"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.book_explicit_flags": {
-      "name": "book_explicit_flags",
-      "schema": "",
-      "columns": {
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "explicit": {
-          "name": "explicit",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "file_id": {
-          "name": "file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "book_explicit_flags_book_id_books_id_fk": {
-          "name": "book_explicit_flags_book_id_books_id_fk",
-          "tableFrom": "book_explicit_flags",
-          "tableTo": "books",
-          "columnsFrom": ["book_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "book_explicit_flags_file_id_book_files_id_fk": {
-          "name": "book_explicit_flags_file_id_book_files_id_fk",
-          "tableFrom": "book_explicit_flags",
-          "tableTo": "book_files",
-          "columnsFrom": ["file_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"

@@ -20,7 +20,7 @@ const {
   handleLockToggle,
   includeAudioMetadata,
   isIssue,
-  isPrimaryComic,
+  showComicDetails,
   handlePublishedYearInput,
   formDisabled,
 } = useEditMetadataSheet()
@@ -76,7 +76,7 @@ const { t } = useI18n()
           <SheetCustomFields />
         </template>
 
-        <template v-if="isPrimaryComic">
+        <template v-if="showComicDetails">
           <h3 :class="GROUP_HEADING">{{ t('book.detail.editMetadata.sheet.comic') }}</h3>
           <SheetComicRows />
         </template>

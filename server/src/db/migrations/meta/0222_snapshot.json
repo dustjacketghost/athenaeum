@@ -1,6 +1,6 @@
 {
-  "id": "2f91a7c1-0fb3-4a54-b310-9c596e7e376e",
-  "prevId": "86713d85-43c3-46a7-b4f5-1b081bc62bbd",
+  "id": "86713d85-43c3-46a7-b4f5-1b081bc62bbd",
+  "prevId": "baf2956f-948e-40be-9674-b3bf5dfc2cde",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -31286,63 +31286,6 @@
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.recap_voice_preferences": {
-      "name": "recap_voice_preferences",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "provider_id": {
-          "name": "provider_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "voice_id": {
-          "name": "voice_id",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "recap_voice_preferences_user_id_users_id_fk": {
-          "name": "recap_voice_preferences_user_id_users_id_fk",
-          "tableFrom": "recap_voice_preferences",
-          "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "recap_voice_preferences_provider_id_tts_providers_id_fk": {
-          "name": "recap_voice_preferences_provider_id_tts_providers_id_fk",
-          "tableFrom": "recap_voice_preferences",
-          "tableTo": "tts_providers",
-          "columnsFrom": ["provider_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
