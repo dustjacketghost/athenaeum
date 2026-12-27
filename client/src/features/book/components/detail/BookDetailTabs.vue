@@ -2,11 +2,12 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { Lock } from '@lucide/vue'
 import { normalizeBookDetailTab, type BookDetailTab } from '@/features/book/lib/book-detail-tabs'
 import { useDetailsEditingSwitch } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
 import { usePublicDemo } from '@/composables/usePublicDemo'
 
-const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean; hasStory?: boolean }>()
+const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean; chaptersProtected?: boolean; hasStory?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
@@ -48,6 +49,15 @@ function navigate(tab: BookDetailTab) {
       @click="navigate(tabItem.tab)"
     >
       {{ tabItem.label }}
+      <span
+        v-if="tabItem.tab === 'chapters' && chaptersProtected"
+        data-testid="chapters-tab-lock"
+        class="relative inline-block align-[-0.125em]"
+        :title="t('book.detail.chapters.protectedHint')"
+      >
+        <Lock class="size-3.5" aria-hidden="true" />
+        <span class="sr-only">{{ t('book.detail.chapters.protected') }}</span>
+      </span>
     </button>
   </div>
 </template>
