@@ -267,4 +267,20 @@ describe('Editing on the Details page', () => {
       expect([...originalFields].filter((field) => !inPlaceFields.has(field))).toEqual([])
     },
   )
+
+  it.each(['sheet', 'details'] as const)(
+    'shows comic fields on an EPUB only when the book has comic details, in the %s layout',
+    async (editLayout) => {
+      editMetadataLayout.value = editLayout
+      const files = [makeFile(1, 'epub', 'primary')]
+      const wrapper = mountDetails(makeBook({ files, comicMetadata: { issueNumber: '7' } } as Partial<BookDetail>), true)
+      await flushPromises()
+      expect(wrapper.get<HTMLInputElement>('[data-field="comicIssueNumber"] input').element.value).toBe('7')
+      wrapper.unmount()
+
+      const plain = mountDetails(makeBook({ files } as Partial<BookDetail>), true)
+      await flushPromises()
+      expect(plain.find('[data-field="comicIssueNumber"]').exists()).toBe(false)
+    },
+  )
 })
