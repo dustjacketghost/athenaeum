@@ -81,6 +81,18 @@ describe('what an Amazon search says when it comes back empty', () => {
     expect(await searchAmazon(respond)).toEqual(status({ reason: 'unknown_id', httpStatus: 404 }));
   });
 
+  it('does not blame the stored id for a listed product Amazon has no page for', async () => {
+    const respond = (url: string) => {
+      if (url.endsWith('/dp/1335006974')) return new Response('<span id="productTitle">Unrelated Cookbook</span>');
+      return isLookup(url) ? new Response('', { status: 404 }) : new Response(RESULTS);
+    };
+    expect(await searchAmazon(respond)).toEqual(status({ reason: 'refused', httpStatus: 404 }));
+  });
+
+  it('reports an empty page', async () => {
+    expect(await searchAmazon(() => new Response(''))).toEqual(status({ reason: 'unreadable' }));
+  });
+
   it('reports a connection that failed', async () => {
     const respond = () => {
       throw new TypeError('fetch failed');

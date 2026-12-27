@@ -22,6 +22,7 @@ export class AmazonProvider implements IdentifiableProvider {
   readonly key = MetadataProviderKey.AMAZON;
   readonly label = 'Amazon';
   readonly identifiable = true as const;
+  readonly isbnLastForAudiobooks = true;
 
   private readonly logger = new Logger(AmazonProvider.name);
 
@@ -68,7 +69,7 @@ export class AmazonProvider implements IdentifiableProvider {
   async lookupById(providerId: string, signal?: AbortSignal): Promise<MetadataCandidate | null> {
     const { enabled, domain, cookie } = await this.providerConfig.getConfig().then((c) => c.amazon);
     if (!enabled) return null;
-    return this.fetchByAsin(providerId, domain, cookie, signal);
+    return this.fetchByAsin(providerId, domain, cookie, signal, true);
   }
 
   private async searchAsins(params: MetadataSearchParams, domain: string, cookie: string, limit: number, signal?: AbortSignal): Promise<string[]> {
@@ -76,7 +77,7 @@ export class AmazonProvider implements IdentifiableProvider {
     if (!query) return [];
     const url = `${amazonOrigin(domain)}/gp/aw/s?k=${encodeURIComponent(query)}&i=stripbooks`;
     const html = await this.fetchHtml(url, cookie, 'search', query, undefined, signal);
-    if (!html) return [];
+    if (html === null) return [];
     if (!isSearchResultsPage(html)) {
       markProviderDegraded('amazon.search: not a results page');
       reportProviderProblem({ reason: 'unreadable' });
@@ -84,10 +85,16 @@ export class AmazonProvider implements IdentifiableProvider {
     return extractAsins(html, limit);
   }
 
-  private async fetchByAsin(asin: string, domain: string, cookie: string, signal?: AbortSignal): Promise<MetadataCandidate | null> {
+  private async fetchByAsin(
+    asin: string,
+    domain: string,
+    cookie: string,
+    signal?: AbortSignal,
+    isStoredId = false,
+  ): Promise<MetadataCandidate | null> {
     const url = new URL(`/dp/${encodeURIComponent(asin)}`, amazonOrigin(domain));
-    const html = await this.fetchHtml(url.toString(), cookie, 'lookup', undefined, asin, signal);
-    if (!html) return null;
+    const html = await this.fetchHtml(url.toString(), cookie, 'lookup', undefined, asin, signal, isStoredId);
+    if (html === null) return null;
     const data = parseBookPage(html);
     if (!data.title) {
       markProviderDegraded('amazon.lookup: product page did not parse');
@@ -132,6 +139,7 @@ export class AmazonProvider implements IdentifiableProvider {
     query?: string,
     providerId?: string,
     signal?: AbortSignal,
+    isStoredId = false,
   ): Promise<string | null> {
     const headers = amazonRequestHeaders(cookie);
     const startedAt = Date.now();
@@ -141,7 +149,7 @@ export class AmazonProvider implements IdentifiableProvider {
     try {
       const res = await fetchWithThrottle(url, { headers, signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.SCRAPE, signal) });
       if (!res.ok) {
-        const unknownId = op === 'lookup' && res.status === 404;
+        const unknownId = isStoredId && res.status === 404;
         reportProviderProblem({ reason: unknownId ? 'unknown_id' : 'refused', httpStatus: res.status });
         this.logger.warn(
           `[amazon] [fail] op=${op}${safeQuery ? ` query="${safeQuery}"` : ''}${safeProviderId ? ` providerId="${safeProviderId}"` : ''} status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`,
