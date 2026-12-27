@@ -221,6 +221,19 @@ describe('MetadataMatchWorkspace', () => {
     wrapper.unmount()
   })
 
+  it('says why a source came back empty, beside the results and on its chip', () => {
+    const wrapper = mountWorkspace({
+      results: [goodreads],
+      providerCounts: { goodreads: 1 },
+      interruptedProviders: [{ provider: 'amazon', outcome: 'failed', problem: { reason: 'refused', httpStatus: 503 } }],
+    })
+
+    const reason = 'Amazon refused the request (error 503).'
+    expect(wrapper.get('[data-match-results] [role="status"]').text()).toContain(reason)
+    expect(wrapper.find(`button[title="${reason}"]`).exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('compares a fixed result on its own, without the results list', () => {
     const fetched: MetadataCandidate = {
       provider: 'auto' as MetadataCandidate['provider'],

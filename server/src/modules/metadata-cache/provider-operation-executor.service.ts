@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { MetadataCacheEntryStatus, MetadataCacheNamespace } from '@bookorbit/types';
+import type { MetadataCacheEntryStatus, MetadataCacheNamespace, MetadataProviderProblem } from '@bookorbit/types';
 
 import type { CacheCodec } from '../../common/provider-cache/cache-codec';
 import { ProviderCallRecord, runWithProviderCallRecord } from '../../common/provider-cache/provider-call-context';
@@ -65,6 +65,8 @@ export interface ProviderOperationResult<T> {
   /** Outbound requests the live call made, including auxiliary ones; 0 for a cache answer. */
   outboundRequests: number;
   uncacheableReason?: string;
+  /** What the provider said went wrong during the live call, if anything. */
+  problem?: MetadataProviderProblem;
 }
 
 interface CachePlan {
@@ -163,7 +165,7 @@ export class ProviderOperationExecutor {
     }
 
     if (request.signal?.aborted) {
-      return this.afterFailure(request, plan, fallbackCandidate, { kind: 'failed', outcome: 'failed', error: undefined }, 'timeout', 0);
+      return this.afterFailure(request, plan, fallbackCandidate, { kind: 'failed', outcome: 'failed', error: undefined }, 'timeout');
     }
 
     const shared = this.joinOrStart(request, plan);
@@ -174,14 +176,7 @@ export class ProviderOperationExecutor {
       // The deadline passed during the cache write: the provider's answer is already in hand.
       if (!shared.answered) {
         this.detach(shared);
-        return this.afterFailure(
-          request,
-          plan,
-          fallbackCandidate,
-          { kind: 'failed', outcome: 'failed', error: undefined },
-          'timeout',
-          shared.record.outboundRequests,
-        );
+        return this.afterFailure(request, plan, fallbackCandidate, { kind: 'failed', outcome: 'failed', error: undefined }, 'timeout', shared.record);
       }
       shared.waiters -= 1;
       outcome = shared.answered;
@@ -193,7 +188,7 @@ export class ProviderOperationExecutor {
     if (outcome.kind === 'ok') {
       const value = this.fitToRequest(request, outcome.value, shared.maxCandidates);
       if (outcome.liveFailed && request.directive.allowFallback) {
-        const fallback = await this.fallbackAfterRecordedFailure(request, plan, fallbackCandidate, value, shared.record.outboundRequests);
+        const fallback = await this.fallbackAfterRecordedFailure(request, plan, fallbackCandidate, value, shared.record);
         if (fallback) return fallback;
       }
       return {
@@ -202,9 +197,10 @@ export class ProviderOperationExecutor {
         liveOutcome: 'ok',
         outboundRequests: shared.record.outboundRequests,
         uncacheableReason: outcome.uncacheableReason,
+        problem: shared.record.problem,
       };
     }
-    return this.afterFailure(request, plan, fallbackCandidate, outcome, outcome.outcome, shared.record.outboundRequests);
+    return this.afterFailure(request, plan, fallbackCandidate, outcome, outcome.outcome, shared.record);
   }
 
   /**
@@ -217,7 +213,7 @@ export class ProviderOperationExecutor {
     plan: CachePlan,
     strictCandidate: StoredAnswer<T> | null | undefined,
     liveValue: T,
-    outboundRequests: number,
+    record: ProviderCallRecord,
   ): Promise<ProviderOperationResult<T> | null> {
     const stored = strictCandidate ?? (await this.readStored(request, plan, true));
     if (!stored) return null;
@@ -230,7 +226,8 @@ export class ProviderOperationExecutor {
       stale: stored.freshness !== 'fresh',
       liveOutcome: 'failed',
       partial: request.codec.isEmpty(liveValue) ? undefined : liveValue,
-      outboundRequests,
+      outboundRequests: record.outboundRequests,
+      problem: record.problem,
     };
   }
 
@@ -348,14 +345,15 @@ export class ProviderOperationExecutor {
     strictCandidate: StoredAnswer<T> | null | undefined,
     failure: Extract<SharedOutcome<T>, { kind: 'failed' }>,
     liveOutcome: LiveOutcome,
-    outboundRequests: number,
+    record?: ProviderCallRecord,
   ): Promise<ProviderOperationResult<T>> {
     const base = {
       liveOutcome,
       error: failure.error,
       retryAfterSeconds: failure.retryAfterSeconds,
       partial: failure.partial,
-      outboundRequests,
+      outboundRequests: record?.outboundRequests ?? 0,
+      problem: record?.problem,
     };
     if (request.directive.allowFallback) {
       const stored = strictCandidate ?? (await this.readStored(request, plan, true));
@@ -538,7 +536,9 @@ export class ProviderOperationExecutor {
     try {
       const outcome = await raceAbort(live, request.signal);
       if (outcome === ABORTED) return { source: 'none', liveOutcome: 'timeout', outboundRequests: record.outboundRequests };
-      if (outcome.kind === 'ok') return { value: outcome.value, source: 'live', liveOutcome: 'ok', outboundRequests: record.outboundRequests };
+      if (outcome.kind === 'ok') {
+        return { value: outcome.value, source: 'live', liveOutcome: 'ok', outboundRequests: record.outboundRequests, problem: record.problem };
+      }
       return {
         source: 'none',
         liveOutcome: outcome.outcome,
@@ -546,6 +546,7 @@ export class ProviderOperationExecutor {
         retryAfterSeconds: outcome.retryAfterSeconds,
         partial: outcome.partial,
         outboundRequests: record.outboundRequests,
+        problem: record.problem,
       };
     } finally {
       request.signal?.removeEventListener('abort', forwardAbort);

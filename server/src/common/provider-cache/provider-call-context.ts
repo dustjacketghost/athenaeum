@@ -1,5 +1,16 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+import type { MetadataProviderProblem, MetadataProviderProblemReason } from '@bookorbit/types';
+
+/** Most telling first: a refusal explains an empty search better than a page that did not parse. */
+const PROBLEM_PRIORITY: readonly MetadataProviderProblemReason[] = ['bot_check', 'refused', 'unreachable', 'unreadable', 'unknown_id'];
+
+export function mostTellingProblem(problems: readonly (MetadataProviderProblem | undefined)[]): MetadataProviderProblem | undefined {
+  return problems
+    .filter((problem) => problem !== undefined)
+    .sort((a, b) => PROBLEM_PRIORITY.indexOf(a.reason) - PROBLEM_PRIORITY.indexOf(b.reason))[0];
+}
+
 /** `accepted` marks a status the provider treats as a normal answer for that request (e.g. 404 for optional data). */
 export type ProviderRequestOutcome =
   { kind: 'status'; status: number; accepted?: boolean } | { kind: 'error'; errorClass: string } | { kind: 'aborted' };
@@ -16,6 +27,7 @@ export class ProviderCallRecord {
   private indefiniteAuxiliaryCount = 0;
   private readonly failures: string[] = [];
   private readonly degradations: string[] = [];
+  private readonly problems: MetadataProviderProblem[] = [];
   private truncatedFlag = false;
   private attemptCount = 0;
 
@@ -40,6 +52,15 @@ export class ProviderCallRecord {
 
   markDegraded(reason: string): void {
     this.degradations.push(reason);
+  }
+
+  reportProblem(problem: MetadataProviderProblem): void {
+    this.problems.push(problem);
+  }
+
+  /** The best explanation the provider gave, to show if the search ends up empty. */
+  get problem(): MetadataProviderProblem | undefined {
+    return mostTellingProblem(this.problems);
   }
 
   markTruncated(): void {
@@ -126,6 +147,11 @@ export function markProviderFailed(reason: string): void {
 /** The provider answered, but with less than a complete result (challenge page, skipped detail). */
 export function markProviderDegraded(reason: string): void {
   storage.getStore()?.markDegraded(reason);
+}
+
+/** Explains an empty answer to the person searching. Has no effect on caching or on throttling. */
+export function reportProviderProblem(problem: MetadataProviderProblem): void {
+  storage.getStore()?.reportProblem(problem);
 }
 
 /** The provider stopped early on its own search budget. */

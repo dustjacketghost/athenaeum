@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { coverShapeFromSize, MetadataCandidate, MetadataProviderKey, parseSeriesIndex } from '@bookorbit/types';
 
 import { ProviderConfigService } from '../../../metadata-preferences/provider-config.service';
-import { markProviderDegraded, markProviderFailed } from '../../../../common/provider-cache/provider-call-context';
+import { markProviderDegraded, markProviderFailed, reportProviderProblem } from '../../../../common/provider-cache/provider-call-context';
 import type { ProviderCacheSpec } from '../../../../common/provider-cache/provider-cache-spec';
 import { amazonRequestHeaders, isAmazonBotChallenge } from '../../../../common/utils/amazon-http.utils';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
@@ -15,7 +15,7 @@ import { MetadataSearchParams } from '../metadata-search-params';
 import { pickSearchInputs, providerCacheContext, requestedMax } from '../provider-cache';
 import { buildRequestSignal, normalizeMaxCandidates, rethrowWithPartialCandidates, sleep } from '../provider-utils';
 import { amazonLocaleCookies } from './amazon-locale-cookies';
-import { extractAsins, parseBookPage } from './amazon.scraper';
+import { extractAsins, isSearchResultsPage, parseBookPage } from './amazon.scraper';
 
 @Injectable()
 export class AmazonProvider implements IdentifiableProvider {
@@ -76,7 +76,12 @@ export class AmazonProvider implements IdentifiableProvider {
     if (!query) return [];
     const url = `${amazonOrigin(domain)}/gp/aw/s?k=${encodeURIComponent(query)}&i=stripbooks`;
     const html = await this.fetchHtml(url, cookie, 'search', query, undefined, signal);
-    return html ? extractAsins(html, limit) : [];
+    if (!html) return [];
+    if (!isSearchResultsPage(html)) {
+      markProviderDegraded('amazon.search: not a results page');
+      reportProviderProblem({ reason: 'unreadable' });
+    }
+    return extractAsins(html, limit);
   }
 
   private async fetchByAsin(asin: string, domain: string, cookie: string, signal?: AbortSignal): Promise<MetadataCandidate | null> {
@@ -86,6 +91,7 @@ export class AmazonProvider implements IdentifiableProvider {
     const data = parseBookPage(html);
     if (!data.title) {
       markProviderDegraded('amazon.lookup: product page did not parse');
+      reportProviderProblem({ reason: 'unreadable' });
       return null;
     }
     return {
@@ -135,6 +141,8 @@ export class AmazonProvider implements IdentifiableProvider {
     try {
       const res = await fetchWithThrottle(url, { headers, signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.SCRAPE, signal) });
       if (!res.ok) {
+        const unknownId = op === 'lookup' && res.status === 404;
+        reportProviderProblem({ reason: unknownId ? 'unknown_id' : 'refused', httpStatus: res.status });
         this.logger.warn(
           `[amazon] [fail] op=${op}${safeQuery ? ` query="${safeQuery}"` : ''}${safeProviderId ? ` providerId="${safeProviderId}"` : ''} status=${res.status} durationMs=${Date.now() - startedAt} message="non-ok response"`,
         );
@@ -143,6 +151,7 @@ export class AmazonProvider implements IdentifiableProvider {
       const html = await res.text();
       if (isAmazonBotChallenge(html)) {
         markProviderDegraded('amazon: bot challenge');
+        reportProviderProblem({ reason: 'bot_check' });
         throw new ProviderThrottleError(undefined, 'bot challenge');
       }
       this.logger.log(
@@ -157,6 +166,7 @@ export class AmazonProvider implements IdentifiableProvider {
         throw err;
       }
       markProviderFailed(`amazon.${op}: unusable response`);
+      reportProviderProblem({ reason: 'unreachable' });
       this.logger.warn(
         `[amazon] [fail] op=${op}${safeQuery ? ` query="${safeQuery}"` : ''}${safeProviderId ? ` providerId="${safeProviderId}"` : ''} durationMs=${Date.now() - startedAt} message="${err instanceof Error ? err.message : String(err)}"`,
       );

@@ -56,6 +56,13 @@ export function parseBookPage(html: string): AmazonBookData {
   };
 }
 
+const RESULTS_PAGE_PATTERN = /s-search-result|s-main-slot|s-result-list|no results for/i;
+
+/** An empty results page still carries the results container; a stand-in page, such as a sign-in, does not. */
+export function isSearchResultsPage(html: string): boolean {
+  return RESULTS_PAGE_PATTERN.test(html);
+}
+
 // Format preference: lower index = higher priority.
 const FORMAT_PREFERENCE = ['kindle', 'paperback', 'mass market paperback', 'hardcover', 'library binding'];
 

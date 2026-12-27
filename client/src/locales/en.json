@@ -9504,6 +9504,11 @@
           "providerTimedOut": "{provider} took too long to respond.",
           "providerThrottled": "{provider} has hit its rate limit. Wait a moment and try again.",
           "providerFailed": "{provider} could not be reached.",
+          "providerBotCheck": "{provider} asked for a bot check, which the server cannot answer.",
+          "providerRefused": "{provider} refused the request.",
+          "providerRefusedStatus": "{provider} refused the request (error {status}).",
+          "providerUnreadable": "{provider} sent a page that could not be read.",
+          "providerUnknownId": "{provider} has no page for the saved ID.",
           "searchInterruptedHint": "Try again, or narrow the search scope.",
           "searchPrompt": "Search above, then click a result to start comparing metadata."
         },

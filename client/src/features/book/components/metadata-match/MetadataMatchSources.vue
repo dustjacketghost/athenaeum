@@ -2,16 +2,17 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, Loader2, TriangleAlert } from '@lucide/vue'
-import type { MetadataProviderInfo, MetadataProviderKey, MetadataProviderSearchOutcome } from '@bookorbit/types'
+import type { MetadataProviderInfo, MetadataProviderKey, MetadataProviderSearchStatus } from '@bookorbit/types'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { formatList } from '@/i18n/formatters'
 import { getProviderColor, providerActivePillStyle } from '../../lib/metadata-fetch'
+import { interruptionMessage } from '../../lib/provider-interruption'
 
 const props = defineProps<{
   providers: MetadataProviderInfo[]
   selectedProviders: MetadataProviderKey[]
   providerCounts: Partial<Record<MetadataProviderKey, number>>
-  interruptedProviders: { provider: MetadataProviderKey; outcome: MetadataProviderSearchOutcome }[]
+  interruptedProviders: MetadataProviderSearchStatus[]
   retryingProviders: MetadataProviderKey[]
   isStreaming: boolean
 }>()
@@ -48,7 +49,7 @@ const scopeLabel = computed(() => {
   return t('book.detail.editMetadata.searchPanel.custom')
 })
 
-const stoppedProviders = computed(() => new Set(props.interruptedProviders.map((entry) => entry.provider)))
+const stoppedProviders = computed(() => new Map(props.interruptedProviders.map((status) => [status.provider, status])))
 
 function isOn(key: MetadataProviderKey): boolean {
   return props.selectedProviders.includes(key)
@@ -66,6 +67,13 @@ function chipLabel(provider: MetadataProviderInfo): string {
   if (status === 'searching') return t('book.detail.editMetadata.match.sources.searching', { provider: provider.label })
   if (status === 'stopped') return t('book.detail.editMetadata.match.sources.stopped', { provider: provider.label })
   return t('book.detail.editMetadata.match.sources.count', { provider: provider.label, count: props.providerCounts[provider.key] ?? 0 })
+}
+
+function chipTitle(provider: MetadataProviderInfo): string | undefined {
+  const status = stoppedProviders.value.get(provider.key)
+  if (status && statusOf(provider) === 'stopped') return interruptionMessage(t, status, provider.label)
+  if (provider.selectedByFieldRules !== false) return undefined
+  return t('book.detail.editMetadata.searchPanel.providerNotInFieldRules', { provider: provider.label })
 }
 
 function chipStyle(key: MetadataProviderKey): Record<string, string> {
@@ -160,11 +168,7 @@ function handleSelectFieldRules() {
         :style="chipStyle(provider.key)"
         :aria-pressed="isOn(provider.key)"
         :aria-label="chipLabel(provider)"
-        :title="
-          provider.selectedByFieldRules === false
-            ? t('book.detail.editMetadata.searchPanel.providerNotInFieldRules', { provider: provider.label })
-            : undefined
-        "
+        :title="chipTitle(provider)"
         @click="handleToggle(provider.key)"
       >
         <span
