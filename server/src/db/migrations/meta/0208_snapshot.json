@@ -1,6 +1,6 @@
 {
-  "id": "28a719c0-bdbb-423b-82b4-866c62ca1abf",
-  "prevId": "242190db-bc5f-41b8-8690-daea2d1352be",
+  "id": "242190db-bc5f-41b8-8690-daea2d1352be",
+  "prevId": "7bcce0f8-1795-41e1-9dda-88a6985b39a6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4438,12 +4438,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "pinned_primary_file_id": {
-          "name": "pinned_primary_file_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "primary_author_sort_name": {
           "name": "primary_author_sort_name",
           "type": "varchar(500)",
@@ -4672,15 +4666,6 @@
           "tableFrom": "books",
           "tableTo": "book_files",
           "columnsFrom": ["primary_file_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "books_pinned_primary_file_id_book_files_id_fk": {
-          "name": "books_pinned_primary_file_id_book_files_id_fk",
-          "tableFrom": "books",
-          "tableTo": "book_files",
-          "columnsFrom": ["pinned_primary_file_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"

@@ -48,7 +48,7 @@ export interface EditMetadataSheetContext {
   includeNarrators: ReadonlyRef<boolean>
   includeAudioMetadata: ReadonlyRef<boolean>
   isIssue: ReadonlyRef<boolean>
-  isPrimaryComic: ReadonlyRef<boolean>
+  showComicDetails: ReadonlyRef<boolean>
 
   searchAuthors: Search
   searchNarrators: Search

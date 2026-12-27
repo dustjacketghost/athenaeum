@@ -1,6 +1,6 @@
 {
-  "id": "e1ddd80c-e585-4aee-bb8a-b07c98770c02",
-  "prevId": "fcd22511-68ed-42a3-88df-de3893cebf8b",
+  "id": "fcd22511-68ed-42a3-88df-de3893cebf8b",
+  "prevId": "ff7f96f5-295c-45c3-9441-88e619235106",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6998,19 +6998,6 @@
             "type": "stored"
           }
         },
-        "kind": {
-          "name": "kind",
-          "type": "varchar(12)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'books'"
-        },
-        "issue_naming": {
-          "name": "issue_naming",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "expected_book_count": {
           "name": "expected_book_count",
           "type": "integer",
@@ -7045,27 +7032,6 @@
         }
       },
       "indexes": {
-        "book_series_normalized_name_kind_uidx": {
-          "name": "book_series_normalized_name_kind_uidx",
-          "columns": [
-            {
-              "expression": "normalized_name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "book_series_normalized_name_variant_uidx": {
           "name": "book_series_normalized_name_variant_uidx",
           "columns": [
@@ -7098,22 +7064,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "book_series_kind_idx": {
-          "name": "book_series_kind_idx",
-          "columns": [
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"book_series\".\"kind\" <> 'books'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -7185,10 +7135,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "book_series_kind_chk": {
-          "name": "book_series_kind_chk",
-          "value": "\"book_series\".\"kind\" in ('books', 'periodical')"
-        },
         "book_series_expected_book_count_range_chk": {
           "name": "book_series_expected_book_count_range_chk",
           "value": "\"book_series\".\"expected_book_count\" IS NULL OR (\"book_series\".\"expected_book_count\" >= 1 AND \"book_series\".\"expected_book_count\" <= 10000)"
@@ -7227,12 +7173,6 @@
         "series_volume_index": {
           "name": "series_volume_index",
           "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "series_order_date": {
-          "name": "series_order_date",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -7296,12 +7236,6 @@
               "nulls": "last"
             },
             {
-              "expression": "series_order_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
               "expression": "(ARRAY[split_part(\"series_volume_index\", '.', 1)::numeric, CASE WHEN \"series_volume_index\" IS NULL THEN NULL WHEN strpos(\"series_volume_index\", '.') = 0 THEN -1::numeric ELSE split_part(\"series_volume_index\", '.', 2)::numeric END])",
               "asc": true,
               "isExpression": true,
@@ -7327,34 +7261,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "book_series_memberships_series_order_date_idx": {
-          "name": "book_series_memberships_series_order_date_idx",
-          "columns": [
-            {
-              "expression": "series_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "series_order_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "book_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"book_series_memberships\".\"series_order_date\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -8769,37 +8675,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "published_date_precision": {
-          "name": "published_date_precision",
-          "type": "varchar(5)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "issue_end_date": {
-          "name": "issue_end_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "issue_number_end": {
-          "name": "issue_number_end",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "issue_label": {
-          "name": "issue_label",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "issue_special": {
-          "name": "issue_special",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "original_published_year": {
           "name": "original_published_year",
           "type": "integer",
@@ -8861,12 +8736,6 @@
         "series_volume_index": {
           "name": "series_volume_index",
           "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "series_order_date": {
-          "name": "series_order_date",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -9309,12 +9178,6 @@
               "nulls": "last"
             },
             {
-              "expression": "series_order_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
               "expression": "(ARRAY[split_part(\"series_volume_index\", '.', 1)::numeric, CASE WHEN \"series_volume_index\" IS NULL THEN NULL WHEN strpos(\"series_volume_index\", '.') = 0 THEN -1::numeric ELSE split_part(\"series_volume_index\", '.', 2)::numeric END])",
               "asc": true,
               "isExpression": true,
@@ -9351,12 +9214,6 @@
               "expression": "(CASE WHEN \"series_unit\" IN ('chapter', 'issue') THEN 1 WHEN \"series_unit\" IS NULL AND \"series_index\" IS NULL THEN 2 ELSE 0 END)",
               "asc": true,
               "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "series_order_date",
-              "isExpression": false,
-              "asc": true,
               "nulls": "last"
             },
             {
@@ -9779,14 +9636,6 @@
         "book_metadata_original_published_year_range_chk": {
           "name": "book_metadata_original_published_year_range_chk",
           "value": "\"book_metadata\".\"original_published_year\" is null or (\"book_metadata\".\"original_published_year\" >= 1000 and \"book_metadata\".\"original_published_year\" <= 2200)"
-        },
-        "book_metadata_published_date_precision_chk": {
-          "name": "book_metadata_published_date_precision_chk",
-          "value": "\"book_metadata\".\"published_date_precision\" is null or \"book_metadata\".\"published_date_precision\" in ('day', 'month', 'year')"
-        },
-        "book_metadata_issue_number_end_format_chk": {
-          "name": "book_metadata_issue_number_end_format_chk",
-          "value": "\"book_metadata\".\"issue_number_end\" is null or \"book_metadata\".\"issue_number_end\" ~ '^[0-9]+([.][0-9]+)?$'"
         },
         "book_metadata_page_count_nonnegative_chk": {
           "name": "book_metadata_page_count_nonnegative_chk",
@@ -30987,12 +30836,6 @@
           "type": "varchar(16)",
           "primaryKey": false,
           "notNull": true
-        },
-        "group_name": {
-          "name": "group_name",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",

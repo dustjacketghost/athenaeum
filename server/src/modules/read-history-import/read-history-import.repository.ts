@@ -89,7 +89,7 @@ export class ReadHistoryImportRepository {
       .onConflictDoUpdate({
         target: [schema.readingProgress.bookFileId, schema.readingProgress.userId],
         setWhere: sql`${schema.readingProgress.percentage} <= 0`,
-        set: { cfi: null, pageNumber: null, percentage: value, positionSeconds: null, updatedAt: now },
+        set: { cfi: null, pageNumber: null, percentage: value, positionSeconds: null, savedFrom: null, updatedAt: now },
       })
       .returning({ bookFileId: schema.readingProgress.bookFileId });
     return row != null;

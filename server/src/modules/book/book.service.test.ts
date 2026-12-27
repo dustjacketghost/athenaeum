@@ -33,6 +33,7 @@ import { sql } from 'drizzle-orm';
 
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { BookQueryBuilder } from './book-query-builder.service';
+import { ClientClosedRequestException, runWithRequestSignal } from '../../common/utils/request-abort.utils';
 import { BookService } from './book.service';
 import { JumpBucketsCache } from './jump-buckets-cache.service';
 import { BookMetadataLockService } from '../book-metadata-lock/book-metadata-lock.service';
@@ -887,8 +888,11 @@ describe('BookService', () => {
         await service.buildMetadataExport({ query: { sort }, listing, format: 'csv' } as never, makeUser());
         await service.buildMetadataExport({ bookIds: [1], sort, listing, format: 'csv' } as never, makeUser());
 
-        for (const call of executeBooksQuery.mock.calls)
-          expect(call.slice(2)).toEqual([expect.objectContaining({ sort }), { defaultCollectionId: 8 }]);
+        const calls = executeBooksQuery.mock.calls.map((call) => call.slice(2));
+        expect(calls).toEqual([
+          [expect.objectContaining({ sort }), { defaultCollectionId: 8 }],
+          [expect.objectContaining({ sort }), { defaultCollectionId: 8, namesBooks: true }],
+        ]);
         expect(executeBooksQuery).toHaveBeenCalledTimes(2);
       });
 
@@ -3580,7 +3584,7 @@ describe('BookService', () => {
         expect(paths.every((path) => !selfWriteRegistry.isSuppressed(path))).toBe(true);
 
         await vi.advanceTimersByTimeAsync(WATCHER_DEBOUNCE_MS);
-        expect(processor.handleUnlink).toHaveBeenCalledExactlyOnceWith(paths[0], 7);
+        expect(processor.handleUnlink).toHaveBeenCalledExactlyOnceWith(paths[0], 7, undefined);
         if (fails) {
           expect(scanner.bufferBookMissingEvent).toHaveBeenCalledExactlyOnceWith(7, [3]);
           expect(scanner.bufferBooksUnavailableNotification).toHaveBeenCalledExactlyOnceWith(7, [3]);
@@ -4115,6 +4119,7 @@ describe('BookService', () => {
         null,
         expect.any(Date),
         undefined,
+        null,
       );
     });
 
@@ -4146,6 +4151,7 @@ describe('BookService', () => {
         null,
         expect.any(Date),
         undefined,
+        null,
       );
       expect(libraryService.findOne).toHaveBeenCalledWith(2);
       expect(userBookStatusService.autoUpdate).toHaveBeenCalledWith(user.id, 11, 50, 3, 97, {
@@ -4184,6 +4190,7 @@ describe('BookService', () => {
         null,
         expect.any(Date),
         undefined,
+        null,
       );
       expect(userBookStatusService.autoUpdate).toHaveBeenCalledWith(user.id, 11, 50, 3, 97, {
         origin: 'bookorbit',
@@ -7032,6 +7039,77 @@ describe('BookService', () => {
       });
     });
 
+    it('loads tagged Opus metadata from the primary file through the real reader (#1447)', async () => {
+      const { mkdtemp, rm } = await vi.importActual<typeof import('fs/promises')>('fs/promises');
+      const { createRequire } = await import('module');
+      const { execFileSync } = await import('child_process');
+      const { extractAudioMetadata: readAudio } = await vi.importActual<typeof import('../metadata/extractors/audio.extractor')>(
+        '../metadata/extractors/audio.extractor',
+      );
+      const requirePackage = createRequire(import.meta.url);
+      const ffmpeg = (requirePackage('@ffmpeg-installer/ffmpeg') as { path: string }).path;
+      const directory = await mkdtemp(join(tmpdir(), 'bookorbit-opus-file-metadata-'));
+      try {
+        const absolutePath = join(directory, 'blinkist-style.opus');
+        execFileSync(
+          ffmpeg,
+          [
+            '-v',
+            'error',
+            '-y',
+            '-f',
+            'lavfi',
+            '-i',
+            'sine=frequency=440:duration=1.25',
+            '-c:a',
+            'libopus',
+            '-metadata',
+            'title=Track title',
+            '-metadata',
+            'album=Test audiobook',
+            '-metadata',
+            'artist=Test Author',
+            '-metadata',
+            'composer=Test Narrator',
+            '-metadata',
+            'description=Regression description',
+            '-metadata',
+            'publisher=Test Publisher',
+            '-metadata',
+            'language=eng',
+            '-metadata',
+            'date=2024-03-21',
+            '-metadata',
+            'genre=Nonfiction',
+            absolutePath,
+          ],
+          { timeout: 10_000 },
+        );
+        const { service, bookRepo } = makeService();
+        const user = makeUser();
+        const access = vi.spyOn(service, 'verifyBookAccess').mockResolvedValue(undefined);
+        bookRepo.findPrimaryFile.mockResolvedValue({ absolutePath, format: 'opus' });
+        mockExtractAudioMetadata.mockImplementation(readAudio);
+
+        await expect(service.getMetadataFromFile(5, user)).resolves.toMatchObject({
+          title: 'Test audiobook',
+          authors: ['Test Author'],
+          narrators: ['Test Narrator'],
+          description: 'Regression description',
+          publisher: 'Test Publisher',
+          language: 'eng',
+          publishedDate: '2024-03-21',
+          publishedYear: 2024,
+          genres: ['Nonfiction'],
+          durationSeconds: 1,
+        });
+        expect(access).toHaveBeenCalledWith(5, user);
+        expect(mockExtractAudioMetadata).toHaveBeenCalledWith(absolutePath);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
+
     it('getMetadataFromFile handles missing or unsupported primary files', async () => {
       const { service, bookRepo } = makeService();
       const user = makeUser();
@@ -7972,7 +8050,7 @@ describe('BookService', () => {
     it('does not call logger.warn when query completes fast', async () => {
       const { service, bookRepo, queryBuilder } = makeService();
       const warnSpy = vi.spyOn((service as unknown as { logger: Logger }).logger, 'warn').mockImplementation(() => undefined);
-      vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(400);
+      vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(100).mockReturnValueOnce(200).mockReturnValueOnce(400);
       queryBuilder.buildOrderBy.mockReturnValue('order-by');
       bookRepo.findCards.mockResolvedValue(emptyCardQueryResult);
 
@@ -7989,7 +8067,7 @@ describe('BookService', () => {
     it('calls logger.warn when a non-collapsed query is slow', async () => {
       const { service, bookRepo, queryBuilder } = makeService();
       const warnSpy = vi.spyOn((service as unknown as { logger: Logger }).logger, 'warn').mockImplementation(() => undefined);
-      vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(600);
+      vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(100).mockReturnValueOnce(300).mockReturnValueOnce(600);
       queryBuilder.buildOrderBy.mockReturnValue('order-by');
       bookRepo.findCards.mockResolvedValue(emptyCardQueryResult);
 
@@ -8002,14 +8080,14 @@ describe('BookService', () => {
 
       expect(warnSpy).toHaveBeenCalledTimes(1);
       expect(warnSpy).toHaveBeenCalledWith(
-        '[book.list_query] [end] userId=12 page=0 size=50 filterCount=0 sortFields=0 collapseSeries=false collapseLinked=false resultCount=0 durationMs=600 - slow query',
+        '[book.list_query] [end] userId=12 page=0 size=50 filterCount=0 sortFields=0 collapseSeries=false collapseLinked=false resultCount=0 queuedMs=200 durationMs=600 - slow query',
       );
     });
 
     it('calls logger.warn when a collapsed query is slow', async () => {
       const { service, bookRepo } = makeService();
       const warnSpy = vi.spyOn((service as unknown as { logger: Logger }).logger, 'warn').mockImplementation(() => undefined);
-      vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(600);
+      vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(100).mockReturnValueOnce(300).mockReturnValueOnce(600);
       vi.spyOn(BookQueryBuilder, 'hasSeriesSelectionFilter').mockReturnValue(false);
       bookRepo.findCardsCollapsed.mockResolvedValue(emptyCardQueryResult);
 
@@ -8022,14 +8100,14 @@ describe('BookService', () => {
 
       expect(warnSpy).toHaveBeenCalledTimes(1);
       expect(warnSpy).toHaveBeenCalledWith(
-        '[book.list_query] [end] userId=12 page=0 size=50 filterCount=0 sortFields=0 collapseSeries=true collapseLinked=false resultCount=0 durationMs=600 - slow query',
+        '[book.list_query] [end] userId=12 page=0 size=50 filterCount=0 sortFields=0 collapseSeries=true collapseLinked=false resultCount=0 queuedMs=200 durationMs=600 - slow query',
       );
     });
 
     it('includes the expected fields in the slow-query warning message', async () => {
       const { service, bookRepo, queryBuilder } = makeService();
       const warnSpy = vi.spyOn((service as unknown as { logger: Logger }).logger, 'warn').mockImplementation(() => undefined);
-      vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(900);
+      vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValueOnce(100).mockReturnValueOnce(300).mockReturnValueOnce(900);
       queryBuilder.buildOrderBy.mockReturnValue('order-by');
       bookRepo.findCards.mockResolvedValue(emptyCardQueryResult);
 
@@ -8051,8 +8129,106 @@ describe('BookService', () => {
       });
 
       expect(warnSpy).toHaveBeenCalledWith(
-        '[book.list_query] [end] userId=77 page=2 size=25 filterCount=2 sortFields=2 collapseSeries=false collapseLinked=false resultCount=0 durationMs=900 - slow query',
+        '[book.list_query] [end] userId=77 page=2 size=25 filterCount=2 sortFields=2 collapseSeries=false collapseLinked=false resultCount=0 queuedMs=200 durationMs=900 - slow query',
       );
+    });
+
+    describe('taking turns', () => {
+      const query: BookQuery = { pagination: { page: 0, size: 50 }, sort: [], collapseSeries: true };
+      const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+      function holdListings(bookRepo: ReturnType<typeof makeService>['bookRepo']) {
+        const finish: Array<() => void> = [];
+        bookRepo.findCardsCollapsed.mockImplementation(() => new Promise((resolve) => finish.push(() => resolve(emptyCardQueryResult))));
+        return finish;
+      }
+
+      it('runs four listings at once across every reader and starts the rest as those finish', async () => {
+        const { service, bookRepo } = makeService();
+        const finish = holdListings(bookRepo);
+
+        const pages = Array.from({ length: 6 }, (_, index) => service.executeBooksQuery(index, undefined, query));
+        await settle();
+        expect(bookRepo.findCardsCollapsed).toHaveBeenCalledTimes(4);
+
+        finish[0]!();
+        await settle();
+        expect(bookRepo.findCardsCollapsed).toHaveBeenCalledTimes(5);
+
+        for (let index = 1; index < 6; index++) {
+          finish[index]!();
+          await settle();
+        }
+        await expect(Promise.all(pages)).resolves.toHaveLength(6);
+      });
+
+      it('never runs a listing whose client hung up while it waited', async () => {
+        const { service, bookRepo } = makeService();
+        const finish = holdListings(bookRepo);
+        const running = Array.from({ length: 4 }, () => service.executeBooksQuery(1, undefined, query));
+        await settle();
+
+        const client = new AbortController();
+        const abandoned = runWithRequestSignal(client.signal, () => service.executeBooksQuery(1, undefined, query));
+        const outcome = expect(abandoned).rejects.toThrow(ClientClosedRequestException);
+        await settle();
+        client.abort(new ClientClosedRequestException());
+        await outcome;
+
+        finish.forEach((done) => done());
+        await Promise.all(running);
+        expect(bookRepo.findCardsCollapsed).toHaveBeenCalledTimes(4);
+      });
+
+      it('hands a running listing its client signal, so hanging up stops the query', async () => {
+        const { service, bookRepo, queryBuilder } = makeService();
+        queryBuilder.buildOrderBy.mockReturnValue('order-by');
+        bookRepo.findCardsCollapsed.mockResolvedValue(emptyCardQueryResult);
+        bookRepo.findCards.mockResolvedValue(emptyCardQueryResult);
+        const { signal } = new AbortController();
+
+        await runWithRequestSignal(signal, () => service.executeBooksQuery(1, undefined, query));
+        await runWithRequestSignal(signal, () => service.executeBooksQuery(1, undefined, { ...query, collapseSeries: false }));
+
+        expect(bookRepo.findCardsCollapsed.mock.calls[0]![0].signal).toBe(signal);
+        expect(bookRepo.findCards.mock.calls[0]![0].signal).toBe(signal);
+      });
+
+      it('does not hold up a query that names its books', async () => {
+        const { service, bookRepo, queryBuilder } = makeService();
+        const finish = holdListings(bookRepo);
+        queryBuilder.buildOrderBy.mockReturnValue('order-by');
+        bookRepo.findCards.mockResolvedValue(emptyCardQueryResult);
+        const running = Array.from({ length: 4 }, () => service.executeBooksQuery(1, undefined, query));
+        await settle();
+
+        const named = await service.executeBooksQuery(1, undefined, { pagination: { page: 0, size: 2 }, sort: [] }, { namesBooks: true });
+        expect(named.items).toEqual([]);
+
+        finish.forEach((done) => done());
+        await Promise.all(running);
+      });
+
+      it('makes a jump rail wait its turn too', async () => {
+        const { service, bookRepo } = makeService();
+        const finish = holdListings(bookRepo);
+        bookRepo.findJumpBucketsCollapsed.mockResolvedValue({ buckets: [], total: 0, kind: 'letter', granularity: null });
+        const running = Array.from({ length: 4 }, () => service.executeBooksQuery(1, undefined, query));
+        await settle();
+
+        const rail = service.executeJumpBucketsQuery(1, undefined, {
+          sort: [{ field: 'title', dir: 'asc' }],
+          pagination: { page: 0, size: 50 },
+          maxBuckets: 24,
+          collapseSeries: true,
+        });
+        await settle();
+        expect(bookRepo.findJumpBucketsCollapsed).not.toHaveBeenCalled();
+
+        finish.forEach((done) => done());
+        await Promise.all([...running, rail]);
+        expect(bookRepo.findJumpBucketsCollapsed).toHaveBeenCalledTimes(1);
+      });
     });
   });
 

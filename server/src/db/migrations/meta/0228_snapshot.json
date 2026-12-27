@@ -1,6 +1,6 @@
 {
-  "id": "80fb83b5-7f3b-4687-8995-6cb0b0a7f85e",
-  "prevId": "ca809abf-8799-430b-8254-5c9fa24aa150",
+  "id": "ca809abf-8799-430b-8254-5c9fa24aa150",
+  "prevId": "932caf2a-1f66-40b5-8468-916d6bb23dee",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -31382,12 +31382,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "missed": {
-          "name": "missed",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
         },
         "total": {
           "name": "total",

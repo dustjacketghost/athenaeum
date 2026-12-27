@@ -1,6 +1,6 @@
 {
-  "id": "f4c0273b-cd80-45bf-b5cc-6d487c33a1b4",
-  "prevId": "0e44d575-9c9e-49a6-95e5-c789d25b169b",
+  "id": "0e44d575-9c9e-49a6-95e5-c789d25b169b",
+  "prevId": "bb0b0e61-c897-410c-bbe9-7726635f7b39",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -33123,94 +33123,6 @@
           "columns": ["user_id", "book_id"]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.book_file_originals": {
-      "name": "book_file_originals",
-      "schema": "",
-      "columns": {
-        "book_file_id": {
-          "name": "book_file_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "file_name": {
-          "name": "file_name",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "folder": {
-          "name": "folder",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "format": {
-          "name": "format",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "search_name": {
-          "name": "search_name",
-          "type": "varchar(500)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "file_metadata": {
-          "name": "file_metadata",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "abs_metadata": {
-          "name": "abs_metadata",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "filed_at": {
-          "name": "filed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "book_file_originals_search_name_trgm_idx": {
-          "name": "book_file_originals_search_name_trgm_idx",
-          "columns": [
-            {
-              "expression": "public.bookorbit_unaccent(\"search_name\") gin_trgm_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "book_file_originals_book_file_id_book_files_id_fk": {
-          "name": "book_file_originals_book_file_id_book_files_id_fk",
-          "tableFrom": "book_file_originals",
-          "tableTo": "book_files",
-          "columnsFrom": ["book_file_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
