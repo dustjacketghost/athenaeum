@@ -223,6 +223,27 @@ describe('BookDetailView', () => {
     expect(wrapper.find('[data-test="edit-rating"]').exists()).toBe(false)
   })
 
+  it('marks the chapters as protected from any tab, following the chapters lock', async () => {
+    const audiobook = { ...makeBook(), files: [{ id: 1, format: 'm4b', role: 'content' }] } as unknown as BookDetail
+    mockState.detail.value = { ...audiobook, lockedFields: ['chapters'] }
+    const wrapper = mount(BookDetailView, {
+      global: {
+        stubs: {
+          BookDetailLayout: { name: 'BookDetailLayout', props: ['chaptersProtected'], template: '<div><slot /></div>' },
+          DetailsTab: DetailsTabStub,
+          EditMetadataTab: EditMetadataTabStub,
+          FilesTab: true,
+        },
+      },
+    })
+    const layout = wrapper.findComponent({ name: 'BookDetailLayout' })
+    expect(layout.props('chaptersProtected')).toBe(true)
+
+    mockState.detail.value = { ...audiobook, lockedFields: [] }
+    await nextTick()
+    expect(layout.props('chaptersProtected')).toBe(false)
+  })
+
   it('keeps updated rating when switching details -> edit -> details tabs', async () => {
     const wrapper = mount(BookDetailView, {
       global: {

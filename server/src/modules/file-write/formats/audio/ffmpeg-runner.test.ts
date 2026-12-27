@@ -215,6 +215,19 @@ describe('runFfmpeg', () => {
     expect(child.kill).not.toHaveBeenCalled();
   });
 
+  it('passes on each byte count FFmpeg reports, and nothing when it has none', async () => {
+    const onBytes = vi.fn();
+    const run = runFfmpeg('ffmpeg', [], onBytes);
+    child.stdout.emit('data', 'total_size=N/A\nout_time_us=10\nprogress=continue\n');
+    child.report(5 * MIB);
+    child.report(5 * MIB);
+    child.report(9 * MIB);
+    child.exit(0);
+    await run;
+
+    expect(onBytes.mock.calls).toEqual([[5 * MIB], [9 * MIB]]);
+  });
+
   it('clears its timers once FFmpeg exits', async () => {
     const run = runFfmpeg('ffmpeg', []);
     child.report(1);

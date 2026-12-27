@@ -3,7 +3,7 @@ import type { ConfigType } from '@nestjs/config';
 import { audioToolsConfig } from '../../../../config/config';
 import { execFile as execFileCallback } from 'child_process';
 import { randomUUID } from 'crypto';
-import { unlink, writeFile } from 'fs/promises';
+import { stat, unlink, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
 import sharp from 'sharp';
 import { promisify } from 'util';
@@ -36,6 +36,8 @@ export interface AudioMetadataWriteInput {
   metadata: AudioMetadataArg[];
   /** Replaces the file's chapters when given; otherwise they are carried over untouched. */
   chapters?: FileChapterSpan[] | null;
+  /** Hears how much of the file has been copied, from 0 to 1. */
+  onCopied?: (fraction: number) => void;
 }
 
 @Injectable()
@@ -67,16 +69,20 @@ export class AudioMetadataEmbedder {
       const muxer = outputMuxer(format, streams);
       const ffmpegArgs = (outputFormat: string | undefined) =>
         buildFfmpegArgs(filePath, coverPath, tempPath, format, input.metadata, { useMp4MetadataTags, muxer: outputFormat, chaptersPath });
+      const onBytes = input.onCopied ? await copyReporter(filePath, input.onCopied) : null;
+      const run = (outputFormat: string | undefined) =>
+        onBytes ? runFfmpeg(this.config.ffmpegPath, ffmpegArgs(outputFormat), onBytes) : runFfmpeg(this.config.ffmpegPath, ffmpegArgs(outputFormat));
       try {
-        await runFfmpeg(this.config.ffmpegPath, ffmpegArgs(muxer));
+        await run(muxer);
       } catch (error) {
         // Unprobed, the file may hold audio the ipod muxer refuses, such as MP3; the mp4 muxer takes any of
         // it. A stalled write is not a muxer refusal, and a second attempt would only double the wait.
         if (!isMp4Format(format) || streams || error instanceof FfmpegStalledError) throw error;
-        await runFfmpeg(this.config.ffmpegPath, ffmpegArgs(MP4_MUXER)).catch(() => {
+        await run(MP4_MUXER).catch(() => {
           throw error;
         });
       }
+      input.onCopied?.(1);
       if (isMp4Format(format) && !useMp4MetadataTags) {
         await writeMp4FreeformTags(tempPath, mp4FreeformTags(input.metadata), { carryOverFrom: filePath });
       }
@@ -103,6 +109,15 @@ export class AudioMetadataEmbedder {
     pending.catch(() => this.normalizedCovers.delete(coverBytes));
     return pending;
   }
+}
+
+/** The output of a stream copy ends up about as large as its source, so the source size stands in for the total. */
+async function copyReporter(filePath: string, onCopied: (fraction: number) => void): Promise<((bytes: number) => void) | null> {
+  const size = await stat(filePath).then(
+    (stats) => stats.size,
+    () => 0,
+  );
+  return size > 0 ? (bytes) => onCopied(Math.min(bytes / size, 1)) : null;
 }
 
 function buildFfmpegArgs(

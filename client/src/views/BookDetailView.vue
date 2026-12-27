@@ -12,7 +12,7 @@ import { useBookDetail } from '@/features/book/composables/useBookDetail'
 import { useBookEvents } from '@/features/book/composables/useBookEvents'
 import { useScanProgress } from '@/features/scanner/composables/useScanProgress'
 import { usePageTitle } from '@/composables/usePageTitle'
-import { hasChaptersTab, hasStoryTab, normalizeBookDetailTab } from '@/features/book/lib/book-detail-tabs'
+import { hasChaptersTab, hasProtectedChapters, hasStoryTab, normalizeBookDetailTab } from '@/features/book/lib/book-detail-tabs'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '@/features/book/lib/cover-aspect-ratio'
@@ -71,6 +71,7 @@ const parentLibrary = computed(() =>
   detail.value?.libraryId != null && detail.value.libraryName ? { id: detail.value.libraryId, name: detail.value.libraryName } : null,
 )
 const hasChapters = computed(() => hasChaptersTab(detail.value))
+const chaptersProtected = computed(() => hasProtectedChapters(detail.value))
 const hasStory = computed(() => hasStoryTab(detail.value))
 
 // A chapters link to a book without audio or read-along narration (or one whose audio was removed), or a story link to a book with
@@ -234,6 +235,7 @@ function onChaptersChanged() {
     :can-edit-metadata="canEditMetadata"
     :parent-library="parentLibrary"
     :has-chapters="hasChapters"
+    :chapters-protected="chaptersProtected"
     :has-story="hasStory"
   >
     <Transition name="content" mode="out-in">

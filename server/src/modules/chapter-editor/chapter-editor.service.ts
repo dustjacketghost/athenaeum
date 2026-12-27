@@ -206,6 +206,7 @@ export class ChapterEditorService {
     dto: WriteBookChaptersDto,
     user: RequestUser,
     onProgress?: (written: number, total: number) => Promise<void>,
+    onPercent?: (percent: number) => void,
   ): Promise<WriteBookChaptersResult> {
     await this.bookService.verifyBookAccess(bookId, user, 'editor');
     const context = await this.loadContext(bookId);
@@ -232,6 +233,7 @@ export class ChapterEditorService {
           };
         },
         onProgress,
+        onPercent,
       );
     } catch (error) {
       if (error instanceof ChapterWriteUnavailableError) {
