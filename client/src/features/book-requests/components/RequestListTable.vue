@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useElementSize } from '@vueuse/core'
-import { ArrowDown, ArrowUp, ChevronsUpDown, ExternalLink, GripVertical, Zap } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, GripVertical, Zap } from '@lucide/vue'
 import type {
   BookRequestItem,
   BookRequestProgressEvent,
@@ -456,7 +456,7 @@ function ariaSort(field: BookRequestSortField): 'ascending' | 'descending' | 'no
 }
 
 function sortIcon(field: BookRequestSortField) {
-  if (props.sortBy !== field) return ChevronsUpDown
+  if (props.sortBy !== field) return ArrowUpDown
   return props.sortDir === 'asc' ? ArrowUp : ArrowDown
 }
 

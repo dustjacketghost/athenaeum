@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ChevronUp, ChevronsUpDown, Loader2, Pencil, RotateCcw, Trash2, X } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ArrowUpDown, Loader2, Pencil, RotateCcw, Trash2, X } from '@lucide/vue'
 import type { BookReadingSession, ReadingAttempt, ReadingSessionSourceBucket } from '@bookorbit/types'
 import { toReadingSessionSourceBucket, READING_SESSION_SOURCE_BUCKET_LABELS } from '@bookorbit/types'
 import { formatDate } from '@/i18n/formatters'
@@ -292,9 +292,9 @@ function handleLoadMore() {
           @click="handleSortClick"
         >
           {{ columnFor('day').label }}
-          <ChevronUp v-if="sortBy === columnFor('day').id && sortDir === 'asc'" :size="10" />
-          <ChevronDown v-else-if="sortBy === columnFor('day').id" :size="10" />
-          <ChevronsUpDown v-else :size="10" class="opacity-0 transition-opacity group-hover/ledgerhead:opacity-50" />
+          <ArrowUp v-if="sortBy === columnFor('day').id && sortDir === 'asc'" :size="10" />
+          <ArrowDown v-else-if="sortBy === columnFor('day').id" :size="10" />
+          <ArrowUpDown v-else :size="10" class="opacity-0 transition-opacity group-hover/ledgerhead:opacity-50" />
         </button>
         <span class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{{ t('book.detail.readingLog.ledger.colTime') }}</span>
         <button
@@ -304,9 +304,9 @@ function handleLoadMore() {
           @click="handleSortClick"
         >
           {{ columnFor('length').label }}
-          <ChevronUp v-if="sortBy === columnFor('length').id && sortDir === 'asc'" :size="10" />
-          <ChevronDown v-else-if="sortBy === columnFor('length').id" :size="10" />
-          <ChevronsUpDown v-else :size="10" class="opacity-0 transition-opacity group-hover/ledgerhead:opacity-50" />
+          <ArrowUp v-if="sortBy === columnFor('length').id && sortDir === 'asc'" :size="10" />
+          <ArrowDown v-else-if="sortBy === columnFor('length').id" :size="10" />
+          <ArrowUpDown v-else :size="10" class="opacity-0 transition-opacity group-hover/ledgerhead:opacity-50" />
         </button>
         <button
           :data-sort-column="columnFor('change').id"
@@ -315,9 +315,9 @@ function handleLoadMore() {
           @click="handleSortClick"
         >
           {{ columnFor('change').label }}
-          <ChevronUp v-if="sortBy === columnFor('change').id && sortDir === 'asc'" :size="10" />
-          <ChevronDown v-else-if="sortBy === columnFor('change').id" :size="10" />
-          <ChevronsUpDown v-else :size="10" class="opacity-0 transition-opacity group-hover/ledgerhead:opacity-50" />
+          <ArrowUp v-if="sortBy === columnFor('change').id && sortDir === 'asc'" :size="10" />
+          <ArrowDown v-else-if="sortBy === columnFor('change').id" :size="10" />
+          <ArrowUpDown v-else :size="10" class="opacity-0 transition-opacity group-hover/ledgerhead:opacity-50" />
         </button>
         <span class="truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{{
           t('book.detail.readingLog.ledger.colPosition')
@@ -329,9 +329,9 @@ function handleLoadMore() {
           @click="handleSortClick"
         >
           {{ columnFor('reached').label }}
-          <ChevronUp v-if="sortBy === columnFor('reached').id && sortDir === 'asc'" :size="10" />
-          <ChevronDown v-else-if="sortBy === columnFor('reached').id" :size="10" />
-          <ChevronsUpDown v-else :size="10" class="opacity-0 transition-opacity group-hover/ledgerhead:opacity-50" />
+          <ArrowUp v-if="sortBy === columnFor('reached').id && sortDir === 'asc'" :size="10" />
+          <ArrowDown v-else-if="sortBy === columnFor('reached').id" :size="10" />
+          <ArrowUpDown v-else :size="10" class="opacity-0 transition-opacity group-hover/ledgerhead:opacity-50" />
         </button>
         <span class="hidden text-[10px] font-semibold uppercase tracking-wider text-muted-foreground @[37.25rem]/ledger:block">{{
           t('book.detail.readingLog.ledger.colSource')

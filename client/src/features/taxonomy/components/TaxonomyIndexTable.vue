@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
-import { ChevronDown, ChevronUp } from '@lucide/vue'
+import { ArrowDown, ArrowUp } from '@lucide/vue'
 import type { TaxonomyIndexSort, TaxonomyKind, TaxonomySummary } from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
 import type { SortDirection } from '../api/taxonomy'
@@ -77,7 +77,7 @@ function handleOpen(id: number) {
           @click="handleSort(column.field)"
         >
           {{ t(column.label) }}
-          <component :is="order === 'asc' ? ChevronUp : ChevronDown" :size="11" class="index-head-arrow shrink-0" aria-hidden="true" />
+          <component :is="order === 'asc' ? ArrowUp : ArrowDown" :size="11" class="index-head-arrow shrink-0" aria-hidden="true" />
         </button>
         <span v-else role="columnheader" class="index-head-cell" :class="[`cell-${column.key}`, column.end ? 'justify-end' : '']">
           {{ t(column.label) }}
