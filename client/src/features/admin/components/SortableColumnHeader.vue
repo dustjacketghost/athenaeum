@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowDown, ArrowUp, ChevronsUpDown } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ArrowUpDown } from '@lucide/vue'
 import type { UserListSortDirection, UserListSortField } from '@bookorbit/types'
 
 const props = defineProps<{ field: UserListSortField; sortBy: UserListSortField; sortDir: UserListSortDirection }>()
@@ -25,7 +25,7 @@ function requestSort() {
       <slot />
       <ArrowUp v-if="isActive && sortDir === 'asc'" :size="12" class="text-primary" aria-hidden="true" />
       <ArrowDown v-else-if="isActive" :size="12" class="text-primary" aria-hidden="true" />
-      <ChevronsUpDown v-else :size="12" class="opacity-45" aria-hidden="true" />
+      <ArrowUpDown v-else :size="12" class="opacity-45" aria-hidden="true" />
     </button>
   </th>
 </template>

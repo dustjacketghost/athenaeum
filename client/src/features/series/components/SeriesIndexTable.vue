@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ChevronUp } from '@lucide/vue'
+import { ArrowDown, ArrowUp } from '@lucide/vue'
 import type { SeriesKind } from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
 import SeriesIndexRow from './SeriesIndexRow.vue'
@@ -82,7 +82,7 @@ function handleOpen(seriesId: number) {
         @click="handleSort(column.field)"
       >
         {{ t(column.label) }}
-        <component :is="props.order === 'asc' ? ChevronUp : ChevronDown" v-if="column.field" :size="11" class="index-head-arrow shrink-0" />
+        <component :is="props.order === 'asc' ? ArrowUp : ArrowDown" v-if="column.field" :size="11" class="index-head-arrow shrink-0" />
       </button>
     </div>
 
