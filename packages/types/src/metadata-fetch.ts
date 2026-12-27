@@ -320,9 +320,24 @@ export const METADATA_SEARCH_MAX_RESULTS_PER_PROVIDER = 20;
 /** Why a provider stopped before finishing, so an interrupted search is not read as an empty one. */
 export type MetadataProviderSearchOutcome = "timeout" | "throttled" | "failed";
 
+/**
+ * What went wrong behind an answer that would otherwise read as "nothing found": the site refused
+ * the request, asked for a bot check, could not be reached, sent a page that could not be read, or
+ * has no page for the stored id.
+ */
+export type MetadataProviderProblemReason =
+  "bot_check" | "refused" | "unreachable" | "unreadable" | "unknown_id";
+
+export interface MetadataProviderProblem {
+  reason: MetadataProviderProblemReason;
+  httpStatus?: number;
+}
+
 export interface MetadataProviderSearchStatus {
   provider: MetadataProviderKey;
   outcome: MetadataProviderSearchOutcome;
+  /** Present when the provider can say more than the outcome does. */
+  problem?: MetadataProviderProblem;
 }
 
 export type MetadataFetchEmptyReason =

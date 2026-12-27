@@ -9,7 +9,6 @@ import type {
   MetadataCandidateCacheInfo,
   MetadataProviderInfo,
   MetadataProviderKey,
-  MetadataProviderSearchOutcome,
   MetadataProviderSearchStatus,
   MetadataSearchCandidateEvent,
 } from '@bookorbit/types'
@@ -40,7 +39,7 @@ export function useMetadataSearch(selectedProviders = ref<MetadataProviderKey[]>
   const candidateCache = shallowReactive(new Map<string, MetadataCandidateCacheInfo>())
   const providerCounts = reactive<Partial<Record<MetadataProviderKey, number>>>({})
   // Providers that stopped early. Without this an interrupted search looks like an empty one.
-  const providerStatuses = reactive<Partial<Record<MetadataProviderKey, MetadataProviderSearchOutcome>>>({})
+  const providerStatuses = reactive<Partial<Record<MetadataProviderKey, MetadataProviderSearchStatus>>>({})
   const isStreaming = ref(false)
   const hasSearched = ref(false)
   const providers = ref<MetadataProviderInfo[]>([])
@@ -119,7 +118,7 @@ export function useMetadataSearch(selectedProviders = ref<MetadataProviderKey[]>
           const payload = JSON.parse(dataLine.slice(5).trim())
           if (eventName === METADATA_PROVIDER_STATUS_EVENT) {
             const status = payload as MetadataProviderSearchStatus
-            providerStatuses[status.provider] = status.outcome
+            providerStatuses[status.provider] = status
             continue
           }
           const { candidate, cache } = splitCandidateCache(payload as MetadataSearchCandidateEvent)
@@ -273,9 +272,9 @@ export function useMetadataSearch(selectedProviders = ref<MetadataProviderKey[]>
   }
 
   const interruptedProviders = computed(() =>
-    (Object.entries(providerStatuses) as [MetadataProviderKey, MetadataProviderSearchOutcome][])
-      .filter(([key]) => !selectedProviders.value.length || selectedProviders.value.includes(key))
-      .map(([provider, outcome]) => ({ provider, outcome })),
+    (Object.values(providerStatuses) as MetadataProviderSearchStatus[]).filter(
+      ({ provider }) => !selectedProviders.value.length || selectedProviders.value.includes(provider),
+    ),
   )
 
   return {

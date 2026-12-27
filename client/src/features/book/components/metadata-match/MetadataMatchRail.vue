@@ -7,11 +7,13 @@ import type {
   MetadataCandidateCacheInfo,
   MetadataProviderInfo,
   MetadataProviderKey,
-  MetadataProviderSearchOutcome,
+  MetadataProviderSearchStatus,
 } from '@bookorbit/types'
 import MetadataCacheNotice from '@/features/metadata-cache/components/MetadataCacheNotice.vue'
 import SearchFreshButton from '@/features/metadata-cache/components/SearchFreshButton.vue'
 import type { MetadataCacheSummary } from '@/features/metadata-cache/lib/metadata-cache'
+import { getProviderLabel } from '../../lib/metadata-fetch'
+import { interruptionMessage } from '../../lib/provider-interruption'
 import { candidateKey, type MatchGroups } from '../../lib/metadata-match'
 import type { DifferenceSummary } from '../../lib/metadata-diff-fields'
 import MetadataMatchQuery, { type MetadataQuery } from './MetadataMatchQuery.vue'
@@ -23,7 +25,7 @@ const props = defineProps<{
   providers: MetadataProviderInfo[]
   selectedProviders: MetadataProviderKey[]
   providerCounts: Partial<Record<MetadataProviderKey, number>>
-  interruptedProviders: { provider: MetadataProviderKey; outcome: MetadataProviderSearchOutcome }[]
+  interruptedProviders: MetadataProviderSearchStatus[]
   retryingProviders: MetadataProviderKey[]
   isStreaming: boolean
   hasSearched: boolean
@@ -52,19 +54,13 @@ const { t } = useI18n()
 const query = ref<InstanceType<typeof MetadataMatchQuery> | null>(null)
 const otherBooksOpen = defineModel<boolean>('otherBooksOpen', { default: false })
 
-const INTERRUPTION_KEYS: Record<MetadataProviderSearchOutcome, string> = {
-  timeout: 'book.detail.editMetadata.searchPanel.providerTimedOut',
-  throttled: 'book.detail.editMetadata.searchPanel.providerThrottled',
-  failed: 'book.detail.editMetadata.searchPanel.providerFailed',
-}
-
 const total = computed(() => props.groups.strong.length + props.groups.possible.length + props.groups.weak.length)
 const interruptions = computed(() =>
   props.interruptedProviders
     .filter((entry) => !props.retryingProviders.includes(entry.provider))
-    .map(({ provider, outcome }) => {
-      const label = props.providers.find((p) => p.key === provider)?.label ?? provider
-      return { provider, label, message: t(INTERRUPTION_KEYS[outcome], { provider: label }) }
+    .map((status) => {
+      const label = getProviderLabel(status.provider, props.providers)
+      return { provider: status.provider, label, message: interruptionMessage(t, status, label) }
     }),
 )
 const noResults = computed(() => props.hasSearched && !props.isStreaming && total.value === 0 && !props.retryingProviders.length)

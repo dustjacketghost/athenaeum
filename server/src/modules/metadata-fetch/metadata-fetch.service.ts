@@ -6,6 +6,7 @@ import {
   MetadataCandidate,
   MetadataCandidateCacheInfo,
   MetadataProviderKey,
+  MetadataProviderProblem,
   MetadataProviderSearchOutcome,
   MetadataProviderSearchStatus,
 } from '@bookorbit/types';
@@ -48,6 +49,7 @@ interface ProviderSearchResult {
   candidates: RankedCandidate[];
   /** Null when the provider ran to completion, whether or not it found anything. */
   outcome: MetadataProviderSearchOutcome | null;
+  problem?: MetadataProviderProblem;
   run: ProviderRunSummary;
 }
 
@@ -213,7 +215,11 @@ export class MetadataFetchService {
       const candidates = ranked.map((entry) => ({ ...entry, candidate: withCoverShape(provider, entry.candidate) }));
       const outcome = run.outcome;
       this.logRunEnd(provider, run, startedAt, candidates.length, outcome);
-      return { candidates, outcome, run: summary() };
+      // A swallowed problem only matters when it left the provider empty-handed. The run itself still
+      // counts as completed, so it starts no cooldown.
+      const { problem } = run;
+      const reported = outcome ?? (problem && candidates.length === 0 ? 'failed' : null);
+      return { candidates, outcome: reported, ...(reported && problem ? { problem } : {}), run: summary() };
     } catch (error) {
       const errorClass = error instanceof Error ? error.name : 'UnknownError';
       this.logger.warn(
@@ -348,7 +354,10 @@ function toSearchEvents(provider: MetadataProviderKey, result: ProviderSearchRes
   const events: MetadataSearchEvent[] = result.candidates.map(({ candidate, cache }) =>
     cache ? { kind: 'candidate', candidate, cache } : { kind: 'candidate', candidate },
   );
-  if (result.outcome) events.push({ kind: 'status', status: { provider, outcome: result.outcome } });
+  if (result.outcome) {
+    const problem = result.problem ? { problem: result.problem } : {};
+    events.push({ kind: 'status', status: { provider, outcome: result.outcome, ...problem } });
+  }
   events.push({ kind: 'run', run: result.run });
   return events;
 }

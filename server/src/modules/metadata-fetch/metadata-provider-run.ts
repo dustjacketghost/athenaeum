@@ -1,6 +1,13 @@
-import type { MetadataCacheServedProvider, MetadataCandidate, MetadataCandidateCacheInfo, MetadataProviderSearchOutcome } from '@bookorbit/types';
+import type {
+  MetadataCacheServedProvider,
+  MetadataCandidate,
+  MetadataCandidateCacheInfo,
+  MetadataProviderProblem,
+  MetadataProviderSearchOutcome,
+} from '@bookorbit/types';
 
 import type { CacheDirective, ProviderCacheContext } from '../../common/provider-cache/provider-cache-spec';
+import { mostTellingProblem } from '../../common/provider-cache/provider-call-context';
 import type { LiveFailure, ProviderOperationExecutor, ProviderOperationResult } from '../metadata-cache/provider-operation-executor.service';
 import { tidyCandidateText } from './candidate-text';
 import { bookLookupCodec, bookSearchCodec } from './metadata-cache-codecs';
@@ -90,6 +97,11 @@ export class ProviderRun {
     if (outcomes.has('timeout')) return 'timeout';
     if (outcomes.has('failed')) return 'failed';
     return null;
+  }
+
+  /** Why the run may have come up empty, as far as the provider could tell. */
+  get problem(): MetadataProviderProblem | undefined {
+    return mostTellingProblem(this.results.map((result) => result.problem));
   }
 
   get retryAfterSeconds(): number | undefined {

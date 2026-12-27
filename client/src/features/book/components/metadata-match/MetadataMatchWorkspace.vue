@@ -8,7 +8,7 @@ import type {
   MetadataCandidateCacheInfo,
   MetadataProviderInfo,
   MetadataProviderKey,
-  MetadataProviderSearchOutcome,
+  MetadataProviderSearchStatus,
   MetadataSource,
   ProviderIds,
 } from '@bookorbit/types'
@@ -49,7 +49,7 @@ const props = defineProps<{
   results: MetadataCandidate[]
   providerCounts: Partial<Record<MetadataProviderKey, number>>
   selectedProviders: MetadataProviderKey[]
-  interruptedProviders: { provider: MetadataProviderKey; outcome: MetadataProviderSearchOutcome }[]
+  interruptedProviders: MetadataProviderSearchStatus[]
   retryingProviders?: MetadataProviderKey[]
   providerOrder?: MetadataProviderKey[]
   isStreaming: boolean
