@@ -11,7 +11,7 @@ import {
 import type { ConfigType } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import { appConfig } from '../../config/config';
-import { Permission, type BookChapterJobKind } from '@bookorbit/types';
+import { Permission, type BookChapterJobKind, type BookChapterJobState } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import { IdlePoll } from '../../common/utils/idle-poll';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -31,6 +31,8 @@ export class ChapterJobService implements OnModuleInit, OnModuleDestroy {
   private running = false;
   private stopped = false;
   private needsRecovery = false;
+  /** How far the running write has copied. Kept in memory: it moves several times a second and means nothing after a restart. */
+  private copied: { jobId: string; percent: number } | null = null;
 
   constructor(
     private readonly repo: ChapterJobRepository,
@@ -46,19 +48,20 @@ export class ChapterJobService implements OnModuleInit, OnModuleDestroy {
     const job = await this.repo.enqueue(bookId, user.id, kind, baseRevision, retry);
     if (job.status === 'queued') this.idlePoll.wake();
     this.changed(user.id);
-    return job;
+    return this.withPercent(job);
   }
 
   async latest(bookId: number, user: RequestUser) {
     await this.books.verifyBookAccess(bookId, user, 'editor');
-    return this.repo.latest(bookId, user.id);
+    const job = await this.repo.latest(bookId, user.id);
+    return job && this.withPercent(job);
   }
 
   async status(bookId: number, id: string, user: RequestUser) {
     await this.books.verifyBookAccess(bookId, user, 'editor');
     const job = await this.repo.find(bookId, user.id, id);
     if (!job) throw new NotFoundException('Chapter operation not found');
-    return job;
+    return this.withPercent(job);
   }
 
   async onModuleInit(): Promise<void> {
@@ -99,9 +102,12 @@ export class ChapterJobService implements OnModuleInit, OnModuleDestroy {
           await this.repo.progress(job.id, done, total);
           this.changed(job.userId, false);
         };
+        const copied = (percent: number) => {
+          this.copied = { jobId: job.id, percent };
+        };
         const result =
           job.kind === 'write'
-            ? await this.editor.writeToFiles(job.bookId, dto, user, progress)
+            ? await this.editor.writeToFiles(job.bookId, dto, user, progress, copied)
             : job.kind === 'revert'
               ? await this.editor.revert(job.bookId, dto, user, progress)
               : await this.editor.readEmbedded(job.bookId, user, progress);
@@ -124,6 +130,7 @@ export class ChapterJobService implements OnModuleInit, OnModuleDestroy {
         // Retry recovery before claiming another operation when the database reconnects.
       }
     } finally {
+      this.copied = null;
       this.running = false;
     }
   }
@@ -145,6 +152,10 @@ export class ChapterJobService implements OnModuleInit, OnModuleDestroy {
       );
       return 0;
     }
+  }
+
+  private withPercent(job: BookChapterJobState): BookChapterJobState {
+    return job.status === 'processing' && this.copied?.jobId === job.id ? { ...job, percent: this.copied.percent } : job;
   }
 
   private async recover(): Promise<void> {

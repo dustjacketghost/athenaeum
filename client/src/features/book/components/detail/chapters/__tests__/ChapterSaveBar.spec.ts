@@ -8,7 +8,7 @@ const AVAILABLE: BookChapterWriteBack = { available: true, reason: null, fileCou
 
 let wrapper: VueWrapper | null = null
 
-async function mountBar(props: { dirty?: boolean; writeBack?: BookChapterWriteBack | null; writing?: boolean } = {}) {
+async function mountBar(props: { dirty?: boolean; writeBack?: BookChapterWriteBack | null; writing?: boolean; writePercent?: number | null } = {}) {
   await setI18nLocale('en')
   wrapper = mount(ChapterSaveBar, {
     props: {
@@ -21,6 +21,7 @@ async function mountBar(props: { dirty?: boolean; writeBack?: BookChapterWriteBa
       canRedo: false,
       writeBack: props.writeBack === undefined ? AVAILABLE : props.writeBack,
       writing: props.writing ?? false,
+      writePercent: props.writePercent,
     },
     attachTo: document.body,
   })
@@ -77,8 +78,28 @@ describe('ChapterSaveBar write to files', () => {
   it('reports a write in progress and holds the menu shut', async () => {
     await mountBar({ writing: true })
 
-    expect(wrapper!.get('[role="status"]').text()).toBe('Writing chapters into the audio files...')
+    expect(wrapper!.get('[role="status"]').text()).toBe('Writing to files')
     expect(wrapper!.get('button[aria-label="More save options"]').attributes('disabled')).toBeDefined()
+  })
+
+  it.each([
+    [null, 'Waiting', undefined],
+    [0, 'Writing 0%', '0'],
+    [42, 'Writing 42%', '42'],
+    [100, 'Finishing', '100'],
+  ])('fills the save button while the files are written: %s', async (writePercent, text, valueNow) => {
+    await mountBar({ writing: true, writePercent })
+
+    const progress = wrapper!.get('[role="progressbar"]')
+    expect(progress.attributes('aria-valuetext')).toBe(text)
+    expect(progress.attributes('aria-valuenow')).toBe(valueNow)
+    expect(progress.get('.write-fill').attributes('style')).toContain(`${100 - (writePercent ?? 0)}%`)
+  })
+
+  it('shows the ordinary save button when nothing is being written', async () => {
+    await mountBar({ dirty: true })
+
+    expect(wrapper!.find('[role="progressbar"]').exists()).toBe(false)
   })
 
   it('names the main button for writing too when the library writes chapters on every save', async () => {

@@ -585,8 +585,9 @@ export class FileWriteService implements OnModuleDestroy {
     userId: number,
     prepare?: () => Promise<{ files: readonly { id: number; timelineStartMs: number }[]; chapters: readonly AudiobookChapter[] }>,
     onProgress?: (written: number, total: number) => Promise<void>,
+    onPercent?: (percent: number) => void,
   ): Promise<WriteBookChaptersResult> {
-    return this.admitWrite(bookId, 'requested', () => this.writeChaptersAdmitted(bookId, files, chapters, userId, prepare, onProgress));
+    return this.admitWrite(bookId, 'requested', () => this.writeChaptersAdmitted(bookId, files, chapters, userId, prepare, onProgress, onPercent));
   }
 
   private writeChaptersAdmitted(
@@ -596,6 +597,7 @@ export class FileWriteService implements OnModuleDestroy {
     userId: number,
     prepare?: () => Promise<{ files: readonly { id: number; timelineStartMs: number }[]; chapters: readonly AudiobookChapter[] }>,
     onProgress?: (written: number, total: number) => Promise<void>,
+    onPercent?: (percent: number) => void,
   ): Promise<WriteBookChaptersResult> {
     return this.lockService.withLock(bookOperationLockKey(bookId), async () => {
       const startedAt = Date.now();
@@ -639,10 +641,12 @@ export class FileWriteService implements OnModuleDestroy {
           let failed = false;
           let filesWritten = 0;
           const paths = targets.map((target) => target.absolutePath);
+          const copied = onPercent ? await copyPercentReporter(paths, onPercent) : undefined;
           this.selfWriteRegistry.begin(paths);
           try {
-            for (const target of targets) {
-              const written = await this.writeChapterTarget(bookId, target, slices.get(target.id) ?? [], userId);
+            for (const [index, target] of targets.entries()) {
+              const onCopied = copied && ((fraction: number) => copied(index, fraction));
+              const written = await this.writeChapterTarget(bookId, target, slices.get(target.id) ?? [], userId, onCopied);
               if (written.diskWritten) filesWritten += 1;
               try {
                 await onProgress?.(filesWritten, targets.length);
@@ -702,6 +706,7 @@ export class FileWriteService implements OnModuleDestroy {
     target: FileWriteTarget,
     chapters: FileChapterSpanList,
     userId: number,
+    onCopied?: (fraction: number) => void,
   ): Promise<{ diskWritten: boolean; complete: boolean }> {
     let diskWritten = false;
     const format = normalizeWriteFormat(target.format);
@@ -711,7 +716,7 @@ export class FileWriteService implements OnModuleDestroy {
     let result: WriteResult;
     try {
       result = await this.lockService.withLock(target.absolutePath, () =>
-        writer.write(target.absolutePath, {}, { fieldMask: new Set(), dryRun: false, chapters }),
+        writer.write(target.absolutePath, {}, { fieldMask: new Set(), dryRun: false, chapters, ...(onCopied ? { onCopied } : {}) }),
       );
       diskWritten = result.status === 'success';
       if (diskWritten) {
@@ -1172,6 +1177,35 @@ function countFileOutcomes(results: readonly WriteResult[]): WriteResultFileCoun
     else counts.skipped++;
   }
   return counts;
+}
+
+/** Weighs each file by its size, so the percent moves evenly across a book of long and short files. */
+async function copyPercentReporter(
+  paths: readonly string[],
+  onPercent: (percent: number) => void,
+): Promise<((index: number, fraction: number) => void) | undefined> {
+  const sizes: number[] = [];
+  for (const path of paths) {
+    sizes.push(
+      await stat(path).then(
+        (stats) => stats.size,
+        () => 0,
+      ),
+    );
+  }
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  if (total === 0) return undefined;
+
+  let highest = 0;
+  onPercent(highest);
+  return (index, fraction) => {
+    const before = sizes.slice(0, index).reduce((sum, size) => sum + size, 0);
+    const percent = Math.floor(((before + sizes[index]! * fraction) / total) * 100);
+    // A retry with another muxer starts its file again; the percent shown never goes back.
+    if (percent <= highest) return;
+    highest = percent;
+    onPercent(percent);
+  };
 }
 
 function resolvePositiveInteger(value: unknown, fallback: number): number {

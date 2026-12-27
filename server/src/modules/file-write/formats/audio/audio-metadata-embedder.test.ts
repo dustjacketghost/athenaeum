@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   randomUUID: vi.fn(),
   replaceFileAtomically: vi.fn(),
   runFfmpeg: vi.fn(),
+  stat: vi.fn(),
   sharpFactory: vi.fn(),
   sharpJpeg: vi.fn(),
   sharpToBuffer: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('crypto', async (importOriginal) => {
 });
 
 vi.mock('fs/promises', () => ({
+  stat: mocks.stat,
   unlink: mocks.unlink,
   writeFile: mocks.writeFile,
 }));
@@ -556,6 +558,22 @@ describe('AudioMetadataEmbedder', () => {
     expect(replaceFileAtomicallyMock).not.toHaveBeenCalled();
     expect(unlinkMock).toHaveBeenCalledWith('/books/audio/.bookorbit-write-fixed-id.m4b');
     expect(unlinkMock).toHaveBeenCalledWith('/books/audio/.bookorbit-cover-fixed-id.jpg');
+  });
+
+  it('reports the share of the source size copied so far, and all of it once ffmpeg is done', async () => {
+    mocks.stat.mockResolvedValue({ size: 200 });
+    mocks.runFfmpeg.mockImplementation((_binary: string, _args: string[], onBytes: (bytes: number) => void) => {
+      onBytes(50);
+      onBytes(210);
+      return Promise.resolve();
+    });
+    const onCopied = vi.fn();
+    const embedder = new AudioMetadataEmbedder({ ffmpegPath: 'ffmpeg', ffprobePath: 'ffprobe' });
+
+    await embedder.embedMetadata('/books/audio/book.mp3', 'mp3', { metadata: [], onCopied });
+
+    expect(mocks.stat).toHaveBeenCalledWith('/books/audio/book.mp3');
+    expect(onCopied.mock.calls).toEqual([[0.25], [1], [1]]);
   });
 
   it('retries an unprobed MP4 with the mp4 muxer when the ipod muxer refuses it', async () => {

@@ -19,7 +19,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { api } from '@/lib/api'
 import { ApiError, errorMessage } from '@/lib/api-json'
 import { triggerBlobDownload } from '@/lib/download'
-import { formatDateTime, formatNumber } from '@/i18n/formatters'
+import { formatDateTime, formatNumber, formatPercent } from '@/i18n/formatters'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { useDeferredLoading } from '@/composables/useDeferredLoading'
 import { useBookChapters } from '@/features/book/composables/useBookChapters'
@@ -361,6 +361,21 @@ async function handleRetryConflict() {
 /** What the confirmation is for: saving first, or writing what is already saved. */
 const writeConfirm = ref<'saveAndWrite' | 'writeSaved' | null>(null)
 const writeFileCount = computed(() => state.value?.writeBack.fileCount ?? 0)
+
+/** The save bar shows a write started here; anything else still running gets a line of its own. */
+const operationLine = computed(() => {
+  const operation = store.operation.value
+  if (operation?.status !== 'processing' && operation?.status !== 'queued') return null
+  if (editing.value && busy.value === 'writing') return null
+  if (operation.percent !== undefined)
+    return operation.percent >= 100
+      ? t('book.detail.chapters.writeFiles.finishing')
+      : t('book.detail.chapters.writeFiles.progress', { percent: formatPercent(operation.percent / 100) })
+  return t('book.detail.chapters.operationProgress', {
+    done: formatNumber(operation.filesWritten),
+    total: formatNumber(operation.filesTotal),
+  })
+})
 
 function handleSaveAndWrite() {
   writeConfirm.value = 'saveAndWrite'
@@ -980,18 +995,7 @@ function handleKeydown(event: KeyboardEvent) {
     >
       {{ t('book.detail.chapters.retryOperation') }}
     </button>
-    <p
-      v-if="store.operation.value?.status === 'processing' || store.operation.value?.status === 'queued'"
-      role="status"
-      class="text-sm text-muted-foreground"
-    >
-      {{
-        t('book.detail.chapters.operationProgress', {
-          done: formatNumber(store.operation.value.filesWritten),
-          total: formatNumber(store.operation.value.filesTotal),
-        })
-      }}
-    </p>
+    <p v-if="operationLine" role="status" class="text-sm text-muted-foreground">{{ operationLine }}</p>
     <div v-if="showSkeleton" class="flex flex-col gap-3.5 lg:h-full" aria-hidden="true">
       <div class="h-[5.25rem] rounded-xl bg-muted animate-shimmer" />
       <div class="min-h-80 flex-1 rounded-xl bg-muted animate-shimmer" />
@@ -1208,6 +1212,7 @@ function handleKeydown(event: KeyboardEvent) {
         :can-redo="draft.canRedo.value"
         :write-back="state.writeBack"
         :writing="busy === 'writing'"
+        :write-percent="store.operation.value?.percent ?? null"
         @save="handleSave"
         @apply-draft="handleApplyDraft"
         @discard-conflict="handleDiscardConflict"
