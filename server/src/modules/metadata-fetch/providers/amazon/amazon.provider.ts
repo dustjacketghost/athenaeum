@@ -22,6 +22,7 @@ export class AmazonProvider implements IdentifiableProvider {
   readonly key = MetadataProviderKey.AMAZON;
   readonly label = 'Amazon';
   readonly identifiable = true as const;
+  readonly isbnLastForAudiobooks = true;
 
   private readonly logger = new Logger(AmazonProvider.name);
 

@@ -288,7 +288,10 @@ export class MetadataFetchService {
   }
 
   private async searchAndRankProvider(run: ProviderRun): Promise<RankedCandidate[]> {
-    const { params } = run;
+    const { params, provider } = run;
+    if (provider.isbnLastForAudiobooks && params.isAudiobook && hasText(params.isbn) && hasText(params.title)) {
+      return this.searchAndRankIsbnLast(run);
+    }
     const limit = params.resultsPerProvider;
     const primary = await run.search(params);
     const primaryRanked = filterAndRank(primary.value ?? [], params, limit);
@@ -309,6 +312,24 @@ export class MetadataFetchService {
       return withCacheInfo(filterAndRank(titleOnly.value ?? [], titleOnlyParams, limit), titleOnly);
     }
 
+    return [];
+  }
+
+  /**
+   * The search panel also searches for the book's other cover, without the ISBN. Keeping every
+   * step before the ISBN identical lets the two share their requests instead of doubling them.
+   */
+  private async searchAndRankIsbnLast(run: ProviderRun): Promise<RankedCandidate[]> {
+    const { params } = run;
+    const steps: MetadataSearchParams[] = [{ ...params, isbn: undefined }];
+    if (params.maxCandidatesPerProvider === undefined && hasText(params.author)) steps.push({ ...params, isbn: undefined, author: undefined });
+    steps.push(params);
+
+    for (const step of steps) {
+      const found = await run.search(step);
+      const ranked = filterAndRank(found.value ?? [], { ...step, isbn: params.isbn }, params.resultsPerProvider);
+      if (ranked.length > 0 || found.stopped) return withCacheInfo(ranked, found);
+    }
     return [];
   }
 }

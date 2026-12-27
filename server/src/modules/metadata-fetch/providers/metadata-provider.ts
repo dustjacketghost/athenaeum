@@ -25,6 +25,11 @@ export interface MetadataProvider {
    */
   readonly editionFollowsMedium?: boolean;
   /**
+   * True when the provider's search covers printed books and ebooks only, so an audiobook's ISBN
+   * finds nothing or another book there. An audiobook is then searched by title first.
+   */
+  readonly isbnLastForAudiobooks?: boolean;
+  /**
    * How the metadata cache identifies this provider's calls. A provider without one is never
    * cached. Its key inputs must cover every parameter the provider reads, directly or in helpers.
    */
