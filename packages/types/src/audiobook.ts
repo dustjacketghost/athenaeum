@@ -382,6 +382,8 @@ export interface BookChapterJobState {
   status: "queued" | "processing" | "success" | "failed";
   filesWritten: number;
   filesTotal: number;
+  /** How much of the audio a running write has copied, 0 to 100. Absent while it waits its turn or when unknown. */
+  percent?: number;
   result?: WriteBookChaptersResult | EmbeddedBookChapters | BookChaptersState;
   errorCode?: string;
 }

@@ -67,6 +67,15 @@ const INITIAL = {
 } satisfies BookChaptersState
 const WRITING: BookChapterJobState = { id: 'job-1', kind: 'write', status: 'processing', filesWritten: 0, filesTotal: 1 }
 
+const book = {
+  id: 1,
+  libraryId: 1,
+  title: 'Test audiobook',
+  files: [{ format: 'm4b', role: 'primary' }],
+  covers: { ebook: null, audio: null },
+  coverSource: null,
+} as BookDetail
+
 let wrapper: VueWrapper | null = null
 
 function button(label: string) {
@@ -103,16 +112,25 @@ afterEach(() => {
   wrapper = null
 })
 
+describe('coming back while chapters are written to the files', () => {
+  it.each([
+    [undefined, 'Chapter operation in progress: 0 of 1 files processed.'],
+    [42, 'Writing 42%'],
+    [100, 'Finishing'],
+  ])('says how far the write is: %s', async (percent, text) => {
+    const answer = vi.mocked(api).getMockImplementation()!
+    vi.mocked(api).mockImplementation(async (url, init) =>
+      url === `${CHAPTERS_URL}/jobs` ? Response.json({ ...WRITING, percent }) : answer(url, init),
+    )
+    wrapper = mount(ChaptersTab, { props: { book }, attachTo: document.body })
+    await flushPromises()
+
+    expect(wrapper.findAll('[role="status"]').map((line) => line.text())).toContain(text)
+  })
+})
+
 describe('leaving while chapters are written to the files', () => {
   it('shows no error when the page is left mid-write', async () => {
-    const book = {
-      id: 1,
-      libraryId: 1,
-      title: 'Test audiobook',
-      files: [{ format: 'm4b', role: 'primary' }],
-      covers: { ebook: null, audio: null },
-      coverSource: null,
-    } as BookDetail
     wrapper = mount(ChaptersTab, { props: { book }, attachTo: document.body })
     await flushPromises()
     await button('Edit chapters').trigger('click')

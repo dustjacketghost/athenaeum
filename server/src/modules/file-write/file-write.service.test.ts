@@ -1714,6 +1714,26 @@ describe('FileWriteService', () => {
         },
       );
 
+      it('reports the percent copied across the files by size, never going back', async () => {
+        const { service, fileWriteRepo, writer } = makeService();
+        fileWriteRepo.findFilesForBook.mockResolvedValue([PART_1, PART_2]);
+        probeLengths({ [PART_1.absolutePath]: 60_000, [PART_2.absolutePath]: 40_000 });
+        const sizes = new Map([
+          [PART_1.absolutePath, 300],
+          [PART_2.absolutePath, 100],
+        ]);
+        mockStat.mockImplementation((path) => Promise.resolve({ ...statResult(0), size: sizes.get(String(path)) } as never));
+        writer.write.mockImplementation((_path: string, _payload: unknown, options: { onCopied: (fraction: number) => void }) => {
+          for (const fraction of [0.5, 0.1, 1]) options.onCopied(fraction);
+          return Promise.resolve(SUCCESS);
+        });
+        const percents: number[] = [];
+
+        await service.writeChapters(5, ORDERED, CHAPTERS, 7, undefined, undefined, (percent) => percents.push(percent));
+
+        expect(percents).toEqual([0, 37, 75, 87, 100]);
+      });
+
       it('stops further writes if persisting progress fails and retains the disk count', async () => {
         const { service, fileWriteRepo, writer } = makeService();
         fileWriteRepo.findFilesForBook.mockResolvedValue([PART_1, PART_2]);

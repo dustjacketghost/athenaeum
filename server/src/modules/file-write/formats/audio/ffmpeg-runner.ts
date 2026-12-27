@@ -36,7 +36,7 @@ export class FfmpegStalledError extends Error {
  * steadily, and a wall-clock limit failed those writes. A failed run rejects with the error shape
  * `execFile` gives, so callers reading `Command failed:` and `stderr` see no difference.
  */
-export function runFfmpeg(binary: string, args: string[]): Promise<void> {
+export function runFfmpeg(binary: string, args: string[], onBytesWritten?: (bytes: number) => void): Promise<void> {
   const fullArgs = ['-progress', 'pipe:1', ...args];
 
   return new Promise((resolve, reject) => {
@@ -72,7 +72,9 @@ export function runFfmpeg(binary: string, args: string[]): Promise<void> {
       partialLine = lines.pop() ?? '';
       if (!advanced(lines, lastProgress) || stalled) return;
       clearTimeout(stallTimer);
-      windowMs = stallWindowMs(Number(lastProgress.get('total_size')));
+      const bytesWritten = Number(lastProgress.get('total_size'));
+      if (Number.isFinite(bytesWritten)) onBytesWritten?.(bytesWritten);
+      windowMs = stallWindowMs(bytesWritten);
       stallTimer = setTimeout(stop, windowMs);
     });
 

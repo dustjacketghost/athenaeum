@@ -612,6 +612,7 @@ describe('ChapterEditorService.writeToFiles', () => {
       USER.id,
       expect.any(Function),
       undefined,
+      undefined,
     );
   });
 
@@ -630,6 +631,7 @@ describe('ChapterEditorService.writeToFiles', () => {
       ],
       USER.id,
       expect.any(Function),
+      undefined,
       undefined,
     );
   });

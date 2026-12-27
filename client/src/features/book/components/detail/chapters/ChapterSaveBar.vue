@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import ChapterWriteProgress from './ChapterWriteProgress.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 
 const props = defineProps<{
@@ -26,6 +27,8 @@ const props = defineProps<{
   canRedo: boolean
   writeBack: BookChapterWriteBack | null
   writing: boolean
+  /** How much of the audio files is copied, 0 to 100; null while the write waits its turn. */
+  writePercent?: number | null
 }>()
 
 const lock = defineModel<boolean>('lock', { required: true })
@@ -170,8 +173,7 @@ function handleLock(value: boolean) {
       </template>
     </div>
 
-    <p v-if="writing" class="flex min-w-0 items-center gap-2 text-sm text-foreground" :class="{ 'flex-1': compact }" role="status">
-      <Loader2 :size="14" class="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+    <p v-if="writing" class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground" :class="{ 'flex-1': compact }" role="status">
       <span class="truncate">{{ t('book.detail.chapters.writeFiles.writing') }}</span>
     </p>
     <p
@@ -225,16 +227,18 @@ function handleLock(value: boolean) {
       <Button v-if="!compact && !conflict" variant="ghost" size="sm" type="button" :disabled="!dirty || saving" @click="handleDiscard">
         {{ t('book.detail.chapters.save.discard') }}
       </Button>
-      <div v-if="!conflict" class="flex items-center">
+      <div v-if="!conflict" class="relative flex items-center">
+        <ChapterWriteProgress v-if="writing" class="absolute inset-0" :percent="writePercent ?? null" :compact="compact" />
         <Button
           size="sm"
           type="button"
           class="rounded-e-none"
+          :class="{ invisible: writing }"
           :disabled="!canSave"
           :title="autoWrite ? t('book.detail.chapters.save.autoWriteHint') : undefined"
           @click="handleSave"
         >
-          <Loader2 v-if="saving || writing" :size="14" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          <Loader2 v-if="saving" :size="14" class="animate-spin motion-reduce:animate-none" aria-hidden="true" />
           <Save v-else :size="14" aria-hidden="true" />
           <template v-if="compact">{{ t('book.detail.chapters.save.short') }}</template>
           <template v-else>{{ autoWrite ? t('book.detail.chapters.save.actionAndWrite') : t('book.detail.chapters.save.action') }}</template>
@@ -245,6 +249,7 @@ function handleLock(value: boolean) {
               size="sm"
               type="button"
               class="rounded-s-none border-s border-primary-foreground/25 px-2"
+              :class="{ invisible: writing }"
               :disabled="saving || writing"
               :aria-label="t('book.detail.chapters.writeFiles.more')"
             >

@@ -75,6 +75,28 @@ describe('ChapterJobService', () => {
     expect(repo.finish).toHaveBeenCalledWith('job', { chapters: [] });
   });
 
+  it('says how far a running write has copied, and only for that job while it runs', async () => {
+    const { service, repo, editor } = await setup();
+    repo.claim.mockResolvedValue({ ...queued, kind: 'write' });
+    const running = { id: 'job', kind: 'write', status: 'processing', filesWritten: 0, filesTotal: 1 };
+    const other = { ...running, id: 'other' };
+    repo.find.mockImplementation((_book: number, _user: number, id: string) => Promise.resolve(id === 'job' ? running : other));
+    repo.latest.mockResolvedValue(running);
+    editor.writeToFiles.mockImplementationOnce(async (_book, _dto, _user, _progress, copied) => {
+      await expect(service.status(9, 'job', user)).resolves.toEqual(running);
+      copied(42);
+      await expect(service.status(9, 'job', user)).resolves.toEqual({ ...running, percent: 42 });
+      await expect(service.latest(9, user)).resolves.toEqual({ ...running, percent: 42 });
+      await expect(service.status(9, 'other', user)).resolves.toEqual(other);
+      return { status: 'success', filesWritten: 1, filesTotal: 1 };
+    });
+
+    await service.tick();
+
+    expect(repo.finish).toHaveBeenCalledWith('job', { status: 'success', filesWritten: 1, filesTotal: 1 });
+    await expect(service.status(9, 'job', user)).resolves.toEqual(running);
+  });
+
   it('claims work at the next tick after a local enqueue wakes an idle worker', async () => {
     const { service, repo, editor } = await setup();
     repo.claim.mockResolvedValueOnce(null);

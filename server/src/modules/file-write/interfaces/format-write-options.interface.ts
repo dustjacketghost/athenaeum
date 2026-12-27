@@ -15,4 +15,6 @@ export interface FormatWriteOptions {
   preserveTrackIdentity?: boolean;
   /** This file's chapters, on its own clock. Only an explicit chapter write passes them. */
   chapters?: FileChapterSpan[];
+  /** Hears how much of the file has been copied, from 0 to 1. Only audio writers report it. */
+  onCopied?: (fraction: number) => void;
 }
