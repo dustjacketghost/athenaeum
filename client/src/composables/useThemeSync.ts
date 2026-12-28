@@ -36,7 +36,7 @@ let isApplyingServerPrefs = false
 let pendingSave: ReturnType<typeof setTimeout> | null = null
 let pagehideRegistered = false
 
-function getCurrentPrefs(): ThemePreferences {
+export function getCurrentPrefs(): ThemePreferences {
   const store = useThemeStore()
 
   return {
