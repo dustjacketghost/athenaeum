@@ -10,13 +10,16 @@ import {
   COLOR_THEME_IDS,
   DEFAULT_BOX_DEPTH,
   DEFAULT_BOX_OUTLINE,
+  DEFAULT_HEADING_FONT,
   DEFAULT_INTERFACE_FONT,
   DEFAULT_INTERFACE_TEXT_SIZE,
+  HEADING_FONT_IDS,
   INTERFACE_FONT_IDS,
   INTERFACE_TEXT_SCALES,
   INTERFACE_TEXT_SIZE_IDS,
   type BoxDepth,
   type BoxOutline,
+  type HeadingFont,
   type InterfaceFont,
   type InterfaceTextSize,
   type ColorTheme,
@@ -174,6 +177,7 @@ export const useThemeStore = defineStore('theme', () => {
   const boxDepth = ref<BoxDepth>(storedChoice('boxDepth', BOX_DEPTH_IDS, DEFAULT_BOX_DEPTH))
   const boxOutline = ref<BoxOutline>(storedChoice('boxOutline', BOX_OUTLINE_IDS, DEFAULT_BOX_OUTLINE))
   const interfaceFont = ref<InterfaceFont>(storedChoice('interfaceFont', INTERFACE_FONT_IDS, DEFAULT_INTERFACE_FONT))
+  const headingFont = ref<HeadingFont>(storedChoice('headingFont', HEADING_FONT_IDS, DEFAULT_HEADING_FONT))
   const interfaceTextSize = ref<InterfaceTextSize>(storedChoice('interfaceTextSize', INTERFACE_TEXT_SIZE_IDS, DEFAULT_INTERFACE_TEXT_SIZE))
   const glowTexture = ref<GlowTexture>(storedChoice('glowTexture', GLOW_TEXTURE_IDS, DEFAULT_GLOW_TEXTURE))
 
@@ -187,6 +191,7 @@ export const useThemeStore = defineStore('theme', () => {
   const appliedBoxDepth = computed<BoxDepth>(() => (styleScopeActive.value ? boxDepth.value : DEFAULT_BOX_DEPTH))
   const appliedBoxOutline = computed<BoxOutline>(() => (styleScopeActive.value ? boxOutline.value : DEFAULT_BOX_OUTLINE))
   const appliedInterfaceFont = computed<InterfaceFont>(() => (styleScopeActive.value ? interfaceFont.value : DEFAULT_INTERFACE_FONT))
+  const appliedHeadingFont = computed<HeadingFont>(() => (styleScopeActive.value ? headingFont.value : 'interface'))
   const appliedInterfaceTextSize = computed<InterfaceTextSize>(() => (styleScopeActive.value ? interfaceTextSize.value : DEFAULT_INTERFACE_TEXT_SIZE))
   /** The text scale in effect (1 at the default size), for layout that measures rows in pixels. */
   const appliedInterfaceTextScale = computed(() => INTERFACE_TEXT_SCALES[appliedInterfaceTextSize.value])
@@ -304,6 +309,10 @@ export const useThemeStore = defineStore('theme', () => {
     interfaceFont.value = value
   }
 
+  function setHeadingFont(value: HeadingFont) {
+    headingFont.value = value
+  }
+
   function setInterfaceTextSize(value: InterfaceTextSize) {
     interfaceTextSize.value = value
   }
@@ -347,6 +356,7 @@ export const useThemeStore = defineStore('theme', () => {
   watch(appliedBoxDepth, (value) => root.setAttribute('data-box-depth', value), SYNC)
   watch(appliedBoxOutline, (value) => root.setAttribute('data-box-outline', value), SYNC)
   watch(appliedInterfaceFont, (value) => root.setAttribute('data-ui-font', value), SYNC)
+  watch(appliedHeadingFont, (value) => root.setAttribute('data-heading-font', value), SYNC)
   watch(appliedInterfaceTextSize, applyInterfaceTextSize, SYNC)
   watch(glowSpills, (spills) => root.toggleAttribute('data-glow-spill', spills), SYNC)
   watch(glowTexture, (texture) => root.setAttribute('data-glow-texture', texture), SYNC)
@@ -365,6 +375,7 @@ export const useThemeStore = defineStore('theme', () => {
   watch(boxDepth, (value) => storage.set('boxDepth', value), { immediate: true })
   watch(boxOutline, (value) => storage.set('boxOutline', value), { immediate: true })
   watch(interfaceFont, (value) => storage.set('interfaceFont', value), { immediate: true })
+  watch(headingFont, (value) => storage.set('headingFont', value), { immediate: true })
   watch(interfaceTextSize, (value) => storage.set('interfaceTextSize', value), { immediate: true })
   watch(glowTexture, (texture) => storage.set('glowTexture', texture), { immediate: true })
 
@@ -383,6 +394,7 @@ export const useThemeStore = defineStore('theme', () => {
     boxDepth,
     boxOutline,
     interfaceFont,
+    headingFont,
     interfaceTextSize,
     appliedInterfaceTextScale,
     glowTexture,
@@ -406,6 +418,7 @@ export const useThemeStore = defineStore('theme', () => {
     setBoxDepth,
     setBoxOutline,
     setInterfaceFont,
+    setHeadingFont,
     setInterfaceTextSize,
     setGlowTexture,
     setStyleScopeActive,

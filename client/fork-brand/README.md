@@ -10,9 +10,8 @@ Dockerfile runs `rebrand.mjs` on the build's copy of `client/` just before `vite
   apps) and the attribution that ADDITIONAL_TERMS.md requires;
 - adds the "modified version of BookOrbit" notice, with the build date, to About;
 - renames the tab title, the installed-app name and the sign-in and sidebar wordmarks. Both
-  names are set like the Android app's "ATHENAEUM": light, widely spaced capitals in Roboto
-  (`public/fonts/roboto-latin.woff2`, SIL OFL, loaded by `fork-brand.css` under the name
-  "Athenaeum Wordmark");
+  names are set in Marcellus capitals (`public/fonts/marcellus-latin.woff2`, SIL OFL, loaded by
+  `fork-brand.css` under the name "Athenaeum Wordmark");
 - puts the transparent temple logo (`public/athenaeum-sidebar-logo.png`: temple, crescent moon,
   laurels and open book) in the sidebar in place of upstream's galaxy wordmark;
 - keeps the sign-in pages as they were before BookOrbit's Dec 2026 galaxy redesign (Hads' choice):

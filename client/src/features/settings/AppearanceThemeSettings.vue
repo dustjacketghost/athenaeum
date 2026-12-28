@@ -15,7 +15,7 @@ import AppearancePreferenceStorage from './AppearancePreferenceStorage.vue'
 
 const { t } = useI18n()
 const themeStore = useThemeStore()
-const INTERFACE_TWEAKS: InterfaceTweakKind[] = ['boxDepth', 'boxOutline', 'interfaceFont', 'interfaceTextSize']
+const INTERFACE_TWEAKS: InterfaceTweakKind[] = ['boxDepth', 'boxOutline', 'interfaceFont', 'headingFont', 'interfaceTextSize']
 /** Solid and Ombre offer their own color themes, which bring their own surfaces and accent. */
 const colorThemeGroup = computed(() => themeStore.appearanceControls.colorThemes)
 const showSurfacePalette = computed(() => themeStore.appearanceControls.surfacePalette)

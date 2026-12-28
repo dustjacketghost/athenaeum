@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BOX_DEPTH_IDS, BOX_OUTLINE_IDS, INTERFACE_FONT_IDS, INTERFACE_TEXT_SIZE_IDS } from '@bookorbit/types'
-import type { BoxDepth, BoxOutline, InterfaceFont, InterfaceTextSize } from '@bookorbit/types'
+import { BOX_DEPTH_IDS, BOX_OUTLINE_IDS, HEADING_FONT_IDS, INTERFACE_FONT_IDS, INTERFACE_TEXT_SIZE_IDS } from '@bookorbit/types'
+import type { BoxDepth, BoxOutline, HeadingFont, InterfaceFont, InterfaceTextSize } from '@bookorbit/types'
 import { useThemeStore } from '@/stores/theme'
 
-export type InterfaceTweakKind = 'boxDepth' | 'boxOutline' | 'interfaceFont' | 'interfaceTextSize'
+export type InterfaceTweakKind = 'boxDepth' | 'boxOutline' | 'interfaceFont' | 'headingFont' | 'interfaceTextSize'
 
 const props = defineProps<{ kind: InterfaceTweakKind }>()
 
@@ -28,10 +28,16 @@ const FONT_PREVIEW: Record<InterfaceFont, string> = {
   'source-serif': "'Source Serif 4 Variable', serif",
 }
 
+const HEADING_FONT_PREVIEW: Record<HeadingFont, string> = {
+  marcellus: "'Marcellus Headings', serif",
+  interface: 'var(--app-font-sans)',
+}
+
 const options = computed<readonly string[]>(() => {
   if (props.kind === 'boxDepth') return BOX_DEPTH_IDS
   if (props.kind === 'boxOutline') return BOX_OUTLINE_IDS
   if (props.kind === 'interfaceFont') return INTERFACE_FONT_IDS
+  if (props.kind === 'headingFont') return HEADING_FONT_IDS
   return INTERFACE_TEXT_SIZE_IDS
 })
 
@@ -42,13 +48,15 @@ function labelOf(id: string): string {
 }
 
 function fontOf(id: string): string | undefined {
-  return props.kind === 'interfaceFont' ? FONT_PREVIEW[id as InterfaceFont] : undefined
+  if (props.kind === 'interfaceFont') return FONT_PREVIEW[id as InterfaceFont]
+  return props.kind === 'headingFont' ? HEADING_FONT_PREVIEW[id as HeadingFont] : undefined
 }
 
 function select(id: string) {
   if (props.kind === 'boxDepth') themeStore.setBoxDepth(id as BoxDepth)
   else if (props.kind === 'boxOutline') themeStore.setBoxOutline(id as BoxOutline)
   else if (props.kind === 'interfaceFont') themeStore.setInterfaceFont(id as InterfaceFont)
+  else if (props.kind === 'headingFont') themeStore.setHeadingFont(id as HeadingFont)
   else themeStore.setInterfaceTextSize(id as InterfaceTextSize)
 }
 </script>

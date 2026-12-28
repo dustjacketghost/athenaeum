@@ -332,6 +332,19 @@ describe('useThemeStore', () => {
       expect(root.getAttribute('data-text-size')).toBe('default')
     })
 
+    it('sets titles in Marcellus until the interface font is picked for them', async () => {
+      window.history.replaceState(null, '', '/')
+      setActivePinia(createPinia())
+      const store = useThemeStore()
+
+      expect(document.documentElement.getAttribute('data-heading-font')).toBe('marcellus')
+
+      store.setHeadingFont('interface')
+      expect(document.documentElement.getAttribute('data-heading-font')).toBe('interface')
+      await nextTick()
+      expect(localStorage.getItem('headingFont')).toBe('"interface"')
+    })
+
     it('keeps readers and sign-in pages at the default text size and font', () => {
       localStorage.setItem('interfaceTextSize', '"larger"')
       localStorage.setItem('interfaceFont', '"nunito"')
@@ -342,6 +355,7 @@ describe('useThemeStore', () => {
       expect(store.interfaceTextSize).toBe('larger')
       expect(document.documentElement.getAttribute('data-text-size')).toBe('default')
       expect(document.documentElement.getAttribute('data-ui-font')).toBe('default')
+      expect(document.documentElement.getAttribute('data-heading-font')).toBe('interface')
     })
 
     it('leaves standalone pages without a color theme', () => {

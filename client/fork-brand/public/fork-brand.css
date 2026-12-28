@@ -1,37 +1,35 @@
-/* Roboto, the Android app's own font, under its own name so the "Roboto" in system font stacks
-   keeps meaning the visitor's installed copy. */
+/* Marcellus, under its own name so the wordmark does not depend on the Title font setting. */
 @font-face {
   font-family: 'Athenaeum Wordmark';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400;
   font-display: swap;
-  src: url('/fonts/roboto-latin.woff2') format('woff2');
+  src: url('/fonts/marcellus-latin.woff2') format('woff2');
 }
 
-/* The app's "ATHENAEUM": light capitals, spaced wide. The negative end margin takes back the
-   spacing after the last letter so the name stays centered. */
+/* The name in capitals. The negative end margin takes back the spacing after the last letter so
+   it stays centered. */
 .athenaeum-wordmark {
-  font-family: 'Athenaeum Wordmark', Roboto, sans-serif;
+  font-family: 'Athenaeum Wordmark', serif;
   font-style: normal;
+  font-weight: 400;
   text-transform: uppercase;
-  letter-spacing: 0.36em;
-  margin-inline-end: -0.36em;
+  letter-spacing: 0.14em;
+  margin-inline-end: -0.14em;
 }
 
 .athenaeum-wordmark-sign-in {
   display: inline-block;
-  font-size: 1.875rem;
-  font-weight: 200;
+  font-size: 2.15rem;
   line-height: 1.25;
 }
 
 /* The sidebar can be dragged down to 224px wide, so the name shrinks with it rather than being
-   cut off: about 8.2px of width per px of font size, with 136px taken by the logo and buttons. */
+   cut off: about 7.2px of width per px of font size, with 136px taken by the logo and buttons. */
 .athenaeum-wordmark-sidebar {
-  font-size: clamp(10px, calc((var(--sidebar-width, 16rem) - 136px) / 8.2), 14px);
-  font-weight: 300;
-  letter-spacing: 0.25em;
-  margin-inline-end: -0.25em;
+  font-size: clamp(10px, calc((var(--sidebar-width, 16rem) - 136px) / 7.2), 15.5px);
+  letter-spacing: 0.12em;
+  margin-inline-end: -0.12em;
 }
 
 /* The sign-in picture behind the bookplate. */

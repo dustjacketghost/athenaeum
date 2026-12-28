@@ -91,7 +91,7 @@ export const SOURCE_EDITS = [
   // The SVG icon would win over the temple favicon.ico in browsers that read both.
   { file: 'index.html', find: /\s*<link rel="icon" href="\/favicon\.svg" sizes="any" type="image\/svg\+xml" \/>/, replace: '' },
   {
-    // The sidebar name is set like the Android app's: light spaced capitals in Roboto (fork-brand.css).
+    // The sidebar name is set in Marcellus capitals (fork-brand.css).
     file: 'src/components/AppSidebar.vue',
     find: SIDEBAR_BRAND,
     replace: `<img src="${SIDEBAR_LOGO_SRC}" alt="" aria-hidden="true" class="h-9 w-9 shrink-0 object-contain" />
@@ -132,7 +132,7 @@ export const BRAND_ASSETS = [
   'maskable-icon-512x512.png',
   'fork-brand.css',
   'athenaeum-sign-in.webp',
-  'fonts/roboto-latin.woff2',
+  'fonts/marcellus-latin.woff2',
   'fonts/OFL.txt',
 ]
 
