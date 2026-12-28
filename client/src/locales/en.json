@@ -1013,6 +1013,14 @@
             "source-serif": "Source Serif"
           }
         },
+        "headingFont": {
+          "label": "Title font",
+          "hint": "The font for page titles, card titles and big numbers.",
+          "options": {
+            "marcellus": "Marcellus",
+            "interface": "Same as interface"
+          }
+        },
         "interfaceTextSize": {
           "label": "Text size",
           "hint": "Makes the app's text and spacing larger. On a phone, Larger is shown as Large. Readers keep their own text size.",
@@ -14615,6 +14623,7 @@
       "boxDepth": "Box depth",
       "boxOutline": "Box outlines",
       "interfaceFont": "Font",
+      "headingFont": "Title font",
       "interfaceTextSize": "Text size"
     },
     "sidebar": {

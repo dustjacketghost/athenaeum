@@ -301,6 +301,9 @@ importers:
       '@fontsource-variable/source-serif-4':
         specifier: ^5.3.1
         version: 5.3.2
+      '@fontsource/marcellus':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/ubuntu':
         specifier: ^5.3.0
         version: 5.3.1
@@ -2396,6 +2399,9 @@ packages:
 
   '@fontsource-variable/source-serif-4@5.3.2':
     resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
+
+  '@fontsource/marcellus@5.3.1':
+    resolution: {integrity: sha512-Fb/9aP5tbrWsHyv7NtNsxFsISNGzYqDREtQgB3OXTT//gtr6tZoNl9+PD0keraTcuQfClmKYypz56MDn3PZMTg==}
 
   '@fontsource/ubuntu@5.3.1':
     resolution: {integrity: sha512-AZ5H+B8rfUn9to13UsIG5olX+PX4f6kEMXqcHdL37n4cQqui8eL5aFvv/DnpLjJkpmZU4vK90yuUuGkUISlANQ==}
@@ -11615,6 +11621,8 @@ snapshots:
   '@fontsource-variable/raleway@5.3.1': {}
 
   '@fontsource-variable/source-serif-4@5.3.2': {}
+
+  '@fontsource/marcellus@5.3.1': {}
 
   '@fontsource/ubuntu@5.3.1': {}
 

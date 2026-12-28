@@ -47,6 +47,7 @@ import {
   BOX_DEPTH_IDS,
   BOX_OUTLINE_IDS,
   COLOR_THEME_IDS,
+  HEADING_FONT_IDS,
   INTERFACE_FONT_IDS,
   INTERFACE_TEXT_SIZE_IDS,
   TABLE_DENSITIES,
@@ -87,6 +88,7 @@ const THEME_PREFERENCES_SCHEMA = z
     boxDepth: z.enum(BOX_DEPTH_IDS).optional(),
     boxOutline: z.enum(BOX_OUTLINE_IDS).optional(),
     interfaceFont: z.enum(INTERFACE_FONT_IDS).optional(),
+    headingFont: z.enum(HEADING_FONT_IDS).optional(),
     interfaceTextSize: z.enum(INTERFACE_TEXT_SIZE_IDS).optional(),
     glowTexture: z.enum(GLOW_TEXTURE_IDS).optional(),
   })

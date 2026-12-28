@@ -33,7 +33,7 @@ defineProps<{
 
 const { t } = useI18n()
 const themeStore = useThemeStore()
-const INTERFACE_TWEAKS: InterfaceTweakKind[] = ['boxDepth', 'boxOutline', 'interfaceFont', 'interfaceTextSize']
+const INTERFACE_TWEAKS: InterfaceTweakKind[] = ['boxDepth', 'boxOutline', 'interfaceFont', 'headingFont', 'interfaceTextSize']
 // Fork: quick switches for the book page layouts.
 const BOOK_PAGE_LAYOUTS = ['bookDetailsLayout', 'editMetadataLayout'] as const
 /** Solid and Ombre offer their own color themes, which bring their own accent and surfaces. */

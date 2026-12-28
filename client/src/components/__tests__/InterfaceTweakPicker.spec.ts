@@ -31,4 +31,13 @@ describe('InterfaceTweakPicker', () => {
     expect(wrapper.get('[data-option="google-sans"]').attributes('style')).toContain('Google Sans Variable')
     expect(wrapper.get('[data-option="ubuntu"]').attributes('style')).toContain('Ubuntu')
   })
+
+  it('offers Marcellus or the interface font for titles', async () => {
+    const wrapper = mount(InterfaceTweakPicker, { props: { kind: 'headingFont' } })
+    expect(wrapper.findAll('button').map((button) => button.text())).toEqual(['Marcellus', 'Same as interface'])
+    expect(wrapper.get('[data-option="marcellus"]').attributes('style')).toContain('Marcellus Headings')
+
+    await wrapper.get('[data-option="interface"]').trigger('click')
+    expect(useThemeStore().headingFont).toBe('interface')
+  })
 })

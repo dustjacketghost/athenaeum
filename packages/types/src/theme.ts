@@ -253,6 +253,11 @@ export const INTERFACE_FONT_IDS = [
 export type InterfaceFont = (typeof INTERFACE_FONT_IDS)[number];
 export const DEFAULT_INTERFACE_FONT: InterfaceFont = "default";
 
+/** Fork only. The typeface of page titles, card titles and big numbers. "interface" leaves them in the interface font. */
+export const HEADING_FONT_IDS = ["marcellus", "interface"] as const;
+export type HeadingFont = (typeof HEADING_FONT_IDS)[number];
+export const DEFAULT_HEADING_FONT: HeadingFont = "marcellus";
+
 /** Fork only. The size of the app's text, as a scale on the default. Kept to a small range so busy
  *  screens (tables, pills, sidebar counts) still fit. */
 export const INTERFACE_TEXT_SIZE_IDS = ["default", "large", "larger"] as const;
@@ -283,6 +288,8 @@ export interface ThemePreferences {
   boxOutline?: BoxOutline;
   /** Fork. Optional for the same reason; absent means DEFAULT_INTERFACE_FONT. */
   interfaceFont?: InterfaceFont;
+  /** Fork. Optional for the same reason; absent means DEFAULT_HEADING_FONT. */
+  headingFont?: HeadingFont;
   /** Fork. Optional for the same reason; absent means DEFAULT_INTERFACE_TEXT_SIZE. */
   interfaceTextSize?: InterfaceTextSize;
   /** Optional for the same reason; absent means DEFAULT_GLOW_TEXTURE. */

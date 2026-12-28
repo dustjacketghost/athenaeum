@@ -6,6 +6,7 @@ import {
   COLOR_THEME_IDS,
   GLOW_REACH_MAX,
   GLOW_REACH_MIN,
+  HEADING_FONT_IDS,
   INTERFACE_FONT_IDS,
   INTERFACE_TEXT_SIZE_IDS,
   GLOW_TEXTURE_IDS,
@@ -17,6 +18,7 @@ import {
   THEME_IDS,
   type BoxDepth,
   type BoxOutline,
+  type HeadingFont,
   type InterfaceFont,
   type InterfaceTextSize,
   type ThemePreferences,
@@ -51,6 +53,7 @@ function getCurrentPrefs(): ThemePreferences {
     boxDepth: store.boxDepth,
     boxOutline: store.boxOutline,
     interfaceFont: store.interfaceFont,
+    headingFont: store.headingFont,
     interfaceTextSize: store.interfaceTextSize,
     glowTexture: store.glowTexture,
   }
@@ -99,6 +102,7 @@ function sanitizeServerPrefs(raw: unknown): Partial<ThemePreferences> {
   if (BOX_DEPTH_IDS.includes(obj.boxDepth as BoxDepth)) out.boxDepth = obj.boxDepth as BoxDepth
   if (BOX_OUTLINE_IDS.includes(obj.boxOutline as BoxOutline)) out.boxOutline = obj.boxOutline as BoxOutline
   if (INTERFACE_FONT_IDS.includes(obj.interfaceFont as InterfaceFont)) out.interfaceFont = obj.interfaceFont as InterfaceFont
+  if (HEADING_FONT_IDS.includes(obj.headingFont as HeadingFont)) out.headingFont = obj.headingFont as HeadingFont
   if (INTERFACE_TEXT_SIZE_IDS.includes(obj.interfaceTextSize as InterfaceTextSize)) {
     out.interfaceTextSize = obj.interfaceTextSize as InterfaceTextSize
   }
@@ -153,6 +157,7 @@ export async function loadFromServer(): Promise<void> {
       if (prefs.boxDepth !== undefined) store.setBoxDepth(prefs.boxDepth)
       if (prefs.boxOutline !== undefined) store.setBoxOutline(prefs.boxOutline)
       if (prefs.interfaceFont !== undefined) store.setInterfaceFont(prefs.interfaceFont)
+      if (prefs.headingFont !== undefined) store.setHeadingFont(prefs.headingFont)
       if (prefs.interfaceTextSize !== undefined) store.setInterfaceTextSize(prefs.interfaceTextSize)
       if (prefs.glowTexture !== undefined) store.setGlowTexture(prefs.glowTexture)
     } finally {
@@ -220,6 +225,7 @@ export function initThemeSync(): void {
         store.boxDepth,
         store.boxOutline,
         store.interfaceFont,
+        store.headingFont,
         store.interfaceTextSize,
         store.glowTexture,
       ] as const,
