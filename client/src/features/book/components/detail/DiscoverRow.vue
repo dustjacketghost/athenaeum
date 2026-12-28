@@ -11,6 +11,7 @@ import BookCarousel from '@/features/book/components/detail/BookCarousel.vue'
 import EditionsTable from '@/features/book/components/link/EditionsTable.vue'
 import type { EditionEntry } from '@/features/book/lib/book-editions'
 import { formatNumber } from '@/i18n/formatters'
+import { useSeriesDropSync } from '@/features/book/composables/useSeriesDrop'
 
 type FetchedSection = 'series' | 'author' | 'similar'
 type Section = 'beyond' | 'editions' | FetchedSection
@@ -57,6 +58,8 @@ const discoveryToolbar = useTemplateRef<HTMLElement>('discoveryToolbar')
 const seriesBooks = ref<SeriesBookRecommendation[]>([])
 const authorBooks = ref<BookRecommendation[]>([])
 const similarBooks = ref<BookRecommendation[]>([])
+useSeriesDropSync(seriesBooks)
+useSeriesDropSync(authorBooks)
 
 const loading = ref<Record<FetchedSection, boolean>>({ series: false, author: false, similar: false })
 const fetched = ref<Set<FetchedSection>>(new Set())

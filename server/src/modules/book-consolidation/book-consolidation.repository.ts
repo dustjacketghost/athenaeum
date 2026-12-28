@@ -538,6 +538,16 @@ export class BookConsolidationRepository {
       update discovery_seed_exclusions e set book_id = ${k}
       where e.book_id = ${s} and not exists (select 1 from discovery_seed_exclusions t where t.book_id = ${k} and t.user_id = e.user_id)
     `);
+
+    // Fork: a series given up on at either book stays given up on, and an undo still finds the books it marked.
+    await tx.execute(sql`
+      update series_drops d set book_id = ${k}
+      where d.book_id = ${s} and not exists (select 1 from series_drops t where t.book_id = ${k} and t.user_id = d.user_id)
+    `);
+    await tx.execute(sql`
+      update series_drop_books d set book_id = ${k}
+      where d.book_id = ${s} and not exists (select 1 from series_drop_books t where t.book_id = ${k} and t.drop_id = d.drop_id)
+    `);
   }
 
   /** Both non-empty and different: joined when it fits the 10,000-character limit, else the source's goes to the journal. */

@@ -75,6 +75,8 @@ export const releaseUnfollows = pgTable(
     nameKey: varchar('name_key', { length: 500 }).notNull(),
     authorId: integer('author_id').references(() => authors.id, { onDelete: 'set null' }),
     seriesId: integer('series_id').references(() => bookSeries.id, { onDelete: 'set null' }),
+    /** For a series the user gave up on: its books are not requested through a followed author either. */
+    skipRequests: boolean('skip_requests').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.nameKey] }), check('release_unfollows_kind_chk', sql`${t.kind} IN ('author', 'series')`)],

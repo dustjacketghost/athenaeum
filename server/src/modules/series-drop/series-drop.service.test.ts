@@ -1,0 +1,106 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { RequestUser } from '../../common/types/request-user';
+import { ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, AchievementEventsService } from '../achievement/achievement-events.service';
+import { SeriesDropService } from './series-drop.service';
+
+const user = { id: 7, isSuperuser: false } as RequestUser;
+const follow = { name: 'The Saga', authorHint: null, autoRequest: true, hardcoverIds: [], audibleAsins: [] };
+
+describe('SeriesDropService', () => {
+  const repository = {
+    findTarget: vi.fn(),
+    find: vi.fn(),
+    create: vi.fn(),
+    saveFollow: vi.fn(),
+    findCandidates: vi.fn(),
+    claim: vi.fn(),
+    findMarked: vi.fn(),
+    findSeriesName: vi.fn(),
+    remove: vi.fn(),
+  };
+  const books = { verifyBookAccess: vi.fn() };
+  const libraries = { findAccessibleLibraryIds: vi.fn() };
+  const statuses = { bulkSetManual: vi.fn() };
+  const releases = { dropSeries: vi.fn(), undropSeries: vi.fn() };
+  let events: AchievementEventsService;
+  let service: SeriesDropService;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    events = new AchievementEventsService();
+    service = new SeriesDropService(repository as never, books as never, libraries as never, statuses as never, releases as never, events);
+    service.onModuleInit();
+    repository.findTarget.mockResolvedValue({ seriesId: 5, seriesName: 'The Saga' });
+    repository.create.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5 });
+    repository.claim.mockImplementation((rows: unknown[]) => Promise.resolve(rows));
+    repository.remove.mockResolvedValue(true);
+    libraries.findAccessibleLibraryIds.mockResolvedValue([2]);
+    releases.dropSeries.mockResolvedValue({ follow: null, wasUnfollowed: false });
+  });
+
+  it('marks the later books and reports the unfollow', async () => {
+    releases.dropSeries.mockResolvedValue({ follow, wasUnfollowed: false });
+    repository.findCandidates.mockResolvedValue([
+      { dropId: 1, userId: 7, bookId: 10, previousStatus: 'unread' },
+      { dropId: 1, userId: 7, bookId: 11, previousStatus: 'want_to_read' },
+    ]);
+    await expect(service.drop(3, user)).resolves.toEqual({ seriesName: 'The Saga', markedBookIds: [10, 11], unfollowed: true });
+    expect(repository.saveFollow).toHaveBeenCalledWith(1, follow, false);
+    expect(statuses.bulkSetManual).toHaveBeenCalledWith(7, [10, 11], 'not_interested');
+  });
+
+  it('changes nothing without a series or when it was dropped already', async () => {
+    repository.findTarget.mockResolvedValueOnce(null);
+    await expect(service.drop(3, user)).resolves.toEqual({ seriesName: null, markedBookIds: [], unfollowed: false });
+    repository.create.mockResolvedValueOnce(null);
+    await expect(service.drop(3, user)).resolves.toMatchObject({ markedBookIds: [] });
+    expect(releases.dropSeries).not.toHaveBeenCalled();
+  });
+
+  it('checks the book is visible first', async () => {
+    books.verifyBookAccess.mockRejectedValue(new Error('hidden'));
+    await expect(service.drop(3, user)).rejects.toThrow('hidden');
+    await expect(service.undo(3, user)).rejects.toThrow('hidden');
+    expect(repository.findTarget).not.toHaveBeenCalled();
+    expect(repository.find).not.toHaveBeenCalled();
+  });
+
+  it('restores when the book leaves Abandoned, and only then', async () => {
+    repository.find.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5, follow, wasUnfollowed: false });
+    repository.findMarked.mockResolvedValue([
+      { bookId: 10, previousStatus: 'unread' },
+      { bookId: 11, previousStatus: 'want_to_read' },
+    ]);
+    events.emit(ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, { userId: 7, bookId: 3, previousStatus: 'reading', newStatus: 'abandoned' });
+    expect(repository.find).not.toHaveBeenCalled();
+    events.emit(ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, { userId: 7, bookId: 3, previousStatus: 'abandoned', newStatus: 'reading' });
+    await vi.waitFor(() => expect(releases.undropSeries).toHaveBeenCalledWith(7, 'The Saga', 5, follow, false));
+    expect(statuses.bulkSetManual.mock.calls).toEqual([
+      [7, [10], 'unread'],
+      [7, [11], 'want_to_read'],
+    ]);
+  });
+
+  it('leaves the work to whoever removed the drop first', async () => {
+    repository.find.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5, follow, wasUnfollowed: false });
+    repository.findMarked.mockResolvedValue([{ bookId: 10, previousStatus: 'unread' }]);
+    repository.remove.mockResolvedValue(false);
+    await expect(service.undo(3, user)).resolves.toEqual({ restored: [] });
+    expect(statuses.bulkSetManual).not.toHaveBeenCalled();
+  });
+
+  it('sweeps each reader separately and survives a failure', async () => {
+    repository.findCandidates.mockResolvedValueOnce([
+      { dropId: 1, userId: 7, bookId: 10, previousStatus: 'unread' },
+      { dropId: 2, userId: 8, bookId: 10, previousStatus: 'unread' },
+    ]);
+    await service.sweep();
+    expect(statuses.bulkSetManual.mock.calls).toEqual([
+      [7, [10], 'not_interested'],
+      [8, [10], 'not_interested'],
+    ]);
+    repository.findCandidates.mockRejectedValueOnce(new Error('down'));
+    await expect(service.sweep()).resolves.toBeUndefined();
+  });
+});

@@ -109,6 +109,9 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'storygraph_rating_checks.book_id': 'drop',
   // Fork: a summary of the unread rest starts where the reader stopped in that copy; it can be written again.
   'book_endings.book_id': 'drop',
+  // Fork: series given up on at an abandoned book, and the later books that marked Not Interested.
+  'series_drops.book_id': 'repoint',
+  'series_drop_books.book_id': 'repoint',
 };
 
 /** Columns whose foreign key is ON DELETE SET NULL. Deleting the source would orphan them, so none may be left to the delete. */

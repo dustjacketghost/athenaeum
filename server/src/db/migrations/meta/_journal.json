@@ -1639,6 +1639,13 @@
       "when": 1798418191340,
       "tag": "0233_series_auto_request",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1798500836810,
+      "tag": "0234_series_drops",
+      "breakpoints": true
     }
   ]
 }

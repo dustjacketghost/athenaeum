@@ -1074,6 +1074,21 @@ describe('Book merge (e2e)', () => {
         { userId: listener.userId, bookId: sourceId },
       ]);
 
+      // Series given up on: the admin at the source; the listener at both, whose first drop also marked the source.
+      const [givenUp] = await ctx.db
+        .insert(schema.bookSeries)
+        .values({ name: `Given up ${randomUUID()}`, normalizedName: `given up ${randomUUID()}` })
+        .returning();
+      const drops = await ctx.db
+        .insert(schema.seriesDrops)
+        .values([
+          { userId: adminId, bookId: sourceId, seriesId: givenUp.id },
+          { userId: listener.userId, bookId: keptId, seriesId: givenUp.id },
+          { userId: listener.userId, bookId: sourceId, seriesId: givenUp.id },
+        ])
+        .returning();
+      await ctx.db.insert(schema.seriesDropBooks).values({ dropId: drops[1].id, bookId: sourceId, previousStatus: 'want_to_read' });
+
       // The kept book has no authors, so the source's list is taken whole.
       await ctx.db.delete(schema.bookAuthors).where(eq(schema.bookAuthors.bookId, keptId));
       const sourceAuthors = await ctx.db.select().from(schema.bookAuthors).where(eq(schema.bookAuthors.bookId, sourceId));
@@ -1150,6 +1165,13 @@ describe('Book merge (e2e)', () => {
         ]),
       );
       expect(setAside).toHaveLength(2);
+      const keptDrops = await ctx.db.select().from(schema.seriesDrops).where(eq(schema.seriesDrops.seriesId, givenUp.id));
+      expect(keptDrops.map((row) => [row.id, row.bookId]).sort()).toEqual([
+        [drops[0].id, keptId],
+        [drops[1].id, keptId],
+      ]);
+      const keptMarks = await ctx.db.select().from(schema.seriesDropBooks).where(eq(schema.seriesDropBooks.bookId, keptId));
+      expect(keptMarks).toEqual([{ dropId: drops[1].id, bookId: keptId, previousStatus: 'want_to_read' }]);
       const [moved] = await ctx.db.select().from(schema.koboBookEntitlements).where(eq(schema.koboBookEntitlements.id, entitlement.id));
       expect(moved.bookId).toBe(keptId);
       expect(await ctx.db.select().from(schema.koboSnapshotBooks).where(eq(schema.koboSnapshotBooks.bookId, keptId))).toHaveLength(1);

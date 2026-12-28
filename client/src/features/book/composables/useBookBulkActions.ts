@@ -25,6 +25,7 @@ import type { BulkReadingStatePatch } from './useBookStatus'
 import { useBulkRunTracker, type BulkRunFollowResult } from '@/features/jobs/composables/useBulkRunTracker'
 import { bulkRunRefusalText } from '@/features/jobs/lib/bulk-runs'
 import { useSceneSkipBulkRequest } from '@/features/scene-skip/composables/useSceneSkipBulkRequest'
+import { useSeriesDropSync } from './useSeriesDrop'
 
 const { t } = i18n.global
 
@@ -142,6 +143,8 @@ export function useBookBulkActions(
     if (querySelection?.value) return querySelection.value.total > 0
     return selectedIds.value.size > 0
   }
+
+  if (books) useSeriesDropSync(books)
 
   function updateSelectedBooks(ids: number[], updater: (book: BookCard) => BookCard) {
     if (!books) return
