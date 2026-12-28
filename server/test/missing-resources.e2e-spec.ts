@@ -1,4 +1,4 @@
-import { NotificationType, Permission } from '@bookorbit/types';
+import { NotificationType, Permission, type UnavailableBooksResult } from '@bookorbit/types';
 import { and, eq, inArray } from 'drizzle-orm';
 import { readFile, rm, writeFile } from 'fs/promises';
 import { join } from 'path';
@@ -296,18 +296,17 @@ describe('Missing Resources slot covers (e2e)', { timeout: SCENARIO_TIMEOUT_MS }
 
     const list = async (token: string, ids = `${gone.bookId},${kept.bookId}`) =>
       ctx.app.inject({ method: 'GET', url: `/api/v1/maintenance/unavailable-books?ids=${ids}`, headers: authHeader(token) });
-    expect((await list(ctx.adminToken)).json()).toMatchObject({
-      items: [
-        { id: gone.bookId, title: 'Gone Book', missing: true, canRemove: true },
-        { id: kept.bookId, title: 'Kept Book', missing: false, canRemove: false },
-      ],
+    // Books come back in id order, and the scan gives out ids in no fixed order.
+    const itemsFor = async (token: string) => {
+      const { items } = (await list(token)).json<UnavailableBooksResult>();
+      return { total: items.length, gone: items.find((item) => item.id === gone.bookId), kept: items.find((item) => item.id === kept.bookId) };
+    };
+    expect(await itemsFor(ctx.adminToken)).toMatchObject({
+      total: 2,
+      gone: { title: 'Gone Book', missing: true, canRemove: true },
+      kept: { title: 'Kept Book', missing: false, canRemove: false },
     });
-    expect((await list(reader.accessToken)).json()).toMatchObject({
-      items: [
-        { id: gone.bookId, canRemove: false },
-        { id: kept.bookId, canRemove: false },
-      ],
-    });
+    expect(await itemsFor(reader.accessToken)).toMatchObject({ total: 2, gone: { canRemove: false }, kept: { canRemove: false } });
     const outsider = await createUserAndLogin(ctx);
     expect((await list(outsider.accessToken)).json()).toEqual({ items: [] });
     expect((await list(ctx.adminToken, 'x')).statusCode).toBe(400);
