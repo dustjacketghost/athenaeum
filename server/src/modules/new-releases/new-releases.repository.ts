@@ -12,6 +12,9 @@ import type { ReleaseTarget } from './release-sources.service';
 /** Fixed column names only: they are placed in the query as written. */
 type SeriesProviderIdColumn = 'audible_id' | 'hardcover_id';
 
+/** How many follows of one series name are read for the site ids they keep. */
+const FOLLOW_SITE_IDS_ROWS = 20;
+
 export type ReleaseFollowRow = typeof schema.releaseFollows.$inferSelect;
 export type UpcomingReleaseRow = typeof schema.upcomingReleases.$inferSelect;
 
@@ -381,20 +384,28 @@ export class NewReleasesRepository {
     return result.rows.map((row) => row.provider_id);
   }
 
-  /** The site ids kept on follows of a series, for one the library has no book of yet. Newest follow first. */
-  async findFollowSiteIds(nameKey: string): Promise<SeriesSiteIds> {
-    const rows = await this.db
-      .select({ hardcoverIds: schema.releaseFollows.hardcoverIds, audibleAsins: schema.releaseFollows.audibleAsins })
+  /**
+   * The site ids kept on follows of a series, for one the library has no book of yet. Newest follow
+   * first. Follows of a same-named series by another author are passed over.
+   */
+  async findFollowSiteIds(seriesKey: string, authorHint: string | null): Promise<SeriesSiteIds> {
+    const found = await this.db
+      .select({
+        authorHint: schema.releaseFollows.authorHint,
+        hardcoverIds: schema.releaseFollows.hardcoverIds,
+        audibleAsins: schema.releaseFollows.audibleAsins,
+      })
       .from(schema.releaseFollows)
       .where(
         and(
           eq(schema.releaseFollows.kind, 'series'),
-          eq(schema.releaseFollows.nameKey, nameKey),
+          eq(schema.releaseFollows.nameKey, seriesKey),
           sql`(cardinality(${schema.releaseFollows.hardcoverIds}) > 0 OR cardinality(${schema.releaseFollows.audibleAsins}) > 0)`,
         ),
       )
       .orderBy(desc(schema.releaseFollows.createdAt))
-      .limit(SERIES_SITE_IDS_LIMIT);
+      .limit(FOLLOW_SITE_IDS_ROWS);
+    const rows = found.filter((row) => !authorHint || !row.authorHint || nameKey(row.authorHint) === nameKey(authorHint));
     return {
       hardcoverIds: [...new Set(rows.flatMap((row) => row.hardcoverIds))].slice(0, SERIES_SITE_IDS_LIMIT),
       audibleAsins: [...new Set(rows.flatMap((row) => row.audibleAsins))].slice(0, SERIES_SITE_IDS_LIMIT),

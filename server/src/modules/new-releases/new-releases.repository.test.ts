@@ -65,4 +65,16 @@ describe('NewReleasesRepository series provider ids', () => {
     expect(sql).toContain('SELECT bm.audible_id AS provider_id');
     expect(params).toEqual([7, 1, 2, 3]);
   });
+
+  it('passes over ids kept for a same-named series by another author', async () => {
+    const rows = [
+      { authorHint: 'Bob Other', hardcoverIds: ['bobs-book'], audibleAsins: ['B0BOB'] },
+      { authorHint: 'Jane  Writer', hardcoverIds: ['janes-book'], audibleAsins: [] },
+      { authorHint: null, hardcoverIds: [], audibleAsins: ['B0ANY'] },
+    ];
+    const chain = { from: () => chain, where: () => chain, orderBy: () => chain, limit: () => Promise.resolve(rows) };
+    const repo = new NewReleasesRepository({ select: () => chain } as never);
+    expect(await repo.findFollowSiteIds('thesaga', 'Jane Writer')).toEqual({ hardcoverIds: ['janes-book'], audibleAsins: ['B0ANY'] });
+    expect((await repo.findFollowSiteIds('thesaga', null)).hardcoverIds).toEqual(['bobs-book', 'janes-book']);
+  });
 });

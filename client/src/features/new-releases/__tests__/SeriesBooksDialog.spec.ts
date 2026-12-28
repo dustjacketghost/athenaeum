@@ -258,6 +258,25 @@ describe('SeriesBooksDialog', () => {
     wrapper.unmount()
   })
 
+  it('a request finishing after another series was opened leaves that one alone', async () => {
+    const target = { name: 'Accidents Happen', author: 'Jessica Cage' }
+    let finish: (result: SeriesBooksRequestResult) => void = () => {}
+    mocks.requestSeriesBooks.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+    mocks.getSeriesBooks.mockResolvedValue(seriesResult([book({})]))
+    const series = useSeriesBooks()
+    series.showSeries({ ...target, audibleAsins: ['B0A'] })
+    await flushPromises()
+    const pending = series.requestOne('k')
+    series.close()
+    series.showSeries({ ...target, audibleAsins: ['B0B'] })
+    await flushPromises()
+    mocks.getSeriesBooks.mockClear()
+    finish({ requested: ['k'], failed: [] })
+    await pending
+    expect(mocks.getSeriesBooks).not.toHaveBeenCalled()
+    series.close()
+  })
+
   it('closes when the browser goes back', async () => {
     const wrapper = mountDialog()
     useSeriesBooks().showSeries(TARGET)

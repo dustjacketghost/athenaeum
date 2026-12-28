@@ -191,9 +191,12 @@ export function useReleaseFollowList() {
   const loading = ref(false)
   const failed = ref(false)
   let generation = 0
+  /** Follows saved while a page was loading, which that page may still show as they were before. */
+  const savedSinceLoad = new Map<number, ReleaseFollow>()
 
   async function load(append = false): Promise<void> {
     const current = ++generation
+    savedSinceLoad.clear()
     loading.value = true
     try {
       const page = await listReleaseFollows({
@@ -203,7 +206,8 @@ export function useReleaseFollowList() {
         limit: FOLLOW_PAGE_SIZE,
       })
       if (current !== generation) return
-      items.value = append ? [...items.value, ...page.items] : page.items
+      const fresh = page.items.map((entry) => savedSinceLoad.get(entry.id) ?? entry)
+      items.value = append ? [...items.value, ...fresh] : fresh
       total.value = page.total
       failed.value = false
     } catch {
@@ -221,6 +225,7 @@ export function useReleaseFollowList() {
 
   async function setAutoRequest(follow: ReleaseFollow, autoRequest: boolean): Promise<void> {
     const saved = await setFollowAutoRequest(follow.id, autoRequest)
+    savedSinceLoad.set(saved.id, saved)
     items.value = items.value.map((entry) => (entry.id === saved.id ? saved : entry))
   }
 

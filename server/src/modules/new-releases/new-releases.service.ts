@@ -625,18 +625,18 @@ export class NewReleasesService implements OnApplicationBootstrap {
   }
 
   /** Ids to find a followed series by: its library books' first, then the ones kept when it was followed. */
-  private async seriesSiteIds(key: string): Promise<[string[], string[]]> {
+  private async seriesSiteIds(key: string, authorHint: string | null): Promise<[string[], string[]]> {
     const [audible, hardcover, kept] = await Promise.all([
       this.repository.findSeriesAudibleAsins(key),
       this.repository.findSeriesHardcoverIds(key),
-      this.repository.findFollowSiteIds(key),
+      this.repository.findFollowSiteIds(key, authorHint),
     ]);
     return [[...new Set([...audible, ...kept.audibleAsins])], [...new Set([...hardcover, ...kept.hardcoverIds])]];
   }
 
   /** Looks up one followed name and saves what it finds. Returns how many books have a date. */
   async checkTarget(target: ReleaseTarget, today: string = todayIso()): Promise<number> {
-    const [audibleAsins, hardcoverIds] = target.kind === 'series' ? await this.seriesSiteIds(target.nameKey) : [[], []];
+    const [audibleAsins, hardcoverIds] = target.kind === 'series' ? await this.seriesSiteIds(target.nameKey, target.authorHint) : [[], []];
     const { releases, failedSources, attempted } = await this.sources.lookup({ ...target, audibleAsins, hardcoverIds }, today);
     const merged = mergeReleases(releases, today);
     const existing = new Map(

@@ -61,6 +61,7 @@ export function useSeriesBooks() {
     if (!allowed.value || !next.name.trim()) return
     if (!sameTarget(target.value, next)) result.value = null
     prompted.value = false
+    busyKeys.value = new Set()
     target.value = next
     void load(next)
   }
@@ -96,7 +97,7 @@ export function useSeriesBooks() {
     busyKeys.value = new Set(keys)
     try {
       const outcome = await requestSeriesBooks(current, keys)
-      if (!sameTarget(target.value, current)) return
+      if (target.value !== current) return
       if (outcome.requested.length === 1 && keys.length === 1) {
         const title = result.value?.books.find((book) => book.key === outcome.requested[0])?.title ?? ''
         toast.success(t('newReleases.seriesBooks.requestedOne', { title }))
@@ -108,7 +109,7 @@ export function useSeriesBooks() {
     } catch (error) {
       toast.error(errorMessage(error, 'newReleases.seriesBooks.requestFailed'))
     } finally {
-      if (sameTarget(target.value, current)) busyKeys.value = new Set()
+      if (target.value === current) busyKeys.value = new Set()
     }
   }
 

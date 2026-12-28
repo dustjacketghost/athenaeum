@@ -22,9 +22,11 @@ export interface SeriesPlace {
   first: boolean
 }
 
-/** A title without its subtitle and bracketed notes, which the sites do not agree on. */
-function shortTitle(title: string): string {
-  return title.replace(/[([][^)\]]*[)\]]/g, ' ').split(/:|\s-\s/)[0] ?? ''
+/** The title and its subtitle, without the bracketed notes the sites do not agree on. */
+function titleParts(title: string): { main: string; subtitle: string } {
+  const bare = title.replace(/[([][^)\]]*[)\]]/g, ' ')
+  const main = bare.split(/:|\s-\s/)[0] ?? ''
+  return { main: normalizeWorkToken(main), subtitle: normalizeWorkToken(bare.slice(main.length)) }
 }
 
 function onlyMatch(books: readonly SeriesBookItem[], matches: (book: SeriesBookItem) => boolean): SeriesBookItem | undefined {
@@ -34,13 +36,16 @@ function onlyMatch(books: readonly SeriesBookItem[], matches: (book: SeriesBookI
 
 /** Books of a series can share everything before the colon, so a match has to be the only one. */
 function findRequested(books: readonly SeriesBookItem[], target: SeriesTarget): SeriesBookItem | undefined {
-  const sameTitle = (read: (title: string) => string) => {
-    const wanted = normalizeWorkToken(read(target.title ?? ''))
-    return wanted ? onlyMatch(books, (book) => normalizeWorkToken(read(book.title)) === wanted) : undefined
+  const full = normalizeWorkToken(target.title ?? '')
+  const wanted = titleParts(target.title ?? '')
+  // Two different subtitles are two books of a series ("Saga: Dawn" and "Saga: Dusk"), so one side has to lack one.
+  const sameMain = (book: SeriesBookItem) => {
+    const { main, subtitle } = titleParts(book.title)
+    return main === wanted.main && (!subtitle || !wanted.subtitle || subtitle === wanted.subtitle)
   }
   return (
-    sameTitle((title) => title) ??
-    sameTitle(shortTitle) ??
+    (full ? onlyMatch(books, (book) => normalizeWorkToken(book.title) === full) : undefined) ??
+    (wanted.main ? onlyMatch(books, sameMain) : undefined) ??
     (target.seriesIndex == null ? undefined : onlyMatch(books, (book) => book.seriesIndex === target.seriesIndex))
   )
 }

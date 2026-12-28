@@ -35,6 +35,12 @@ describe('placeInSeries', () => {
     expect(placeInSeries(books, { name: 'S', title: 'Saga', seriesIndex: 2 }).key).toBe('Saga: Dusk')
   })
 
+  it('does not take a book with another subtitle for the requested one', () => {
+    const place = placeInSeries([book('Saga: Dawn', 1)], { name: 'S', title: 'Saga: Dusk', seriesIndex: 2 })
+    expect(place).toMatchObject({ key: null, position: 2, first: false })
+    expect(place.earlier.map((entry) => entry.key)).toEqual(['Saga: Dawn'])
+  })
+
   it('leaves out books already in the library in another format', () => {
     const books = [book('One', 1, { ownedBookId: 4 }), book('Two', 2)]
     expect(placeInSeries(books, { name: 'S', title: 'Two' }).earlier).toEqual([])
