@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { BellRing, BookOpen, CalendarClock, CalendarDays, Eye, EyeOff, Headphones, List, Loader2, Search, UserRound, Library, X } from '@lucide/vue'
+import { BookOpen, CalendarClock, CalendarDays, Eye, EyeOff, Headphones, List, Loader2, Search, UserRound, Library, X } from '@lucide/vue'
 import {
   NEW_RELEASE_RETENTION_DAYS,
   type NewReleaseDelivery,
@@ -99,8 +99,19 @@ function handleUnhideClick(item: NewReleaseItem) {
   void handleUnhide(item)
 }
 
-function becauseLine(item: NewReleaseItem): string {
-  return t('newReleases.item.because', { names: item.matchedFollows.map((follow) => follow.name).join(', ') })
+// Fork: followed authors and followed series each get their own line.
+function followLines(item: NewReleaseItem) {
+  const namesOf = (kind: ReleaseFollowKind) => item.matchedFollows.filter((follow) => follow.kind === kind).map((follow) => follow.name)
+  const authors = namesOf('author')
+  const series = namesOf('series')
+  const lines = []
+  if (authors.length > 0) {
+    lines.push({ icon: UserRound, text: t('newReleases.item.authorsFollowed', { count: authors.length, names: authors.join(', ') }) })
+  }
+  if (series.length > 0) {
+    lines.push({ icon: Library, text: t('newReleases.item.seriesFollowed', { names: series.join(', ') }) })
+  }
+  return lines
 }
 
 function showsCover(item: NewReleaseItem): boolean {
@@ -188,11 +199,7 @@ function followIdsFor(item: NewReleaseItem, follow: NewReleaseMatchedFollow): { 
   return authorId ? { authorId } : {}
 }
 
-function unfollowLabel(follow: NewReleaseMatchedFollow): string {
-  return follow.kind === 'author' ? t('newReleases.item.unfollowAuthor') : t('newReleases.item.unfollowSeries')
-}
-
-function unfollowAria(follow: NewReleaseMatchedFollow): string {
+function unfollowHint(follow: NewReleaseMatchedFollow): string {
   return follow.kind === 'author'
     ? t('newReleases.item.unfollowAuthorNamed', { name: follow.name })
     : t('newReleases.item.unfollowSeriesNamed', { name: follow.name })
@@ -486,7 +493,7 @@ onMounted(load)
 
                   <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex min-w-0 flex-wrap items-center gap-2">
-                      <p class="min-w-0 truncate text-sm font-semibold text-foreground">{{ item.title }}</p>
+                      <p class="min-w-0 text-sm font-semibold wrap-break-word text-foreground">{{ item.title }}</p>
                       <span
                         v-if="item.state === 'requested'"
                         class="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-info/40 bg-info/10 px-2 text-xs font-medium text-info"
@@ -507,7 +514,7 @@ onMounted(load)
                         {{ t('newReleases.item.released') }}
                       </span>
                     </div>
-                    <p class="truncate text-xs text-muted-foreground">
+                    <p class="text-xs wrap-break-word text-muted-foreground">
                       <template v-for="(author, index) in item.authorLinks" :key="`${author.name}-${index}`">
                         <span v-if="index > 0">, </span>
                         <RouterLink
@@ -519,7 +526,7 @@ onMounted(load)
                         <span v-else>{{ author.name }}</span>
                       </template>
                     </p>
-                    <p v-if="seriesLine(item)" class="truncate text-xs text-muted-foreground">
+                    <p v-if="seriesLine(item)" class="text-xs wrap-break-word text-muted-foreground">
                       <RouterLink
                         v-if="item.seriesId !== null"
                         :to="{ name: 'series-detail', params: { seriesId: item.seriesId } }"
@@ -539,10 +546,26 @@ onMounted(load)
                       </span>
                     </div>
                     <ReleaseProviderBadges :item="item" />
-                    <p class="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                      <BellRing :size="11" class="shrink-0" aria-hidden="true" />
-                      <span class="truncate">{{ becauseLine(item) }}</span>
+                    <p v-for="line in followLines(item)" :key="line.text" class="flex items-start gap-1 text-xs text-muted-foreground">
+                      <component :is="line.icon" :size="11" class="mt-0.5 shrink-0" aria-hidden="true" />
+                      <span class="min-w-0 wrap-break-word">{{ line.text }}</span>
                     </p>
+                    <!-- Fork: stop following what this book is listed for, right where it shows. -->
+                    <div class="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                      <button
+                        v-for="follow in item.matchedFollows"
+                        :key="follow.id"
+                        type="button"
+                        class="inline-flex min-w-0 items-start gap-1 text-left text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+                        :title="unfollowHint(follow)"
+                        :disabled="unfollowing !== null"
+                        data-testid="unfollow-release-follow"
+                        @click="handleUnfollowFromRelease(item, follow)"
+                      >
+                        <X :size="12" class="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span class="min-w-0 wrap-break-word">{{ t('newReleases.item.unfollow', { name: follow.name }) }}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div class="flex shrink-0 flex-col items-end gap-1">
@@ -576,20 +599,6 @@ onMounted(load)
                         <EyeOff :size="15" aria-hidden="true" />
                       </button>
                     </div>
-                    <!-- Fork: stop following what this book is listed for, right where it shows. -->
-                    <button
-                      v-for="follow in item.matchedFollows"
-                      :key="follow.id"
-                      type="button"
-                      class="text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-                      :title="follow.name"
-                      :aria-label="unfollowAria(follow)"
-                      :disabled="unfollowing !== null"
-                      data-testid="unfollow-release-follow"
-                      @click="handleUnfollowFromRelease(item, follow)"
-                    >
-                      {{ unfollowLabel(follow) }}
-                    </button>
                   </div>
                 </li>
               </ul>

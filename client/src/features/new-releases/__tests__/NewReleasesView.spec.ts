@@ -83,17 +83,36 @@ describe('NewReleasesView', () => {
     expect(item.text()).toContain('Ebook')
     expect(item.text()).toContain('Audiobook')
     expect(item.text()).toContain('Requested')
-    expect(item.text()).toContain('Because you follow The Saga')
+    expect(item.text()).toContain('Series you follow: The Saga')
   })
 
-  it('offers Unfollow series under the book and drops it from the list once unfollowed', async () => {
+  it('lists followed authors and series on separate lines, with a named Unfollow button for each', async () => {
+    const both = overview()
+    both.items[0]!.matchedFollows = [
+      { id: 5, kind: 'author', name: 'Jane Writer' },
+      { id: 6, kind: 'author', name: 'Sam Scribe' },
+      { id: 2, kind: 'series', name: 'The Saga' },
+    ]
+    mocks.getNewReleases.mockResolvedValue(both)
+    const wrapper = mount(NewReleasesView)
+    await flushPromises()
+
+    const lines = wrapper.findAll('[data-testid="new-release-item"] p').map((line) => line.text())
+    expect(lines).toContain('Authors you follow: Jane Writer, Sam Scribe')
+    expect(lines).toContain('Series you follow: The Saga')
+    const buttons = wrapper.findAll('[data-testid="unfollow-release-follow"]')
+    expect(buttons.map((button) => button.text())).toEqual(['Unfollow Jane Writer', 'Unfollow Sam Scribe', 'Unfollow The Saga'])
+    expect(buttons.every((button) => button.find('svg').exists())).toBe(true)
+  })
+
+  it('offers Unfollow under the book and drops it from the list once unfollowed', async () => {
     mocks.unfollowForReleases.mockReset().mockResolvedValue(undefined)
     const wrapper = mount(NewReleasesView)
     await flushPromises()
 
     const link = wrapper.get('[data-testid="unfollow-release-follow"]')
-    expect(link.text()).toBe('Unfollow series')
-    expect(link.attributes('aria-label')).toBe('Unfollow series: The Saga')
+    expect(link.text()).toBe('Unfollow The Saga')
+    expect(link.attributes('title')).toBe('Unfollow series: The Saga')
     await link.trigger('click')
     await flushPromises()
 
