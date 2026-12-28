@@ -44,6 +44,7 @@ import MetadataCacheNotice from '@/features/metadata-cache/components/MetadataCa
 import SearchFreshButton from '@/features/metadata-cache/components/SearchFreshButton.vue'
 import { providerIconPathSafe } from '@/features/book/lib/provider-icons'
 import { useSeriesBooks } from '@/features/new-releases/composables/useSeriesBooks'
+import { seriesTargetOf } from '@/features/new-releases/lib/seriesOffer'
 import { getProviderColor } from '@/lib/provider-colors'
 import { useCandidateGroups, type CandidateGroup, type CandidateIsbnChoice } from '../composables/useCandidateGroups'
 import { formatLanguageName } from '@/i18n/formatters'
@@ -135,9 +136,9 @@ const {
 } = useRequestSender({ submission, form, providerLabel, onRequested: offerRestOfSeries })
 
 /** Fork: after a request for a book in a series, offers the books of it still missing. */
-function offerRestOfSeries(candidate: MetadataCandidate): void {
-  if (!candidate.seriesName) return
-  void offerSeries({ name: candidate.seriesName, author: candidate.authors?.[0] ?? null })
+function offerRestOfSeries(candidate: MetadataCandidate, group: CandidateGroup): void {
+  const series = seriesTargetOf(candidate, group.candidates)
+  if (series) void offerSeries(series)
 }
 
 /**

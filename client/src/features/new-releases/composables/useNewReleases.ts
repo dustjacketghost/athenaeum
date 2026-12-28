@@ -17,6 +17,7 @@ import {
   listReleaseFollows,
   setNewReleaseHidden,
   requestNewRelease,
+  setFollowAutoRequest,
   saveNewReleasesSettings,
   unfollowForReleases,
 } from '../api/new-releases'
@@ -218,7 +219,12 @@ export function useReleaseFollowList() {
     total.value = Math.max(0, total.value - 1)
   }
 
+  async function setAutoRequest(follow: ReleaseFollow, autoRequest: boolean): Promise<void> {
+    const saved = await setFollowAutoRequest(follow.id, autoRequest)
+    items.value = items.value.map((entry) => (entry.id === saved.id ? saved : entry))
+  }
+
   const hasMore = computed(() => items.value.length < total.value)
 
-  return { items, total, kind, search, loading, failed, hasMore, load, remove }
+  return { items, total, kind, search, loading, failed, hasMore, load, remove, setAutoRequest }
 }

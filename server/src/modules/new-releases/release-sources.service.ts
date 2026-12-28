@@ -125,9 +125,13 @@ interface AudibleRelationshipsProduct {
   relationships?: AudibleRelationship[];
 }
 
-/** The series a book belongs to on Audible, by ASIN: from its series list, or its parent relationship. */
-export function seriesAsinOf(product: AudibleRelationshipsProduct | undefined): string | null {
-  const fromSeries = product?.series?.find((series) => series.asin)?.asin;
+/**
+ * The series a book belongs to on Audible, by ASIN: from its series list, or its parent
+ * relationship. A book in several gives the one named like the series looked for, else the first.
+ */
+export function seriesAsinOf(product: AudibleRelationshipsProduct | undefined, key?: string): string | null {
+  const listed = product?.series?.filter((series) => series.asin) ?? [];
+  const fromSeries = (listed.find((series) => key && sameName(series.title, key)) ?? listed[0])?.asin;
   if (fromSeries) return fromSeries;
   const parent = product?.relationships?.find(
     (relation) => relation.relationship_to_product === 'parent' && relation.relationship_type === 'series' && relation.asin,
@@ -498,7 +502,7 @@ export class ReleaseSourcesService {
       const book = await this.audibleJson<{ product?: AudibleRelationshipsProduct }>(`${AUDIBLE_US_PRODUCTS}/${encodeURIComponent(asin)}`, {
         response_groups: 'series,relationships',
       });
-      seriesAsin = seriesAsinOf(book?.product);
+      seriesAsin = seriesAsinOf(book?.product, target.nameKey);
       if (seriesAsin) break;
     }
     if (!seriesAsin) return null;

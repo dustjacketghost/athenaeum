@@ -42,7 +42,7 @@ export function useRequestSender(options: {
   form: RequestForm
   providerLabel: (provider: MetadataProviderKey) => string
   /** Fork: told which edition was asked for, once a request for a search result went through. */
-  onRequested?: (candidate: MetadataCandidate) => void
+  onRequested?: (candidate: MetadataCandidate, group: CandidateGroup) => void
 }) {
   const { submission, form, providerLabel, onRequested } = options
   const { t } = useI18n()
@@ -214,7 +214,7 @@ export function useRequestSender(options: {
       targetBookId: joinBookId,
     })
     if (!result) return refused()
-    onRequested?.(candidate)
+    onRequested?.(candidate, group)
     return settled(result, openPicker, isbn, joinBookId)
   }
 
@@ -236,13 +236,13 @@ export function useRequestSender(options: {
       const half = pairHalves(group)[plan.mediaKind]
       const result = await submission.submit(candidate, { ...work, ...half, mediaKind: plan.mediaKind, targetBookId: plan.joinBookId })
       if (!result) return refused()
-      onRequested?.(candidate)
+      onRequested?.(candidate, group)
       return settled(result, openPicker, isbn, plan.joinBookId)
     }
 
     const result = await submission.submitPair(candidate, { ...work, coverUrl: shownCover(group), ...pairHalves(group) })
     if (!result) return refused()
-    onRequested?.(candidate)
+    onRequested?.(candidate, group)
     return pairSettled(result, openPicker, isbn)
   }
 

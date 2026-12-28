@@ -91,6 +91,17 @@ describe('seriesAsinOf and seriesMemberAsins', () => {
     expect(seriesAsinOf({ relationships: [{ asin: 'BCHILD', relationship_to_product: 'child', relationship_type: 'series' }] })).toBeNull();
   });
 
+  it('picks the series named like the one looked for when a book is in several', () => {
+    const product = {
+      series: [
+        { asin: 'S_WORLD', title: 'The Wider World' },
+        { asin: 'S_SAGA', title: 'The Saga' },
+      ],
+    };
+    expect(seriesAsinOf(product, 'thesaga')).toBe('S_SAGA');
+    expect(seriesAsinOf(product, 'anothername')).toBe('S_WORLD');
+  });
+
   it('lists the books of a series, last in reading order first', () => {
     expect(
       seriesMemberAsins({

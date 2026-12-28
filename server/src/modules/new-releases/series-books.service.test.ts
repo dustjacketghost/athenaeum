@@ -82,6 +82,7 @@ describe('SeriesBooksService', () => {
       {
         serverSettings: () => Promise.resolve({ defaultFormat: 'ebook', defaultDelivery: 'suggest', language: 'any', languageStrict: false }),
         fileRequestsFor,
+        seriesFollowState: () => Promise.resolve({ follow: null, autoRequestsAllSeries: false }),
       } as unknown as NewReleasesService,
       { findAccessibleLibraryIds: () => Promise.resolve([1]) } as unknown as LibraryService,
       { checkAvailability } as unknown as BookRequestService,
@@ -89,7 +90,7 @@ describe('SeriesBooksService', () => {
   });
 
   it('lists every book of the series with where each stands, in the format the settings name', async () => {
-    const result = await service.list(user, 'Accidents Happen');
+    const result = await service.list(user, { name: 'Accidents Happen' });
 
     expect(lookupSeries).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Accidents Happen', authorHint: 'Jessica Cage', audibleAsins: ['B0OWNED'], hardcoverIds: ['the-first-book'] }),
@@ -114,22 +115,42 @@ describe('SeriesBooksService', () => {
       attempted: 1,
     });
 
-    const result = await service.list(user, 'Accidents Happen');
+    const result = await service.list(user, { name: 'Accidents Happen' });
 
     expect(result.books.map((book) => book.title)).toEqual(['Book Two', 'Vengeful Destruction']);
   });
 
+  it('looks the series up by the ids of the book just requested, and gives ids back to follow it with', async () => {
+    repository.findLibraryLinks.mockResolvedValue({ authors: new Map(), series: new Map() });
+    lookupSeries.mockResolvedValue({
+      releases: [
+        { ...report('Book One', 1, '2025-01-10'), slug: 'book-one' },
+        { ...report('Book One', 1, '2025-01-10'), source: 'audible', sourceId: 'B0ONE', mediaKind: 'audiobook', asin: 'B0ONE' },
+        { ...report('Book Two', 2, '2025-08-01'), slug: 'book-two' },
+      ],
+      failedSources: [],
+      attempted: 1,
+    });
+
+    const result = await service.list(user, { name: 'Accidents Happen', author: 'Jessica Cage', hardcoverIds: [' book-one ', ''] });
+
+    expect(lookupSeries).toHaveBeenCalledWith(expect.objectContaining({ hardcoverIds: ['book-one'], audibleAsins: [] }));
+    expect(result.siteIds).toEqual({ hardcoverIds: ['book-one', 'book-two'], audibleAsins: ['B0ONE'] });
+    expect(result.follow).toBeNull();
+    expect(result.autoRequestsAllSeries).toBe(false);
+  });
+
   it('asks the book sites once, then answers from memory', async () => {
-    await service.list(user, 'Accidents Happen');
-    await service.list(user, 'Accidents Happen');
+    await service.list(user, { name: 'Accidents Happen' });
+    await service.list(user, { name: 'Accidents Happen' });
     expect(lookupSeries).toHaveBeenCalledTimes(1);
   });
 
   it('requests only the books still missing, and reports the ones that could not be found', async () => {
-    const listed = await service.list(user, 'Accidents Happen');
+    const listed = await service.list(user, { name: 'Accidents Happen' });
     const keys = listed.books.map((book) => book.key);
 
-    const result = await service.request(user, 'Accidents Happen', undefined, [...keys, 'gone|key']);
+    const result = await service.request(user, { name: 'Accidents Happen' }, [...keys, 'gone|key']);
 
     expect(fileRequestsFor).toHaveBeenCalledTimes(1);
     expect(fileRequestsFor).toHaveBeenCalledWith(user, expect.objectContaining({ title: 'Book Three' }), ['ebook'], { note: SERIES_REQUEST_NOTE });
@@ -139,18 +160,18 @@ describe('SeriesBooksService', () => {
 
   it('marks a requested book as requested in New Releases too', async () => {
     repository.findReleasesByWorkKeys.mockResolvedValue([{ id: 55 } as never]);
-    const listed = await service.list(user, 'Accidents Happen');
+    const listed = await service.list(user, { name: 'Accidents Happen' });
 
-    await service.request(user, 'Accidents Happen', undefined, [listed.books[2]!.key]);
+    await service.request(user, { name: 'Accidents Happen' }, [listed.books[2]!.key]);
 
     expect(repository.setRequested).toHaveBeenCalledWith(3, 55);
   });
 
   it('counts a book whose request was refused as failed', async () => {
     fileRequestsFor.mockRejectedValue(new Error('format locked'));
-    const listed = await service.list(user, 'Accidents Happen');
+    const listed = await service.list(user, { name: 'Accidents Happen' });
 
-    const result = await service.request(user, 'Accidents Happen', undefined, [listed.books[2]!.key]);
+    const result = await service.request(user, { name: 'Accidents Happen' }, [listed.books[2]!.key]);
 
     expect(result).toEqual({ requested: [], failed: [listed.books[2]!.key] });
   });

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { SERIES_SITE_IDS_LIMIT } from '@bookorbit/types';
 import type {
   BookRequestAvailability,
   BookRequestAvailabilityQuery,
@@ -7,6 +8,7 @@ import type {
   SeriesBookStatus,
   SeriesBooksRequestResult,
   SeriesBooksResult,
+  SeriesSiteIds,
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
@@ -27,6 +29,12 @@ const CACHE_TTL_MS = 15 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 100;
 /** The availability check takes at most this many items per call. */
 const AVAILABILITY_BATCH = 50;
+
+/** The series asked about, and ids of a book of it when the caller has them. */
+export interface SeriesQuery extends Partial<SeriesSiteIds> {
+  name: string;
+  author?: string;
+}
 
 interface CachedLookup {
   at: number;
@@ -57,6 +65,21 @@ export function bookStatus(
   };
 }
 
+function cleanIds(ids: string[] | undefined): string[] {
+  return [...new Set((ids ?? []).map((id) => id.trim()).filter(Boolean))].slice(0, SERIES_SITE_IDS_LIMIT);
+}
+
+/** Ids to keep with a follow: the ones the series was found by, then those of its first listed books. */
+export function siteIdsOf(rows: readonly SeriesBookRow[], given: SeriesSiteIds): SeriesSiteIds {
+  const sources = rows.flatMap((row) => row.sources);
+  const hardcover = sources.filter((source) => source.source === 'hardcover').map((source) => source.slug ?? '');
+  const audible = sources.filter((source) => source.source === 'audible').map((source) => source.asin ?? '');
+  return {
+    hardcoverIds: cleanIds([...given.hardcoverIds, ...hardcover]),
+    audibleAsins: cleanIds([...given.audibleAsins, ...audible]),
+  };
+}
+
 /**
  * Fork: the series pop-up on a request. Lists every book of a series from the book sites New
  * Releases uses, marks which this user has or has asked for, and requests the rest in the format
@@ -75,21 +98,25 @@ export class SeriesBooksService {
     private readonly bookRequests: BookRequestService,
   ) {}
 
-  async list(user: RequestUser, name: string, author?: string): Promise<SeriesBooksResult> {
-    return (await this.resolve(user, name, author)).result;
+  async list(user: RequestUser, query: SeriesQuery): Promise<SeriesBooksResult> {
+    return (await this.resolve(user, query)).result;
   }
 
-  private async resolve(user: RequestUser, name: string, author?: string): Promise<{ result: SeriesBooksResult; rows: SeriesBookRow[] }> {
-    const seriesName = name.trim();
+  private async resolve(user: RequestUser, query: SeriesQuery): Promise<{ result: SeriesBooksResult; rows: SeriesBookRow[] }> {
+    const seriesName = query.name.trim();
     const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
     const links = await this.repository.findLibraryLinks([], [seriesName], libraryIds);
     const seriesId = links.series.get(seriesName.toLowerCase()) ?? null;
-    const authorHint = author?.trim() || (seriesId ? await this.repository.findSeriesAuthor(seriesId, libraryIds) : null);
+    const authorHint = query.author?.trim() || (seriesId ? await this.repository.findSeriesAuthor(seriesId, libraryIds) : null);
     const server = await this.newReleases.serverSettings();
     const formats = formatsToRequest(server.defaultFormat);
 
-    const lookup = await this.lookup(seriesName, authorHint, seriesId, libraryIds, server);
-    const items = await this.withStatus(user, lookup.rows, formats);
+    const given: SeriesSiteIds = { hardcoverIds: cleanIds(query.hardcoverIds), audibleAsins: cleanIds(query.audibleAsins) };
+    const lookup = await this.lookup(seriesName, authorHint, seriesId, libraryIds, given, server);
+    const [items, followState] = await Promise.all([
+      this.withStatus(user, lookup.rows, formats),
+      this.newReleases.seriesFollowState(user, seriesName),
+    ]);
     const result: SeriesBooksResult = {
       seriesName,
       seriesId,
@@ -97,13 +124,15 @@ export class SeriesBooksService {
       formats,
       sources: await this.sources.status(),
       failedSources: lookup.failedSources,
+      ...followState,
+      siteIds: siteIdsOf(lookup.rows, given),
     };
     return { result, rows: lookup.rows };
   }
 
-  async request(user: RequestUser, name: string, author: string | undefined, keys: string[]): Promise<SeriesBooksRequestResult> {
+  async request(user: RequestUser, query: SeriesQuery, keys: string[]): Promise<SeriesBooksRequestResult> {
     const startedAt = Date.now();
-    const { result: listed, rows } = await this.resolve(user, name, author);
+    const { result: listed, rows } = await this.resolve(user, query);
     const wanted = new Set(keys);
     const byKey = new Map(rows.map((row) => [row.workKey, row]));
     this.logger.log(
@@ -146,8 +175,8 @@ export class SeriesBooksService {
     return { requested, failed };
   }
 
-  private cacheKey(name: string, authorHint: string | null): string {
-    return `${nameKey(name)}|${authorHint ? nameKey(authorHint) : ''}`;
+  private cacheKey(name: string, authorHint: string | null, given: SeriesSiteIds): string {
+    return [nameKey(name), authorHint ? nameKey(authorHint) : '', given.hardcoverIds.join(','), given.audibleAsins.join(',')].join('|');
   }
 
   private async lookup(
@@ -155,9 +184,10 @@ export class SeriesBooksService {
     authorHint: string | null,
     seriesId: number | null,
     libraryIds: number[],
+    given: SeriesSiteIds,
     server: Awaited<ReturnType<NewReleasesService['serverSettings']>>,
   ): Promise<CachedLookup> {
-    const key = this.cacheKey(name, authorHint);
+    const key = this.cacheKey(name, authorHint, given);
     const cached = this.cache.get(key);
     if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached;
 
@@ -173,8 +203,8 @@ export class SeriesBooksService {
       name,
       nameKey: nameKey(name),
       authorHint,
-      audibleAsins,
-      hardcoverIds,
+      audibleAsins: [...new Set([...audibleAsins, ...given.audibleAsins])],
+      hardcoverIds: [...new Set([...hardcoverIds, ...given.hardcoverIds])],
     });
     const filter = languageFilterOf(server);
     const rows = toSeriesBooks(releases, todayIso(), { language: filter.language, strict: filter.strictLanguage });

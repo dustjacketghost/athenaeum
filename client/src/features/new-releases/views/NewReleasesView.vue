@@ -16,6 +16,7 @@ import {
 
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { formatDate, formatNumber, formatRelativeFromNow } from '@/i18n/formatters'
 import { errorMessage } from '@/lib/api-json'
 import NewReleasesCalendar from '../components/NewReleasesCalendar.vue'
@@ -30,6 +31,7 @@ import {
   useReleaseFollowList,
   type ReleaseView,
 } from '../composables/useNewReleases'
+import { useSeriesBooks } from '../composables/useSeriesBooks'
 
 const { t } = useI18n()
 const {
@@ -50,6 +52,7 @@ const {
   refollow,
 } = useNewReleases()
 const follows = useReleaseFollowList()
+const { offerSeries } = useSeriesBooks()
 
 type Tab = 'upcoming' | 'following'
 const tab = ref<Tab>('upcoming')
@@ -155,11 +158,29 @@ async function handleRequest(item: NewReleaseItem, formats: NewReleaseRequestFor
   try {
     const requested = await request(item, formats)
     toast.success(t('newReleases.request.done', { title: item.title, count: requested.length }))
+    offerEarlierBooks(item)
   } catch (error) {
     toast.error(errorMessage(error, 'newReleases.errors.request'))
   } finally {
     requesting.value = null
   }
+}
+
+/** Fork: later books of the series are listed here already, so only earlier ones are worth asking about. */
+function offerEarlierBooks(item: NewReleaseItem) {
+  if (!item.seriesName) return
+  const { hardcover, audible } = item.providerIds
+  void offerSeries(
+    {
+      name: item.seriesName,
+      author: item.authors[0] ?? null,
+      title: item.title,
+      seriesIndex: item.seriesIndex,
+      hardcoverIds: hardcover ? [hardcover] : [],
+      audibleAsins: audible ? [audible] : [],
+    },
+    { onlyEarlier: true },
+  )
 }
 
 function selectUpcoming() {
@@ -299,6 +320,23 @@ function handleSearchInput(event: Event) {
 
 function handleLoadMore() {
   void follows.load(true)
+}
+
+/** Fork: the setting that requests every followed series leaves nothing for one series' switch to change. */
+const allSeriesRequested = computed(() => ['request', 'series'].includes(overview.value?.effectiveDelivery ?? ''))
+const savingAutoRequest = ref<number | null>(null)
+
+async function handleAutoRequest(follow: ReleaseFollow, autoRequest: boolean) {
+  if (savingAutoRequest.value !== null) return
+  savingAutoRequest.value = follow.id
+  try {
+    await follows.setAutoRequest(follow, autoRequest)
+    toast.success(t(autoRequest ? 'newReleases.autoRequest.on' : 'newReleases.autoRequest.off', { name: follow.name }))
+  } catch (error) {
+    toast.error(errorMessage(error, 'newReleases.autoRequest.failed'))
+  } finally {
+    savingAutoRequest.value = null
+  }
 }
 
 async function handleUnfollow(follow: ReleaseFollow) {
@@ -637,6 +675,15 @@ onMounted(load)
                   {{ t('newReleases.following.seriesBy', { author: follow.authorHint }) }}
                 </p>
               </div>
+              <ToggleSwitch
+                v-if="follow.kind === 'series'"
+                :model-value="allSeriesRequested || follow.autoRequest"
+                :disabled="allSeriesRequested || savingAutoRequest !== null"
+                :aria-label="t('newReleases.autoRequest.named', { name: follow.name })"
+                :title="allSeriesRequested ? t('newReleases.autoRequest.allSeries') : t('newReleases.autoRequest.label')"
+                data-testid="follow-auto-request"
+                @update:model-value="handleAutoRequest(follow, $event)"
+              />
               <button
                 type="button"
                 class="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

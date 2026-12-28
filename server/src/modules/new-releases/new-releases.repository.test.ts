@@ -38,6 +38,14 @@ describe('NewReleasesRepository.findPendingAutoRequests', () => {
     expect(sql).toContain("= 'series' AND f.kind = 'series'");
     expect(params).toContain('series');
   });
+
+  it('files requests for a series switched on by itself, under any name it was found by', async () => {
+    const { repo, compiled } = makeRepo();
+    await repo.findPendingAutoRequests('suggest', 10);
+    const { sql } = compiled();
+    expect(sql).toContain("(f.kind = 'series' AND f.auto_request)");
+    expect(sql).toContain('f.name_key = ANY(r.series_keys)');
+  });
 });
 
 describe('NewReleasesRepository series provider ids', () => {

@@ -5,9 +5,12 @@ import {
   METADATA_SEARCH_MAX_RESULTS_PER_PROVIDER,
   type BookDetail,
   type BookRequestMediaKind,
+  type MetadataCandidate,
   type MetadataProviderKey,
 } from '@bookorbit/types'
 import { useMetadataSearch } from '@/features/book/composables/useMetadataSearch'
+import { useSeriesBooks } from '@/features/new-releases/composables/useSeriesBooks'
+import { seriesTargetOf } from '@/features/new-releases/lib/seriesOffer'
 import { api } from '@/lib/api'
 import { matchRequestWork, type RequestWork } from '../quickRequest'
 import { pairHalfState } from '../requestPair'
@@ -37,6 +40,7 @@ export function useQuickRequest(work: RequestWork) {
   const { t } = useI18n()
   const metadata = useMetadataSearch()
   const submission = useRequestSubmission({ everyMedium: true })
+  const { offerSeries } = useSeriesBooks()
   const form = useRequestForm(submission)
   const { mediaKind } = submission
   const coverOrder = computed(() => (mediaKind.value === 'audiobook' ? metadata.audioCoverProviderOrder.value : metadata.coverProviderOrder.value))
@@ -55,7 +59,13 @@ export function useQuickRequest(work: RequestWork) {
     return providerLabels.value.get(provider) ?? provider
   }
 
-  const sender = useRequestSender({ submission, form, providerLabel })
+  /** Fork: after a request for a book in a series, offers the books of it still missing. */
+  function offerRestOfSeries(candidate: MetadataCandidate, group: CandidateGroup): void {
+    const series = seriesTargetOf(candidate, group.candidates)
+    if (series) void offerSeries(series)
+  }
+
+  const sender = useRequestSender({ submission, form, providerLabel, onRequested: offerRestOfSeries })
 
   const ready = ref(false)
   const choosing = ref(false)

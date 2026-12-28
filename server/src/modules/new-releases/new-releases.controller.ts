@@ -4,7 +4,13 @@ import { Permission } from '@bookorbit/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { CreateReleaseFollowDto, FindReleaseFollowQueryDto, FollowAllDto, ListReleaseFollowsQueryDto } from './dto/follow.dto';
+import {
+  CreateReleaseFollowDto,
+  FindReleaseFollowQueryDto,
+  FollowAllDto,
+  ListReleaseFollowsQueryDto,
+  UpdateReleaseFollowDto,
+} from './dto/follow.dto';
 import { SetReleaseStateDto } from './dto/set-release-state.dto';
 import { RequestReleaseDto } from './dto/request-release.dto';
 import { NewReleasesOverviewQueryDto, UpdateNewReleasesServerSettingsDto, UpdateNewReleasesSettingsDto } from './dto/update-settings.dto';
@@ -33,14 +39,14 @@ export class NewReleasesController {
   /** Fork: every book of a series and where each stands for this user, for the series pop-up. */
   @Get('series-books')
   listSeriesBooks(@CurrentUser() user: RequestUser, @Query() query: SeriesBooksQueryDto) {
-    return this.seriesBooks.list(user, query.name, query.author);
+    return this.seriesBooks.list(user, query);
   }
 
   @Post('series-books/request')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(Permission.NewReleasesAccess, Permission.BookRequestAccess)
   requestSeriesBooks(@CurrentUser() user: RequestUser, @Body() dto: RequestSeriesBooksDto) {
-    return this.seriesBooks.request(user, dto.name, dto.author, dto.keys);
+    return this.seriesBooks.request(user, dto, dto.keys);
   }
 
   @Post(':id/request')
@@ -70,6 +76,11 @@ export class NewReleasesController {
   @HttpCode(HttpStatus.OK)
   followAll(@CurrentUser() user: RequestUser, @Body() dto: FollowAllDto) {
     return this.service.followAll(user, dto.kind, dto.includeUnfollowed === true);
+  }
+
+  @Put('follows/:id')
+  updateFollow(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateReleaseFollowDto) {
+    return this.service.setAutoRequest(user, id, dto.autoRequest);
   }
 
   @Delete('follows/:id')

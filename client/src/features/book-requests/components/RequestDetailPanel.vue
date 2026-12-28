@@ -310,7 +310,7 @@ const facts = computed<RequestFact[]>(() => {
 function handleSeriesClick() {
   const row = request.value
   if (!row?.seriesName) return
-  showSeries({ name: row.seriesName, author: row.authors[0] ?? null })
+  showSeries({ name: row.seriesName, author: row.authors[0] ?? null, title: row.title, seriesIndex: row.seriesIndex })
 }
 
 /** Notes are quoted under the facts, each credited to whoever wrote it. */

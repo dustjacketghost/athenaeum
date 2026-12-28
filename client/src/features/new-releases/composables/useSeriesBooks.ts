@@ -6,13 +6,9 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { i18n } from '@/i18n'
 import { errorMessage } from '@/lib/api-json'
 import { getSeriesBooks, requestSeriesBooks } from '../api/new-releases'
+import { placeInSeries, type SeriesTarget } from '../lib/seriesOffer'
 
-export interface SeriesTarget {
-  name: string
-  author?: string | null
-}
-
-/** Shared, so the request form and the request drawer open the one pop-up the requests page holds. */
+/** Shared, so every place a book can be requested opens the one pop-up the app layout holds. */
 const target = ref<SeriesTarget | null>(null)
 /** Opened after a request: worded as an offer rather than as a list someone asked to see. */
 const prompted = ref(false)
@@ -34,7 +30,13 @@ export function useSeriesBooks() {
   const allowed = computed(() => hasPermission(Permission.NewReleasesAccess))
   const canRequest = computed(() => allowed.value && hasPermission(Permission.BookRequestAccess))
   const open = computed(() => target.value !== null)
-  const missing = computed<SeriesBookItem[]>(() => result.value?.books.filter((book) => book.status === 'missing') ?? [])
+  const place = computed(() => placeInSeries(result.value?.books ?? [], target.value))
+  /** The book just requested is left out: its other format may be missing on purpose. */
+  const missing = computed<SeriesBookItem[]>(
+    () => result.value?.books.filter((book) => book.status === 'missing' && !(prompted.value && book.key === place.value.key)) ?? [],
+  )
+  const earlier = computed(() => place.value.earlier)
+  const first = computed(() => place.value.first)
   const bulkBusy = computed(() => busyKeys.value.size > 1)
 
   async function load(next: SeriesTarget): Promise<SeriesBooksResult | null> {
@@ -42,7 +44,7 @@ export function useSeriesBooks() {
     loading.value = true
     failed.value = false
     try {
-      const found = await getSeriesBooks(next.name, next.author)
+      const found = await getSeriesBooks(next)
       if (current !== generation) return null
       result.value = found
       return found
@@ -64,13 +66,18 @@ export function useSeriesBooks() {
   }
 
   /**
-   * After a request: looks the series up quietly and opens the pop-up only when some book of it is
-   * still missing, so a finished series never interrupts.
+   * After a request: looks the series up quietly and opens the pop-up only when there is something
+   * to offer, so a finished series never interrupts. That is a book of it still missing, or, for its
+   * first book, following it. `onlyEarlier` passes over later books, for a list that has them already.
    */
-  async function offerSeries(next: SeriesTarget): Promise<void> {
+  async function offerSeries(next: SeriesTarget, options: { onlyEarlier?: boolean } = {}): Promise<void> {
     if (!canRequest.value || !next.name.trim() || target.value) return
     const found = await load(next)
-    if (!found || target.value || !found.books.some((book) => book.status === 'missing')) return
+    if (!found || target.value) return
+    const spot = placeInSeries(found.books, next)
+    const others = options.onlyEarlier ? spot.earlier : found.books.filter((book) => book.status === 'missing' && book.key !== spot.key)
+    const canFollow = spot.first && found.books.length > 0 && !found.follow
+    if (others.length === 0 && !canFollow) return
     prompted.value = true
     target.value = next
   }
@@ -88,7 +95,7 @@ export function useSeriesBooks() {
     if (!current || keys.length === 0 || busyKeys.value.size > 0) return
     busyKeys.value = new Set(keys)
     try {
-      const outcome = await requestSeriesBooks(current.name, current.author, keys)
+      const outcome = await requestSeriesBooks(current, keys)
       if (!sameTarget(target.value, current)) return
       if (outcome.requested.length === 1 && keys.length === 1) {
         const title = result.value?.books.find((book) => book.key === outcome.requested[0])?.title ?? ''
@@ -113,6 +120,10 @@ export function useSeriesBooks() {
     return request(missing.value.map((book) => book.key))
   }
 
+  function requestEarlier(): Promise<void> {
+    return request(earlier.value.map((book) => book.key))
+  }
+
   function retry(): void {
     if (target.value) void load(target.value)
   }
@@ -129,11 +140,14 @@ export function useSeriesBooks() {
     busyKeys,
     bulkBusy,
     missing,
+    earlier,
+    first,
     showSeries,
     offerSeries,
     close,
     requestOne,
     requestAllMissing,
+    requestEarlier,
     retry,
   }
 }

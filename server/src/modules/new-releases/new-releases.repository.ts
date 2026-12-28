@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, eq, ilike, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { ACTIVE_BOOK_REQUEST_STATUSES, type ReleaseFollowKind } from '@bookorbit/types';
+import { ACTIVE_BOOK_REQUEST_STATUSES, SERIES_SITE_IDS_LIMIT, type ReleaseFollowKind, type SeriesSiteIds } from '@bookorbit/types';
 
 import { DB } from '../../db';
 import { normalizePersonNameKeySql } from '../../common/utils/person-name.utils';
 import * as schema from '../../db/schema';
-import type { MergedRelease, SourceRelease } from './release-merge';
+import { nameKey, type MergedRelease, type SourceRelease } from './release-merge';
 import type { ReleaseTarget } from './release-sources.service';
 
 /** Fixed column names only: they are placed in the query as written. */
@@ -22,6 +22,10 @@ export interface FollowInput {
   authorHint: string | null;
   authorId: number | null;
   seriesId: number | null;
+  /** Left out, a new follow starts with it off and an existing one keeps what it has. */
+  autoRequest?: boolean;
+  hardcoverIds?: string[];
+  audibleAsins?: string[];
 }
 
 export interface ListedReleaseRow extends UpcomingReleaseRow {
@@ -82,10 +86,25 @@ export class NewReleasesRepository {
       .values({ userId, ...input })
       .onConflictDoUpdate({
         target: [schema.releaseFollows.userId, schema.releaseFollows.kind, schema.releaseFollows.nameKey],
-        set: { name: input.name },
+        set: {
+          name: input.name,
+          ...(input.authorHint ? { authorHint: sql`coalesce(${schema.releaseFollows.authorHint}, excluded.author_hint)` } : {}),
+          ...(input.autoRequest !== undefined ? { autoRequest: input.autoRequest } : {}),
+          ...(input.hardcoverIds?.length ? { hardcoverIds: input.hardcoverIds } : {}),
+          ...(input.audibleAsins?.length ? { audibleAsins: input.audibleAsins } : {}),
+        },
       })
       .returning();
     return row!;
+  }
+
+  async setAutoRequest(userId: number, id: number, autoRequest: boolean): Promise<ReleaseFollowRow | null> {
+    const [row] = await this.db
+      .update(schema.releaseFollows)
+      .set({ autoRequest })
+      .where(and(eq(schema.releaseFollows.userId, userId), eq(schema.releaseFollows.id, id), eq(schema.releaseFollows.kind, 'series')))
+      .returning();
+    return row ?? null;
   }
 
   async deleteFollow(userId: number, id: number): Promise<boolean> {
@@ -362,6 +381,26 @@ export class NewReleasesRepository {
     return result.rows.map((row) => row.provider_id);
   }
 
+  /** The site ids kept on follows of a series, for one the library has no book of yet. Newest follow first. */
+  async findFollowSiteIds(nameKey: string): Promise<SeriesSiteIds> {
+    const rows = await this.db
+      .select({ hardcoverIds: schema.releaseFollows.hardcoverIds, audibleAsins: schema.releaseFollows.audibleAsins })
+      .from(schema.releaseFollows)
+      .where(
+        and(
+          eq(schema.releaseFollows.kind, 'series'),
+          eq(schema.releaseFollows.nameKey, nameKey),
+          sql`(cardinality(${schema.releaseFollows.hardcoverIds}) > 0 OR cardinality(${schema.releaseFollows.audibleAsins}) > 0)`,
+        ),
+      )
+      .orderBy(desc(schema.releaseFollows.createdAt))
+      .limit(SERIES_SITE_IDS_LIMIT);
+    return {
+      hardcoverIds: [...new Set(rows.flatMap((row) => row.hardcoverIds))].slice(0, SERIES_SITE_IDS_LIMIT),
+      audibleAsins: [...new Set(rows.flatMap((row) => row.audibleAsins))].slice(0, SERIES_SITE_IDS_LIMIT),
+    };
+  }
+
   /** Followed names due a look: never checked first, then the longest ago, skipping ones checked within `freshDays`. */
   async findDueTargets(freshDays: number, limit: number): Promise<ReleaseTarget[]> {
     const result = await this.db.execute<{ kind: ReleaseFollowKind; name_key: string; name: string; author_hint: string | null }>(sql`
@@ -420,6 +459,9 @@ export class NewReleasesRepository {
       authorKeys: release.authorKeys,
       seriesName: release.seriesName,
       seriesKey: release.seriesKey,
+      seriesKeys: [...new Set([release.seriesName, ...release.sources.map((source) => source.seriesName)].map((name) => nameKey(name ?? '')))].filter(
+        Boolean,
+      ),
       seriesIndex: release.seriesIndex,
       coverUrl: release.coverUrl,
       isbn13: release.isbn13,
@@ -442,6 +484,8 @@ export class NewReleasesRepository {
         target: t.workKey,
         set: {
           ...values,
+          // Kept, not replaced: a check of its author names the series the site's way, which another follow may not.
+          seriesKeys: sql`ARRAY(SELECT DISTINCT k FROM unnest(${t.seriesKeys} || excluded.series_keys) AS k)`,
           ebookDate: sql`coalesce(excluded.ebook_date, ${t.ebookDate})`,
           audiobookDate: sql`coalesce(excluded.audiobook_date, ${t.audiobookDate})`,
           releaseDate: sql`coalesce(excluded.release_date, least(coalesce(excluded.ebook_date, ${t.ebookDate}), coalesce(excluded.audiobook_date, ${t.audiobookDate})))`,
@@ -519,7 +563,7 @@ export class NewReleasesRepository {
         SELECT json_agg(json_build_object('id', f.id, 'kind', f.kind, 'name', f.name) ORDER BY f.kind, f.name) AS follows
         FROM release_follows f
         WHERE f.user_id = ${userId}
-          AND ((f.kind = 'author' AND f.name_key = ANY(r.author_keys)) OR (f.kind = 'series' AND f.name_key = r.series_key))
+          AND ((f.kind = 'author' AND f.name_key = ANY(r.author_keys)) OR (f.kind = 'series' AND (f.name_key = r.series_key OR f.name_key = ANY(r.series_keys))))
       ) matched
       LEFT JOIN release_user_states st ON st.user_id = ${userId} AND st.release_id = r.id
       WHERE matched.follows IS NOT NULL
@@ -540,6 +584,7 @@ export class NewReleasesRepository {
       authorKeys: row.author_keys as string[],
       seriesName: row.series_name as string | null,
       seriesKey: row.series_key as string | null,
+      seriesKeys: row.series_keys as string[],
       seriesIndex: row.series_index as number | null,
       coverUrl: row.cover_url as string | null,
       isbn13: row.isbn13 as string | null,
@@ -655,7 +700,8 @@ export class NewReleasesRepository {
   }
 
   /**
-   * Books to request for people who chose to have new releases requested for them: still to come,
+   * Books to request for people who chose to have new releases requested for them, all of them or
+   * those of one series: still to come,
    * not in a library, matched by one of their follows, and not yet requested or hidden by them.
    * Only active users who hold New Releases access (or are administrators) are asked for. Bounded,
    * soonest first, so a large backlog is worked through over several runs.
@@ -671,7 +717,7 @@ export class NewReleasesRepository {
       SELECT DISTINCT ON (r.release_date, r.id, u.id) u.id AS user_id, r.id AS release_id
       FROM upcoming_releases r
       JOIN release_follows f
-        ON (f.kind = 'author' AND f.name_key = ANY(r.author_keys)) OR (f.kind = 'series' AND f.name_key = r.series_key)
+        ON (f.kind = 'author' AND f.name_key = ANY(r.author_keys)) OR (f.kind = 'series' AND (f.name_key = r.series_key OR f.name_key = ANY(r.series_keys)))
       JOIN users u ON u.id = f.user_id AND u.active
       LEFT JOIN release_user_settings us ON us.user_id = u.id
       LEFT JOIN release_user_states st ON st.user_id = u.id AND st.release_id = r.id
@@ -681,6 +727,7 @@ export class NewReleasesRepository {
         AND (
           COALESCE(us.delivery, ${defaultDelivery}) = 'request'
           OR (COALESCE(us.delivery, ${defaultDelivery}) = 'series' AND f.kind = 'series')
+          OR (f.kind = 'series' AND f.auto_request)
         )
         AND ${languageOk}
         AND (u.is_superuser OR EXISTS (

@@ -22623,6 +22623,15 @@
       "anyLanguage": "Any language"
     },
     "showHidden": "Show hidden",
+    "autoRequest": {
+      "label": "Auto-request new books",
+      "followLabel": "Follow and auto-request new books",
+      "named": "Auto-request new books in {name}",
+      "allSeries": "Your New Releases setting already requests new books in every series you follow",
+      "on": "New books in {name} will be requested for you",
+      "off": "New books in {name} will no longer be requested for you",
+      "failed": "Could not change auto-request. Try again in a moment."
+    },
     "seriesBooks": {
       "open": "See every book in {name}",
       "title": "{name}",
@@ -22644,6 +22653,8 @@
       "partlyOwned": "Missing {formats}",
       "request": "Request",
       "requestAll": "Request all missing ({count})",
+      "requestEarlier": "Request earlier books ({count})",
+      "requestRest": "Request the rest ({count})",
       "allSet": "You have every book in this series, or have requested it.",
       "requestedOne": "Requested {title}",
       "requestedMany": "Requested {count} books",
