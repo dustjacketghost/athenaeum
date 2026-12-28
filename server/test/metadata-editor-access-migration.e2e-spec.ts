@@ -1,22 +1,14 @@
 import { randomUUID } from 'crypto';
-import { readFile, readdir } from 'fs/promises';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
+import { readdir } from 'fs/promises';
 import { Client } from 'pg';
 
 import { installPostgresExtensions } from '../src/scripts/postgres-extensions';
+import { applyMigrations, MIGRATIONS_DIRECTORY } from './e2e/migration-files';
 
-const MIGRATIONS_DIRECTORY = join(dirname(fileURLToPath(import.meta.url)), '../src/db/migrations');
 const BACKFILL_MIGRATION = '0131_restore_metadata_editor_access.sql';
 
 function escapeIdentifier(identifier: string): string {
   return `"${identifier.replace(/"/g, '""')}"`;
-}
-
-async function applyMigrations(client: Client, filenames: string[]): Promise<void> {
-  for (const filename of filenames) {
-    await client.query(await readFile(join(MIGRATIONS_DIRECTORY, filename), 'utf8'));
-  }
 }
 
 describe('Metadata editor access migration (e2e)', { timeout: 60_000 }, () => {

@@ -675,6 +675,7 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
     });
 
     it('clears supported metadata in DB and files across all formats', async () => {
+      // Fork: a book without a title never has its files written, so every field but the title is cleared.
       const prepared = await prepareLibraryWithAllFormats(context, { fileWriteCbxEnabled: true });
 
       for (const format of Object.keys(prepared.books) as SupportedFormat[]) {
@@ -692,7 +693,7 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
           method: 'PATCH',
           url: `/api/v1/books/${book.bookId}/metadata`,
           headers: authHeader(context.adminToken),
-          payload: MATRIX_CLEAR_PAYLOAD,
+          payload: { ...MATRIX_CLEAR_PAYLOAD, title: MATRIX_SET_PAYLOAD.title },
         });
         expect(clearResponse.statusCode).toBe(200);
       }
@@ -726,7 +727,7 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
           .limit(1);
 
         expect(metadata).toMatchObject({
-          title: null,
+          title: MATRIX_SET_PAYLOAD.title,
           subtitle: null,
           description: null,
           publisher: null,
@@ -779,7 +780,7 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
 
       const parsedPdf = await parsePdfFile(prepared.books.pdf.absolutePath, { extractCover: false });
       expect(parsedPdf).toMatchObject({
-        title: null,
+        title: MATRIX_SET_PAYLOAD.title,
         subtitle: null,
         description: null,
         publisher: null,
@@ -804,7 +805,7 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
 
       const parsedEpub = await extractEpubMetadata(prepared.books.epub.absolutePath);
       expect(parsedEpub).toMatchObject({
-        title: null,
+        title: MATRIX_SET_PAYLOAD.title,
         subtitle: null,
         description: null,
         publisher: null,
@@ -829,7 +830,7 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
 
       const parsedCbz = await extractCbzMetadata(prepared.books.cbz.absolutePath);
       expect(parsedCbz).toMatchObject({
-        title: null,
+        title: MATRIX_SET_PAYLOAD.title,
         subtitle: null,
         description: null,
         publisher: null,
@@ -854,7 +855,7 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
 
       const parsedCb7 = await extractCb7Metadata(prepared.books.cb7.absolutePath);
       expect(parsedCb7).toMatchObject({
-        title: null,
+        title: MATRIX_SET_PAYLOAD.title,
         subtitle: null,
         description: null,
         publisher: null,

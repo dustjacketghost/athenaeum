@@ -80,8 +80,8 @@ describe('Vision scan (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
       .onConflictDoUpdate({ target: schema.bookMetadata.bookId, set: { title: 'Dracula' } });
 
     admin = await createUserAndLogin(ctx, { isSuperuser: true });
-    reader = await createUserAndLogin(ctx, { permissions: [] });
-    outsider = await createUserAndLogin(ctx, { permissions: [] });
+    reader = await createUserAndLogin(ctx, { permissions: [Permission.VisionScanAccess], monthlyAiAllowance: 100 });
+    outsider = await createUserAndLogin(ctx, { permissions: [Permission.VisionScanAccess], monthlyAiAllowance: 100 });
     await grantLibraryAccess(ctx, reader.userId, library.libraryId);
 
     const created = await call(admin, 'POST', '/admin/ai/connections', {
@@ -194,8 +194,8 @@ describe('Vision scan (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
   });
 
   it('refuses an API key, as every App Attest route does', async () => {
-    const owner = await createUserAndLogin(ctx, { permissions: [Permission.ApiKeys] });
-    const created = await call(owner, 'POST', '/api-keys', { name: 'Scanner', access: 'write' });
+    const owner = await createUserAndLogin(ctx, { permissions: [Permission.ApiKeys, Permission.VisionScanAccess] });
+    const created = await call(owner, 'POST', '/api-keys', { name: 'Scanner', access: 'write', permissions: [Permission.VisionScanAccess] });
     expect(created.statusCode, created.body).toBe(201);
     const { token } = created.json() as { token: string };
     const response = await call(null, 'POST', '/mobile/vision-scan', { kind: 'shelf', image: photo }, { 'x-api-key': token });
