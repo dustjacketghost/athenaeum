@@ -22508,7 +22508,8 @@
     },
     "item": {
       "seriesNumber": "{series} #{number}",
-      "because": "Because you follow {names}",
+      "authorsFollowed": "{count, plural, one {Author you follow: {names}} other {Authors you follow: {names}}}",
+      "seriesFollowed": "Series you follow: {names}",
       "ebookOn": "Ebook {date}",
       "audiobookOn": "Audiobook {date}",
       "requested": "Requested",
@@ -22521,8 +22522,7 @@
       "unhide": "Show again",
       "unhideNamed": "Show {title} again",
       "linksLabel": "Pages for {title}",
-      "unfollowAuthor": "Unfollow author",
-      "unfollowSeries": "Unfollow series",
+      "unfollow": "Unfollow {name}",
       "unfollowAuthorNamed": "Unfollow author: {name}",
       "unfollowSeriesNamed": "Unfollow series: {name}"
     },
