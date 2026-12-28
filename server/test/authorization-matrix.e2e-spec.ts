@@ -818,7 +818,7 @@ describe('Authorization matrix (e2e)', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ configured: expect.any(Number), enabled: expect.any(Number) });
+      expect(response.json()).toEqual({ configured: expect.any(Number), enabled: expect.any(Number), autoGrabEnabled: expect.any(Boolean) });
     });
 
     it('proves allow-path for each permission without missing-permission errors', async () => {
@@ -832,7 +832,8 @@ describe('Authorization matrix (e2e)', () => {
       // Permissions that grant a capability *within* a route rather than gating the route itself,
       // so they legitimately never appear on a guard. Every entry needs a service-level test
       // proving the capability is actually enforced; keep this list as short as it can be.
-      const serviceEnforcedPermissions: Permission[] = [Permission.BookRequestAutoApprove];
+      // Fork: ExplicitContentBlocked is a restriction applied to what queries return, so no route asks for it.
+      const serviceEnforcedPermissions: Permission[] = [Permission.BookRequestAutoApprove, Permission.ExplicitContentBlocked];
       const enumPermissions = [...Object.values(Permission)].filter((permission) => !serviceEnforcedPermissions.includes(permission)).sort();
       expect(inventoryPermissions).toEqual(enumPermissions);
 
@@ -1010,6 +1011,27 @@ describe('Authorization matrix (e2e)', () => {
           params: { id: '2147483000' },
           token: 'allPerms',
         },
+        [Permission.NewReleasesAccess]: {
+          method: 'GET',
+          path: '/new-releases/follows',
+          token: 'allPerms',
+        },
+        [Permission.ReadingHelpAccess]: {
+          method: 'POST',
+          path: '/reading-help',
+          token: 'allPerms',
+        },
+        [Permission.SceneSkipAccess]: {
+          method: 'GET',
+          path: '/books/:bookId/scene-skip/estimate',
+          params: { bookId: String(bookA.bookId) },
+          token: 'allPerms',
+        },
+        [Permission.VisionScanAccess]: {
+          method: 'POST',
+          path: '/mobile/vision-scan',
+          token: 'allPerms',
+        },
       };
 
       const failures: MatrixFailure[] = [];
@@ -1063,7 +1085,11 @@ describe('Authorization matrix (e2e)', () => {
           'GET /libraries/:id/recompute-added-at',
           'POST /libraries/:id/recompute-added-at',
           'POST /libraries/:id/write-metadata-to-files',
+          'GET /libraries/:id/folder-files/estimate',
+          'GET /libraries/:id/folder-files/status',
+          'POST /libraries/:id/folder-files/write-all',
           'GET /scanner/libraries/:id/scan-history',
+          'GET /scanner/libraries/:id/scans/:jobId/changes',
           'GET /scanner/libraries/:id/reapply-regex-metadata',
           'POST /scanner/libraries/:id/reapply-regex-metadata',
           'POST /libraries/:id/books/jump-buckets',

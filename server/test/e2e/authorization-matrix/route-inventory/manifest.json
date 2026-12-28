@@ -1,14 +1,14 @@
 {
-  "totalRoutes": 844,
+  "totalRoutes": 983,
   "byPermission": {
-    "(none)": 312,
-    "Permission.ManageMetadataConfig": 52,
+    "(none)": 342,
+    "Permission.ManageMetadataConfig": 74,
     "Permission.EmailSend": 34,
-    "Permission.LibraryEditMetadata": 74,
-    "Permission.BookDockAccess": 19,
-    "Permission.ManageAppSettings": 101,
-    "Permission.ManageLibraries": 37,
-    "Permission.ManageUsers": 23,
+    "Permission.LibraryEditMetadata": 100,
+    "Permission.BookDockAccess": 27,
+    "Permission.ManageAppSettings": 109,
+    "Permission.ManageLibraries": 39,
+    "Permission.ManageUsers": 29,
     "Permission.ManageEmail": 8,
     "Permission.KoboSync": 13,
     "Permission.NotificationAccess": 6,
@@ -19,24 +19,28 @@
     "Permission.ViewUserActivity": 6,
     "Permission.LibraryDeleteBooks": 23,
     "Permission.LibraryDownload": 4,
-    "Permission.LibraryUpload": 2,
+    "Permission.LibraryUpload": 8,
     "Permission.ManageBookDock": 10,
     "Permission.ManageIcons": 1,
     "Permission.HardcoverSync": 1,
     "Permission.ReadwiseSync": 1,
-    "Permission.StorygraphSync": 3,
-    "Permission.BookRequestAccess": 37,
-    "Permission.ManageBookRequests": 31,
+    "Permission.StorygraphSync": 10,
+    "Permission.BookRequestAccess": 45,
+    "Permission.ManageBookRequests": 33,
     "Permission.BookRequestSelfFulfill": 19,
     "Permission.LibraryGenerateReadAloud": 16,
     "Permission.LibraryMergeBooks": 15,
     "Permission.ApiKeys": 2,
-    "Permission.LibraryGenerateStoryGuide": 14,
-    "Permission.DiscoverExternal": 19
+    "Permission.LibraryGenerateStoryGuide": 18,
+    "Permission.DiscoverExternal": 19,
+    "Permission.VisionScanAccess": 1,
+    "Permission.ReadingHelpAccess": 2,
+    "Permission.NewReleasesAccess": 11,
+    "Permission.SceneSkipAccess": 4
   },
   "byLibraryAccess": {
     "'viewer'": 7,
-    "'editor'": 8
+    "'editor'": 11
   },
   "routeChunks": [
     "routes-01.json",
@@ -49,6 +53,7 @@
     "routes-08.json",
     "routes-09.json",
     "routes-10.json",
-    "routes-fork-read-history-import.json"
+    "routes-fork-read-history-import.json",
+    "routes-fork.json"
   ]
 }

@@ -98,8 +98,8 @@ describe('Reading help (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
     book = await locateBookByAbsolutePath(ctx, path);
 
     admin = await createUserAndLogin(ctx, { isSuperuser: true });
-    reader = await createUserAndLogin(ctx, { permissions: [] });
-    outsider = await createUserAndLogin(ctx, { permissions: [] });
+    reader = await createUserAndLogin(ctx, { permissions: [Permission.ReadingHelpAccess], monthlyAiAllowance: 100 });
+    outsider = await createUserAndLogin(ctx, { permissions: [Permission.ReadingHelpAccess], monthlyAiAllowance: 100 });
     await grantLibraryAccess(ctx, reader.userId, library.libraryId);
 
     const created = await call(admin, 'POST', '/admin/ai/connections', {
@@ -268,8 +268,8 @@ describe('Reading help (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
   });
 
   it('refuses an API key, as every App Attest route does', async () => {
-    const owner = await createUserAndLogin(ctx, { permissions: [Permission.ApiKeys] });
-    const created = await call(owner, 'POST', '/api-keys', { name: 'Helper', access: 'write' });
+    const owner = await createUserAndLogin(ctx, { permissions: [Permission.ApiKeys, Permission.ReadingHelpAccess] });
+    const created = await call(owner, 'POST', '/api-keys', { name: 'Helper', access: 'write', permissions: [Permission.ReadingHelpAccess] });
     expect(created.statusCode, created.body).toBe(201);
     const { token } = created.json() as { token: string };
     const response = await call(null, 'POST', '/mobile/reading-help', question(), { 'x-api-key': token });

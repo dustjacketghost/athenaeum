@@ -637,7 +637,7 @@ describe('Book Dock ingest + finalize (e2e)', () => {
     const listDocks = async () =>
       (await context.app.inject({ method: 'GET', url: '/api/v1/book-dock/docks', headers: memberAuth })).json() as BookDockUploadTargets;
 
-    expect(await listDocks()).toEqual({ docks: [] });
+    expect(await listDocks()).toEqual({ docks: [], defaultLibraryId: null });
     for (const libraryId of [library.libraryId, hidden.libraryId]) {
       const enabled = await context.app.inject({
         method: 'PUT',
@@ -648,7 +648,10 @@ describe('Book Dock ingest + finalize (e2e)', () => {
       expect(enabled.statusCode).toBe(200);
     }
     const [{ id: dockId }] = await context.db.select().from(schema.libraryDocks).where(eq(schema.libraryDocks.libraryId, library.libraryId));
-    expect(await listDocks()).toEqual({ docks: [{ dockId, libraryId: library.libraryId, libraryName: name, allowedFormats: ['fb2'] }] });
+    expect(await listDocks()).toEqual({
+      docks: [{ dockId, libraryId: library.libraryId, libraryName: name, allowedFormats: ['fb2'] }],
+      defaultLibraryId: null,
+    });
 
     const notAllowed = await uploadBookDockFile(context, {
       token: member.accessToken,

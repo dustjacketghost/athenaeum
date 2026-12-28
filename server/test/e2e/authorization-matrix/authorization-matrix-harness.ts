@@ -221,6 +221,8 @@ export async function createUserAndLogin(
     username?: string;
     password?: string;
     email?: string;
+    /** Fork: everyone but a superuser starts with a $0 AI allowance, which refuses AI work with 429. */
+    monthlyAiAllowance?: number;
   } = {},
 ): Promise<TestUserSession> {
   const suffix = randomUUID().replaceAll('-', '');
@@ -246,6 +248,10 @@ export async function createUserAndLogin(
   const permissions = options.permissions ?? [];
   if (permissions.length > 0) {
     await ctx.db.insert(schema.userPermissions).values(permissions.map((permissionName) => ({ userId: created.id, permissionName })));
+  }
+
+  if (options.monthlyAiAllowance !== undefined) {
+    await ctx.db.insert(schema.userAiAllowances).values({ userId: created.id, monthlyLimitMicros: options.monthlyAiAllowance * 1_000_000 });
   }
 
   const accessToken = await loginForToken(ctx.app, username, password);

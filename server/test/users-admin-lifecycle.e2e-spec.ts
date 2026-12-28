@@ -119,7 +119,10 @@ describe('Users admin lifecycle (e2e)', { timeout: 180_000 }, () => {
     libraryA = await createLibraryWithFolder(ctx, { name: `users-admin-library-a-${randomUUID()}` });
     libraryB = await createLibraryWithFolder(ctx, { name: `users-admin-library-b-${randomUUID()}` });
 
-    manageUsersAdmin = await createUserAndLogin(ctx, { permissions: [PermissionEnum.ManageUsers] });
+    // Fork: a user manager can only grant permissions they hold, so this one holds every one the tests grant.
+    manageUsersAdmin = await createUserAndLogin(ctx, {
+      permissions: [PermissionEnum.ManageUsers, PermissionEnum.ManageLibraries, PermissionEnum.LibraryDownload, PermissionEnum.KoboSync],
+    });
     manageLibrariesAdmin = await createUserAndLogin(ctx, { permissions: [PermissionEnum.ManageLibraries] });
     regularA = await createUserAndLogin(ctx);
     regularB = await createUserAndLogin(ctx);

@@ -916,12 +916,12 @@ describe('AI jobs (e2e)', { timeout: 120_000 }, () => {
       });
       engine.client.handler = () => Promise.reject(refusal);
       expect(await engine.runUntil(target.job.id, ['failed'])).toMatchObject({ status: 'failed', reason: 'error' });
-      expect(await events.latestFailureProviderMessages([target.job.id])).toEqual(new Map([[target.job.id, 'Rate limit exceeded']]));
+      expect(await events.latestFailureDetails([target.job.id])).toEqual(new Map([[target.job.id, { providerMessage: 'Rate limit exceeded' }]]));
 
       await act('retry', target);
       engine.client.handler = () => Promise.reject(new Error('unexpected reply'));
       await engine.runUntil(target.job.id, ['failed']);
-      expect(await events.latestFailureProviderMessages([target.job.id])).toEqual(new Map());
+      expect(await events.latestFailureDetails([target.job.id])).toEqual(new Map());
       engine.client.handler = (request) => defaultAnswer(request);
     });
 

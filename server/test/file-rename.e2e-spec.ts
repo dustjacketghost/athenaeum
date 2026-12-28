@@ -555,7 +555,23 @@ describe('Bulk file rename (e2e)', { timeout: SUITE_TIMEOUT_MS }, () => {
   // ── 8. no_pattern — missing tokens ───────────────────────────────────────
 
   describe('no_pattern — missing metadata tokens', { timeout: TEST_TIMEOUT_MS }, () => {
-    it('marks book as no_pattern when required token is absent (title only pattern, no title)', async () => {
+    it('marks book as no_pattern when required token is absent (publisher only pattern, no publisher)', async () => {
+      const lib = await createLibrary(ctx, {
+        mode: 'book_per_file',
+        fileRenameEnabled: true,
+        fileNamingPattern: '{publisher}',
+      });
+
+      await createEpubFile(join(lib.folderPath, 'no-publisher.epub'), 'no-publisher');
+      await triggerAndWaitForScan(ctx, lib.libraryId);
+      const books = await findAllBooksInLibrary(ctx, lib.libraryId);
+      await setBookMetadata(ctx, books[0].bookId, { title: 'Has Title' });
+
+      const preview = await getBulkRenamePreview(ctx, lib.libraryId);
+      expect(preview.items[0].status).toBe('no_pattern');
+    });
+
+    it('fork: refuses to rename a book without a title, whose import never finished', async () => {
       const lib = await createLibrary(ctx, {
         mode: 'book_per_file',
         fileRenameEnabled: true,
@@ -571,7 +587,7 @@ describe('Bulk file rename (e2e)', { timeout: SUITE_TIMEOUT_MS }, () => {
 
       const preview = await getBulkRenamePreview(ctx, lib.libraryId);
       const item = preview.items[0];
-      expect(item.status).toBe('no_pattern');
+      expect(item).toMatchObject({ status: 'error', reason: 'Import has not finished, so the book has no title or author yet' });
     });
 
     it('reports no_pattern when no fileNamingPattern is set and global pattern is absent', async () => {
@@ -1011,7 +1027,7 @@ describe('Bulk file rename (e2e)', { timeout: SUITE_TIMEOUT_MS }, () => {
   // ── 18. book_per_file with original filename fallback ─────────────────────
 
   describe('book_per_file — originalFilename token', { timeout: TEST_TIMEOUT_MS }, () => {
-    it('uses originalFilename when title is missing and pattern falls back to it', async () => {
+    it('fork: does not rename a book without a title, even when the pattern falls back to originalFilename', async () => {
       const lib = await createLibrary(ctx, {
         mode: 'book_per_file',
         fileRenameEnabled: true,
@@ -1027,8 +1043,7 @@ describe('Bulk file rename (e2e)', { timeout: SUITE_TIMEOUT_MS }, () => {
 
       const preview = await getBulkRenamePreview(ctx, lib.libraryId);
       const item = preview.items[0];
-      // With fallback pattern, should resolve to original filename and show unchanged or will_rename
-      expect(['unchanged', 'will_rename', 'no_pattern']).toContain(item.status);
+      expect(item).toMatchObject({ status: 'error', newPath: null });
     });
   });
 

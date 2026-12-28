@@ -24,7 +24,7 @@ import { LibraryService } from '../library/library.service';
 import { isMergePrimary } from './book-dock-merge';
 import { BookDockRepository, type BookDockFilter, type ListOptions } from './book-dock.repository';
 import { BookDockPathsService, removeLeftoverFolders } from './book-dock-paths.service';
-import { BookDockIngestService, computeConfidenceBreakdown } from './book-dock-ingest.service';
+import { BookDockIngestService, computeConfidenceBreakdown, PROCESSABLE_METADATA_STATUSES } from './book-dock-ingest.service';
 import { BookDockDuplicateService } from './book-dock-duplicate.service';
 import { BookDockEventsService } from './book-dock-events.service';
 import { BookDockKeptFilesService } from './book-dock-kept-files.service';
@@ -453,7 +453,11 @@ export class BookDockService {
       },
       (rows) => {
         // Fork: a file left out of the queue (stranded) is retried the same way as a failed one.
-        const errorRows = rows.filter((row) => row.status === 'error' || this.ingestService.processingStateOf(row.id) === 'stranded');
+        // Finished files are never in the queue either, so only an unfinished one counts as stranded.
+        const errorRows = rows.filter(
+          (row) =>
+            row.status === 'error' || (PROCESSABLE_METADATA_STATUSES.has(row.status) && this.ingestService.processingStateOf(row.id) === 'stranded'),
+        );
         queued += errorRows.length;
         for (const row of errorRows) {
           void this.ingestService.retryFetch(row.id);
