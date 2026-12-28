@@ -155,7 +155,7 @@ describe('Writing audiobook chapters into the audio files (e2e)', { timeout: 120
       { title: 'Two', startMs: 30_000 },
       { title: 'Three', startMs: 45_000 },
     ]);
-    expect(saved.writeBack).toEqual({ available: true, reason: null, fileCount: 3 });
+    expect(saved.writeBack).toEqual({ available: true, reason: null, fileCount: 3, autoWrite: false });
     const starts = saved.tracks.map((track) => track.startMs!);
 
     const response = await write(bookId, saved.revision);
@@ -247,7 +247,7 @@ describe('Writing audiobook chapters into the audio files (e2e)', { timeout: 120
 
     await setWriteBack(false);
     try {
-      expect((await getState(bookId)).writeBack).toEqual({ available: false, reason: 'library_disabled', fileCount: 1 });
+      expect((await getState(bookId)).writeBack).toEqual({ available: false, reason: 'library_disabled', fileCount: 1, autoWrite: false });
       const disabled = await write(bookId, second.revision);
       expect(disabled.statusCode).toBe(409);
       expect(disabled.json<{ errorCode: string; errorMeta: { reason: string } }>()).toMatchObject({
@@ -263,7 +263,7 @@ describe('Writing audiobook chapters into the audio files (e2e)', { timeout: 120
     await mkdir(flacFolder, { recursive: true });
     await execFile(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=duration=5', join(flacFolder, flac.name)]);
     const { bookId: flacBookId } = await seedBookFrom(flacFolder, 'Flac', [flac]);
-    expect((await getState(flacBookId)).writeBack).toEqual({ available: false, reason: 'format_not_supported', fileCount: 1 });
+    expect((await getState(flacBookId)).writeBack).toEqual({ available: false, reason: 'format_not_supported', fileCount: 1, autoWrite: false });
   });
 
   /** Seeds a book over files already made in `folder`, keeping their real sizes and lengths. */

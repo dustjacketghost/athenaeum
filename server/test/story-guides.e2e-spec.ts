@@ -105,10 +105,13 @@ describe('Story guides (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
     shortBook = await locateBookByAbsolutePath(ctx, shortPath);
 
     superuser = await createUserAndLogin(ctx, { isSuperuser: true });
-    settingsAdmin = await createUserAndLogin(ctx, { permissions: [Permission.ManageAppSettings, Permission.LibraryGenerateStoryGuide] });
-    builder = await createUserAndLogin(ctx, { permissions: [Permission.LibraryGenerateStoryGuide] });
+    settingsAdmin = await createUserAndLogin(ctx, {
+      permissions: [Permission.ManageAppSettings, Permission.LibraryGenerateStoryGuide],
+      monthlyAiAllowance: 100,
+    });
+    builder = await createUserAndLogin(ctx, { permissions: [Permission.LibraryGenerateStoryGuide], monthlyAiAllowance: 100 });
     reader = await createUserAndLogin(ctx, { permissions: [] });
-    outsider = await createUserAndLogin(ctx, { permissions: [Permission.LibraryGenerateStoryGuide] });
+    outsider = await createUserAndLogin(ctx, { permissions: [Permission.LibraryGenerateStoryGuide], monthlyAiAllowance: 100 });
     for (const user of [settingsAdmin, builder, reader]) await grantLibraryAccess(ctx, user.userId, libraryId);
   });
 

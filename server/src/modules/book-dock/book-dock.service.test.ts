@@ -693,6 +693,17 @@ describe('BookDockService', () => {
     expect(ingestService.retryFetch).not.toHaveBeenCalledWith(2);
   });
 
+  it('fork: bulkRetryFetch leaves finished files out of the count although nothing is working on them', async () => {
+    const { service, repo, ingestService } = makeService();
+    repo.findByIds.mockResolvedValue([row({ id: 1, status: 'error' }), row({ id: 2, status: 'ready' }), row({ id: 3, status: 'fetching' })]);
+    ingestService.processingStateOf.mockReturnValue('stranded');
+
+    const result = await service.bulkRetryFetch([1, 2, 3]);
+
+    expect(result).toEqual({ total: 3, queued: 2 });
+    expect(ingestService.retryFetch).not.toHaveBeenCalledWith(2);
+  });
+
   it('fork: tells the page whether each unfinished file is running, waiting or stuck', async () => {
     const { service, repo, ingestService } = makeService();
     repo.findAll.mockResolvedValue({

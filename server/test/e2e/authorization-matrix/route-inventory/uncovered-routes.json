@@ -141,7 +141,6 @@
   "GET /user-preferences/server-fonts",
   "GET /user-preferences/theme",
   "GET /user-preferences/whats-new",
-  "GET /users/:id/content-filters",
   "GET /users/me/content-filters",
   "PATCH /api/v3/content/:contentId/annotations",
   "PATCH /auth/magic-links/:id",
@@ -287,6 +286,5 @@
   "PUT /user-preferences/locale",
   "PUT /user-preferences/server-fonts",
   "PUT /user-preferences/theme",
-  "PUT /user-preferences/whats-new",
-  "PUT /users/:id/content-filters"
+  "PUT /user-preferences/whats-new"
 ]

@@ -97,9 +97,9 @@ describe('Story guides on other copies (e2e)', { timeout: SCENARIO_TIMEOUT_MS },
     mobi = await add(second, 'scarlet-old.mobi', fixture('mobi'));
 
     superuser = await createUserAndLogin(ctx, { isSuperuser: true });
-    builder = await createUserAndLogin(ctx, { permissions: [Permission.LibraryGenerateStoryGuide] });
+    builder = await createUserAndLogin(ctx, { permissions: [Permission.LibraryGenerateStoryGuide], monthlyAiAllowance: 100 });
     reader = await createUserAndLogin(ctx, { permissions: [] });
-    secondOnly = await createUserAndLogin(ctx, { permissions: [Permission.LibraryGenerateStoryGuide] });
+    secondOnly = await createUserAndLogin(ctx, { permissions: [Permission.LibraryGenerateStoryGuide], monthlyAiAllowance: 100 });
     for (const user of [builder, reader]) {
       await grantLibraryAccess(ctx, user.userId, first.libraryId);
       await grantLibraryAccess(ctx, user.userId, second.libraryId);
