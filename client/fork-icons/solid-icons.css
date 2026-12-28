@@ -1,0 +1,28 @@
+/* Fork: an icon with a solid drawing turns solid while its page, tab or option is on.
+   apply.mjs copies this file into the build and draws each icon with both versions. */
+
+:is(a, button, [role='tab'], [role='option'], [role='radio'], [role='menuitemradio'], [role='button']):is(
+    [aria-current]:not([aria-current='false']),
+    [aria-pressed='true'],
+    [aria-selected='true'],
+    [aria-checked='true'],
+    [data-active='true'],
+    [data-state='active'],
+    [data-state='on']
+  )
+  svg.lucide,
+/* These only show when something is on, so they are always solid: except in menus, on the
+   sign-in link, and as the large faded mark over a paused cover. */
+svg.lucide:is(
+    .lucide-bell-ring,
+    .lucide-bookmark-check,
+    .lucide-circle-check,
+    .lucide-lock,
+    .lucide-pause,
+    .lucide-play,
+    .lucide-square-check,
+    .lucide-square-check-big
+  ):not([role='menuitem'] *, a .lucide-lock, .pointer-events-none > .lucide-pause) {
+  --icon-line: none;
+  --icon-solid: inline;
+}

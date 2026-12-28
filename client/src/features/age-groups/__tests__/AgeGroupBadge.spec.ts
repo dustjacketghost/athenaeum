@@ -13,8 +13,8 @@ const stubs = { Tooltip: passthrough, TooltipTrigger: passthrough, TooltipConten
 describe('age group badge and picker', () => {
   beforeEach(() => {
     useAgeGroups().setGroups([
-      { id: 1, name: 'Middle Grade', ages: 'Ages 8 to 12', icon: 'solar:backpack-linear', position: 0 },
-      { id: 2, name: 'Young Adult', ages: 'Ages 12 to 18', icon: 'hugeicons:cassette-tape', position: 1 },
+      { id: 1, name: 'Middle Grade', ages: 'Ages 8 to 12', icon: 'tabler:lego-filled', position: 0 },
+      { id: 2, name: 'Young Adult', ages: 'Ages 12 to 18', icon: 'tabler:device-gamepad-2-filled', position: 1 },
     ])
   })
 
