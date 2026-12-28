@@ -22625,7 +22625,7 @@
     "showHidden": "Show hidden",
     "autoRequest": {
       "label": "Auto-request new books",
-      "followLabel": "Follow and auto-request new books",
+      "short": "Auto-request",
       "named": "Auto-request new books in {name}",
       "allSeries": "Your New Releases setting already requests new books in every series you follow",
       "on": "New books in {name} will be requested for you",
@@ -22660,7 +22660,6 @@
       "requestedMany": "Requested {count} books",
       "someFailed": "{count} could not be requested",
       "requestFailed": "Could not request that. Try again in a moment.",
-      "followHint": "Follow the series to hear about new books as they are announced.",
       "close": "Close",
       "promptTitle": "More books in {name}",
       "promptSubtitle": "This book is part of a series. Want the others too?"

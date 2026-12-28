@@ -46,7 +46,11 @@ function handleAutoRequest(value: boolean) {
 <template>
   <div v-if="allowed" class="flex flex-wrap items-center gap-x-4 gap-y-2">
     <FollowToggleButton kind="series" :name="name" :following="following" :busy="busy" :disabled="disabled" @toggle="handleToggle" />
-    <div v-if="canRequest" class="flex items-center gap-2" :title="covered ? t('newReleases.autoRequest.allSeries') : undefined">
+    <div
+      v-if="canRequest"
+      class="flex items-center gap-2"
+      :title="covered ? t('newReleases.autoRequest.allSeries') : t('newReleases.autoRequest.label')"
+    >
       <ToggleSwitch
         :model-value="autoRequest"
         :disabled="disabled || covered"
@@ -55,7 +59,7 @@ function handleAutoRequest(value: boolean) {
         @update:model-value="handleAutoRequest"
       />
       <span :id="labelId" class="text-sm text-foreground">
-        {{ following ? t('newReleases.autoRequest.label') : t('newReleases.autoRequest.followLabel') }}
+        {{ t('newReleases.autoRequest.short') }}
       </span>
     </div>
   </div>

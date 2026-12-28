@@ -47,7 +47,6 @@ const showAllMissing = computed(() => canRequest.value && missing.value.length >
 const allMissingText = computed(() =>
   t(prompted.value && first.value ? 'newReleases.seriesBooks.requestRest' : 'newReleases.seriesBooks.requestAll', { count: missing.value.length }),
 )
-const hasComingSoon = computed(() => books.value.some((book) => book.comingSoon))
 const showEmpty = computed(() => !loading.value && !failed.value && !!result.value && !noSources.value && books.value.length === 0)
 
 function formatName(format: NewReleaseRequestFormat): string {
@@ -219,7 +218,6 @@ useEventListener(window, 'popstate', close)
           <div class="space-y-1 empty:hidden">
             <p v-if="formatsText" class="text-xs text-muted-foreground">{{ t('newReleases.seriesBooks.formats', { formats: formatsText }) }}</p>
             <p v-if="showList && missing.length === 0" class="text-xs text-muted-foreground">{{ t('newReleases.seriesBooks.allSet') }}</p>
-            <p v-if="hasComingSoon" class="text-xs text-muted-foreground">{{ t('newReleases.seriesBooks.followHint') }}</p>
           </div>
           <SeriesFollowControls
             v-if="seriesName && result"

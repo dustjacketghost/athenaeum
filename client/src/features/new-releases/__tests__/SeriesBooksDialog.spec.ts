@@ -224,7 +224,6 @@ describe('SeriesBooksDialog', () => {
     const wrapper = mountDialog()
     useSeriesBooks().showSeries(TARGET)
     await flushPromises()
-    expect(document.body.textContent).toContain('Follow and auto-request new books')
 
     button('series-auto-request')!.click()
     await flushPromises()
