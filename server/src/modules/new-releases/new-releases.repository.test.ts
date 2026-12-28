@@ -38,6 +38,14 @@ describe('NewReleasesRepository.findPendingAutoRequests', () => {
     expect(sql).toContain("= 'series' AND f.kind = 'series'");
     expect(params).toContain('series');
   });
+
+  it('files requests for a series switched on by itself, under any name it was found by', async () => {
+    const { repo, compiled } = makeRepo();
+    await repo.findPendingAutoRequests('suggest', 10);
+    const { sql } = compiled();
+    expect(sql).toContain("(f.kind = 'series' AND f.auto_request)");
+    expect(sql).toContain('f.name_key = ANY(r.series_keys)');
+  });
 });
 
 describe('NewReleasesRepository series provider ids', () => {
@@ -56,5 +64,17 @@ describe('NewReleasesRepository series provider ids', () => {
     const { sql, params } = compiled();
     expect(sql).toContain('SELECT bm.audible_id AS provider_id');
     expect(params).toEqual([7, 1, 2, 3]);
+  });
+
+  it('passes over ids kept for a same-named series by another author', async () => {
+    const rows = [
+      { authorHint: 'Bob Other', hardcoverIds: ['bobs-book'], audibleAsins: ['B0BOB'] },
+      { authorHint: 'Jane  Writer', hardcoverIds: ['janes-book'], audibleAsins: [] },
+      { authorHint: null, hardcoverIds: [], audibleAsins: ['B0ANY'] },
+    ];
+    const chain = { from: () => chain, where: () => chain, orderBy: () => chain, limit: () => Promise.resolve(rows) };
+    const repo = new NewReleasesRepository({ select: () => chain } as never);
+    expect(await repo.findFollowSiteIds('thesaga', 'Jane Writer')).toEqual({ hardcoverIds: ['janes-book'], audibleAsins: ['B0ANY'] });
+    expect((await repo.findFollowSiteIds('thesaga', null)).hardcoverIds).toEqual(['bobs-book', 'janes-book']);
   });
 });

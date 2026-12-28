@@ -1,4 +1,5 @@
 import type {
+  CreateReleaseFollowPayload,
   FollowAllResult,
   NewReleaseRequestFormat,
   NewReleaseRequestResult,
@@ -9,8 +10,10 @@ import type {
   ReleaseFollow,
   ReleaseFollowKind,
   ReleaseFollowPage,
+  SeriesBooksRequestPayload,
   SeriesBooksRequestResult,
   SeriesBooksResult,
+  SeriesSiteIds,
 } from '@bookorbit/types'
 
 import { apiJson, apiSend, jsonBody } from '@/lib/api-json'
@@ -46,8 +49,13 @@ export async function findReleaseFollow(kind: ReleaseFollowKind, name: string): 
   return body.follow
 }
 
-export function followForReleases(input: { kind: ReleaseFollowKind; name: string; authorId?: number; seriesId?: number }): Promise<ReleaseFollow> {
+export function followForReleases(input: CreateReleaseFollowPayload): Promise<ReleaseFollow> {
   return apiJson(`${BASE}/follows`, jsonBody('POST', input), 'newReleases.errors.follow')
+}
+
+/** Fork: whether the new books of one followed series are requested for the user. */
+export function setFollowAutoRequest(id: number, autoRequest: boolean): Promise<ReleaseFollow> {
+  return apiJson(`${BASE}/follows/${id}`, jsonBody('PUT', { autoRequest }), 'newReleases.autoRequest.failed')
 }
 
 /** Fork: names the user unfollowed are skipped and listed back, unless `includeUnfollowed`. */
@@ -79,17 +87,28 @@ export function saveNewReleasesServerSettings(settings: NewReleasesServerSetting
   return apiJson(`${BASE}/server-settings`, jsonBody('PUT', settings), 'newReleases.errors.saveSettings')
 }
 
+/** A series to look up, with ids of a book of it when they are known. */
+export interface SeriesLookup extends Partial<SeriesSiteIds> {
+  name: string
+  author?: string | null
+}
+
 /** Fork: every book of a series and where each stands for this user. */
-export function getSeriesBooks(name: string, author?: string | null): Promise<SeriesBooksResult> {
-  const params = new URLSearchParams({ name })
-  if (author) params.set('author', author)
+export function getSeriesBooks(series: SeriesLookup): Promise<SeriesBooksResult> {
+  const params = new URLSearchParams({ name: series.name })
+  if (series.author) params.set('author', series.author)
+  if (series.hardcoverIds?.length) params.set('hardcoverIds', series.hardcoverIds.join(','))
+  if (series.audibleAsins?.length) params.set('audibleAsins', series.audibleAsins.join(','))
   return apiJson(`${BASE}/series-books?${params.toString()}`, undefined, 'newReleases.seriesBooks.loadFailed')
 }
 
-export function requestSeriesBooks(name: string, author: string | null | undefined, keys: string[]): Promise<SeriesBooksRequestResult> {
-  return apiJson(
-    `${BASE}/series-books/request`,
-    jsonBody('POST', author ? { name, author, keys } : { name, keys }),
-    'newReleases.seriesBooks.requestFailed',
-  )
+export function requestSeriesBooks(series: SeriesLookup, keys: string[]): Promise<SeriesBooksRequestResult> {
+  const payload: SeriesBooksRequestPayload = {
+    name: series.name,
+    ...(series.author ? { author: series.author } : {}),
+    ...(series.hardcoverIds?.length ? { hardcoverIds: series.hardcoverIds } : {}),
+    ...(series.audibleAsins?.length ? { audibleAsins: series.audibleAsins } : {}),
+    keys,
+  }
+  return apiJson(`${BASE}/series-books/request`, jsonBody('POST', payload), 'newReleases.seriesBooks.requestFailed')
 }

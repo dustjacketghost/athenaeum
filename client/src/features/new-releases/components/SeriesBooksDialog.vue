@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
+import { useEventListener } from '@vueuse/core'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { BookOpen, Check, Clock, Loader2, Plus, X } from '@lucide/vue'
 import type { NewReleaseRequestFormat, SeriesBookItem } from '@bookorbit/types'
@@ -9,11 +10,28 @@ import type { NewReleaseRequestFormat, SeriesBookItem } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { formatDate, formatList } from '@/i18n/formatters'
 import { useSeriesBooks } from '../composables/useSeriesBooks'
-import FollowReleasesButton from './FollowReleasesButton.vue'
+import SeriesFollowControls from './SeriesFollowControls.vue'
 
 const { t } = useI18n()
-const { open, target, prompted, result, loading, failed, busyKeys, bulkBusy, missing, canRequest, close, requestOne, requestAllMissing, retry } =
-  useSeriesBooks()
+const {
+  open,
+  target,
+  prompted,
+  result,
+  loading,
+  failed,
+  busyKeys,
+  bulkBusy,
+  missing,
+  earlier,
+  first,
+  canRequest,
+  close,
+  requestOne,
+  requestAllMissing,
+  requestEarlier,
+  retry,
+} = useSeriesBooks()
 
 const seriesName = computed(() => result.value?.seriesName ?? target.value?.name ?? '')
 const books = computed(() => result.value?.books ?? [])
@@ -23,7 +41,12 @@ const noSources = computed(() => {
 })
 const formatsText = computed(() => formatList((result.value?.formats ?? []).map(formatName)))
 const showList = computed(() => books.value.length > 0)
-const hasComingSoon = computed(() => books.value.some((book) => book.comingSoon))
+const showEarlier = computed(() => canRequest.value && earlier.value.length > 0)
+/** Left out when the earlier books are all that is missing, since both buttons would ask for the same ones. */
+const showAllMissing = computed(() => canRequest.value && missing.value.length > (showEarlier.value ? earlier.value.length : 0))
+const allMissingText = computed(() =>
+  t(prompted.value && first.value ? 'newReleases.seriesBooks.requestRest' : 'newReleases.seriesBooks.requestAll', { count: missing.value.length }),
+)
 const showEmpty = computed(() => !loading.value && !failed.value && !!result.value && !noSources.value && books.value.length === 0)
 
 function formatName(format: NewReleaseRequestFormat): string {
@@ -63,6 +86,10 @@ function handleRequestAll() {
   void requestAllMissing()
 }
 
+function handleRequestEarlier() {
+  void requestEarlier()
+}
+
 function handleRetry() {
   retry()
 }
@@ -70,6 +97,9 @@ function handleRetry() {
 function handleNavigate() {
   close()
 }
+
+/** Lives in the app layout, so going back would otherwise leave it open over another page. */
+useEventListener(window, 'popstate', close)
 </script>
 
 <template>
@@ -184,23 +214,40 @@ function handleNavigate() {
           </template>
         </div>
 
-        <footer class="flex flex-col gap-3 border-t border-border px-5 py-4 sm:flex-row sm:items-center">
-          <div class="min-w-0 flex-1 space-y-1">
+        <footer class="flex flex-col gap-3 border-t border-border px-5 py-4">
+          <div class="space-y-1 empty:hidden">
             <p v-if="formatsText" class="text-xs text-muted-foreground">{{ t('newReleases.seriesBooks.formats', { formats: formatsText }) }}</p>
             <p v-if="showList && missing.length === 0" class="text-xs text-muted-foreground">{{ t('newReleases.seriesBooks.allSet') }}</p>
-            <p v-if="hasComingSoon" class="text-xs text-muted-foreground">{{ t('newReleases.seriesBooks.followHint') }}</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <FollowReleasesButton v-if="seriesName" kind="series" :name="seriesName" :series-id="result?.seriesId ?? undefined" />
+          <SeriesFollowControls
+            v-if="seriesName && result"
+            :name="seriesName"
+            :author="target?.author ?? null"
+            :series-id="result.seriesId"
+            :site-ids="result.siteIds"
+            :all-series="result.autoRequestsAllSeries"
+            :can-request="canRequest"
+          />
+          <div v-if="showEarlier || showAllMissing" class="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
-              v-if="canRequest && missing.length > 0"
+              v-if="showEarlier"
               size="sm"
+              :disabled="busyKeys.size > 0"
+              data-testid="series-books-request-earlier"
+              @click="handleRequestEarlier"
+            >
+              {{ t('newReleases.seriesBooks.requestEarlier', { count: earlier.length }) }}
+            </Button>
+            <Button
+              v-if="showAllMissing"
+              size="sm"
+              :variant="showEarlier ? 'outline' : 'default'"
               :disabled="busyKeys.size > 0"
               data-testid="series-books-request-all"
               @click="handleRequestAll"
             >
               <Loader2 v-if="bulkBusy" :size="14" class="animate-spin" aria-hidden="true" />
-              {{ t('newReleases.seriesBooks.requestAll', { count: missing.length }) }}
+              {{ allMissingText }}
             </Button>
           </div>
         </footer>

@@ -19,6 +19,7 @@ import {
   type ReleaseFollowKind,
   type ReleaseFollowPage,
   Permission,
+  type CreateReleaseFollowPayload,
   toRequestLanguage,
   type UpdateNewReleasesUserSettingsPayload,
 } from '@bookorbit/types';
@@ -80,6 +81,7 @@ function toFollow(row: ReleaseFollowRow): ReleaseFollow {
     authorHint: row.authorHint,
     authorId: row.authorId,
     seriesId: row.seriesId,
+    autoRequest: row.autoRequest,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -121,22 +123,25 @@ export class NewReleasesService implements OnApplicationBootstrap {
 
   async follow(
     user: RequestUser,
-    input: { kind: ReleaseFollowKind; name: string; authorId?: number | null; seriesId?: number | null },
+    input: Omit<CreateReleaseFollowPayload, 'authorId' | 'seriesId'> & { authorId?: number | null; seriesId?: number | null },
   ): Promise<ReleaseFollow> {
     const name = input.name.trim();
     const key = nameKey(name);
     if (!key) throw new BadRequestException('A follow needs a name');
-    const authorHint =
-      input.kind === 'series' && input.seriesId
+    const isSeries = input.kind === 'series';
+    const libraryAuthor =
+      isSeries && input.seriesId
         ? await this.repository.findSeriesAuthor(input.seriesId, await this.libraryService.findAccessibleLibraryIds(user))
         : null;
     const follow: FollowInput = {
       kind: input.kind,
       name,
       nameKey: key,
-      authorHint,
-      authorId: input.kind === 'author' ? (input.authorId ?? null) : null,
-      seriesId: input.kind === 'series' ? (input.seriesId ?? null) : null,
+      // A series not in the library yet has no author there, so the one it was found under is kept.
+      authorHint: libraryAuthor ?? (isSeries ? input.author?.trim() || null : null),
+      authorId: isSeries ? null : (input.authorId ?? null),
+      seriesId: isSeries ? (input.seriesId ?? null) : null,
+      ...(isSeries ? { autoRequest: input.autoRequest, hardcoverIds: input.hardcoverIds, audibleAsins: input.audibleAsins } : {}),
     };
     const row = await this.repository.insertFollow(user.id, follow);
     // Fork: following a name yourself undoes having unfollowed it, and an author's other names with it.
@@ -152,6 +157,26 @@ export class NewReleasesService implements OnApplicationBootstrap {
     }
     this.kick();
     return toFollow(row);
+  }
+
+  /** Requests the new books of one followed series for this user, or goes back to their New Releases setting. */
+  async setAutoRequest(user: RequestUser, id: number, autoRequest: boolean): Promise<ReleaseFollow> {
+    const row = await this.repository.setAutoRequest(user.id, id, autoRequest);
+    if (!row) throw new NotFoundException('Follow not found');
+    // Picks up books already listed, not only new finds.
+    if (autoRequest) this.kick();
+    return toFollow(row);
+  }
+
+  /** Whether this user follows a series, and whether their setting already requests every followed series' books. */
+  async seriesFollowState(user: RequestUser, name: string): Promise<{ follow: ReleaseFollow | null; autoRequestsAllSeries: boolean }> {
+    const [follow, settings, server] = await Promise.all([
+      this.findFollow(user, 'series', name),
+      this.repository.findUserSettings(user.id),
+      this.serverSettings(),
+    ]);
+    const delivery = settings?.delivery ?? server.defaultDelivery;
+    return { follow, autoRequestsAllSeries: delivery === 'request' || delivery === 'series' };
   }
 
   /** Fork: unfollowing an author unfollows the other names they go by too, or following one would bring it back. */
@@ -599,12 +624,19 @@ export class NewReleasesService implements OnApplicationBootstrap {
     }
   }
 
+  /** Ids to find a followed series by: its library books' first, then the ones kept when it was followed. */
+  private async seriesSiteIds(key: string, authorHint: string | null): Promise<[string[], string[]]> {
+    const [audible, hardcover, kept] = await Promise.all([
+      this.repository.findSeriesAudibleAsins(key),
+      this.repository.findSeriesHardcoverIds(key),
+      this.repository.findFollowSiteIds(key, authorHint),
+    ]);
+    return [[...new Set([...audible, ...kept.audibleAsins])], [...new Set([...hardcover, ...kept.hardcoverIds])]];
+  }
+
   /** Looks up one followed name and saves what it finds. Returns how many books have a date. */
   async checkTarget(target: ReleaseTarget, today: string = todayIso()): Promise<number> {
-    const [audibleAsins, hardcoverIds] =
-      target.kind === 'series'
-        ? await Promise.all([this.repository.findSeriesAudibleAsins(target.nameKey), this.repository.findSeriesHardcoverIds(target.nameKey)])
-        : [[], []];
+    const [audibleAsins, hardcoverIds] = target.kind === 'series' ? await this.seriesSiteIds(target.nameKey, target.authorHint) : [[], []];
     const { releases, failedSources, attempted } = await this.sources.lookup({ ...target, audibleAsins, hardcoverIds }, today);
     const merged = mergeReleases(releases, today);
     const existing = new Map(

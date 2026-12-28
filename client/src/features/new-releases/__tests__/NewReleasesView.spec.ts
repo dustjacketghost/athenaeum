@@ -1,21 +1,25 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-import type { NewReleasesOverview } from '@bookorbit/types'
+import type { NewReleasesOverview, ReleaseFollow } from '@bookorbit/types'
 
 const mocks = vi.hoisted(() => ({
   getNewReleases: vi.fn<() => Promise<NewReleasesOverview>>(),
   setNewReleaseHidden: vi.fn<(id: number, hidden: boolean) => Promise<void>>(),
   followAllForReleases: vi.fn<(kind: string, includeUnfollowed?: boolean) => Promise<{ added: number; skipped: number; skippedNames: string[] }>>(),
-  listReleaseFollows: vi.fn<() => Promise<{ items: never[]; total: number }>>(),
+  listReleaseFollows: vi.fn<() => Promise<{ items: ReleaseFollow[]; total: number }>>(),
   unfollowForReleases: vi.fn<(id: number) => Promise<void>>(),
   followForReleases: vi.fn<(input: unknown) => Promise<unknown>>(),
   saveNewReleasesSettings: vi.fn<(settings: unknown) => Promise<unknown>>(),
   requestNewRelease: vi.fn<(id: number, formats: string[]) => Promise<{ requested: string[] }>>(),
+  setFollowAutoRequest: vi.fn<(id: number, autoRequest: boolean) => Promise<ReleaseFollow>>(),
 }))
+
+const offerSeries = vi.hoisted(() => vi.fn<(target: unknown, options: unknown) => Promise<void>>())
 
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn<() => void>(), error: vi.fn<() => void>() } }))
 vi.mock('../api/new-releases', () => mocks)
+vi.mock('../composables/useSeriesBooks', () => ({ useSeriesBooks: () => ({ offerSeries }) }))
 
 import NewReleasesView from '../views/NewReleasesView.vue'
 
@@ -223,5 +227,45 @@ describe('NewReleasesView', () => {
     await wrapper.get('[data-testid="new-releases-delivery"]').setValue('series')
     await flushPromises()
     expect(mocks.saveNewReleasesSettings).toHaveBeenCalledWith({ delivery: 'series' })
+  })
+
+  it('offers the earlier books of the series after requesting one', async () => {
+    mocks.getNewReleases.mockResolvedValue(
+      overview({ items: [{ ...overview().items[0]!, state: null, providerIds: { hardcover: 'next', audible: 'B0NEXT' } }] }),
+    )
+    const wrapper = mount(NewReleasesView)
+    await flushPromises()
+    await wrapper.get('[data-testid="request-release"]').trigger('click')
+    await flushPromises()
+    expect(offerSeries).toHaveBeenCalledWith(
+      { name: 'The Saga', author: 'Jane Writer', title: 'Next', seriesIndex: 4, hardcoverIds: ['next'], audibleAsins: ['B0NEXT'] },
+      { onlyEarlier: true },
+    )
+  })
+
+  it('switches auto-request for one followed series', async () => {
+    const saga: ReleaseFollow = {
+      id: 2,
+      kind: 'series',
+      name: 'The Saga',
+      authorHint: null,
+      authorId: null,
+      seriesId: 9,
+      autoRequest: false,
+      createdAt: '2026-12-28T00:00:00.000Z',
+    }
+    mocks.listReleaseFollows.mockResolvedValue({ items: [saga, { ...saga, id: 3, kind: 'author', name: 'Jane Writer' }], total: 2 })
+    mocks.setFollowAutoRequest.mockResolvedValue({ ...saga, autoRequest: true })
+    const wrapper = mount(NewReleasesView)
+    await flushPromises()
+    await wrapper.get('[data-testid="new-releases-following-tab"]').trigger('click')
+    await flushPromises()
+
+    const toggles = wrapper.findAll('[data-testid="follow-auto-request"]')
+    expect(toggles).toHaveLength(1)
+    await toggles[0]!.trigger('click')
+    await flushPromises()
+    expect(mocks.setFollowAutoRequest).toHaveBeenCalledWith(2, true)
+    expect(toggles[0]!.attributes('aria-checked')).toBe('true')
   })
 })

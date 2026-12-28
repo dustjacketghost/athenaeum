@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   index,
@@ -39,6 +40,17 @@ export const releaseFollows = pgTable(
     seriesId: integer('series_id').references(() => bookSeries.id, { onDelete: 'set null' }),
     /** For a series, its author when followed, so a same-named series by someone else is not mixed in. */
     authorHint: varchar('author_hint', { length: 500 }),
+    /** For a series, request its new books for the user whatever their New Releases setting says. */
+    autoRequest: boolean('auto_request').notNull().default(false),
+    /** For a series, ids of some of its books on each site, so it is found by id before the library has a book of it. */
+    hardcoverIds: text('hardcover_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    audibleAsins: text('audible_asins')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -98,6 +110,11 @@ export const upcomingReleases = pgTable(
     authorKeys: text('author_keys').array().notNull(),
     seriesName: varchar('series_name', { length: 500 }),
     seriesKey: varchar('series_key', { length: 500 }),
+    /** Every series name key it was found under. Sites and libraries name a series differently, and each follow matches its own. */
+    seriesKeys: text('series_keys')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     seriesIndex: real('series_index'),
     coverUrl: varchar('cover_url', { length: 2048 }),
     isbn13: varchar('isbn13', { length: 13 }),
@@ -115,6 +132,7 @@ export const upcomingReleases = pgTable(
   (t) => [
     uniqueIndex('upcoming_releases_work_key_uidx').on(t.workKey),
     index('upcoming_releases_series_key_idx').on(t.seriesKey),
+    index('upcoming_releases_series_keys_idx').using('gin', t.seriesKeys),
     index('upcoming_releases_author_keys_idx').using('gin', t.authorKeys),
     index('upcoming_releases_release_date_idx').on(t.releaseDate),
   ],

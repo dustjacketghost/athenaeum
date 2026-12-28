@@ -17,6 +17,7 @@ function makeController() {
     findFollow: vi.fn().mockResolvedValue({ id: 3 }),
     follow: vi.fn().mockResolvedValue('followed'),
     followAll: vi.fn().mockResolvedValue('followed all'),
+    setAutoRequest: vi.fn().mockResolvedValue('auto-request saved'),
     unfollow: vi.fn().mockResolvedValue(undefined),
     setState: vi.fn().mockResolvedValue(undefined),
     serverSettings: vi.fn().mockResolvedValue('server'),
@@ -60,11 +61,13 @@ describe('NewReleasesController', () => {
     await expect(controller.updateSettings(user, settingsDto)).resolves.toBe('settings');
     expect(service.updateUserSettings).toHaveBeenCalledWith(user, settingsDto);
 
-    await expect(controller.listSeriesBooks(user, { name: 'Dune', author: 'Frank Herbert' })).resolves.toBe('books');
-    expect(seriesBooks.list).toHaveBeenCalledWith(user, 'Dune', 'Frank Herbert');
+    const seriesQuery = { name: 'Dune', author: 'Frank Herbert', hardcoverIds: ['dune'] };
+    await expect(controller.listSeriesBooks(user, seriesQuery)).resolves.toBe('books');
+    expect(seriesBooks.list).toHaveBeenCalledWith(user, seriesQuery);
 
-    await expect(controller.requestSeriesBooks(user, { name: 'Dune', author: 'Frank Herbert', keys: ['a'] })).resolves.toBe('series requested');
-    expect(seriesBooks.request).toHaveBeenCalledWith(user, 'Dune', 'Frank Herbert', ['a']);
+    const seriesRequest = { ...seriesQuery, keys: ['a'] };
+    await expect(controller.requestSeriesBooks(user, seriesRequest)).resolves.toBe('series requested');
+    expect(seriesBooks.request).toHaveBeenCalledWith(user, seriesRequest, ['a']);
 
     await expect(controller.requestRelease(user, 4, { formats: ['ebook'] } as never)).resolves.toBe('requested');
     expect(service.requestRelease).toHaveBeenCalledWith(user, 4, ['ebook']);
@@ -79,6 +82,9 @@ describe('NewReleasesController', () => {
     const followDto = { kind: 'author', name: 'Ursula K. Le Guin' } as never;
     await expect(controller.follow(user, followDto)).resolves.toBe('followed');
     expect(service.follow).toHaveBeenCalledWith(user, followDto);
+
+    await expect(controller.updateFollow(user, 9, { autoRequest: true })).resolves.toBe('auto-request saved');
+    expect(service.setAutoRequest).toHaveBeenCalledWith(user, 9, true);
 
     await controller.unfollow(user, 9);
     expect(service.unfollow).toHaveBeenCalledWith(user, 9);

@@ -1,8 +1,14 @@
-import { RELEASE_FOLLOW_KINDS, type ReleaseFollowKind } from '@bookorbit/types';
+import {
+  RELEASE_FOLLOW_KINDS,
+  SERIES_SITE_IDS_LIMIT,
+  type CreateReleaseFollowPayload,
+  type ReleaseFollowKind,
+  type UpdateReleaseFollowPayload,
+} from '@bookorbit/types';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
-export class CreateReleaseFollowDto {
+export class CreateReleaseFollowDto implements CreateReleaseFollowPayload {
   @IsIn(RELEASE_FOLLOW_KINDS)
   kind!: ReleaseFollowKind;
 
@@ -20,6 +26,34 @@ export class CreateReleaseFollowDto {
   @IsInt()
   @Min(1)
   seriesId?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  author?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  autoRequest?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(SERIES_SITE_IDS_LIMIT)
+  @IsString({ each: true })
+  @MaxLength(255, { each: true })
+  hardcoverIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(SERIES_SITE_IDS_LIMIT)
+  @IsString({ each: true })
+  @MaxLength(255, { each: true })
+  audibleAsins?: string[];
+}
+
+export class UpdateReleaseFollowDto implements UpdateReleaseFollowPayload {
+  @IsBoolean()
+  autoRequest!: boolean;
 }
 
 export class FollowAllDto {

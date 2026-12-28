@@ -1003,6 +1003,19 @@
   {
     "file": "server/src/modules/new-releases/new-releases.controller.ts",
     "className": "NewReleasesController",
+    "methodName": "updateFollow",
+    "httpMethod": "PUT",
+    "path": "/new-releases/follows/:id",
+    "permissions": ["Permission.NewReleasesAccess"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/new-releases/new-releases.controller.ts",
+    "className": "NewReleasesController",
     "methodName": "unfollow",
     "httpMethod": "DELETE",
     "path": "/new-releases/follows/:id",

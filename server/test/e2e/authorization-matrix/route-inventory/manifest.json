@@ -1,5 +1,5 @@
 {
-  "totalRoutes": 983,
+  "totalRoutes": 984,
   "byPermission": {
     "(none)": 342,
     "Permission.ManageMetadataConfig": 74,
@@ -35,7 +35,7 @@
     "Permission.DiscoverExternal": 19,
     "Permission.VisionScanAccess": 1,
     "Permission.ReadingHelpAccess": 2,
-    "Permission.NewReleasesAccess": 11,
+    "Permission.NewReleasesAccess": 12,
     "Permission.SceneSkipAccess": 4
   },
   "byLibraryAccess": {

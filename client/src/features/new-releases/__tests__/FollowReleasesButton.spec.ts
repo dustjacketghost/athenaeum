@@ -28,6 +28,7 @@ const follow: ReleaseFollow = {
   authorHint: 'Jane Writer',
   authorId: null,
   seriesId: 9,
+  autoRequest: false,
   createdAt: '2026-11-13T00:00:00.000Z',
 }
 

@@ -25,7 +25,33 @@ export interface ReleaseFollow {
   authorHint: string | null;
   authorId: number | null;
   seriesId: number | null;
+  /** For a series: its new books are requested for the user, whatever their New Releases setting says. */
+  autoRequest: boolean;
   createdAt: string;
+}
+
+/** Ids of some books of a series on the book sites, to find the series there by id rather than by name. */
+export interface SeriesSiteIds {
+  hardcoverIds: string[];
+  audibleAsins: string[];
+}
+
+/** The most ids of each site a follow keeps or a lookup is given. */
+export const SERIES_SITE_IDS_LIMIT = 3;
+
+export interface CreateReleaseFollowPayload extends Partial<SeriesSiteIds> {
+  kind: ReleaseFollowKind;
+  name: string;
+  authorId?: number;
+  seriesId?: number;
+  /** For a series that is not in the library yet, its author, to tell it from a same-named series. */
+  author?: string;
+  /** Left out, an existing follow keeps what it has. */
+  autoRequest?: boolean;
+}
+
+export interface UpdateReleaseFollowPayload {
+  autoRequest: boolean;
 }
 
 export interface NewReleaseMatchedFollow {
@@ -173,9 +199,15 @@ export interface SeriesBooksResult {
   sources: NewReleaseSourceStatus;
   /** Sites that failed this time, so the list can say it may be incomplete. */
   failedSources: ("hardcover" | "audible" | "google")[];
+  /** This user's follow of the series, or null. */
+  follow: ReleaseFollow | null;
+  /** The user's New Releases setting already requests new books of every series they follow. */
+  autoRequestsAllSeries: boolean;
+  /** Ids to follow the series with, so it is found by id from then on. */
+  siteIds: SeriesSiteIds;
 }
 
-export interface SeriesBooksRequestPayload {
+export interface SeriesBooksRequestPayload extends Partial<SeriesSiteIds> {
   name: string;
   author?: string;
   keys: string[];

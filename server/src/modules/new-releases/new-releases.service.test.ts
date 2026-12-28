@@ -47,6 +47,9 @@ describe('NewReleasesService', () => {
     findUserSettings: ReturnType<typeof vi.fn<NewReleasesRepository['findUserSettings']>>;
     findSeriesAudibleAsins: ReturnType<typeof vi.fn<NewReleasesRepository['findSeriesAudibleAsins']>>;
     findSeriesHardcoverIds: ReturnType<typeof vi.fn<NewReleasesRepository['findSeriesHardcoverIds']>>;
+    findFollowSiteIds: ReturnType<typeof vi.fn<NewReleasesRepository['findFollowSiteIds']>>;
+    setAutoRequest: ReturnType<typeof vi.fn<NewReleasesRepository['setAutoRequest']>>;
+    findFollow: ReturnType<typeof vi.fn<NewReleasesRepository['findFollow']>>;
     listForUser: ReturnType<typeof vi.fn<NewReleasesRepository['listForUser']>>;
     insertFollow: ReturnType<typeof vi.fn<NewReleasesRepository['insertFollow']>>;
     findLinkedAuthorNames: ReturnType<typeof vi.fn<NewReleasesRepository['findLinkedAuthorNames']>>;
@@ -80,6 +83,9 @@ describe('NewReleasesService', () => {
       findUserSettings: vi.fn<NewReleasesRepository['findUserSettings']>().mockResolvedValue({ userId: 3, delivery: 'request', retentionDays: 60 }),
       findSeriesAudibleAsins: vi.fn<NewReleasesRepository['findSeriesAudibleAsins']>().mockResolvedValue([]),
       findSeriesHardcoverIds: vi.fn<NewReleasesRepository['findSeriesHardcoverIds']>().mockResolvedValue([]),
+      findFollowSiteIds: vi.fn<NewReleasesRepository['findFollowSiteIds']>().mockResolvedValue({ hardcoverIds: [], audibleAsins: [] }),
+      setAutoRequest: vi.fn<NewReleasesRepository['setAutoRequest']>(),
+      findFollow: vi.fn<NewReleasesRepository['findFollow']>().mockResolvedValue(null),
       listForUser: vi.fn<NewReleasesRepository['listForUser']>().mockResolvedValue([]),
       insertFollow: vi.fn<NewReleasesRepository['insertFollow']>(),
       findLinkedAuthorNames: vi.fn<NewReleasesRepository['findLinkedAuthorNames']>().mockResolvedValue([]),
@@ -141,6 +147,51 @@ describe('NewReleasesService', () => {
     expect(repository.findSeriesAudibleAsins).toHaveBeenCalledWith('thesaga');
     expect(repository.findSeriesHardcoverIds).toHaveBeenCalledWith('thesaga');
     expect(lookup).toHaveBeenCalledWith({ ...series, audibleAsins: ['B0OWNED'], hardcoverIds: ['the-first-book'] }, TODAY);
+  });
+
+  it('hands a series check the ids kept with its follow when the library has none of it', async () => {
+    repository.findFollowSiteIds.mockResolvedValue({ hardcoverIds: ['book-one'], audibleAsins: ['B0ONE'] });
+    lookup.mockResolvedValue({ releases: [], failedSources: [], attempted: 1 });
+    const series: ReleaseTarget = { kind: 'series', name: 'The Saga', nameKey: 'thesaga', authorHint: null };
+
+    await service.checkTarget(series, TODAY);
+
+    expect(lookup).toHaveBeenCalledWith({ ...series, audibleAsins: ['B0ONE'], hardcoverIds: ['book-one'] }, TODAY);
+  });
+
+  it('follows a series that is not in the library with its author, site ids and auto-request', async () => {
+    repository.insertFollow.mockImplementation((_userId, input) =>
+      Promise.resolve({ id: 8, createdAt: new Date(0), autoRequest: false, ...input } as never),
+    );
+
+    const followed = await service.follow(user, {
+      kind: 'series',
+      name: 'The Saga',
+      author: ' Jane Writer ',
+      autoRequest: true,
+      hardcoverIds: ['book-one'],
+    });
+
+    expect(repository.insertFollow).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ nameKey: 'thesaga', authorHint: 'Jane Writer', seriesId: null, autoRequest: true, hardcoverIds: ['book-one'] }),
+    );
+    expect(followed.autoRequest).toBe(true);
+  });
+
+  it('switches auto-request for a series the user follows, and only theirs', async () => {
+    repository.setAutoRequest.mockResolvedValueOnce({ id: 8, kind: 'series', createdAt: new Date(0), autoRequest: true } as never);
+    await expect(service.setAutoRequest(user, 8, true)).resolves.toMatchObject({ id: 8, autoRequest: true });
+    expect(repository.setAutoRequest).toHaveBeenCalledWith(3, 8, true);
+
+    repository.setAutoRequest.mockResolvedValueOnce(null);
+    await expect(service.setAutoRequest(user, 9, true)).rejects.toThrow('Follow not found');
+  });
+
+  it("says when the user's own setting already requests every followed series", async () => {
+    await expect(service.seriesFollowState(user, 'The Saga')).resolves.toEqual({ follow: null, autoRequestsAllSeries: true });
+    repository.findUserSettings.mockResolvedValue({ userId: 3, delivery: 'suggest', retentionDays: 60 });
+    await expect(service.seriesFollowState(user, 'The Saga')).resolves.toEqual({ follow: null, autoRequestsAllSeries: false });
   });
 
   it('leaves a name due when every source failed', async () => {

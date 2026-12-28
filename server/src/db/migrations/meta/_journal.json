@@ -1632,6 +1632,13 @@
       "when": 1798049806407,
       "tag": "0232_book_file_originals",
       "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1798418191340,
+      "tag": "0233_series_auto_request",
+      "breakpoints": true
     }
   ]
 }
