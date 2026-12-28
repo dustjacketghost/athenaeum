@@ -50,7 +50,7 @@ const METADATA_QUEUE_INTER_BOOK_DELAY_MAX_MS = 1_000;
 /** Fork: reading a book and looking it up takes seconds to a few minutes; past this it is treated as hung. */
 const METADATA_QUEUE_JOB_TIMEOUT_MS = 20 * 60_000;
 const REQUEUE_BATCH_SIZE = 500;
-const PROCESSABLE_METADATA_STATUSES = new Set(['pending', 'extracting', 'fetching']);
+export const PROCESSABLE_METADATA_STATUSES = new Set(['pending', 'extracting', 'fetching']);
 
 /** A file found in a library's dock: it starts out headed for that library and folder. */
 export interface BookDockArrival {
