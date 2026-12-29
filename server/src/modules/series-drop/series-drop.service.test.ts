@@ -107,6 +107,23 @@ describe('SeriesDropService', () => {
     expect(statuses.bulkSetManual).toHaveBeenCalledTimes(1);
   });
 
+  it('lets a drop finish marking before an undo starts', async () => {
+    let marked!: () => void;
+    repository.findCandidates.mockResolvedValue([{ dropId: 1, userId: 7, bookId: 10, previousStatus: 'unread' }]);
+    repository.find.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5, follow, wasUnfollowed: false });
+    repository.findMarked.mockResolvedValue([{ bookId: 10, previousStatus: 'unread' }]);
+    statuses.bulkSetManual.mockImplementationOnce(() => new Promise<void>((resolve) => (marked = resolve)));
+    const dropping = service.drop(3, user);
+    await vi.waitFor(() => expect(statuses.bulkSetManual).toHaveBeenCalledWith(7, [10], 'not_interested'));
+    const undoing = service.undo(3, user);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(repository.find).not.toHaveBeenCalled();
+    marked();
+    await dropping;
+    await expect(undoing).resolves.toEqual({ restored: [{ bookId: 10, status: 'unread' }] });
+    expect(statuses.bulkSetManual).toHaveBeenLastCalledWith(7, [10], 'unread');
+  });
+
   it('keeps the drop when an undo fails, so it can be asked for again', async () => {
     repository.find.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5, follow, wasUnfollowed: false });
     repository.findMarked.mockResolvedValue([{ bookId: 10, previousStatus: 'unread' }]);

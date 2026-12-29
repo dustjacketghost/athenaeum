@@ -34,6 +34,7 @@ export class SeriesDropService implements OnModuleInit {
   private sweeping = false;
   private pastDone = false;
   private readonly restoring = new Map<string, Promise<SeriesDropUndoResult['restored']>>();
+  private readonly turns = new Map<number, Promise<unknown>>();
 
   constructor(
     private readonly repository: SeriesDropRepository,
@@ -53,6 +54,10 @@ export class SeriesDropService implements OnModuleInit {
 
   async drop(bookId: number, user: RequestUser): Promise<SeriesDropResult> {
     await this.bookService.verifyBookAccess(bookId, user);
+    return this.inTurn(user.id, () => this.dropOnce(bookId, user));
+  }
+
+  private async dropOnce(bookId: number, user: RequestUser): Promise<SeriesDropResult> {
     const nothing: SeriesDropResult = { seriesName: null, markedBookIds: [], unfollowed: false };
     const target = await this.repository.findTarget(user.id, bookId);
     if (!target) return nothing;
@@ -65,7 +70,7 @@ export class SeriesDropService implements OnModuleInit {
       if (!drop) return nothing;
       // The book may have left Abandoned before there was a drop to undo.
       if (!(await this.repository.findTarget(user.id, bookId))) {
-        await this.restore(user.id, bookId);
+        await this.restoreOnce(user.id, bookId);
         return nothing;
       }
       const { follow } = drop;
@@ -124,7 +129,7 @@ export class SeriesDropService implements OnModuleInit {
         for (;;) {
           const past = await this.repository.findPast(BATCH);
           for (const { userId, bookId, ...target } of past) {
-            await this.start(userId, bookId, target);
+            await this.inTurn(userId, () => this.start(userId, bookId, target));
             dropped++;
           }
           if (past.length < BATCH) break;
@@ -177,6 +182,21 @@ export class SeriesDropService implements OnModuleInit {
     }
   }
 
+  /** One drop or undo per reader at a time: an undo waits for the books a drop is still marking, and two undos never both pass the follow on. */
+  private inTurn<T>(userId: number, work: () => Promise<T>): Promise<T> {
+    const before = this.turns.get(userId) ?? Promise.resolve();
+    const result = before.then(work);
+    const settled = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.turns.set(userId, settled);
+    void settled.then(() => {
+      if (this.turns.get(userId) === settled) this.turns.delete(userId);
+    });
+    return result;
+  }
+
   private async undoAfterReturn(userId: number, bookId: number): Promise<void> {
     const startedAt = Date.now();
     try {
@@ -191,7 +211,7 @@ export class SeriesDropService implements OnModuleInit {
     const key = `${userId}:${bookId}`;
     const running = this.restoring.get(key);
     if (running) return running;
-    const started = this.restoreOnce(userId, bookId).finally(() => this.restoring.delete(key));
+    const started = this.inTurn(userId, () => this.restoreOnce(userId, bookId)).finally(() => this.restoring.delete(key));
     this.restoring.set(key, started);
     return started;
   }
