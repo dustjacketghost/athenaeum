@@ -28,6 +28,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { fileFormatKey } from '@/features/book/lib/book-formats'
 import { formatBytes as formatFileSize } from '@/lib/formatting'
 import { useBookDetailsLayout } from '../context'
+import { useLayoutStorygraphRating } from '../storygraph-rating'
+import { useEditMetadataSheetOptional } from '../../tabs/sheet/edit-metadata-sheet'
+import LayoutStorygraphMenu from './LayoutStorygraphMenu.vue'
 
 /**
  * Fork. Read or Listen, then small icon buttons. `inline` keeps them on one row beside the button (cinematic);
@@ -36,6 +39,9 @@ import { useBookDetailsLayout } from '../context'
 withDefaults(defineProps<{ inline?: boolean }>(), { inline: false })
 
 const ctx = useBookDetailsLayout()
+const storygraph = useLayoutStorygraphRating()
+// A changed rating reloads the book, so checking waits until the page is not being edited.
+const editing = useEditMetadataSheetOptional() !== null
 const { t } = useI18n()
 const {
   openBook,
@@ -60,8 +66,10 @@ const showMoreMenu = computed(
     ctx.canLinkBook ||
     ctx.canUnlinkBook ||
     ctx.canDeleteBook ||
-    unratedLinks.value.length > 0,
+    unratedLinks.value.length > 0 ||
+    showStorygraph.value,
 )
+const showStorygraph = computed(() => storygraph.visible && !editing)
 /** Sites with no rating stay out of Reviews; their links live in this menu instead. */
 const unratedLinks = computed(() => {
   const rated = new Set(ctx.communityRatingBadges.map((badge) => badge.key))
@@ -224,6 +232,10 @@ const menuItem =
                 <ExternalLink class="size-3.5 shrink-0" aria-hidden="true" />
                 {{ t('book.detail.details.openIn', { provider: link.label }) }}
               </a>
+            </template>
+            <template v-if="showStorygraph">
+              <div class="my-1 h-px bg-border" />
+              <LayoutStorygraphMenu :item-class="menuItem" />
             </template>
             <template v-if="ctx.canDeleteBook">
               <div class="my-1 h-px bg-border" />
