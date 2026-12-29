@@ -11,10 +11,12 @@ const mocks = vi.hoisted(() => ({
   fetchStorygraphEditions: vi.fn<(bookId: number) => Promise<unknown[]>>(),
   linkStorygraphBook: vi.fn<(bookId: number, input: string) => Promise<StorygraphLinkResult>>(),
   rematchStorygraphBook: vi.fn<(bookId: number) => Promise<{ result: string }>>(),
+  cancelStorygraphPendingLink: vi.fn<(bookId: number) => Promise<void>>(),
   setStorygraphEdition: vi.fn<(bookId: number, editionId: string) => Promise<{ success: boolean }>>(),
 }))
 
 const toastSuccess = vi.hoisted(() => vi.fn<(message: string) => void>())
+const toastInfo = vi.hoisted(() => vi.fn<(message: string) => void>())
 const toastError = vi.hoisted(() => vi.fn<(message: string) => void>())
 
 vi.mock('../../api/storygraph.api', () => mocks)
@@ -30,7 +32,7 @@ vi.mock('vue-sonner', () => ({
   toast: {
     success: toastSuccess,
     error: toastError,
-    info: vi.fn<(message: string) => void>(),
+    info: toastInfo,
   },
 }))
 
@@ -42,6 +44,7 @@ function makeBook(overrides: Partial<StorygraphLinkedBook> = {}): StorygraphLink
     storygraphBookId: 'sg-1',
     matchMethod: 'cached',
     matchError: null,
+    pendingLink: null,
     ...overrides,
   } as StorygraphLinkedBook
 }
@@ -276,6 +279,41 @@ describe('StorygraphLinkedBooks', () => {
     await linkWith({ success: false, reason })
     expect(toastError).toHaveBeenCalledWith(message)
     expect(refreshRating).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['unavailable', 'Link saved. It goes through once StoryGraph answers.'],
+    ['session_expired', 'Link saved. StoryGraph signed you out, so paste fresh cookies above.'],
+  ] as const)('says a refused link was kept: %s', async (reason, message) => {
+    await linkWith({ success: false, reason, saved: true })
+    expect(toastInfo).toHaveBeenCalledWith(message)
+    expect(toastError).not.toHaveBeenCalled()
+    expect(mocks.fetchStorygraphLinkedBooks).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows a waiting link in place of the current one, and forgets it on request', async () => {
+    const pendingLink = { storygraphBookId: 'sg-9', status: 'waiting' as const, savedAt: '2026-12-29T12:00:00.000Z' }
+    mocks.fetchStorygraphLinkedBooks.mockResolvedValueOnce([makeBook({ pendingLink })])
+    const wrapper = mountList()
+    await flushPromises()
+    expect(wrapper.text()).toContain('Link waiting')
+
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.find('a[href="https://app.thestorygraph.com/books/sg-9"]').text()).toBe('New link waiting for StoryGraph to answer')
+    await wrapper.find('button[aria-label="Forget this link"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.cancelStorygraphPendingLink).toHaveBeenCalledWith(12)
+    expect(wrapper.emitted('pendingChanged')).toHaveLength(1)
+    expect(wrapper.text()).toContain('Linked (Cached)')
+  })
+
+  it('says when StoryGraph turned out to have no book at a saved link', async () => {
+    const pendingLink = { storygraphBookId: 'sg-9', status: 'not_found' as const, savedAt: '2026-12-29T12:00:00.000Z' }
+    mocks.fetchStorygraphLinkedBooks.mockResolvedValue([makeBook({ pendingLink })])
+    const wrapper = mountList()
+    await flushPromises()
+    expect(wrapper.text()).toContain('Link not found')
   })
 
   it('reads the rating of the book just linked, and ignores a failure to', async () => {

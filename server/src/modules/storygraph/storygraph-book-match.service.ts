@@ -30,6 +30,12 @@ const MAX_MATCH_CANDIDATES = 3;
 
 const AUDIO_FORMATS = new Set(['m4b', 'm4a', 'mp3', 'aax', 'aacx', 'aac', 'flac', 'ogg', 'opus', 'wma', 'mka']);
 
+/** The book id in a pasted StoryGraph address, or what was pasted when it is no address. */
+export function storygraphIdFromInput(input: string): string {
+  const value = input.trim();
+  return /\/books\/([^/?#]+)/.exec(value)?.[1] ?? value;
+}
+
 @Injectable()
 export class StorygraphBookMatchService {
   private readonly logger = new Logger(StorygraphBookMatchService.name);
@@ -191,7 +197,7 @@ export class StorygraphBookMatchService {
     onFailure?: (failure: StorygraphSearchFailure) => void,
   ): Promise<{ storygraphBookId: string; title: string } | null> {
     const startedAt = Date.now();
-    const bookId = this.extractBookIdFromInput(input);
+    const bookId = storygraphIdFromInput(input);
     if (!bookId) return null;
 
     try {
@@ -221,16 +227,6 @@ export class StorygraphBookMatchService {
       );
       return null;
     }
-  }
-
-  private extractBookIdFromInput(input: string): string {
-    const value = input.trim();
-    if (!value) return '';
-
-    const urlMatch = /\/books\/([^/?#]+)/.exec(value);
-    if (urlMatch?.[1]) return urlMatch[1];
-
-    return value;
   }
 
   private parseBookTitle(html: string): string {

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { onMounted, reactive, ref, watch } from 'vue'
-import { ChevronDown, ChevronUp, CheckCircle2, AlertCircle, ExternalLink, HelpCircle, Loader2, RefreshCw, Link2 } from '@lucide/vue'
+import { ChevronDown, ChevronUp, CheckCircle2, AlertCircle, Clock, ExternalLink, HelpCircle, Loader2, RefreshCw, Link2, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { StorygraphEdition, StorygraphLinkedBook, StorygraphLookupFailure } from '@bookorbit/types'
 import {
+  cancelStorygraphPendingLink,
   fetchStorygraphEditions,
   fetchStorygraphLinkedBooks,
   linkStorygraphBook,
@@ -14,8 +16,10 @@ import {
 import { refreshStorygraphBookRating } from '../api/storygraph-ratings.api'
 import { useStorygraphSync } from '../composables/useStorygraphSync'
 
-function editionUrl(edition: StorygraphEdition): string {
-  return `https://app.thestorygraph.com/books/${edition.id}`
+const emit = defineEmits<{ pendingChanged: [] }>()
+
+function storygraphBookUrl(id: string): string {
+  return `https://app.thestorygraph.com/books/${id}`
 }
 
 const books = ref<StorygraphLinkedBook[]>([])
@@ -27,6 +31,7 @@ const linking = reactive<Record<number, boolean>>({})
 const rematching = reactive<Record<number, boolean>>({})
 const editionsByBookId = reactive<Record<number, StorygraphEdition[]>>({})
 const loadingEditions = reactive<Record<number, boolean>>({})
+const cancelling = reactive<Record<number, boolean>>({})
 const settingEdition = reactive<Record<number, boolean>>({})
 
 onMounted(async () => {
@@ -61,6 +66,11 @@ async function loadBooks(options?: { silent?: boolean }): Promise<void> {
   }
 }
 
+function reload(): Promise<void> {
+  return loadBooks({ silent: true })
+}
+defineExpose({ reload })
+
 async function handleRetryLoadBooks(): Promise<void> {
   await loadBooks()
 }
@@ -86,7 +96,17 @@ function matchMethodLabel(method: string): string {
   return MATCH_METHOD_LABELS[method] ?? method
 }
 
+function hasProblem(book: StorygraphLinkedBook): boolean {
+  return book.pendingLink ? book.pendingLink.status === 'not_found' : Boolean(book.matchError)
+}
+
+function statusClass(book: StorygraphLinkedBook): string {
+  if (hasProblem(book)) return 'text-destructive'
+  return book.storygraphBookId && !book.pendingLink ? 'text-green-600' : 'text-muted-foreground'
+}
+
 function statusLabel(book: StorygraphLinkedBook): string {
+  if (book.pendingLink) return book.pendingLink.status === 'waiting' ? 'Link waiting' : 'Link not found'
   if (book.matchError) return `Error: ${book.matchError}`
   if (book.storygraphBookId) return `Linked${book.matchMethod ? ` (${matchMethodLabel(book.matchMethod)})` : ''}`
   return 'Not linked yet'
@@ -120,6 +140,15 @@ async function handleLink(book: StorygraphLinkedBook) {
       delete editionsByBookId[book.bookId]
       refreshRating(book.bookId)
       await loadBooks()
+    } else if (result.saved) {
+      toast.info(
+        result.reason === 'session_expired'
+          ? 'Link saved. StoryGraph signed you out, so paste fresh cookies above.'
+          : 'Link saved. It goes through once StoryGraph answers.',
+      )
+      linkInputs[book.bookId] = ''
+      emit('pendingChanged')
+      await reload()
     } else {
       toast.error(FAILURE_MESSAGES[result.reason ?? 'not_found'])
     }
@@ -127,6 +156,19 @@ async function handleLink(book: StorygraphLinkedBook) {
     toast.error('Failed to link StoryGraph book')
   } finally {
     linking[book.bookId] = false
+  }
+}
+
+async function handleCancelLink(book: StorygraphLinkedBook) {
+  cancelling[book.bookId] = true
+  try {
+    await cancelStorygraphPendingLink(book.bookId)
+    emit('pendingChanged')
+    await reload()
+  } catch {
+    toast.error('Failed to forget the link')
+  } finally {
+    cancelling[book.bookId] = false
   }
 }
 
@@ -211,11 +253,9 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
             <p class="text-xs text-muted-foreground truncate">{{ book.authorName ?? 'Unknown author' }}</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <span
-              class="flex items-center gap-1 text-xs"
-              :class="book.matchError ? 'text-destructive' : book.storygraphBookId ? 'text-green-600' : 'text-muted-foreground'"
-            >
-              <AlertCircle v-if="book.matchError" class="size-3.5" />
+            <span class="flex items-center gap-1 text-xs" :class="statusClass(book)">
+              <AlertCircle v-if="hasProblem(book)" class="size-3.5" />
+              <Clock v-else-if="book.pendingLink" class="size-3.5" />
               <CheckCircle2 v-else-if="book.storygraphBookId" class="size-3.5" />
               <HelpCircle v-else class="size-3.5" />
               {{ statusLabel(book) }}
@@ -226,7 +266,32 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
         </button>
 
         <div v-if="expandedBookId === book.bookId" class="mt-3 space-y-3 pl-1">
-          <p v-if="!book.storygraphBookId" class="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-relaxed">
+          <div v-if="book.pendingLink" class="flex items-center gap-1 text-xs" :class="statusClass(book)">
+            <a
+              :href="storygraphBookUrl(book.pendingLink.storygraphBookId)"
+              target="_blank"
+              rel="noopener"
+              class="inline-flex min-w-0 items-center gap-1.5 hover:underline"
+            >
+              {{ book.pendingLink.status === 'waiting' ? 'New link waiting for StoryGraph to answer' : 'StoryGraph has no book at this link' }}
+              <ExternalLink class="size-3.5 shrink-0" />
+            </a>
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <button
+                  type="button"
+                  aria-label="Forget this link"
+                  class="inline-grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                  :disabled="cancelling[book.bookId]"
+                  @click="handleCancelLink(book)"
+                >
+                  <X class="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Forget this link</TooltipContent>
+            </Tooltip>
+          </div>
+          <p v-else-if="!book.storygraphBookId" class="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-relaxed">
             <HelpCircle class="size-3.5 shrink-0 mt-0.5" />
             <span>
               This book couldn't be matched to StoryGraph automatically. Use "Try auto-match" to search again, or paste the book's StoryGraph URL, or
@@ -300,7 +365,7 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
                 </div>
                 <div class="flex shrink-0 items-center gap-1.5">
                   <a
-                    :href="editionUrl(edition)"
+                    :href="storygraphBookUrl(edition.id)"
                     target="_blank"
                     rel="noopener"
                     title="Open on StoryGraph"

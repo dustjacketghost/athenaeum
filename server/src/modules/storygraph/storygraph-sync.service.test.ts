@@ -45,6 +45,12 @@ const mockLibraryService = {
   findAccessibleLibraryIds: vi.fn(),
 };
 
+const mockPendingLinks = {
+  save: vi.fn(),
+  discard: vi.fn(),
+  forBooks: vi.fn(),
+};
+
 function makeService() {
   return new StorygraphSyncService(
     mockRepo as any,
@@ -52,6 +58,7 @@ function makeService() {
     mockMatchService as any,
     mockSettingsService as any,
     mockLibraryService as any,
+    mockPendingLinks as any,
   );
 }
 
@@ -71,6 +78,9 @@ const readingBook = {
 describe('StorygraphSyncService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPendingLinks.save.mockResolvedValue(false);
+    mockPendingLinks.discard.mockResolvedValue(undefined);
+    mockPendingLinks.forBooks.mockResolvedValue(new Map());
     mockRepo.findBookState.mockResolvedValue(undefined);
     mockRepo.findBookStatesByBookIds.mockResolvedValue([]);
     mockRepo.findSyncableBooks.mockResolvedValue([]);
@@ -655,6 +665,7 @@ describe('StorygraphSyncService', () => {
       expect(mockMatchService.matchBook).toHaveBeenCalledTimes(1);
       expect(mockMatchService.matchBook.mock.calls[0]![1]).toEqual(cookies);
       expect(result).toEqual({ success: true, storygraphBookId: 'canonical-id', title: 'Real Title' });
+      expect(mockPendingLinks.discard).toHaveBeenCalledWith(1, 1);
     });
 
     it('returns failure when there are no cookies configured', async () => {
@@ -668,7 +679,8 @@ describe('StorygraphSyncService', () => {
       mockSettingsService.getStoredCookies.mockResolvedValue(cookies);
       mockMatchService.resolveManualInput.mockResolvedValue(null);
       const result = await makeService().linkBookManually(1, 1, 'garbage-input');
-      expect(result).toEqual({ success: false, reason: 'not_found' });
+      expect(result).toEqual({ success: false, reason: 'not_found', saved: false });
+      expect(mockPendingLinks.save).not.toHaveBeenCalled();
       expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
     });
 
@@ -691,7 +703,10 @@ describe('StorygraphSyncService', () => {
         return Promise.resolve(null);
       });
 
-      expect(await makeService().linkBookManually(1, 1, 'canonical-id')).toEqual({ success: false, reason: failure });
+      mockPendingLinks.save.mockResolvedValue(true);
+
+      expect(await makeService().linkBookManually(1, 1, 'canonical-id')).toEqual({ success: false, reason: failure, saved: true });
+      expect(mockPendingLinks.save).toHaveBeenCalledWith(1, 1, 'canonical-id', failure);
       expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
     });
   });
@@ -789,11 +804,22 @@ describe('StorygraphSyncService', () => {
       ]);
       mockRepo.findBookStatesByBookIds.mockResolvedValue([{ bookId: 10, storygraphBookId: 'sg-10', matchMethod: 'isbn', matchError: null }]);
 
+      const pendingLink = { storygraphBookId: 'sg-new', status: 'waiting', savedAt: '2026-12-29T12:00:00.000Z' };
+      mockPendingLinks.forBooks.mockResolvedValue(new Map([[11, pendingLink]]));
+
       const result = await makeService().listLinkedBooks(1);
 
       expect(result).toEqual([
-        { bookId: 10, title: 'Book Ten', authorName: 'Author One', storygraphBookId: 'sg-10', matchMethod: 'isbn', matchError: null },
-        { bookId: 11, title: 'Book Eleven', authorName: 'Author One', storygraphBookId: null, matchMethod: null, matchError: null },
+        {
+          bookId: 10,
+          title: 'Book Ten',
+          authorName: 'Author One',
+          storygraphBookId: 'sg-10',
+          matchMethod: 'isbn',
+          matchError: null,
+          pendingLink: null,
+        },
+        { bookId: 11, title: 'Book Eleven', authorName: 'Author One', storygraphBookId: null, matchMethod: null, matchError: null, pendingLink },
       ]);
     });
 

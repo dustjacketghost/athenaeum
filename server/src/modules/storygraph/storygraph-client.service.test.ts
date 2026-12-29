@@ -16,15 +16,21 @@ const mockRepo = {
   updateSessionCookie: vi.fn().mockResolvedValue(undefined),
 };
 
+const mockAccess = {
+  noteAnswered: vi.fn().mockResolvedValue(undefined),
+  noteRefused: vi.fn().mockResolvedValue(undefined),
+};
+
 const cookies = { sessionCookie: 'sess', rememberToken: 'remember' };
 
-function makeFetchResponse(input: { status: number; html?: string; url?: string; setCookies?: string[] }): Response {
+function makeFetchResponse(input: { status: number; html?: string; url?: string; setCookies?: string[]; mitigated?: string }): Response {
   return {
     status: input.status,
     url: input.url ?? 'https://app.thestorygraph.com/books/abc',
     text: vi.fn().mockResolvedValue(input.html ?? ''),
     headers: {
       getSetCookie: () => input.setCookies ?? [],
+      get: (name: string) => (name === 'cf-mitigated' ? (input.mitigated ?? null) : null),
     },
   } as unknown as Response;
 }
@@ -35,7 +41,11 @@ describe('StorygraphClientService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new StorygraphClientService(mockQueueService as unknown as StorygraphQueueService, mockRepo as unknown as StorygraphRepository);
+    service = new StorygraphClientService(
+      mockQueueService as unknown as StorygraphQueueService,
+      mockRepo as unknown as StorygraphRepository,
+      mockAccess as never,
+    );
     fetchSpy = vi.spyOn(global, 'fetch');
     vi.useFakeTimers();
   });
@@ -43,6 +53,42 @@ describe('StorygraphClientService', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  describe('what it notes about StoryGraph answering', () => {
+    it.each([
+      ['an answer', { status: 200 }],
+      ['no such book', { status: 404 }],
+    ])('notes %s as answered', async (_name, response) => {
+      fetchSpy.mockResolvedValueOnce(makeFetchResponse(response));
+      await service.get(1, cookies, '/books/abc');
+      expect(mockAccess.noteAnswered).toHaveBeenCalledWith(1);
+      expect(mockAccess.noteRefused).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a bot check named in the headers', { status: 403, mitigated: 'challenge' }, 'bot_check'],
+      ['a bot check page', { status: 403, html: '<title>Just a moment...</title>' }, 'bot_check'],
+      ['a plain refusal', { status: 403, html: 'Forbidden' }, 'refused'],
+    ])('notes %s', async (_name, response, reason) => {
+      fetchSpy.mockResolvedValueOnce(makeFetchResponse(response));
+      await service.get(1, cookies, '/books/abc');
+      expect(mockAccess.noteRefused).toHaveBeenCalledWith(1, reason, 403);
+      expect(mockAccess.noteAnswered).not.toHaveBeenCalled();
+    });
+
+    it('notes silence, and still passes the error on', async () => {
+      fetchSpy.mockRejectedValueOnce(new TypeError('fetch failed'));
+      await expect(service.get(1, cookies, '/books/abc')).rejects.toThrow('fetch failed');
+      expect(mockAccess.noteRefused).toHaveBeenCalledWith(1, 'no_answer', null);
+    });
+
+    it('notes nothing for the sign-in page, which says only that these cookies ended', async () => {
+      fetchSpy.mockResolvedValueOnce(makeFetchResponse({ status: 200, url: 'https://app.thestorygraph.com/users/sign_in' }));
+      await service.get(1, cookies, '/books/abc');
+      expect(mockAccess.noteAnswered).not.toHaveBeenCalled();
+      expect(mockAccess.noteRefused).not.toHaveBeenCalled();
+    });
   });
 
   describe('get', () => {

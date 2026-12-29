@@ -9,6 +9,7 @@ import {
   STORYGRAPH_REQUEST_TIMEOUT_MS,
   STORYGRAPH_SESSION_COOKIE_NAME,
 } from './storygraph.constants';
+import { StorygraphAccessService, storygraphRefusalReason } from './storygraph-access.service';
 import { StorygraphQueueService } from './storygraph-queue.service';
 import { StorygraphRepository } from './storygraph.repository';
 
@@ -32,6 +33,7 @@ export class StorygraphClientService {
   constructor(
     private readonly queue: StorygraphQueueService,
     private readonly repo: StorygraphRepository,
+    private readonly access: StorygraphAccessService,
   ) {}
 
   async get(userId: number, cookies: StorygraphCookies, path: string): Promise<StorygraphResponse> {
@@ -89,6 +91,7 @@ export class StorygraphClientService {
       this.logger.error(
         `[storygraph.client_request] [fail] userId=${userId} attempt=${attempt} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${error}" - fetch failed`,
       );
+      await this.access.noteRefused(userId, 'no_answer', null);
       throw err;
     }
 
@@ -105,6 +108,10 @@ export class StorygraphClientService {
 
     const html = await response.text();
     const redirectedToSignIn = response.url.includes('/users/sign_in') || response.url.includes('/users/sign-in');
+
+    const refusal = storygraphRefusalReason(response.status, html, response.headers.get('cf-mitigated'));
+    if (refusal) await this.access.noteRefused(userId, refusal, response.status);
+    else if (!redirectedToSignIn) await this.access.noteAnswered(userId);
 
     return { status: response.status, html, redirectedToSignIn };
   }

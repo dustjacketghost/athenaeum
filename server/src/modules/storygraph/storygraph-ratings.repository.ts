@@ -67,6 +67,14 @@ export class StorygraphRatingsRepository {
       });
   }
 
+  /** Makes the next pass look the book up again, still knowing which StoryGraph book its rating came from. */
+  async expireCheck(bookId: number): Promise<void> {
+    await this.db
+      .update(schema.storygraphRatingChecks)
+      .set({ checkedAt: new Date(0) })
+      .where(eq(schema.storygraphRatingChecks.bookId, bookId));
+  }
+
   /** Books with a saved rating that this person's sign-in last looked up, however that last look went. */
   async countRated(userId: number, provider: string): Promise<number> {
     const [row] = await this.db

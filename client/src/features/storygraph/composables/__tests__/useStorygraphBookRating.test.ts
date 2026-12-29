@@ -15,6 +15,9 @@ vi.mock('../../api/storygraph-ratings.api', () => ({
   linkStorygraphBookRating: vi.fn<(bookId: number, input: string) => Promise<StorygraphBookRating>>(),
 }))
 
+vi.mock('../../api/storygraph.api', () => ({ cancelStorygraphPendingLink: vi.fn<(bookId: number) => Promise<void>>() }))
+
+import { cancelStorygraphPendingLink } from '../../api/storygraph.api'
 import { fetchStorygraphBookRating, linkStorygraphBookRating, refreshStorygraphBookRating } from '../../api/storygraph-ratings.api'
 import { useStorygraphBookRating } from '../useStorygraphBookRating'
 
@@ -30,6 +33,7 @@ function rating(overrides: Partial<StorygraphBookRating> = {}): StorygraphBookRa
     rating: 4.12,
     outcome: 'rated',
     checkedAt: '2026-12-22T10:00:00.000Z',
+    pendingLink: null,
     ...overrides,
   }
 }
@@ -101,6 +105,32 @@ describe('useStorygraphBookRating', () => {
     expect(ok).toBe(false)
     expect(mockLink).toHaveBeenCalledWith(1, 'https://app.thestorygraph.com/books/x')
     expect(book.error.value).toBe('StoryGraph signed you out. Paste fresh cookies in Settings.')
+  })
+
+  it('keeps the rating there was and says a new link is waiting, until it is forgotten', async () => {
+    mockFetch.mockResolvedValue(rating())
+    const book = useStorygraphBookRating(ref(1), vi.fn<() => void>())
+    await flushPromises()
+
+    const pendingLink = { storygraphBookId: 'new-one', status: 'waiting' as const, savedAt: '2026-12-29T12:00:00.000Z' }
+    mockLink.mockResolvedValueOnce(rating({ pendingLink }))
+    expect(await book.link('new-one')).toBe(true)
+    expect(book.label.value).toBe('4.12')
+    expect(book.waiting.value).toBe(true)
+    expect(book.error.value).toBe('New link saved, waiting for StoryGraph to answer')
+
+    await book.cancelLink()
+    expect(cancelStorygraphPendingLink).toHaveBeenCalledWith(1)
+    expect(book.waiting.value).toBe(false)
+    expect(book.error.value).toBeNull()
+  })
+
+  it('says when StoryGraph has no book at the new link', async () => {
+    mockFetch.mockResolvedValue(rating({ pendingLink: { storygraphBookId: 'x', status: 'not_found', savedAt: '2026-12-29T12:00:00.000Z' } }))
+    const book = useStorygraphBookRating(ref(1), vi.fn<() => void>())
+    await flushPromises()
+    expect(book.waiting.value).toBe(false)
+    expect(book.error.value).toBe('StoryGraph has no book at the new link')
   })
 
   it('ignores a slow answer for a book the page has moved away from', async () => {
