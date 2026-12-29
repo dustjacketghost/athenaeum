@@ -35,6 +35,18 @@ describe('assembleBookCards', () => {
     expect(cards.map((card) => card.libraryId)).toEqual([7, 8]);
   });
 
+  it('gives a scored book its CAWPILE score and leaves the field off any other', () => {
+    const [scored, unscored] = assembleBookCards(
+      [makeBookRow(1, { rating: 4, cawpileScoreTenths: 83 }), makeBookRow(2, { rating: 4 })],
+      [],
+      [],
+      [],
+      [],
+    );
+    expect(scored.cawpileScore).toBe(8.3);
+    expect(unscored).not.toHaveProperty('cawpileScore');
+  });
+
   it('assembles a simple book card with authors and files', () => {
     const rows = [makeBookRow(1)];
     const authorRows = [{ bookId: 1, name: 'Author A' }];

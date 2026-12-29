@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import type { BookDetailsLayout, EditMetadataLayout } from '@bookorbit/types'
+import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { i18n } from '@/i18n'
 import BookDetailTabs from '../BookDetailTabs.vue'
 
@@ -29,5 +31,28 @@ describe('BookDetailTabs chapter lock', () => {
 
     expect(wrapper.text()).toContain('Chapters')
     expect(wrapper.find('[data-testid="chapters-tab-lock"]').exists()).toBe(false)
+  })
+})
+
+describe('BookDetailTabs Edit Metadata tab', () => {
+  const { bookDetailsLayout, editMetadataLayout } = useDisplaySettings()
+
+  afterEach(() => {
+    bookDetailsLayout.value = 'original'
+    editMetadataLayout.value = 'original'
+  })
+
+  const detailsLayouts: BookDetailsLayout[] = ['original', 'spread', 'cinematic']
+  const combinations = (['original', 'sheet', 'details'] as EditMetadataLayout[]).flatMap((edit) =>
+    detailsLayouts.map((details) => [edit, details, edit !== 'details'] as const),
+  )
+
+  it.each(combinations)('with %s editing and %s details, shows the tab: %s', (edit, details, shown) => {
+    editMetadataLayout.value = edit
+    bookDetailsLayout.value = details
+    const wrapper = mountTabs({})
+
+    expect(wrapper.text().includes('Edit Metadata')).toBe(shown)
+    expect(wrapper.get('button.border-primary').text()).toBe(shown ? 'Edit Metadata' : 'Details')
   })
 })

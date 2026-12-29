@@ -1547,6 +1547,19 @@
     "apiKey": "read"
   },
   {
+    "file": "server/src/modules/storygraph/storygraph.controller.ts",
+    "className": "StorygraphController",
+    "methodName": "cancelPendingLink",
+    "httpMethod": "DELETE",
+    "path": "/storygraph/books/:bookId/pending-link",
+    "permissions": ["Permission.StorygraphSync"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/storygraph/storygraph-ratings.controller.ts",
     "className": "StorygraphRatingsController",
     "methodName": "status",

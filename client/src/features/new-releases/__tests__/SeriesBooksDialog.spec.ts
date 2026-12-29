@@ -277,6 +277,18 @@ describe('SeriesBooksDialog', () => {
     series.close()
   })
 
+  it('sits above the request drawer it is opened from', async () => {
+    const wrapper = mountDialog()
+    useSeriesBooks().showSeries(TARGET)
+    await flushPromises()
+
+    const content = document.body.querySelector<HTMLElement>('[data-testid="series-books-dialog"]')
+    const overlay = document.body.querySelector<HTMLElement>('.fixed.inset-0')
+    expect(content?.className).toContain('z-[70]')
+    expect(overlay?.className).toContain('z-[70]')
+    wrapper.unmount()
+  })
+
   it('closes when the browser goes back', async () => {
     const wrapper = mountDialog()
     useSeriesBooks().showSeries(TARGET)

@@ -9,6 +9,8 @@ import {
 } from '../api/storygraph-ratings.api'
 
 const POLL_MS = 4000
+/** While StoryGraph refuses, the server only tries again every few minutes at most. */
+const WAITING_POLL_MS = 60_000
 
 /** Fork: the StoryGraph ratings switch and the progress of the pass reading them. */
 export function useStorygraphRatings() {
@@ -30,7 +32,10 @@ export function useStorygraphRatings() {
 
   function schedulePoll(): void {
     stopPolling()
-    if (!disposed && status.value?.running) timer = setTimeout(() => void load(), POLL_MS)
+    const current = status.value
+    if (disposed || !current) return
+    if (current.running) timer = setTimeout(() => void load(), POLL_MS)
+    else if (current.refusal || current.waitingLinks > 0) timer = setTimeout(() => void load(), WAITING_POLL_MS)
   }
 
   async function load(): Promise<void> {

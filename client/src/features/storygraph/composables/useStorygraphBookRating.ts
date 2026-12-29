@@ -2,6 +2,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 import type { StorygraphBookRating } from '@bookorbit/types'
 import { currentRatingScale, toScaleValue } from '@/features/book/lib/rating-scale'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
+import { cancelStorygraphPendingLink } from '../api/storygraph.api'
 import { fetchStorygraphBookRating, linkStorygraphBookRating, refreshStorygraphBookRating } from '../api/storygraph-ratings.api'
 
 /** Fork: one book's StoryGraph rating, with a check-now and a fix-the-match. */
@@ -9,11 +10,17 @@ export function useStorygraphBookRating(bookId: Ref<number>, onChanged: () => vo
   const { hasPermission } = usePermissions()
   const state = ref<StorygraphBookRating | null>(null)
   const working = ref(false)
-  const error = ref<string | null>(null)
+  const actionError = ref<string | null>(null)
   let requestId = 0
 
   const visible = computed(() => state.value?.available === true)
   const storygraphUrl = computed(() => (state.value?.storygraphBookId ? `https://app.thestorygraph.com/books/${state.value.storygraphBookId}` : null))
+  const pendingLink = computed(() => state.value?.pendingLink ?? null)
+  const waiting = computed(() => actionError.value === null && pendingLink.value?.status === 'waiting')
+  const error = computed(() => {
+    if (actionError.value !== null || !pendingLink.value) return actionError.value
+    return waiting.value ? 'New link waiting' : 'New link not found'
+  })
   const label = computed(() => {
     const current = state.value
     if (!current) return ''
@@ -37,7 +44,7 @@ export function useStorygraphBookRating(bookId: Ref<number>, onChanged: () => vo
     async (id) => {
       const current = ++requestId
       state.value = null
-      error.value = null
+      actionError.value = null
       if (!hasPermission('storygraph_sync')) return
       try {
         const next = await fetchStorygraphBookRating(id)
@@ -54,7 +61,7 @@ export function useStorygraphBookRating(bookId: Ref<number>, onChanged: () => vo
     const id = bookId.value
     const before = state.value?.rating ?? null
     working.value = true
-    error.value = null
+    actionError.value = null
     try {
       const next = await call(id)
       if (bookId.value !== id) return false
@@ -62,7 +69,7 @@ export function useStorygraphBookRating(bookId: Ref<number>, onChanged: () => vo
       if (next.rating !== before) onChanged()
       return true
     } catch (err) {
-      if (bookId.value === id) error.value = err instanceof Error ? err.message : 'Something went wrong'
+      if (bookId.value === id) actionError.value = err instanceof Error ? err.message : 'Something went wrong'
       return false
     } finally {
       working.value = false
@@ -71,6 +78,11 @@ export function useStorygraphBookRating(bookId: Ref<number>, onChanged: () => vo
 
   const refresh = () => run(refreshStorygraphBookRating)
   const link = (input: string) => run((id) => linkStorygraphBookRating(id, input))
+  const cancelLink = () =>
+    run(async (id) => {
+      await cancelStorygraphPendingLink(id)
+      return fetchStorygraphBookRating(id)
+    })
 
-  return { state, visible, label, storygraphUrl, working, error, refresh, link }
+  return { state, visible, label, storygraphUrl, pendingLink, waiting, working, error, refresh, link, cancelLink }
 }

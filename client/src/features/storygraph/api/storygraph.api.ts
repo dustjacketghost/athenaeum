@@ -155,6 +155,11 @@ export async function linkStorygraphBook(bookId: number, input: string): Promise
   return res.json()
 }
 
+export async function cancelStorygraphPendingLink(bookId: number): Promise<void> {
+  const res = await api(`${BASE}/books/${bookId}/pending-link`, { method: 'DELETE' })
+  if (!res.ok) throw new Error('Failed to cancel the StoryGraph link')
+}
+
 export async function fetchStorygraphEditions(bookId: number): Promise<StorygraphEdition[]> {
   const res = await api(`${BASE}/books/${bookId}/editions`)
   if (!res.ok) return []

@@ -22,6 +22,7 @@ import type { RequestUser } from '../../common/types/request-user';
 import { LibraryService } from '../library/library.service';
 import { StorygraphBookMatchService, type StorygraphSearchFailure } from './storygraph-book-match.service';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
+import { StorygraphPendingLinksService } from './storygraph-pending-links.service';
 import { type BookSyncData, type StorygraphBookAccessScope, StorygraphRepository } from './storygraph.repository';
 import { StorygraphSettingsService } from './storygraph-settings.service';
 import { STORYGRAPH_STATUS } from './storygraph.constants';
@@ -66,6 +67,7 @@ export class StorygraphSyncService {
     private readonly matchService: StorygraphBookMatchService,
     private readonly settingsService: StorygraphSettingsService,
     private readonly libraryService: LibraryService,
+    private readonly pendingLinks: StorygraphPendingLinksService,
   ) {}
 
   async syncBook(userId: number, bookId: number): Promise<StorygraphSyncBookResult> {
@@ -120,7 +122,9 @@ export class StorygraphSyncService {
       return stored ? this.rematchWithSyncOff(userId, stored, bookId) : 'not_connected';
     }
     await this.repo.clearBookMatch(userId, bookId);
-    return this.syncBook(userId, bookId);
+    const result = await this.syncBook(userId, bookId);
+    if (result === 'synced') await this.pendingLinks.discard(userId, bookId);
+    return result;
   }
 
   /** Fork: searches again without sending anything to StoryGraph. A search that gets no answer keeps the match there was. */
@@ -132,7 +136,10 @@ export class StorygraphSyncService {
 
     const failures: StorygraphSearchFailure[] = [];
     const match = await this.matchService.matchBook(userId, cookies, book, (failure) => failures.push(failure));
-    if (match) return 'matched';
+    if (match) {
+      await this.pendingLinks.discard(userId, bookId);
+      return 'matched';
+    }
     if (failures.length === 0) return 'not_found';
 
     await this.repo.upsertBookState({
@@ -154,20 +161,24 @@ export class StorygraphSyncService {
 
     let failure: StorygraphSearchFailure | undefined;
     const resolved = await this.matchService.resolveManualInput(userId, cookies, input, (reason) => (failure = reason));
-    if (!resolved) return { success: false, reason: failure ?? 'not_found' };
+    if (!resolved) {
+      const saved = failure !== undefined && (await this.pendingLinks.save(userId, bookId, input, failure));
+      return { success: false, reason: failure ?? 'not_found', saved };
+    }
 
-    await this.repo.upsertBookState({
-      userId,
-      bookId,
-      storygraphBookId: resolved.storygraphBookId,
-      matchMethod: 'manual',
-      matchError: null,
-      lastSyncedAt: null,
-    });
-
-    await this.syncBook(userId, bookId);
-
+    await this.applyManualLink(userId, bookId, resolved.storygraphBookId);
     return { success: true, storygraphBookId: resolved.storygraphBookId, title: resolved.title };
+  }
+
+  /** Links the book to a StoryGraph book known to exist, in place of any link still waiting. */
+  async applyManualLink(userId: number, bookId: number, storygraphBookId: string): Promise<void> {
+    await this.repo.upsertBookState({ userId, bookId, storygraphBookId, matchMethod: 'manual', matchError: null, lastSyncedAt: null });
+    await this.pendingLinks.discard(userId, bookId);
+    await this.syncBook(userId, bookId);
+  }
+
+  cancelPendingLink(userId: number, bookId: number): Promise<void> {
+    return this.pendingLinks.discard(userId, bookId);
   }
 
   async listEditions(userId: number, bookId: number): Promise<StorygraphEdition[]> {
@@ -191,16 +202,7 @@ export class StorygraphSyncService {
     // Switching the edition changes the person's StoryGraph shelf, so with sync off it is only noted here.
     if (syncCookies && !(await this.matchService.switchEdition(userId, syncCookies, currentId, editionId))) return { success: false };
 
-    await this.repo.upsertBookState({
-      userId,
-      bookId,
-      storygraphBookId: editionId,
-      matchMethod: 'manual',
-      matchError: null,
-      lastSyncedAt: null,
-    });
-
-    await this.syncBook(userId, bookId);
+    await this.applyManualLink(userId, bookId, editionId);
 
     return { success: true };
   }
@@ -209,10 +211,11 @@ export class StorygraphSyncService {
     const userId = this.resolveUserId(userOrId);
     const accessScope = await this.resolveAccessScope(userOrId);
     const books = await this.repo.findCurrentReadingBooks(userId, accessScope);
-    const states = await this.repo.findBookStatesByBookIds(
-      userId,
-      books.map((book) => book.bookId),
-    );
+    const bookIds = books.map((book) => book.bookId);
+    const [states, pendingLinks] = await Promise.all([
+      this.repo.findBookStatesByBookIds(userId, bookIds),
+      this.pendingLinks.forBooks(userId, bookIds),
+    ]);
     const stateByBookId = new Map(states.map((state) => [state.bookId, state]));
 
     return books.map((book) => {
@@ -224,6 +227,7 @@ export class StorygraphSyncService {
         storygraphBookId: state?.storygraphBookId ?? null,
         matchMethod: state?.matchMethod ?? null,
         matchError: state?.matchError ?? null,
+        pendingLink: pendingLinks.get(book.bookId) ?? null,
       };
     });
   }

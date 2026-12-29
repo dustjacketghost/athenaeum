@@ -15,7 +15,12 @@ export type CawpileAction = 'save' | 'remove' | 'match'
  */
 export function cawpileStarsChangedByHand(cawpile: CawpileRating | null | undefined, stars: number | null | undefined): boolean {
   if (!cawpile) return false
-  return stars !== cawpileStars(cawpile.score)
+  return cawpileScoreChangedByHand(cawpile.score, stars)
+}
+
+/** The same check where only the score is known, as on a book card. */
+export function cawpileScoreChangedByHand(score: number, stars: number | null | undefined): boolean {
+  return stars !== cawpileStars(score)
 }
 
 /** One decimal, and a plain `10` for a perfect ten. */

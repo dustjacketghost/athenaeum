@@ -9,8 +9,13 @@ import InPlaceField from './InPlaceField.vue'
 import { DASHED, NUMBER_PLAIN } from './in-place-styles'
 
 /** Fork. LayoutColophon while editing: the same two columns of edition facts, each a field with its lock. */
-// `none` leaves the heading to the layout; `wide` gives the facts three columns once the page has room.
-withDefaults(defineProps<{ headingStyle?: 'rule' | 'title' | 'none'; wide?: boolean }>(), { headingStyle: 'rule', wide: false })
+// `none` leaves the heading to the layout; `wide` gives the facts three columns once the page has room;
+// `narrow` gives the edition name and ISBN-13 a row each.
+withDefaults(defineProps<{ headingStyle?: 'rule' | 'title' | 'none'; wide?: boolean; narrow?: boolean }>(), {
+  headingStyle: 'rule',
+  wide: false,
+  narrow: false,
+})
 const WIDE_GRID = '@min-[60rem]/book-detail:grid-cols-3'
 
 const {
@@ -148,6 +153,7 @@ const VALUE = `${DASHED} text-[0.95rem]`
         <InPlaceField
           :label="t('book.detail.details.edition')"
           field="editionName"
+          :class="narrow ? 'col-span-2' : ''"
           :locked="isLocked('editionName')"
           :is-updating="isUpdatingLock"
           @toggle="handleLockToggle"
@@ -164,6 +170,7 @@ const VALUE = `${DASHED} text-[0.95rem]`
         <InPlaceField
           :label="t('book.detail.editMetadata.isbn13Label')"
           field="isbn13"
+          :class="narrow ? 'col-span-2' : ''"
           :locked="isLocked('isbn13')"
           :is-updating="isUpdatingLock"
           @toggle="handleLockToggle"

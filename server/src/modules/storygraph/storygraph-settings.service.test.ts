@@ -14,8 +14,12 @@ const mockClient = {
   get: vi.fn(),
 };
 
+const mockAccess = {
+  noteCookiesSaved: vi.fn(),
+};
+
 function makeService() {
-  return new StorygraphSettingsService(mockRepo as any, mockClient as any);
+  return new StorygraphSettingsService(mockRepo as any, mockClient as any, mockAccess as any);
 }
 
 describe('StorygraphSettingsService', () => {

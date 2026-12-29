@@ -40,6 +40,7 @@ type BookRow = {
   language: string | null;
   rating: number | null;
   ratingExact?: number | null;
+  cawpileScoreTenths?: number | null;
   metadataScore?: number | null;
   coverSource: string | null;
   lockedFields: string[] | null;
@@ -280,6 +281,7 @@ export function assembleBookCards(
       genres: genresByBook.get(row.id) ?? [],
       rating: row.rating ?? null,
       ratingExact: row.ratingExact ?? null,
+      ...(row.cawpileScoreTenths == null ? {} : { cawpileScore: row.cawpileScoreTenths / 10 }),
       readingProgress,
       readStatus: statusByBookId.get(row.id) ?? null,
       addedAt: row.addedAt.toISOString(),

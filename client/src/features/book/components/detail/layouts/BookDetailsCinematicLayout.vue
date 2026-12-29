@@ -69,7 +69,7 @@ const readingLogLocation = computed(() => ({ name: 'book-detail', params: { book
       data-test="layout-you-bar"
     >
       <span class="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{{ t('book.detail.layouts.you') }}</span>
-      <LayoutRatingRow />
+      <LayoutRatingRow class="min-w-0 has-[[data-cawpile-panel]]:grow has-[[data-cawpile-panel]]:basis-80" />
       <div class="ms-auto flex items-center gap-4">
         <RouterLink :to="readingLogLocation" class="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
           <ChevronRight class="size-3.5" aria-hidden="true" />

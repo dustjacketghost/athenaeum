@@ -2,6 +2,7 @@ import { config, mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import BookListRow from '../BookListRow.vue'
+import { currentCawpileEnabled } from '../../lib/cawpile-card-score'
 import type { BookCard, BookIssue } from '@bookorbit/types'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 
@@ -252,6 +253,18 @@ describe('BookListRow - present state', () => {
     })
 
     expect(wrapper.findAll('.fill-lime-400')).toHaveLength(4)
+  })
+
+  it('shows the exact CAWPILE score of a scored book instead of its stars', () => {
+    currentCawpileEnabled.value = true
+    try {
+      const wrapper = mount(BookListRow, { props: { book: { ...presentBook, rating: 4, cawpileScore: 8.3 } }, global: globalStubs })
+      expect(wrapper.get('[data-cawpile-score-star]').text()).toContain('8.3')
+      expect(wrapper.findAll('.fill-lime-400')).toHaveLength(1)
+      expect(wrapper.find('button[data-rating]').exists()).toBe(false)
+    } finally {
+      currentCawpileEnabled.value = false
+    }
   })
 
   it('forces spine overlay off for audiobook rows even when global spine mode is enabled', () => {

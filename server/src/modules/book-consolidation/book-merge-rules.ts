@@ -107,6 +107,8 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'taxonomy_waiting_books.book_id': 'union',
   // Fork: when a book was last looked up on StoryGraph. The rating itself fills; the kept book is looked up on the next pass.
   'storygraph_rating_checks.book_id': 'drop',
+  // Fork: a StoryGraph link waiting for an answer follows the kept book, unless that one has its own waiting.
+  'storygraph_pending_links.book_id': 'repoint',
   // Fork: a summary of the unread rest starts where the reader stopped in that copy; it can be written again.
   'book_endings.book_id': 'drop',
   // Fork: series given up on at an abandoned book, and the later books that marked Not Interested.

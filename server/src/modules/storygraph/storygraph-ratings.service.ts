@@ -15,8 +15,10 @@ import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
 import { UserService } from '../user/user.service';
+import { StorygraphAccessService } from './storygraph-access.service';
 import { StorygraphBookMatchService, type StorygraphSearchFailure } from './storygraph-book-match.service';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
+import { StorygraphPendingLinksService } from './storygraph-pending-links.service';
 import { StorygraphRatingsRepository } from './storygraph-ratings.repository';
 import { type BookSyncData, type StorygraphBookAccessScope, StorygraphRepository } from './storygraph.repository';
 
@@ -80,16 +82,28 @@ export class StorygraphRatingsService {
     private readonly bookService: BookService,
     private readonly libraryService: LibraryService,
     private readonly users: UserService,
+    private readonly access: StorygraphAccessService,
+    private readonly pendingLinks: StorygraphPendingLinksService,
   ) {}
 
   async status(userId: number): Promise<StorygraphRatingsStatus> {
-    const [enabled, cookies, ratedBooks] = await Promise.all([
+    const [enabled, cookies, ratedBooks, refusal, waitingLinks] = await Promise.all([
       this.repository.isEnabled(userId),
       this.cookiesFor(userId),
       this.repository.countRated(userId, STORYGRAPH_RATING_PROVIDER),
+      this.access.refusal(userId),
+      this.pendingLinks.countWaiting(userId),
     ]);
     const run = this.runs.get(userId);
-    return { enabled, connected: cookies !== null, running: this.running.has(userId), run: run ? toPublicRun(run) : null, ratedBooks };
+    return {
+      enabled,
+      connected: cookies !== null,
+      running: this.running.has(userId),
+      run: run ? toPublicRun(run) : null,
+      ratedBooks,
+      refusal: cookies ? refusal : null,
+      waitingLinks,
+    };
   }
 
   async setEnabled(userId: number, enabled: boolean): Promise<StorygraphRatingsStatus> {
@@ -138,11 +152,12 @@ export class StorygraphRatingsService {
   }
 
   async bookRating(userId: number, bookId: number): Promise<StorygraphBookRating> {
-    const [available, check, state, rating] = await Promise.all([
+    const [available, check, state, rating, pendingLink] = await Promise.all([
       this.isAvailable(userId),
       this.repository.findCheck(bookId),
       this.storygraph.findBookState(userId, bookId),
       this.repository.findRating(bookId, STORYGRAPH_RATING_PROVIDER),
+      this.pendingLinks.forBook(userId, bookId),
     ]);
     return {
       bookId,
@@ -151,6 +166,7 @@ export class StorygraphRatingsService {
       rating,
       outcome: check?.outcome ?? null,
       checkedAt: check?.checkedAt.toISOString() ?? null,
+      pendingLink,
     };
   }
 
@@ -161,12 +177,39 @@ export class StorygraphRatingsService {
     return this.bookRating(user.id, bookId);
   }
 
-  /** Points the book at the StoryGraph book the person pasted, then reads that book's rating. */
+  /** Reads the rating of the book a waiting link now points at. Left to the next pass when that fails. */
+  async readAfterLink(user: RequestUser, bookId: number): Promise<void> {
+    try {
+      await this.refreshBook(user, bookId);
+    } catch {
+      await this.repository.expireCheck(bookId);
+    }
+  }
+
+  wasBlocked(userId: number): boolean {
+    return this.runs.get(userId)?.stoppedReason === 'blocked';
+  }
+
+  /** Starts the pass StoryGraph cut short again, now that it answers. */
+  async resumeIfBlocked(user: RequestUser): Promise<void> {
+    if (!this.wasBlocked(user.id)) return;
+    const cookies = await this.cookiesFor(user.id);
+    if (cookies && (await this.repository.isEnabled(user.id))) this.begin(user, cookies, 'scheduled');
+  }
+
+  /**
+   * Points the book at the StoryGraph book the person pasted, then reads that book's rating. When
+   * StoryGraph gives no answer the link is kept to try again, and the book stays as it was.
+   */
   async linkBook(user: RequestUser, bookId: number, input: string): Promise<StorygraphBookRating> {
     const { cookies, book } = await this.prepareBook(user, bookId);
     let failure: StorygraphSearchFailure | undefined;
     const resolved = await this.matcher.resolveManualInput(user.id, cookies, input, (reason) => (failure = reason));
-    if (!resolved) throw new BadRequestException(failure ? FAILURE_MESSAGES[failure] : 'That StoryGraph book could not be found');
+    if (!resolved) {
+      if (!failure) throw new BadRequestException('That StoryGraph book could not be found');
+      if (await this.pendingLinks.save(user.id, bookId, input, failure)) return this.bookRating(user.id, bookId);
+      throw new BadRequestException(FAILURE_MESSAGES[failure]);
+    }
     const previous = await this.storygraph.findBookState(user.id, bookId);
     await this.storygraph.upsertBookState({
       userId: user.id,
@@ -176,6 +219,7 @@ export class StorygraphRatingsService {
       matchError: null,
       lastSyncedAt: null,
     });
+    await this.pendingLinks.discard(user.id, bookId);
     if (previous?.storygraphBookId !== resolved.storygraphBookId) await this.bookService.saveStorygraphRating(bookId, null);
     await this.checkAndSave(user.id, cookies, book, true);
     return this.bookRating(user.id, bookId);
@@ -339,7 +383,7 @@ export class StorygraphRatingsService {
   }
 
   /** Null when StoryGraph serves a signed-in page, else why it did not. */
-  private async probe(userId: number, cookies: StorygraphCookies): Promise<StorygraphRatingsStopReason | null> {
+  async probe(userId: number, cookies: StorygraphCookies): Promise<StorygraphRatingsStopReason | null> {
     try {
       const response = await this.client.get(userId, cookies, '/journal');
       if (response.redirectedToSignIn) return 'session_expired';

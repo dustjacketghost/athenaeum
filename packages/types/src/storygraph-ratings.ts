@@ -1,3 +1,5 @@
+import type { StorygraphPendingLink, StorygraphRefusal } from "./storygraph";
+
 /** Fork: StoryGraph average ratings, read through the StoryGraph sign-in that sync uses. */
 
 /** The provider key StoryGraph ratings are stored under, beside the metadata providers' ratings. */
@@ -32,6 +34,10 @@ export interface StorygraphRatingsStatus {
   run: StorygraphRatingsRun | null;
   /** Books whose StoryGraph rating this person's passes have saved. */
   ratedBooks: number;
+  /** Set while StoryGraph turns this person's requests away. */
+  refusal: StorygraphRefusal | null;
+  /** Links waiting for StoryGraph to answer. */
+  waitingLinks: number;
 }
 
 export interface UpdateStorygraphRatingsSettingsPayload {
@@ -46,4 +52,5 @@ export interface StorygraphBookRating {
   rating: number | null;
   outcome: StorygraphRatingOutcome | null;
   checkedAt: string | null;
+  pendingLink: StorygraphPendingLink | null;
 }

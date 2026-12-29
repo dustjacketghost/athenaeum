@@ -29,6 +29,7 @@ import { toast } from 'vue-sonner'
 import { savePersonalRating } from '@/features/book/lib/personal-rating'
 import { responseCawpile, saveBookCawpile } from '@/features/book/lib/cawpile'
 import { useCawpileSetting } from '@/features/book/composables/useCawpileSetting'
+import CawpileBookRating from '@/features/book/components/cawpile/CawpileBookRating.vue'
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
 import ExplicitChip from '@/features/book/components/ExplicitChip.vue'
@@ -123,6 +124,8 @@ import { issueDateText } from '@/features/series/lib/issue-label'
 import { seriesLocation } from '@/features/series/lib/series-location'
 import { seriesPlaceLabel } from '@/features/series/lib/series-place-label'
 import BookDetailsInPlace from '@/features/book/components/detail/layouts/BookDetailsInPlace.vue'
+import EditingSwitch from '@/features/book/components/detail/layouts/editing/EditingSwitch.vue'
+import { useEditOnDetailsPage } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
 import { provideBookDetailsLayout } from '@/features/book/components/detail/layouts/context'
 
 type FileProgress = {
@@ -492,6 +495,7 @@ watch(
 
 const isSavingRating = ref(false)
 const { enabled: cawpileEnabled } = useCawpileSetting()
+const compactScoresTarget = ref<HTMLElement | null>(null)
 const localCawpile = ref<CawpileRating | null>(null)
 
 watch(
@@ -1354,6 +1358,11 @@ watch(
 
 // Fork: the book spread and cinematic layouts (Settings > Display > Layout) draw this page from the same state and dialogs.
 const { bookDetailsLayout } = useDisplaySettings()
+const editOnDetailsPage = useEditOnDetailsPage()
+const showsOriginalLayout = computed(() => bookDetailsLayout.value === 'original' && !(props.editing && canEditMetadata.value))
+function handleEditingSwitch(on: boolean) {
+  void router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: on ? 'edit' : 'details' } })
+}
 function handleInPlaceSaved(updated: BookDetail) {
   emit('saved', updated)
 }
@@ -1537,10 +1546,15 @@ provideBookDetailsLayout({
     </div>
   </div>
 
+  <!-- Fork: the original layout's Editing switch, when metadata is edited on this page. -->
+  <div v-if="showsOriginalLayout && editOnDetailsPage && canEditMetadata" class="mb-3 flex">
+    <EditingSwitch :model-value="false" @update:model-value="handleEditingSwitch" />
+  </div>
+
   <!-- Below 46rem of pane width the page is a single column. Above it, the shelf follows the
        natural height of the three-column content instead of being pinned to the viewport bottom. -->
   <div
-    v-if="bookDetailsLayout === 'original'"
+    v-if="showsOriginalLayout"
     data-test="details-layout"
     class="flex flex-col gap-5 @min-[46rem]/book-detail:grid @min-[46rem]/book-detail:content-start @min-[46rem]/book-detail:grid-cols-[clamp(12rem,23cqi,17rem)_minmax(16rem,1fr)_clamp(15rem,26cqi,19.25rem)] @min-[46rem]/book-detail:gap-x-6 @min-[46rem]/book-detail:gap-y-5"
   >
@@ -1549,7 +1563,7 @@ provideBookDetailsLayout({
       data-test="cover-column"
       class="flex min-w-0 flex-col gap-4 @min-[46rem]/book-detail:col-start-1 @min-[46rem]/book-detail:row-start-1 @min-[46rem]/book-detail:min-h-0 @min-[46rem]/book-detail:self-start"
     >
-      <div class="flex items-start gap-4 sm:gap-5 @min-[46rem]/book-detail:block @min-[46rem]/book-detail:min-h-0">
+      <div class="flex flex-wrap items-start gap-4 sm:gap-5 @min-[46rem]/book-detail:block @min-[46rem]/book-detail:min-h-0">
         <div
           class="w-28 shrink-0 sm:w-36 @min-[46rem]/book-detail:flex @min-[46rem]/book-detail:w-full @min-[46rem]/book-detail:items-start @min-[46rem]/book-detail:justify-end"
           :class="!showCoverStack && hasCover && coverLoaded && !coverFailed ? 'cursor-zoom-in' : ''"
@@ -1647,20 +1661,30 @@ provideBookDetailsLayout({
             </template>
           </div>
           <div class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5" data-test="compact-rating-row">
-            <span class="inline-flex items-center gap-1">
-              <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="18" @rate="setRating" />
-              <span v-if="localRating !== null && currentRatingScale !== 'ten'" class="text-xs tabular-nums text-muted-foreground">{{
-                formatNumber(localRating)
-              }}</span>
-            </span>
-            <CawpileRatingControl
-              v-if="cawpileEnabled"
+            <CawpileBookRating
+              :key="book.id"
               :cawpile="localCawpile"
               :stars="localRating"
               :readonly="isRatingLocked"
               :disabled="isSavingRating"
+              :panel-target="compactScoresTarget"
               :persist="persistCawpile"
-            />
+            >
+              <span class="inline-flex items-center gap-1">
+                <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="18" @rate="setRating" />
+                <span v-if="localRating !== null && currentRatingScale !== 'ten'" class="text-xs tabular-nums text-muted-foreground">{{
+                  formatNumber(localRating)
+                }}</span>
+              </span>
+              <CawpileRatingControl
+                v-if="cawpileEnabled"
+                :cawpile="localCawpile"
+                :stars="localRating"
+                :readonly="isRatingLocked"
+                :disabled="isSavingRating"
+                :persist="persistCawpile"
+              />
+            </CawpileBookRating>
           </div>
           <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
             <DropdownMenu>
@@ -1682,6 +1706,7 @@ provideBookDetailsLayout({
             <HeroReadingProgress v-if="heroProgress !== null" :percentage="heroProgress" />
           </div>
         </div>
+        <div ref="compactScoresTarget" class="basis-full empty:hidden @min-[46rem]/book-detail:hidden" />
       </div>
 
       <EditionStrip
@@ -1911,21 +1936,30 @@ provideBookDetailsLayout({
         </div>
 
         <div class="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1.5">
-          <div class="flex items-center gap-1">
-            <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="18" @rate="setRating" />
-            <span v-if="localRating !== null && currentRatingScale !== 'ten'" class="text-xs tabular-nums text-muted-foreground">{{
-              formatNumber(localRating)
-            }}</span>
-          </div>
-          <CawpileRatingControl
-            v-if="cawpileEnabled"
-            class="ms-1.5"
+          <CawpileBookRating
+            :key="book.id"
             :cawpile="localCawpile"
             :stars="localRating"
             :readonly="isRatingLocked"
             :disabled="isSavingRating"
             :persist="persistCawpile"
-          />
+          >
+            <div class="flex items-center gap-1">
+              <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="18" @rate="setRating" />
+              <span v-if="localRating !== null && currentRatingScale !== 'ten'" class="text-xs tabular-nums text-muted-foreground">{{
+                formatNumber(localRating)
+              }}</span>
+            </div>
+            <CawpileRatingControl
+              v-if="cawpileEnabled"
+              class="ms-1.5"
+              :cawpile="localCawpile"
+              :stars="localRating"
+              :readonly="isRatingLocked"
+              :disabled="isSavingRating"
+              :persist="persistCawpile"
+            />
+          </CawpileBookRating>
 
           <template v-if="isRatingLocked">
             <Tooltip>

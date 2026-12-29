@@ -47,6 +47,8 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import PersonalRatingStars from './PersonalRatingStars.vue'
+import CawpileScoreStar from './cawpile/CawpileScoreStar.vue'
+import { shownCawpileScore } from '../lib/cawpile-card-score'
 import { savePersonalRating } from '@/features/book/lib/personal-rating'
 import { displayPublishedDate } from '../lib/published-date'
 import { bookFormatEntries, formatKeyCode, formatKeyName, type BookFormatEntry } from '@/features/book/lib/book-formats'
@@ -162,6 +164,7 @@ const visibleTags = computed(() => props.book.genres.slice(0, 2))
 const localRating = ref<number | null>(props.book.ratingExact ?? props.book.rating)
 const isRatingLocked = computed(() => props.book.lockedFields.includes('rating'))
 const isSavingRating = ref(false)
+const cawpileScore = computed(() => shownCawpileScore(props.book.cawpileScore))
 
 watch(
   () => props.book.ratingExact ?? props.book.rating,
@@ -488,7 +491,8 @@ function handleRowAuxClick(event: MouseEvent) {
     <div v-if="!selectionMode" class="flex items-center gap-1.5 shrink-0" @click.stop @auxclick.stop>
       <!-- Star rating -->
       <div class="hidden sm:flex items-center">
-        <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="12" @rate="setRating" />
+        <CawpileScoreStar v-if="cawpileScore !== null" :score="cawpileScore" :stars="localRating" :size="12" />
+        <PersonalRatingStars v-else :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="12" @rate="setRating" />
       </div>
 
       <!-- Format badges -->

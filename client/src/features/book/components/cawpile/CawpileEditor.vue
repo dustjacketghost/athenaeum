@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Loader2, X } from '@lucide/vue'
+import { Loader2, Star, X } from '@lucide/vue'
 import {
   CAWPILE_SCORE_MAX,
   CAWPILE_SCORE_MIN,
@@ -15,9 +15,9 @@ import type { CawpileRating, CawpileScores, CawpileSlot, CawpileVariant, SaveCaw
 import { SheetClose, SheetTitle } from '@/components/ui/sheet'
 import { formatNumber } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
-import PersonalRatingStars from '../PersonalRatingStars.vue'
 import CawpileSlotInfo from './CawpileSlotInfo.vue'
 import { cawpileScoreColor, cawpileStarsChangedByHand, formatCawpileScore, type CawpileAction } from '../../lib/cawpile'
+import { getRatingFilledClass } from '../../lib/rating-stars'
 
 const props = defineProps<{
   saved: CawpileRating | null
@@ -90,7 +90,6 @@ const hints = computed(() =>
 const handNote = computed(() =>
   props.stars === null ? t('cawpile.editor.starsRemovedByHand') : t('cawpile.editor.starsSetByHand', { stars: formatNumber(props.stars) }),
 )
-const caption = computed(() => (resultStars.value === null ? t('cawpile.editor.scoreAll') : t('cawpile.editor.stars', { count: resultStars.value })))
 const scoreLabel = computed(() =>
   score.value === null
     ? t('cawpile.editor.progressLabel', { done: formatNumber(done.value), total: formatNumber(CAWPILE_SLOTS.length) })
@@ -349,6 +348,8 @@ defineExpose({ focusFirst, restoreFocus })
 
     <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-2.5">
       <p class="sr-only">{{ scoreLabel }}</p>
+      <!-- Fork: the score is the rating, so its star stands beside it instead of the rounded stars it saves. -->
+      <Star v-if="score !== null" :size="22" class="-me-1.5 shrink-0" :class="getRatingFilledClass(resultStars)" aria-hidden="true" />
       <div
         class="text-[27px] leading-none font-extrabold tracking-[-0.02em] tabular-nums"
         :class="score === null ? 'text-muted-foreground' : undefined"
@@ -365,10 +366,7 @@ defineExpose({ focusFirst, restoreFocus })
           }}</small></template
         >
       </div>
-      <div class="grid gap-[3px]">
-        <span aria-hidden="true"><PersonalRatingStars :rating="resultStars" :size="14" /></span>
-        <span class="text-[11px] whitespace-nowrap text-muted-foreground">{{ caption }}</span>
-      </div>
+      <span v-if="score === null" class="text-[11px] whitespace-nowrap text-muted-foreground">{{ t('cawpile.editor.scoreAll') }}</span>
       <div class="ms-auto flex gap-1.5">
         <button
           v-if="saved"

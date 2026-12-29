@@ -539,6 +539,11 @@ export class BookConsolidationRepository {
       where e.book_id = ${s} and not exists (select 1 from discovery_seed_exclusions t where t.book_id = ${k} and t.user_id = e.user_id)
     `);
 
+    // Fork: a StoryGraph link waiting for an answer goes along, unless the kept book has its own waiting.
+    await tx.execute(sql`
+      update storygraph_pending_links p set book_id = ${k}
+      where p.book_id = ${s} and not exists (select 1 from storygraph_pending_links t where t.book_id = ${k} and t.user_id = p.user_id)
+    `);
     // Fork: a series given up on at either book stays given up on, and an undo still finds the books it marked.
     await tx.execute(sql`
       update series_drops d set book_id = ${k}
