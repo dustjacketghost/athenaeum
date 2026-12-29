@@ -1,6 +1,7 @@
 import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { and, asc, count, desc, eq, exists, gte, inArray, lt, lte, like, isNull, notExists, notInArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { CLIENT_READING_SESSION_SOURCES } from '@bookorbit/types';
 import type { ReadingAttemptOrigin, ReadingAttemptOutcome, ReadStatus, ReadStatusSource } from '@bookorbit/types';
 
 import { cawpileSelection } from '../../common/utils/cawpile.utils';
@@ -691,6 +692,10 @@ export class ReadingAttemptRepository {
           ...cawpileSelection(readingAttempts),
           totalSessions: sql<number>`count(${readingSessions.id})::int`,
           totalSeconds: sql<number>`coalesce(sum(${readingSessions.durationSeconds}), 0)::int`,
+          readIn: sql<'app' | 'web' | null>`case
+            when bool_or(${inArray(readingSessions.source, [...CLIENT_READING_SESSION_SOURCES])}) then 'app'
+            when bool_or(${eq(readingSessions.source, 'web')}) then 'web'
+          end`,
           createdAt: readingAttempts.createdAt,
           updatedAt: readingAttempts.updatedAt,
         })
@@ -793,8 +798,16 @@ export class ReadingAttemptRepository {
     return row ?? null;
   }
 
-  async softDelete(userId: number, bookId: number, attemptId: number): Promise<boolean> {
-    const rows = await this.db
+  async findAttemptSessionIds(tx: Tx, userId: number, bookId: number, attemptId: number): Promise<number[]> {
+    const rows = await tx
+      .select({ id: readingSessions.id })
+      .from(readingSessions)
+      .where(and(eq(readingSessions.userId, userId), eq(readingSessions.bookId, bookId), eq(readingSessions.attemptId, attemptId)));
+    return rows.map((row) => row.id);
+  }
+
+  async softDelete(userId: number, bookId: number, attemptId: number, tx?: Tx): Promise<boolean> {
+    const rows = await (tx ?? this.db)
       .update(readingAttempts)
       .set({ deletedAt: new Date(), updatedAt: new Date() })
       .where(

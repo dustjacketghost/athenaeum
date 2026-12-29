@@ -216,6 +216,7 @@ export const PUBLIC_DEMO_PERSONAL_ROUTES: ReadonlySet<string> = new Set([
   'POST books/:bookId/reading-attempts/start-reread',
   'PATCH books/:bookId/reading-attempts/:attemptId',
   'DELETE books/:bookId/reading-attempts/:attemptId',
+  'DELETE books/:bookId/reading-attempts/:attemptId/with-sessions',
   'POST books/:bookId/sessions',
   'PATCH books/:bookId/sessions/:sessionId',
   'DELETE books/:bookId/sessions/:sessionId',

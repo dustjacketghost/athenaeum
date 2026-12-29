@@ -1024,6 +1024,20 @@ describe('ReadingLogTab', () => {
     })
   })
 
+  it('fetches the book again once a read is deleted, whose status can go back with it', async () => {
+    mocks.api.mockImplementation(routeApi({ sessions: [makeSession()], attempts: [makeAttempt({ id: 6 })] }))
+    const wrapper = mountTab()
+    await flushPromises()
+    mocks.api.mockClear()
+    wrapper.findComponent(ReadingLogAttempts).vm.$emit('remove', 6, true)
+    await flushPromises()
+
+    const urls = mocks.api.mock.calls.map(([input]) => String(input))
+    expect(urls[0]).toBe('/api/v1/books/10/reading-attempts/6/with-sessions')
+    expect(urls.some((url) => url.includes('/sessions?'))).toBe(true)
+    expect(wrapper.emitted('refetch')).toHaveLength(1)
+  })
+
   describe('CAWPILE on a read', () => {
     const scored = { variant: 'fiction' as const, scores: { c: 9, a: 8, w: 9, p: 7, i: 8, l: 8, e: 10 }, score: 8.4 }
     const request = { variant: scored.variant, scores: scored.scores }

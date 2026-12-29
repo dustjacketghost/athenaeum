@@ -16,6 +16,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { resolveTimeZone } from '../../common/utils/timezone.utils';
 import { BookService } from '../book/book.service';
 import { AchievementEventsService, ACHIEVEMENT_EVENT_READING_SESSION_SAVED } from '../achievement/achievement-events.service';
+import { ReadingAttemptService } from '../user-book-status/reading-attempt.service';
 import { ReadingSessionRelinkService } from '../user-book-status/reading-session-relink.service';
 import { UserStatisticsService } from '../user-statistics/user-statistics.service';
 import type { MoveBookReadingSessionsDto } from './dto/book-reading-sessions-selection.dto';
@@ -42,6 +43,7 @@ export class ReadingSessionService {
     private readonly userStatistics: UserStatisticsService,
     private readonly koreaderDevices: KoreaderDeviceDirectoryService,
     private readonly relink: ReadingSessionRelinkService,
+    private readonly attempts: ReadingAttemptService,
   ) {}
 
   private resolveUserTimeZone(user: RequestUser): string {
@@ -340,6 +342,18 @@ export class ReadingSessionService {
         if (!sessions) throw new NotFoundException('Reading session not found');
         return sessions;
       });
+    });
+  }
+
+  /** Undoes a read: the attempt, its sessions, and the saved place when that is where this read left it. */
+  async deleteAttemptWithSessions(bookId: number, attemptId: number, user: RequestUser): Promise<void> {
+    await this.logged('book.reading_attempt.delete_with_sessions', `bookId=${bookId} attemptId=${attemptId} userId=${user.id}`, async () => {
+      await this.bookService.verifyBookAccess(bookId, user);
+      const scope = { userId: user.id, bookId, timeZone: this.resolveUserTimeZone(user) };
+      const wasCurrent = await this.attempts.deleteWithSessions(user.id, bookId, attemptId, scope.timeZone, async (tx, sessionIds) => {
+        if (!(await this.repo.deleteSessions(tx, scope, sessionIds))) throw new NotFoundException('Reading session not found');
+      });
+      if (wasCurrent) await this.bookService.clearBookProgressForReread(user.id, bookId, user);
     });
   }
 

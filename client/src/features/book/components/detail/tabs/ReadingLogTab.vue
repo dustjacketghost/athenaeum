@@ -288,9 +288,15 @@ async function persistAttemptCawpile(attemptId: number, request: SaveCawpileRequ
   return true
 }
 
-async function handleRemoveAttempt(attemptId: number) {
-  await removeAttempt(attemptId)
+/** Without the read the book can go back to an earlier status and lose its saved place, which the rest of the page shows. */
+async function handleRemoveAttempt(attemptId: number, withSessions: boolean) {
+  if (!(await removeAttempt(attemptId, withSessions))) return
+  if (withSessions) {
+    void vitalsRef.value?.reloadProgress()
+    loadResetHolds()
+  }
   await reload()
+  emit('refetch')
 }
 
 /**

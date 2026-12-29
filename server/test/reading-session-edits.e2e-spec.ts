@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { rename, rm } from 'fs/promises';
 import { dirname, join } from 'path';
 
-import type { BookReadingSession } from '@bookorbit/types';
+import type { BookReadingSession, ReadingAttempt } from '@bookorbit/types';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import { koreaderSessionDeviceKey } from '../src/common/utils/koreader-session-id.utils';
@@ -1462,6 +1462,66 @@ describe('Reading session edits (e2e)', { timeout: 180_000 }, () => {
       await addByHand(reader, book, '2026-03-05T10:00:00Z', 30);
       await cached();
       expect(new Set(answers).size).toBe(5);
+    });
+  });
+
+  describe('deleting a read with its sessions', () => {
+    const listed = async (reader: Reader, book: Book) =>
+      (await expectStatus(request(reader, 'GET', `books/${book.bookId}/reading-attempts`), 200)).json().items as ReadingAttempt[];
+    const deleteRead = (reader: Reader, book: Book, readId: number) =>
+      request(reader, 'DELETE', `books/${book.bookId}/reading-attempts/${readId}/with-sessions`);
+
+    it('puts a finished book started again back to read, and keeps the first read and its sessions', async () => {
+      const [reader, other, book] = [await newReader(), await newReader(), nextBook()];
+      const first = `reread-1-${RUN}`;
+      const again = `reread-2-${RUN}`;
+      const firstRead = await addRead(reader, book, { startedOn: '2026-03-01', endedOn: '2026-03-05', outcome: 'completed', origin: 'bookorbit' });
+      await upload(reader, book, { id: first, from: '2026-03-02T10:00:00Z', to: '2026-03-02T11:00:00Z' });
+      await linkTo(firstRead, reader, book, first);
+      await expectStatus(request(reader, 'POST', `books/${book.bookId}/reading-attempts/start-reread`, {}), 201);
+      const sitting: Upload = { id: again, from: '2026-03-07T10:00:00Z', to: '2026-03-07T12:00:00Z', source: 'ios', listen: true };
+      await upload(reader, book, sitting);
+
+      await ctx.db.insert(schema.readingProgress).values({ userId: reader.id, bookFileId: book.fileId, percentage: 23 });
+      const placeOf = () =>
+        ctx.db
+          .select({ percentage: schema.readingProgress.percentage })
+          .from(schema.readingProgress)
+          .where(and(eq(schema.readingProgress.userId, reader.id), eq(schema.readingProgress.bookFileId, book.fileId)));
+
+      const [reread, finished] = await listed(reader, book);
+      expect(reread).toMatchObject({ origin: 'manual', outcome: null, totalSessions: 1, readIn: 'app' });
+      expect(finished).toMatchObject({ id: firstRead, totalSessions: 1, readIn: 'web' });
+
+      await expectStatus(deleteRead(other, book, reread!.id), 404);
+      expect(await placeOf()).toHaveLength(1);
+      await expectStatus(deleteRead(reader, book, reread!.id), 204);
+
+      expect((await sessionsOf(reader, book)).map((session) => session.sessionId)).toEqual([first]);
+      expect((await listed(reader, book)).map((read) => read.id)).toEqual([firstRead]);
+      const [status] = await ctx.db
+        .select()
+        .from(schema.userBookStatus)
+        .where(and(eq(schema.userBookStatus.userId, reader.id), eq(schema.userBookStatus.bookId, book.bookId)));
+      expect(status!.status).toBe('read');
+      expect(await placeOf()).toEqual([]);
+
+      // The app sends a sitting again as it goes on, which must not bring it back.
+      await upload(reader, book, { ...sitting, to: '2026-03-07T13:00:00Z' });
+      expect(await sessionsOf(reader, book)).toHaveLength(1);
+      await expectStatus(deleteRead(reader, book, reread!.id), 404);
+    });
+
+    it('takes the session that opened the read along, and none from before it', async () => {
+      const [reader, book] = [await newReader(), nextBook()];
+      await upload(reader, book, { id: `before-${RUN}`, from: '2026-03-01T10:00:00Z', to: '2026-03-01T10:05:00Z' });
+      await upload(reader, book, { id: `opens-${RUN}`, from: '2026-03-03T10:00:00Z', to: '2026-03-03T11:00:00Z', gain: 20, end: 20 });
+      const [read] = await listed(reader, book);
+      expect(read).toMatchObject({ outcome: null, startedOn: '2026-03-03', totalSessions: 0 });
+
+      await expectStatus(deleteRead(reader, book, read!.id), 204);
+
+      expect((await sessionsOf(reader, book)).map((session) => session.sessionId)).toEqual([`before-${RUN}`]);
     });
   });
 

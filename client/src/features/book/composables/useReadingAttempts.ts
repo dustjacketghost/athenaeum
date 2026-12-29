@@ -97,16 +97,21 @@ export function useReadingAttempts(bookIdRef: Ref<number>) {
     }
   }
 
-  async function remove(attemptId: number) {
-    const bookId = bookIdRef.value
+  async function remove(attemptId: number, withSessions = false) {
+    const path = `/api/v1/books/${bookIdRef.value}/reading-attempts/${attemptId}`
+    saving.value = true
     error.value = null
-    const res = await api(`/api/v1/books/${bookId}/reading-attempts/${attemptId}`, { method: 'DELETE' })
-    if (!res.ok) {
+    try {
+      const res = await api(withSessions ? `${path}/with-sessions` : path, { method: 'DELETE' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      await load()
+      return true
+    } catch {
       error.value = 'Failed to delete reading attempt'
       return false
+    } finally {
+      saving.value = false
     }
-    await load()
-    return true
   }
 
   /** Merges a read with the one before it. The list is loaded again even when that fails: a refusal means it was out of date. */
