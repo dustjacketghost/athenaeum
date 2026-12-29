@@ -24,7 +24,13 @@ describe('release check wording', () => {
   it('gives the date, the absence, or the reason a site could not be asked', () => {
     expect(releaseCheckLine(t, found, day)).toBe('bookRequests.releaseCheck.found {"provider":"Apple Books","date":"day 2026-05-05"}')
     expect(releaseCheckLine(t, missing, day)).toContain('bookRequests.releaseCheck.notFound')
-    expect(releaseCheckLine(t, refused, day)).toBe('book.detail.editMetadata.searchPanel.providerRefusedStatus {"provider":"Amazon","status":503}')
+    expect(releaseCheckLine(t, refused, day)).toBe('bookRequests.releaseCheck.refusedStatus {"provider":"Amazon","status":503}')
+  })
+
+  it('names a silent site by how it stopped', () => {
+    const silent = { ...refused, problem: undefined }
+    expect(releaseCheckLine(t, { ...silent, outcome: 'timeout' }, day)).toContain('releaseCheck.timedOut')
+    expect(releaseCheckLine(t, { ...silent, problem: { reason: 'unreachable' } }, day)).toContain('releaseCheck.unreachable')
   })
 
   it('counts a check as failed when any site could not be asked, unless a date was found', () => {

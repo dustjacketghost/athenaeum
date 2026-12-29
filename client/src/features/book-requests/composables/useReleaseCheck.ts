@@ -38,7 +38,7 @@ export function useReleaseCheckToast() {
       return
     }
     const sites = (request.releaseCheck?.sites ?? []).filter((site) => site.result === 'failed')
-    const description = sites.map((site) => releaseCheckLine(t, site, formatDay)).join(' ')
+    const description = sites.map((site) => releaseCheckLine(t, site, formatDay)).join(' · ')
     if (sites.length > 0) toast.warning(t('bookRequests.releaseCheck.toastFailed'), { description })
     else toast.warning(t('bookRequests.releaseCheck.toastNoSites'))
   }
