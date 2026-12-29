@@ -22,5 +22,6 @@ export function interruptionMessage(t: Translate, { outcome, problem }: Metadata
   // The outcome already separates a site that timed out from one that could not be reached.
   if (!problem || problem.reason === 'unreachable') return t(OUTCOME_KEYS[outcome], { provider })
   if (problem.reason === 'refused' && problem.httpStatus) return t(`${PANEL}.providerRefusedStatus`, { provider, status: problem.httpStatus })
+  if (problem.reason === 'unreadable' && problem.page) return t(`${PANEL}.providerUnreadablePage`, { provider, page: problem.page })
   return t(PROBLEM_KEYS[problem.reason], { provider })
 }

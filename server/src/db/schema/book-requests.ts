@@ -18,7 +18,12 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { BOOK_REQUEST_MEDIA_KINDS } from '@bookorbit/types';
-import type { BookRequestMetadataSource, BookRequestSavedViewFilters, LegacyBookRequestMediaKind } from '@bookorbit/types';
+import type {
+  BookRequestMetadataSource,
+  BookRequestReleaseCheckSite,
+  BookRequestSavedViewFilters,
+  LegacyBookRequestMediaKind,
+} from '@bookorbit/types';
 
 import { books } from './books';
 import { bookDockFiles } from './book-dock';
@@ -60,6 +65,10 @@ export const bookRequests = pgTable(
      * the release date (`effectiveTrackingStatus`) instead of `trackingStatus`.
      */
     trackingStatusSource: varchar('tracking_status_source', { length: 10 }),
+    /** Fork: when the release date was last looked up, whether a site could not be asked, and what each said. */
+    releaseCheckedAt: timestamp('release_checked_at', { withTimezone: true }),
+    releaseCheckFailed: boolean('release_check_failed').notNull().default(false),
+    releaseCheckSites: jsonb('release_check_sites').$type<BookRequestReleaseCheckSite[]>().notNull().default([]),
 
     title: varchar('title', { length: 500 }).notNull(),
     subtitle: varchar('subtitle', { length: 500 }),

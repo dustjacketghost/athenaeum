@@ -50,6 +50,7 @@ import RequestPairCover from './RequestPairCover.vue'
 import RequestRowMenu from './RequestRowMenu.vue'
 import RequestSeriesLine from './RequestSeriesLine.vue'
 import RequestStatusBadge from './RequestStatusBadge.vue'
+import RequestReleaseCheckButton from './RequestReleaseCheckButton.vue'
 import RequestTrackingStatusSelect from './RequestTrackingStatusSelect.vue'
 
 const props = defineProps<{
@@ -78,6 +79,8 @@ const emit = defineEmits<{
   'toggle-select-page': []
   /** Fork: the inline select on one request. */
   'set-tracking-status': [request: BookRequestItem, trackingStatus: BookRequestTrackingChoice]
+  /** Fork: look one request's release date up again. */
+  'check-release': [request: BookRequestItem]
   /** Fork: the row menu's tracking pick, for every half of the row it reaches. */
   track: [payload: RowTrackPayload, row: BookRequestItem]
 }>()
@@ -344,6 +347,15 @@ function showsTracking(request: BookRequestItem): boolean {
 
 function canEditTracking(request: BookRequestItem): boolean {
   return canTrackRequest(request, props.viewer.userId, props.viewer.canManage, props.viewer.canSelfFulfil)
+}
+
+/** Only a request still without a date has something for a check to fill in here; the drawer always offers one. */
+function offersReleaseCheck(request: BookRequestItem): boolean {
+  return !request.publishedDate && showsTracking(request) && canEditTracking(request)
+}
+
+function handleCheckRelease(request: BookRequestItem) {
+  emit('check-release', request)
 }
 
 function handleSetTrackingStatus(request: BookRequestItem, trackingStatus: BookRequestTrackingChoice) {
@@ -703,7 +715,13 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
                     :busy="busyIds.has(half.id)"
                     @change="handleSetTrackingStatus"
                   />
-                  <RequestStatusBadge v-else :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
+                  <RequestReleaseCheckButton
+                    v-if="offersReleaseCheck(half)"
+                    :request="half"
+                    :busy="busyIds.has(half.id)"
+                    @check="handleCheckRelease"
+                  />
+                  <RequestStatusBadge v-if="!showsTracking(half)" :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
                 </div>
               </div>
             </td>
@@ -892,16 +910,24 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
 
             <div class="mt-2 flex flex-col gap-1">
               <div v-for="half in orderedHalves(row)" :key="half.id" class="flex h-[22px] min-w-0 items-center gap-2">
-                <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
+                <component
+                  :is="requestMediaIcon(half.mediaKind)"
+                  class="shrink-0"
+                  :size="13"
+                  :class="requestMediaColor(half.mediaKind)"
+                  aria-hidden="true"
+                />
                 <span class="sr-only">{{ mediaLabel(half) }}</span>
                 <RequestTrackingStatusSelect
                   v-if="showsTracking(half)"
+                  class="shrink-0"
                   :request="half"
                   :editable="canEditTracking(half)"
                   :busy="busyIds.has(half.id)"
                   @change="handleSetTrackingStatus"
                 />
-                <RequestStatusBadge v-else :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
+                <RequestReleaseCheckButton v-if="offersReleaseCheck(half)" :request="half" :busy="busyIds.has(half.id)" @check="handleCheckRelease" />
+                <RequestStatusBadge v-if="!showsTracking(half)" :status="statusFor(half)" :uploading="half.download?.source === 'upload'" />
                 <template v-if="nextLine(half).kind === 'progress'">
                   <div
                     class="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-muted"

@@ -24,7 +24,13 @@ describe('statusShowsTracking', () => {
 describe('combinedStatusFilterOptions', () => {
   it('lists tracking statuses first and never offers Approved', () => {
     const values = combinedStatusFilterOptions(BOOK_REQUEST_STATUSES, true).map((option) => option.value)
-    expect(values.slice(0, 4)).toEqual(['tracking:format_not_available', 'tracking:not_yet_released', 'tracking:missing', 'tracking:grabbed'])
+    expect(values.slice(0, 5)).toEqual([
+      'tracking:format_not_available',
+      'tracking:check_failed',
+      'tracking:not_yet_released',
+      'tracking:missing',
+      'tracking:grabbed',
+    ])
     expect(values).not.toContain('approved')
     expect(values).toContain('failed')
     expect(values).toContain('available')

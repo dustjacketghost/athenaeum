@@ -68,12 +68,14 @@ describe('what an Amazon search says when it comes back empty', () => {
   });
 
   it('reports a page that is neither a product nor a results page', async () => {
-    expect(await searchAmazon(() => new Response('<h1>Sign in</h1>'))).toEqual(status({ reason: 'unreadable' }));
+    expect(await searchAmazon(() => new Response('<title>Amazon.com</title><h1>Sign in</h1>'))).toEqual(
+      status({ reason: 'unreadable', page: 'Amazon.com - Sign in' }),
+    );
   });
 
   it('reports an unreadable product page even when the searches were answered', async () => {
     const respond = (url: string) => new Response(isLookup(url) ? '<h1>Something else</h1>' : EMPTY_RESULTS);
-    expect(await searchAmazon(respond)).toEqual(status({ reason: 'unreadable' }));
+    expect(await searchAmazon(respond)).toEqual(status({ reason: 'unreadable', page: 'Something else' }));
   });
 
   it('reports a stored id Amazon has no page for', async () => {

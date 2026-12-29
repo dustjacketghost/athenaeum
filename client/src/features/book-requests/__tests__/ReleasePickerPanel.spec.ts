@@ -41,6 +41,7 @@ function request(overrides: Partial<BookRequestItem> = {}): BookRequestItem {
     status: 'approved',
     trackingStatus: null,
     trackingStatusAuto: false,
+    releaseCheck: null,
     preferredFormats: ['epub'],
     narrator: null,
     note: null,

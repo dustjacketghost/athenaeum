@@ -1,5 +1,5 @@
 {
-  "id": "859dcadd-5bed-4b68-b243-dc1f7ae07ce1",
+  "id": "ee22234c-2707-4967-81be-712e236f4a4f",
   "prevId": "92eb5982-97fe-4f8f-ac4c-a60ded26254f",
   "version": "7",
   "dialect": "postgresql",
@@ -18800,6 +18800,26 @@
           "primaryKey": false,
           "notNull": false
         },
+        "release_checked_at": {
+          "name": "release_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "release_check_failed": {
+          "name": "release_check_failed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "release_check_sites": {
+          "name": "release_check_sites",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "title": {
           "name": "title",
           "type": "varchar(500)",
@@ -18827,7 +18847,7 @@
         },
         "series_index": {
           "name": "series_index",
-          "type": "real",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },

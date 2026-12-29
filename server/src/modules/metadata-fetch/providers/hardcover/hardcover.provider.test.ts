@@ -418,4 +418,19 @@ describe('HardcoverProvider', () => {
       expect(result?.hardcoverEditionId).toBe('1002');
     });
   });
+
+  it('lists only the ebook editions of a book, with their own dates', async () => {
+    vi.spyOn(client, 'lookupBySlug').mockResolvedValue({
+      ...mockBook,
+      release_date: '2007-03-27',
+      editions: [
+        { id: 1, title: 'Print', reading_format_id: 1, release_date: '2007-03-27' },
+        { id: 2, reading_format_id: 4, release_date: '2007-04-01', language: { code2: 'en' } },
+        { id: 3, title: 'Audio', reading_format_id: 2, release_date: '2009-05-15' },
+      ],
+    });
+    await expect(provider.findEbookEditions('the-name-of-the-wind')).resolves.toEqual({
+      editions: [{ title: 'The Name of the Wind', language: 'en', releaseDate: '2007-04-01' }],
+    });
+  });
 });

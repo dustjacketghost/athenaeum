@@ -1,3 +1,5 @@
+import * as cheerio from 'cheerio';
+
 const AMAZON_BOT_CHALLENGE_PATTERNS = [
   /validateCaptcha/i,
   /captcha/i,
@@ -31,4 +33,35 @@ export function amazonRequestHeaders(cookie = ''): HeadersInit {
 
 export function isAmazonBotChallenge(body: string): boolean {
   return AMAZON_BOT_CHALLENGE_PATTERNS.some((pattern) => pattern.test(body));
+}
+
+const RESULTS_PAGE_PATTERN = /s-search-result|s-main-slot|s-result-list|no results for/i;
+
+/** An empty results page still carries the results container; a stand-in page, such as a sign-in, does not. */
+export function isSearchResultsPage(html: string): boolean {
+  return RESULTS_PAGE_PATTERN.test(html);
+}
+
+const STAND_IN_PAGE_MAX_TEXT = 600;
+const PAGE_SUMMARY_MAX_LENGTH = 160;
+const EMAIL_PATTERN = /[^\s@]{1,64}@[^\s@]{1,255}/g;
+
+/**
+ * What an unrecognised page says about itself. Only a short stand-in page is quoted beyond its title:
+ * a full page fetched with a session cookie can carry the account's name and address.
+ */
+export function describeAmazonPage(html: string): string | undefined {
+  const $ = cheerio.load(html);
+  const title = tidy($('title').first().text());
+  $('head, script, style, noscript, template').remove();
+  $('body *').append(' ');
+  const text = tidy($('body').text());
+  const quoted = text.length <= STAND_IN_PAGE_MAX_TEXT ? text : '';
+  const summary = [title, quoted].filter(Boolean).join(' - ');
+  if (!summary) return undefined;
+  return summary.length > PAGE_SUMMARY_MAX_LENGTH ? `${summary.slice(0, PAGE_SUMMARY_MAX_LENGTH - 3).trimEnd()}...` : summary;
+}
+
+function tidy(value: string): string {
+  return value.replace(EMAIL_PATTERN, '(email)').replace(/\s+/g, ' ').trim();
 }

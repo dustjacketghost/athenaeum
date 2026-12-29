@@ -78,6 +78,7 @@ const PROVIDER_CLASSES = [
   ],
   controllers: [MetadataFetchController],
   exports: [
+    HardcoverProvider,
     AudibleDiscoveryService,
     GoodreadsDiscoveryService,
     MetadataFetchService,

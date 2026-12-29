@@ -7,6 +7,7 @@ import type {
   BookRequestMediaKind,
   BookRequestStatus,
   BookRequestSubscriber,
+  BookRequestShownTrackingStatus,
   BookRequestTrackingStatus,
 } from '@bookorbit/types';
 import { DOWNLOAD_CLIENT_ALWAYS_DELETES_REMOTE, autoTrackingStatus, isTrackingManual } from '@bookorbit/types';
@@ -37,6 +38,7 @@ export function mapBookRequestRow(
     mediaKind: r.mediaKind as BookRequestMediaKind,
     status: r.status as BookRequestStatus,
     ...trackingFields(r, today),
+    releaseCheck: r.releaseCheckedAt ? { checkedAt: r.releaseCheckedAt.toISOString(), sites: r.releaseCheckSites ?? [] } : null,
     title: r.title,
     subtitle: r.subtitle,
     authors: r.authors ?? [],
@@ -142,9 +144,9 @@ export function mapBookRequestDownload({
 function trackingFields(
   r: BookRequestJoinedRow['request'],
   today: string,
-): { trackingStatus: BookRequestTrackingStatus | null; trackingStatusAuto: boolean } {
+): { trackingStatus: BookRequestShownTrackingStatus | null; trackingStatusAuto: boolean } {
   if (r.status !== 'available' && isTrackingManual(r.trackingStatusSource ?? null, r.trackingStatus ?? null)) {
     return { trackingStatus: (r.trackingStatus as BookRequestTrackingStatus | null) ?? null, trackingStatusAuto: false };
   }
-  return { trackingStatus: autoTrackingStatus(r.status, r.publishedDate ?? null, today), trackingStatusAuto: true };
+  return { trackingStatus: autoTrackingStatus(r.status, r.publishedDate ?? null, today, r.releaseCheckFailed === true), trackingStatusAuto: true };
 }
