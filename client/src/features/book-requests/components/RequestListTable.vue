@@ -15,6 +15,7 @@ import { formatBytes } from '@/lib/formatting'
 import { useUiTextScale } from '@/lib/ui-text-scale'
 import type { RequestListDensity } from '../composables/useRequestListDensity'
 import { useRequestFormatText } from '../composables/useRequestFormatText'
+import { useRequestSeriesLine } from '../composables/useRequestSeriesLine'
 import {
   BOOK_MIN_WIDTH,
   MIN_COLUMN_WIDTH,
@@ -47,6 +48,7 @@ import RequestCover from './RequestCover.vue'
 import RequestNextStepButton from './RequestNextStepButton.vue'
 import RequestPairCover from './RequestPairCover.vue'
 import RequestRowMenu from './RequestRowMenu.vue'
+import RequestSeriesLine from './RequestSeriesLine.vue'
 import RequestStatusBadge from './RequestStatusBadge.vue'
 import RequestReleaseCheckButton from './RequestReleaseCheckButton.vue'
 import RequestTrackingStatusSelect from './RequestTrackingStatusSelect.vue'
@@ -116,6 +118,7 @@ function viewFor(row: BookRequestItem): RowView {
 
 const columns = useRequestTableColumns()
 const { shown: showFormatText } = useRequestFormatText()
+const { shown: showSeriesLine } = useRequestSeriesLine()
 const visibleColumns = computed(() => columns.visibleColumns.value)
 const textScale = useUiTextScale()
 
@@ -651,6 +654,7 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
                     </RouterLink>
                     <CopyTextButton :text="row.title" :label="t('bookRequests.copy.title')" :size="12" />
                   </div>
+                  <RequestSeriesLine v-if="showSeriesLine" :request="row" />
                   <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
                     <span v-if="authorLine(row)" class="min-w-0 truncate">{{ authorLine(row) }}</span>
                     <CopyTextButton v-if="authorLine(row)" :text="authorLine(row)" :label="t('bookRequests.copy.author')" :size="11" />
@@ -847,6 +851,7 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
                   </RouterLink>
                   <CopyTextButton :text="row.title" :label="t('bookRequests.copy.title')" :size="12" />
                 </div>
+                <RequestSeriesLine v-if="showSeriesLine" :request="row" />
                 <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
                   <span v-if="authorLine(row)" class="min-w-0 truncate">{{ authorLine(row) }}</span>
                   <CopyTextButton v-if="authorLine(row)" :text="authorLine(row)" :label="t('bookRequests.copy.author')" :size="11" />

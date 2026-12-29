@@ -81,13 +81,12 @@ export function candidateTitle(candidate: MetadataCandidate): string {
 }
 
 /**
- * A candidate's series index is a label ("01", "1.5"); a request stores a whole number. A request
- * for book 1.5 is still a request for that book, so narrow rather than refuse the submission.
+ * A candidate's series index is a label ("01", "1.5"); a request stores the number.
  */
 function requestSeriesIndex(candidate: MetadataCandidate): number | null {
   if (candidate.seriesIndex == null) return null
   const parsed = Number.parseFloat(candidate.seriesIndex)
-  return Number.isFinite(parsed) ? Math.trunc(parsed) : null
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
 }
 
 /** One answer per medium asked about, so a pair search can hold both without one overwriting the other. */

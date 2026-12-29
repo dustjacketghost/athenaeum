@@ -342,8 +342,8 @@ function positionCovers(position: string, index: number): boolean | null {
 }
 
 /**
- * Whether positions `from` to `to` can hold the requested book. A request keeps a whole number and
- * the request form drops the fraction, so a novella numbered 3.5 is asked for as 3: a whole-number
+ * Whether positions `from` to `to` can hold the requested book. Requests made before
+ * they kept a fraction, or by an older app, ask for a novella numbered 3.5 as 3: a whole-number
  * request stands for anything from that number up to the next, and the title tells 3 from 3.5.
  */
 function holdsRequested(from: number, to: number, requested: number): boolean {

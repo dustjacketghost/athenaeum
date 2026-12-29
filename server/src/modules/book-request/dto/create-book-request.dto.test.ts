@@ -21,6 +21,14 @@ describe('CreateBookRequestDto', () => {
     expect(await validate(dto(coverUrl))).not.toEqual([]);
   });
 
+  it.each([0, 6, 6.5])('accepts series number %s', async (seriesIndex) => {
+    await expect(validate(Object.assign(dto(null), { seriesIndex }))).resolves.toEqual([]);
+  });
+
+  it.each([-1, Number.NaN, 'two'])('rejects series number %s', async (seriesIndex) => {
+    expect(await validate(Object.assign(dto(null), { seriesIndex }))).not.toEqual([]);
+  });
+
   it('allows an omitted cover', async () => {
     await expect(validate(dto(null))).resolves.toEqual([]);
   });

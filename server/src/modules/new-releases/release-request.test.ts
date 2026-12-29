@@ -50,10 +50,10 @@ describe('requestFor', () => {
     });
   });
 
-  it('names the Audible edition for an audiobook and leaves out a fractional series number', () => {
+  it('names the Audible edition for an audiobook and keeps a fractional series number', () => {
     const dto = requestFor(release({ seriesIndex: 4.5 }), 'audiobook');
     expect(dto).toMatchObject({ mediaKind: 'audiobook', publishedDate: '2027-03-16', providerKey: 'audible', providerId: 'B0AUDIO' });
-    expect(dto.seriesIndex).toBeUndefined();
+    expect(dto.seriesIndex).toBe(4.5);
     expect(dto.isbn13).toBeUndefined();
   });
 });

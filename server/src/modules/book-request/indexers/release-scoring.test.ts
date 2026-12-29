@@ -332,6 +332,19 @@ describe('scoreRelease', () => {
      * Seen live on 2026-12-01: "Threshing Day" is The Empyrean 3.5, the request form stored it as 3,
      * and the tracker's stated 3.5 marked the right release as another volume.
      */
+    it('holds a request that kept its half number to exactly that book', () => {
+      const novella = request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: 3.5 });
+      const stated = (position: string) =>
+        scoreRelease(
+          release({ title: 'Rebecca Yarros - Threshing Day [M4B]', format: 'm4b', series: [{ name: 'The Empyrean', position }] }),
+          novella,
+        );
+
+      expect(pointsFor(stated('3.5'), 'authorMatch')).toBe(61);
+      expect(pointsFor(stated('3'), 'titleMatch')).toBe(0);
+      expect(pointsFor(stated('4'), 'titleMatch')).toBe(0);
+    });
+
     it('keeps them for a half-numbered book the request could only store as a whole number', () => {
       const novella = request({ title: 'Threshing Day', authors: ['Rebecca Yarros'], seriesName: 'The Empyrean', seriesIndex: 3 });
       const stated = (position: string) =>
