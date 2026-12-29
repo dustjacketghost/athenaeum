@@ -50,4 +50,27 @@ describe('ProviderConfigPanel', () => {
     expect(wrapper.findAll('[role="switch"]')).toHaveLength(12)
     wrapper.unmount()
   })
+
+  it('opens and closes the cookie steps from the button beside the Amazon cookie field', async () => {
+    const wrapper = mount(ProviderConfigPanel, {
+      props: { config: legacyConfigWithoutLibroFm(), statuses: [], saving: false },
+    })
+
+    const buttons = wrapper.findAll('button[aria-label="How to get a cookie"]')
+    expect(buttons).toHaveLength(1)
+    const button = buttons[0]!
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.text()).not.toContain('copy(document.cookie)')
+
+    await button.trigger('click')
+    const guide = wrapper.find(`[id="${button.attributes('aria-controls')}"]`)
+    expect(button.attributes('aria-expanded')).toBe('true')
+    expect(guide.findAll('li')).toHaveLength(5)
+    expect(guide.find('code').text()).toBe('copy(document.cookie)')
+
+    await button.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.text()).not.toContain('copy(document.cookie)')
+    wrapper.unmount()
+  })
 })

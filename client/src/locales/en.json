@@ -3191,6 +3191,15 @@
           "googleCoverSearch": "Show Google Books in Find cover online when this source is enabled.",
           "audiobookdbApiKey": "Optional. A free key from your audiobookdb.org account settings raises the daily limit."
         },
+        "amazonCookieGuide": {
+          "title": "How to get a cookie",
+          "open": "In Chrome on a computer, open an Incognito window and go to Amazon. Don't sign in.",
+          "search": "If Amazon shows a \"Continue shopping\" button, press it. Then search for any book.",
+          "console": "Open View > Developer > Developer Tools (Ctrl+Shift+I on Windows), then the Console tab.",
+          "copy": "Type this by hand and press Return. \"undefined\" is the normal reply.",
+          "paste": "Paste into the Cookie box above, press Test, then save.",
+          "note": "A cookie works like a key, so don't share it. Get a new one if Amazon stops answering."
+        },
         "hints": {
           "google": "Broad coverage from Google's book index. Google Books now requires an API key before this provider can be enabled.",
           "amazon": "Session cookie is recommended. Paste cookie value only (no \"Cookie:\").",
