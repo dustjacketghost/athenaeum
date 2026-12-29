@@ -56,7 +56,10 @@ import { localizedRequestActionFailure } from '../requestActionFailure'
 import { currentRequestProgress, requestPresentationStatus } from '../requestPipeline'
 import { statusShowsTracking } from '../requestCombinedStatus'
 import { useRequestSourceStatus } from '../composables/useRequestSourceStatus'
+import RequestReleaseCheckAnswers from './RequestReleaseCheckAnswers.vue'
+import RequestReleaseCheckButton from './RequestReleaseCheckButton.vue'
 import RequestTrackingStatusSelect from './RequestTrackingStatusSelect.vue'
+import { useReleaseCheckToast } from '../composables/useReleaseCheck'
 import { sourceDotClass } from '../sourceColors'
 import { useSeriesBooks } from '@/features/new-releases/composables/useSeriesBooks'
 import { dragCarriesFiles, pickedFromDrop, pickedFromInput, restoreZippedEpubs, type PickedUpload } from '../requestUploadFiles'
@@ -67,6 +70,7 @@ const router = useRouter()
 const { hasPermission } = usePermissions()
 const { user } = useAuth()
 const { allowed: canSeeSeries, showSeries } = useSeriesBooks()
+const showReleaseCheckResult = useReleaseCheckToast()
 const drawer = inject(REQUEST_DRAWER, null)
 
 /** The same window the list behind the drawer collapses its own refreshes into. */
@@ -714,6 +718,11 @@ async function handleTrackingChange(current: BookRequestItem, trackingStatus: Bo
   if (applyUpdate(outcome, 'bookRequests.errors.trackingStatusChangeFailed')) toast.success(t('bookRequests.toasts.trackingStatusChanged'))
 }
 
+async function handleCheckRelease(current: BookRequestItem) {
+  const outcome = await actions.checkRelease(current.id)
+  if (applyUpdate(outcome, 'bookRequests.releaseCheck.toastError') && outcome.item) showReleaseCheckResult(outcome.item)
+}
+
 /**
  * This half with the destination picked here, and its partner with its own: the two media are
  * often filed into different libraries, so one choice must not be applied to both. The partner is
@@ -1160,7 +1169,9 @@ async function handleFileAnyway() {
               <div v-if="showsTrackingStatus" class="mt-2.5 flex items-center gap-2" data-testid="request-detail-status">
                 <span class="text-xs text-muted-foreground">{{ t('bookRequests.table.status') }}</span>
                 <RequestTrackingStatusSelect :request="request" :editable="canEditTracking" :busy="busy" @change="handleTrackingChange" />
+                <RequestReleaseCheckButton v-if="canEditTracking" :request="request" :busy="busy" @check="handleCheckRelease" />
               </div>
+              <RequestReleaseCheckAnswers v-if="showsTrackingStatus" :request="request" />
             </div>
           </header>
 

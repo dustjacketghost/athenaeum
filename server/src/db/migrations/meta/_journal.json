@@ -1653,6 +1653,13 @@
       "when": 1798503820922,
       "tag": "0235_series_drops",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1798570701826,
+      "tag": "0236_release_check",
+      "breakpoints": true
     }
   ]
 }

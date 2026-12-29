@@ -14065,6 +14065,7 @@
     "trackingStatus": {
       "none": "None",
       "format_not_available": "Format Not Available",
+      "check_failed": "Couldn't Check",
       "not_yet_released": "Not Yet Released",
       "missing": "Missing",
       "grabbed": "Grabbed",
@@ -14073,6 +14074,18 @@
       "autoHint": "Set automatically from the release date",
       "groupAuto": "Automatic",
       "groupManual": "Set by hand"
+    },
+    "releaseCheck": {
+      "button": "Check again",
+      "label": "Check the release date again for {title}",
+      "found": "{provider}: {date}",
+      "noDate": "{provider}: listed, no release date",
+      "notFound": "{provider}: not found",
+      "toastFound": "Release date: {date}",
+      "toastNone": "No site lists this format",
+      "toastFailed": "Some sites couldn't be checked",
+      "toastNoSites": "No book sites are turned on to check",
+      "toastError": "Couldn't check the release date"
     },
     "columns": {
       "button": "Columns",

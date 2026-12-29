@@ -1,5 +1,6 @@
 import type { BookRequestVerificationReason } from "./book-request-review";
 import type { BookRequestDownloadItem } from "./download-client";
+import type { MetadataProviderKey, MetadataProviderProblem, MetadataProviderSearchOutcome } from "./metadata-fetch";
 import { AUDIO_FORMAT_LIST, COMIC_FORMAT_LIST, EBOOK_FORMAT_LIST } from "./book";
 
 /** What a book can be requested as: an ebook or an audiobook, alone or as a pair. */
@@ -58,6 +59,39 @@ export const MAX_TORRENT_FILE_BYTES = 2 * 1024 * 1024;
 export const BOOK_REQUEST_TRACKING_STATUSES = ["format_not_available", "not_yet_released", "missing", "grabbed"] as const;
 export type BookRequestTrackingStatus = (typeof BOOK_REQUEST_TRACKING_STATUSES)[number];
 
+/**
+ * Fork: the statuses a request can show or be filtered by. `check_failed` is worked out, never set
+ * by hand: no release date is known, and at least one site could not be asked for it.
+ */
+export const BOOK_REQUEST_SHOWN_TRACKING_STATUSES = [
+  "format_not_available",
+  "check_failed",
+  "not_yet_released",
+  "missing",
+  "grabbed",
+] as const satisfies readonly (BookRequestTrackingStatus | "check_failed")[];
+export type BookRequestShownTrackingStatus = (typeof BOOK_REQUEST_SHOWN_TRACKING_STATUSES)[number];
+
+/** Fork: what one site said when asked for a release date. */
+export type BookRequestReleaseCheckResult = "found" | "no_date" | "not_found" | "failed";
+
+export interface BookRequestReleaseCheckSite {
+  provider: MetadataProviderKey;
+  label: string;
+  result: BookRequestReleaseCheckResult;
+  /** YYYY-MM-DD, only when found. */
+  date?: string;
+  /** Only when failed: how the site stopped, and why when it is known. */
+  outcome?: MetadataProviderSearchOutcome;
+  problem?: MetadataProviderProblem;
+}
+
+/** Fork: the last time the release date was looked up, and what each site asked said. */
+export interface BookRequestReleaseCheck {
+  checkedAt: string;
+  sites: BookRequestReleaseCheckSite[];
+}
+
 /** Fork: a tracking choice from the list, where "auto" hands the status back to the release date. */
 export type BookRequestTrackingChoice = BookRequestTrackingStatus | null | "auto";
 
@@ -66,11 +100,17 @@ export const TRACKING_SETTLED_STATUSES = ["available", "cancelled", "rejected"] 
 
 /**
  * Fork: the tracking status the release date implies. No full release date reads as the format not
- * being available; a future one as not yet released; a past one as missing. `today` is YYYY-MM-DD.
+ * being available, unless a site could not be asked; a future one as not yet released; a past one as
+ * missing. `today` is YYYY-MM-DD.
  */
-export function autoTrackingStatus(status: string, publishedDate: string | null, today: string): BookRequestTrackingStatus | null {
+export function autoTrackingStatus(
+  status: string,
+  publishedDate: string | null,
+  today: string,
+  checkFailed = false,
+): BookRequestShownTrackingStatus | null {
   if ((TRACKING_SETTLED_STATUSES as readonly string[]).includes(status)) return null;
-  if (!publishedDate) return "format_not_available";
+  if (!publishedDate) return checkFailed ? "check_failed" : "format_not_available";
   return publishedDate > today ? "not_yet_released" : "missing";
 }
 
@@ -81,7 +121,7 @@ export function isTrackingManual(source: string | null, trackingStatus: string |
 
 /** The list filter's extra value for "no tracking status set". */
 export const BOOK_REQUEST_TRACKING_STATUS_NONE = "none" as const;
-export type BookRequestTrackingStatusFilter = BookRequestTrackingStatus | typeof BOOK_REQUEST_TRACKING_STATUS_NONE;
+export type BookRequestTrackingStatusFilter = BookRequestShownTrackingStatus | typeof BOOK_REQUEST_TRACKING_STATUS_NONE;
 
 export interface UpdateBookRequestTrackingStatusPayload {
   trackingStatus: BookRequestTrackingStatus | null;
@@ -510,9 +550,11 @@ export interface BookRequestItem extends BookRequestWorkSnapshot {
   mediaKind: StoredBookRequestMediaKind;
   status: BookRequestStatus;
   /** Set by hand, or (Fork) worked out from the release date when `trackingStatusAuto`. */
-  trackingStatus: BookRequestTrackingStatus | null;
+  trackingStatus: BookRequestShownTrackingStatus | null;
   /** Fork: true when the status follows the release date rather than a choice someone made. */
   trackingStatusAuto: boolean;
+  /** Fork: null until the release date has been looked up. */
+  releaseCheck: BookRequestReleaseCheck | null;
   preferredFormats: string[];
   /** Who should read an audiobook, when the requester said. Always null on an ebook. */
   narrator: string | null;

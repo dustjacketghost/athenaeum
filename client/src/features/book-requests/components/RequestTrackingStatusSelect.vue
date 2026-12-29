@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, Sparkles } from '@lucide/vue'
 import { BOOK_REQUEST_TRACKING_STATUSES } from '@bookorbit/types'
-import type { BookRequestItem, BookRequestTrackingStatus, BookRequestTrackingChoice } from '@bookorbit/types'
+import type { BookRequestItem, BookRequestShownTrackingStatus, BookRequestTrackingChoice } from '@bookorbit/types'
 
 /**
  * The hand-set tracking status on one request. A select when the viewer may change it, plain text
@@ -22,8 +22,9 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 /** The same pill tones as the State column, so the two read as one family. */
-const TONES: Record<BookRequestTrackingStatus, string> = {
+const TONES: Record<BookRequestShownTrackingStatus, string> = {
   format_not_available: 'border-warning/40 bg-warning/10 text-warning',
+  check_failed: 'border-border bg-muted text-muted-foreground',
   not_yet_released: 'border-info/40 bg-info/10 text-info',
   missing: 'border-destructive/40 bg-destructive/10 text-destructive',
   grabbed: 'border-success/40 bg-success/10 text-success',

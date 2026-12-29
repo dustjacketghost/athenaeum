@@ -5,7 +5,7 @@ import {
   BOOK_REQUEST_SORT_FIELDS,
   BOOK_REQUEST_STATUSES,
   BOOK_REQUEST_TRACKING_STATUS_NONE,
-  BOOK_REQUEST_TRACKING_STATUSES,
+  BOOK_REQUEST_SHOWN_TRACKING_STATUSES,
 } from '@bookorbit/types'
 import type {
   BookRequestListView,
@@ -87,7 +87,7 @@ export function parseListQuery(query: LocationQuery, allowRequester: boolean): R
     format: oneOf(single(query.format), BOOK_REQUEST_MEDIA_KINDS),
     requester: allowRequester && Number.isInteger(requester) && requester > 0 ? requester : '',
     approval: oneOf(single(query.approval), ['needed', 'skipped'] as const),
-    tracking: oneOf(single(query.tracking), [...BOOK_REQUEST_TRACKING_STATUSES, BOOK_REQUEST_TRACKING_STATUS_NONE]),
+    tracking: oneOf(single(query.tracking), [...BOOK_REQUEST_SHOWN_TRACKING_STATUSES, BOOK_REQUEST_TRACKING_STATUS_NONE]),
     sort,
     dir,
     page: Number.isInteger(page) && page > 1 ? page : 1,

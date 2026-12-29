@@ -43,6 +43,8 @@ export interface ProviderRunSummary {
   provider: MetadataProviderKey;
   served: MetadataCacheServedProvider | null;
   outboundRequests: number;
+  /** Fork: a request that failed along the way, whether or not the provider still found something. */
+  trouble?: MetadataProviderProblem;
 }
 
 interface ProviderSearchResult {
@@ -200,7 +202,10 @@ export class MetadataFetchService {
     const context = await this.executor.resolveContext(provider.cache);
     const deadline = createDeadline(timeoutMs);
     const run = new ProviderRun(provider, params, directive, context, deadline.signal, this.executor);
-    const summary = (): ProviderRunSummary => ({ provider: provider.key, served: run.served, outboundRequests: run.outboundRequests });
+    const summary = (): ProviderRunSummary => {
+      const { trouble } = run;
+      return { provider: provider.key, served: run.served, outboundRequests: run.outboundRequests, ...(trouble ? { trouble } : {}) };
+    };
 
     try {
       const ranked = await withHardGuard(this.fetchFromProvider(run), timeoutMs + HARD_GUARD_MARGIN_MS);

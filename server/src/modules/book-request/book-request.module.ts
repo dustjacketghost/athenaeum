@@ -81,7 +81,9 @@ import { RequestSeedService } from './fulfillment/request-seed.service';
 import { RequestUserCleanupService } from './fulfillment/request-user-cleanup.service';
 import { RequestCompanionService } from './fulfillment/request-companion.service';
 import { RequestLibraryMatchService } from './fulfillment/request-library-match.service';
+import { ReleaseDateSiteLookup } from './fulfillment/release-date-site-lookup.service';
 import { RequestReleaseDateService } from './fulfillment/request-release-date.service';
+import { MetadataPreferencesModule } from '../metadata-preferences/metadata-preferences.module';
 import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
 import { EmailModule } from '../email/email.module';
 import { BookRequestAlertController } from './book-request-alerts.controller';
@@ -101,6 +103,7 @@ import { UpcomingRequestsService } from './upcoming-requests.service';
     SetupOverviewModule,
     LibraryModule,
     MetadataFetchModule,
+    MetadataPreferencesModule,
     AppSettingsModule,
     AuditModule,
     BookDockModule,
@@ -202,6 +205,7 @@ import { UpcomingRequestsService } from './upcoming-requests.service';
     { provide: RequestUploadReceiver, useExisting: RequestUploadService },
     RequestCompanionService,
     RequestLibraryMatchService,
+    ReleaseDateSiteLookup,
     RequestReleaseDateService,
     RequestVerificationService,
     RequestSeedService,

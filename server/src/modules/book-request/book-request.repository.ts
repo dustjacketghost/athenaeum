@@ -28,11 +28,13 @@ import {
   BOOK_REQUEST_MEDIA_KINDS,
   Permission,
   SETTLED_BOOK_REQUEST_STATUSES,
+  TRACKING_SETTLED_STATUSES,
   WORKER_WRITABLE_BOOK_REQUEST_STATUSES,
 } from '@bookorbit/types';
 import type {
   BookRequestHandbackCode,
   BookRequestMediaKind,
+  BookRequestReleaseCheckSite,
   BookRequestRequesterOption,
   BookRequestSortDirection,
   BookRequestSortField,
@@ -225,6 +227,7 @@ function effectiveTrackingStatus(table: RequestTable, today: string): SQL<string
     when ${table.status} = 'available' then null
     when ${manual} then ${table.trackingStatus}
     when ${table.status} in ('cancelled', 'rejected') then null
+    when ${table.publishedDate} is null and ${table.releaseCheckFailed} then 'check_failed'
     when ${table.publishedDate} is null then 'format_not_available'
     when ${table.publishedDate} > ${today}::date then 'not_yet_released'
     else 'missing'
@@ -637,6 +640,35 @@ export class BookRequestRepository {
       .orderBy(asc(bookRequests.id))
       .limit(limit);
     return rows.map((row) => row.id);
+  }
+
+  /**
+   * Fork: waiting requests with no release date that were never looked up, or whose last lookup
+   * could not ask every site and is older than `failedBefore`. Longest waiting first.
+   */
+  async findUncheckedReleaseIds(failedBefore: Date, limit: number): Promise<number[]> {
+    const rows = await this.db
+      .select({ id: bookRequests.id })
+      .from(bookRequests)
+      .where(
+        and(
+          inArray(bookRequests.mediaKind, ['ebook', 'audiobook']),
+          isNull(bookRequests.publishedDate),
+          notInArray(bookRequests.status, [...TRACKING_SETTLED_STATUSES]),
+          or(isNull(bookRequests.releaseCheckedAt), and(eq(bookRequests.releaseCheckFailed, true), lt(bookRequests.releaseCheckedAt, failedBefore))),
+        ),
+      )
+      .orderBy(sql`${bookRequests.releaseCheckedAt} asc nulls first`, asc(bookRequests.id))
+      .limit(limit);
+    return rows.map((row) => row.id);
+  }
+
+  /** Fork: `updatedAt` stays put, because automatic searching times its retries by it. */
+  async recordReleaseCheck(id: number, checkedAt: Date, failed: boolean, sites: BookRequestReleaseCheckSite[]): Promise<void> {
+    await this.db
+      .update(bookRequests)
+      .set({ releaseCheckedAt: checkedAt, releaseCheckFailed: failed, releaseCheckSites: sites, updatedAt: sql`${bookRequests.updatedAt}` })
+      .where(eq(bookRequests.id, id));
   }
 
   /** Fills a missing cover only, so art a person picked is never replaced. Returns whether it was set. */

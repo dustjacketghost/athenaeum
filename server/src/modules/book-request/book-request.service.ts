@@ -25,6 +25,7 @@ import {
   Permission,
   REQUEST_LANGUAGE_CODES,
   SETTLED_BOOK_REQUEST_STATUSES,
+  TRACKING_SETTLED_STATUSES,
   toRequestLanguage,
   toRequestNarrator,
 } from '@bookorbit/types';
@@ -1268,6 +1269,18 @@ export class BookRequestService {
       );
       this.gateway.emitChanged();
     }
+    return this.getOne(id, user);
+  }
+
+  /** Fork: looks the release date up again right now; whoever may set the tracking status may ask. */
+  async checkRelease(id: number, user: RequestUser): Promise<BookRequestItem> {
+    const joined = await this.repo.findById(id);
+    if (!joined) throw new NotFoundException('Book request not found');
+    if (!this.canDrive(joined.request, user)) throw new ForbiddenException('You cannot change this book request');
+    if ((TRACKING_SETTLED_STATUSES as readonly string[]).includes(joined.request.status)) {
+      throw new BadRequestException('A finished request has no release date to check');
+    }
+    await this.releaseDates?.checkNow(id);
     return this.getOne(id, user);
   }
 

@@ -30,6 +30,7 @@ function request(overrides: Partial<BookRequestItem> = {}): BookRequestItem {
     status: 'approved',
     trackingStatus: null,
     trackingStatusAuto: false,
+    releaseCheck: null,
     preferredFormats: [],
     note: null,
     targetLibraryId: 1,

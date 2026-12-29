@@ -30,6 +30,7 @@ function request(overrides: Partial<BookRequestItem> = {}): BookRequestItem {
     status: 'available',
     trackingStatus: null,
     trackingStatusAuto: false,
+    releaseCheck: null,
     preferredFormats: [],
     narrator: null,
     note: null,
@@ -228,6 +229,17 @@ describe('RequestListTable released and tracking', () => {
     expect(wrapper.emitted('set-tracking-status')?.[0]).toEqual([expect.objectContaining({ id: 1613 }), 'grabbed'])
     await select.trigger('click')
     expect(wrapper.emitted('open')).toBeUndefined()
+  })
+
+  it('fork: offers a release check only on a waiting request without a date, and hands it to the page', async () => {
+    const undated = render([request({ status: 'approved', matchedBookId: null, publishedDate: null, trackingStatus: 'check_failed' })])
+    const button = undated.get('button[aria-label^="Check the release date"]')
+    await button.trigger('click')
+    expect(undated.emitted('check-release')?.[0]).toEqual([expect.objectContaining({ id: 1613 })])
+    expect(undated.emitted('open')).toBeUndefined()
+
+    const dated = render([request({ status: 'approved', matchedBookId: null, publishedDate: '2026-08-04', trackingStatus: 'missing' })])
+    expect(dated.find('button[aria-label^="Check the release date"]').exists()).toBe(false)
   })
 
   it('shows tracking read-only to someone who cannot drive the request', () => {
