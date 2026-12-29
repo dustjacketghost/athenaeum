@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive, ref } from 'vue'
 import type { BookDetailsLayout, StorygraphBookRating } from '@bookorbit/types'
 import { fetchStorygraphBookRating, linkStorygraphBookRating, refreshStorygraphBookRating } from '@/features/storygraph/api/storygraph-ratings.api'
+import { cancelStorygraphPendingLink } from '@/features/storygraph/api/storygraph.api'
 import BookDetailsAltLayout from '../BookDetailsAltLayout.vue'
 import { provideBookDetailsLayout, type BookDetailsLayoutSources, type LayoutRatingBadge } from '../context'
 
@@ -16,6 +17,10 @@ vi.mock('@/features/storygraph/api/storygraph-ratings.api', () => ({
   refreshStorygraphBookRating: vi.fn<(bookId: number) => Promise<StorygraphBookRating>>(),
   linkStorygraphBookRating: vi.fn<(bookId: number, input: string) => Promise<StorygraphBookRating>>(),
 }))
+vi.mock('@/features/storygraph/api/storygraph.api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/storygraph/api/storygraph.api')>()),
+  cancelStorygraphPendingLink: vi.fn<(bookId: number) => Promise<void>>(),
+}))
 vi.mock('../../tabs/sheet/edit-metadata-sheet', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../tabs/sheet/edit-metadata-sheet')>()),
   useEditMetadataSheetOptional: () => (state.editing ? {} : null),
@@ -26,7 +31,7 @@ const URL = 'https://app.thestorygraph.com/books/abc-123'
 const badge: LayoutRatingBadge = { key: 'storygraph', label: 'StoryGraph', fallback: 'ST', iconUrl: null, url: null, score: '4.3', tooltip: '' }
 
 function rating(overrides: Partial<StorygraphBookRating> = {}): StorygraphBookRating {
-  return { bookId: 1, available: true, storygraphBookId: 'abc-123', rating: 4.32, outcome: 'rated', checkedAt: null, ...overrides }
+  return { bookId: 1, available: true, storygraphBookId: 'abc-123', rating: 4.32, outcome: 'rated', checkedAt: null, pendingLink: null, ...overrides }
 }
 
 const onChanged = vi.fn<() => void>()
@@ -133,6 +138,21 @@ describe.each(['spread', 'cinematic'] as const)('StoryGraph rating in the %s lay
     expect(linkStorygraphBookRating).toHaveBeenCalledWith(1, URL)
     expect(body().find('[data-test="layout-storygraph-link"]').exists()).toBe(false)
     expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('says a saved link is waiting without raising an alert, and forgets it', async () => {
+    const pendingLink = { storygraphBookId: 'new', status: 'waiting' as const, savedAt: '2026-12-29T12:00:00.000Z' }
+    mockFetch.mockResolvedValueOnce(rating({ pendingLink })).mockResolvedValue(rating())
+    const wrapper = await open(layout, true)
+    await wrapper.get('[data-test="layout-more"]').trigger('click')
+    await flushPromises()
+    expect(body().get('[data-test="layout-storygraph-menu"] [role="status"]').text()).toBe('New link saved, waiting for StoryGraph to answer')
+    expect(body().find('[data-test="layout-storygraph-menu"] [role="alert"]').exists()).toBe(false)
+
+    await body().get('[data-test="layout-storygraph-forget"]').trigger('click')
+    await flushPromises()
+    expect(cancelStorygraphPendingLink).toHaveBeenCalledWith(1)
+    expect(body().find('[data-test="layout-storygraph-forget"]').exists()).toBe(false)
   })
 
   it('holds the rating controls back while the page is being edited', async () => {

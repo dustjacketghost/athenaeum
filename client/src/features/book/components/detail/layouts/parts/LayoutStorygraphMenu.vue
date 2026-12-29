@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ExternalLink, Link2, Loader2, RefreshCw } from '@lucide/vue'
+import { ExternalLink, Link2, Loader2, RefreshCw, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useBookDetailsLayout } from '../context'
 import { useLayoutStorygraphRating } from '../storygraph-rating'
 
@@ -27,6 +28,10 @@ function toggleLink() {
 
 async function handleRefresh() {
   await storygraph.refresh()
+}
+
+async function handleCancelLink() {
+  await storygraph.cancelLink()
 }
 
 async function handleLinkSubmit() {
@@ -80,6 +85,25 @@ async function handleLinkSubmit() {
         {{ t('common.save') }}
       </Button>
     </div>
-    <p v-if="storygraph.error" role="alert" class="max-w-64 px-2 pb-1.5 text-xs text-destructive">{{ storygraph.error }}</p>
+    <div v-if="storygraph.error" class="flex max-w-64 items-center gap-1 px-2 pb-1.5 text-xs">
+      <p :role="storygraph.waiting ? 'status' : 'alert'" :class="storygraph.waiting ? 'text-muted-foreground' : 'text-destructive'">
+        {{ storygraph.error }}
+      </p>
+      <Tooltip v-if="storygraph.pendingLink">
+        <TooltipTrigger as-child>
+          <button
+            type="button"
+            aria-label="Forget this link"
+            class="ms-auto inline-grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+            :disabled="storygraph.working"
+            data-test="layout-storygraph-forget"
+            @click="handleCancelLink"
+          >
+            <X class="size-3.5" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>Forget this link</TooltipContent>
+      </Tooltip>
+    </div>
   </div>
 </template>
