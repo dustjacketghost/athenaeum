@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, Loader2, Plug, SlidersHorizontal, TriangleAlert } from '@lucide/vue'
+import { ChevronDown, Info, Loader2, Plug, SlidersHorizontal, TriangleAlert } from '@lucide/vue'
 import type { ProviderConnectionTestResult } from '@bookorbit/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import { getProviderColor } from '@/lib/provider-colors'
 import type { ProviderChipView, ProviderDraftEntry, ProviderFieldDef, ProviderRowDef } from '../lib/provider-rows'
 import ProviderBrandTile from './ProviderBrandTile.vue'
+import ProviderFieldGuide from './ProviderFieldGuide.vue'
 
 const { t } = useI18n()
 
@@ -34,9 +35,12 @@ const emit = defineEmits<{
 const uid = useId()
 const nameId = computed(() => `provider-name-${uid}`)
 const panelId = computed(() => `provider-panel-${uid}`)
+const guideId = computed(() => `provider-guide-${uid}`)
 
 const hasFields = computed(() => props.row.fields.length > 0)
 const visibleFields = computed(() => props.row.fields.filter((field) => field.type !== 'checkbox' || typeof props.provider[field.key] === 'boolean'))
+const openGuideKey = ref<string | null>(null)
+const openGuide = computed(() => visibleFields.value.find((field) => field.key === openGuideKey.value)?.guide)
 const brandColor = computed(() => getProviderColor(props.row.key))
 
 const CHIP_CLASSES: Record<ProviderChipView['kind'], string> = {
@@ -69,6 +73,10 @@ function fieldValue(field: ProviderFieldDef): string {
 function onFieldInput(field: ProviderFieldDef, event: Event) {
   const input = event.target as HTMLInputElement
   emit('update:field', { key: field.key, value: field.type === 'checkbox' ? input.checked : input.value })
+}
+
+function toggleGuide(field: ProviderFieldDef) {
+  openGuideKey.value = openGuideKey.value === field.key ? null : field.key
 }
 
 function handleToggle() {
@@ -188,23 +196,38 @@ function handleExpandToggle() {
               <option v-for="option in field.options" :key="option" :value="option">{{ option }}</option>
             </select>
 
-            <input
-              v-else-if="field.type !== 'checkbox'"
-              :id="fieldId(field)"
-              v-bind="SECRET_INPUT_ATTRS"
-              :type="field.type === 'password' ? 'text' : field.type"
-              :name="`metadata-${row.key}-${field.key}`"
-              :value="fieldValue(field)"
-              :placeholder="field.placeholder ?? field.label"
-              :disabled="!canEditField(field)"
-              class="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-sm transition-shadow placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-              :class="{ 'input-secret': field.type === 'password' }"
-              @input="onFieldInput(field, $event)"
-            />
+            <div v-else-if="field.type !== 'checkbox'" class="flex items-center gap-1.5">
+              <input
+                :id="fieldId(field)"
+                v-bind="SECRET_INPUT_ATTRS"
+                :type="field.type === 'password' ? 'text' : field.type"
+                :name="`metadata-${row.key}-${field.key}`"
+                :value="fieldValue(field)"
+                :placeholder="field.placeholder ?? field.label"
+                :disabled="!canEditField(field)"
+                class="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-sm transition-shadow placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                :class="{ 'input-secret': field.type === 'password' }"
+                @input="onFieldInput(field, $event)"
+              />
+              <button
+                v-if="field.guide"
+                type="button"
+                class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground"
+                :aria-label="field.guide.title"
+                :title="field.guide.title"
+                :aria-expanded="openGuideKey === field.key"
+                :aria-controls="guideId"
+                @click="toggleGuide(field)"
+              >
+                <Info :size="16" aria-hidden="true" />
+              </button>
+            </div>
 
             <p v-if="field.helper" :id="`${fieldId(field)}-hint`" class="text-[11px] leading-snug text-muted-foreground">{{ field.helper }}</p>
           </div>
         </div>
+
+        <ProviderFieldGuide v-if="openGuide" :id="guideId" :guide="openGuide" />
 
         <div v-if="testable" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Button type="button" variant="outline" size="sm" :disabled="testing" @click="handleTest">

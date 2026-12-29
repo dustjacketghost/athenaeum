@@ -59,6 +59,17 @@ export function useProviderRows(): ComputedRef<ProviderRowDef[]> {
           type: 'password',
           placeholder: 'session-id=...; ubid-main=...; x-main=...',
           widthClass: SECRET_WIDTH,
+          guide: {
+            title: t('settings.metadata.providers.amazonCookieGuide.title'),
+            steps: [
+              { text: t('settings.metadata.providers.amazonCookieGuide.open') },
+              { text: t('settings.metadata.providers.amazonCookieGuide.search') },
+              { text: t('settings.metadata.providers.amazonCookieGuide.console') },
+              { text: t('settings.metadata.providers.amazonCookieGuide.copy'), code: 'copy(document.cookie)' },
+              { text: t('settings.metadata.providers.amazonCookieGuide.paste') },
+            ],
+            note: t('settings.metadata.providers.amazonCookieGuide.note'),
+          },
         },
       ],
     },

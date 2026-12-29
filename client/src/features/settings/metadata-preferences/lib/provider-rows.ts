@@ -9,6 +9,12 @@ export type ProviderGroupId = 'books' | 'audiobooks' | 'comics'
 
 export const PROVIDER_GROUP_ORDER: ProviderGroupId[] = ['books', 'audiobooks', 'comics']
 
+export interface ProviderFieldGuide {
+  title: string
+  steps: readonly { text: string; code?: string }[]
+  note?: string
+}
+
 export interface ProviderFieldDef {
   key: string
   label: string
@@ -16,6 +22,8 @@ export interface ProviderFieldDef {
   options?: readonly string[]
   placeholder?: string
   helper?: string
+  /** Steps for getting the value, opened by the information button beside the field. */
+  guide?: ProviderFieldGuide
   /** Editable while the provider is still off, because enabling it depends on this value. */
   alwaysEditable?: boolean
   widthClass?: string
