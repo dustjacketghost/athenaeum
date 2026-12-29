@@ -3310,3 +3310,27 @@ describe('BookRequestService.removeMany', () => {
     expect(repo.remove).not.toHaveBeenCalled();
   });
 });
+
+describe('BookRequestService.checkRelease', () => {
+  function withDates(row: Record<string, unknown> = {}) {
+    const made = makeService({ repo: { findById: vi.fn().mockResolvedValue(joined(row)) } });
+    const releaseDates = { checkNow: vi.fn().mockResolvedValue(undefined) };
+    Object.assign(made.service, { releaseDates });
+    return { ...made, releaseDates };
+  }
+
+  it.each(['pending', 'approved', 'failed'])('looks the release date up while %s', async (status) => {
+    const { service, releaseDates } = withDates({ status });
+    await expect(service.checkRelease(10, user())).resolves.toMatchObject({ id: 10 });
+    expect(releaseDates.checkNow).toHaveBeenCalledWith(10);
+  });
+
+  it('refuses a stranger and a finished request', async () => {
+    const stranger = withDates({ userId: 2 });
+    await expect(stranger.service.checkRelease(10, user())).rejects.toBeInstanceOf(ForbiddenException);
+    const finished = withDates({ status: 'available' });
+    await expect(finished.service.checkRelease(10, user())).rejects.toBeInstanceOf(BadRequestException);
+    expect(stranger.releaseDates.checkNow).not.toHaveBeenCalled();
+    expect(finished.releaseDates.checkNow).not.toHaveBeenCalled();
+  });
+});

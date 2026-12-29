@@ -140,6 +140,13 @@ export class BookRequestController {
     return this.service.setTrackingStatus(id, dto.trackingStatus, user);
   }
 
+  /** Asks the book sites for the release date now. Waits for them, so the answer shows straight away. */
+  @Post(':id/release-check')
+  @HttpCode(HttpStatus.OK)
+  checkRelease(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: RequestUser) {
+    return this.service.checkRelease(id, user);
+  }
+
   @Post(':id/narrator')
   @HttpCode(HttpStatus.OK)
   setNarrator(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateBookRequestNarratorDto, @CurrentUser() user: RequestUser) {

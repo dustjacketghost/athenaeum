@@ -63,6 +63,19 @@ export class ProviderCallRecord {
     return mostTellingProblem(this.problems);
   }
 
+  /**
+   * Fork: `problem`, or failing that what the requests themselves show, for providers that swallow a
+   * failure without reporting it. Kept apart so the search panel's warnings stay as they are.
+   */
+  get trouble(): MetadataProviderProblem | undefined {
+    if (this.problem) return this.problem;
+    const unsuccessful = this.unsuccessfulRequests([404, 410]);
+    const refused = unsuccessful.find((outcome) => outcome.kind === 'status');
+    if (refused) return { reason: 'refused', httpStatus: refused.status };
+    if (unsuccessful.length > 0) return { reason: 'unreachable' };
+    return this.failures.length > 0 ? { reason: 'unreadable' } : undefined;
+  }
+
   markTruncated(): void {
     this.truncatedFlag = true;
   }

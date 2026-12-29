@@ -104,6 +104,11 @@ export class ProviderRun {
     return mostTellingProblem(this.results.map((result) => result.problem));
   }
 
+  /** Fork: like `problem`, but also covers failures the provider swallowed without reporting. */
+  get trouble(): MetadataProviderProblem | undefined {
+    return mostTellingProblem(this.results.map((result) => result.trouble));
+  }
+
   get retryAfterSeconds(): number | undefined {
     return this.results.find((result) => result.liveOutcome === 'throttled')?.retryAfterSeconds;
   }

@@ -4,8 +4,8 @@ import {
   BOOK_REQUEST_SORT_DIRECTIONS,
   BOOK_REQUEST_SORT_FIELDS,
   BOOK_REQUEST_STATUSES,
+  BOOK_REQUEST_SHOWN_TRACKING_STATUSES,
   BOOK_REQUEST_TRACKING_STATUS_NONE,
-  BOOK_REQUEST_TRACKING_STATUSES,
 } from '@bookorbit/types';
 import type {
   BookRequestMediaKind,
@@ -37,7 +37,7 @@ export class BookRequestSavedViewFiltersDto implements BookRequestSavedViewFilte
   approval?: 'needed' | 'skipped';
 
   @IsOptional()
-  @IsIn([...BOOK_REQUEST_TRACKING_STATUSES, BOOK_REQUEST_TRACKING_STATUS_NONE])
+  @IsIn([...BOOK_REQUEST_SHOWN_TRACKING_STATUSES, BOOK_REQUEST_TRACKING_STATUS_NONE])
   tracking?: BookRequestTrackingStatusFilter;
 
   @IsOptional()

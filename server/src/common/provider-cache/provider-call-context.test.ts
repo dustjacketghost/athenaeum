@@ -37,6 +37,22 @@ describe('provider call context', () => {
     expect(record.unsuccessfulRequests()).toEqual([]);
   });
 
+  it('explains trouble from the requests when the provider reported none', () => {
+    const refused = new ProviderCallRecord();
+    refused.recordRequest('GET a', { kind: 'status', status: 403 });
+    expect(refused.problem).toBeUndefined();
+    expect(refused.trouble).toEqual({ reason: 'refused', httpStatus: 403 });
+
+    const unreachable = new ProviderCallRecord();
+    unreachable.recordRequest('GET a', { kind: 'error', errorClass: 'TypeError' });
+    expect(unreachable.trouble).toEqual({ reason: 'unreachable' });
+
+    const answered = new ProviderCallRecord();
+    answered.recordRequest('GET a', { kind: 'status', status: 200 });
+    answered.recordRequest('GET b', { kind: 'status', status: 404 });
+    expect(answered.trouble).toBeUndefined();
+  });
+
   it('distinguishes requests by method and body', () => {
     expect(providerRequestKey('https://x.test/graphql', { method: 'post', body: '{"q":1}' })).not.toBe(
       providerRequestKey('https://x.test/graphql', { method: 'POST', body: '{"q":2}' }),

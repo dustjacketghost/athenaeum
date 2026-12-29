@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { MetadataCandidate, MetadataProviderKey, parseSeriesIndex } from '@bookorbit/types';
 
-import { markProviderDegraded, markProviderFailed } from '../../../../common/provider-cache/provider-call-context';
+import { markProviderDegraded, markProviderFailed, reportProviderProblem } from '../../../../common/provider-cache/provider-call-context';
 import type { ProviderCacheSpec } from '../../../../common/provider-cache/provider-cache-spec';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { appConfig } from '../../../../config/config';
@@ -184,6 +184,7 @@ export class KoboProvider implements IdentifiableProvider {
 
       if (isKoboChallengePage(fetched.html, toChallengeResponse(fetched))) {
         markProviderDegraded(`kobo.${context.op}: challenge page`);
+        reportProviderProblem({ reason: 'bot_check' });
         this.logger.warn(
           `[kobo] [fail] op=${context.op}${subject} status=${fetched.status} durationMs=${Date.now() - startedAt} attempts=${fetched.attempts} errorClass=KoboChallenge error="cloudflare challenge" - kobo fetch blocked`,
         );

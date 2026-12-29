@@ -1,6 +1,9 @@
-import { of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
+import { ReleaseDateSiteLookup } from './release-date-site-lookup.service';
 import { isSettledDate, RequestReleaseDateService } from './request-release-date.service';
+
+const ALL_SITES = ['amazon', 'itunes', 'kobo', 'google', 'hardcover', 'audible', 'librofm'];
 
 function makeService(byProvider: Record<string, unknown[]>, request: Record<string, unknown> = {}) {
   const repo = {
@@ -15,18 +18,29 @@ function makeService(byProvider: Record<string, unknown[]>, request: Record<stri
         ...request,
       },
     }),
+    recordReleaseCheck: vi.fn().mockResolvedValue(undefined),
+    findUncheckedReleaseIds: vi.fn().mockResolvedValue([]),
     setPublishedDate: vi.fn().mockResolvedValue(undefined),
     setCoverUrlIfMissing: vi.fn().mockResolvedValue(true),
     findOpenAudiobookIds: vi.fn().mockResolvedValue([]),
     findOpenEbookIdsWithoutDate: vi.fn().mockResolvedValue([]),
     findOpenDatedIds: vi.fn().mockResolvedValue([]),
   };
-  const metadata = { searchCandidates: vi.fn((_params: unknown, keys: string[]) => of(...((byProvider[keys[0]!] ?? []) as object[]))) };
+  const metadata = {
+    search: vi.fn((_params: unknown, keys: string[]): unknown =>
+      of(...(byProvider[keys[0]!] ?? []).map((candidate) => ({ kind: 'candidate', candidate }))),
+    ),
+  };
   const gateway = { emitChanged: vi.fn() };
   const appSettings = { getValue: vi.fn().mockResolvedValue('true'), setValue: vi.fn() };
   const throttle = { isThrottled: vi.fn().mockReturnValue(false) };
-  const service = new RequestReleaseDateService(repo as never, metadata as never, gateway as never, appSettings as never, throttle as never);
-  return { service, repo, metadata, gateway, appSettings, throttle };
+  const providerConfig = {
+    getProviderStatuses: vi.fn().mockResolvedValue(ALL_SITES.map((key) => ({ key, label: key, enabled: true, configured: true }))),
+  };
+  const hardcover = { findEbookEditions: vi.fn().mockResolvedValue({ editions: [] }) };
+  const sites = new ReleaseDateSiteLookup(metadata as never, throttle as never, providerConfig as never, hardcover as never);
+  const service = new RequestReleaseDateService(repo as never, sites, gateway as never, appSettings as never);
+  return { service, repo, metadata, gateway, appSettings, throttle, providerConfig, hardcover };
 }
 
 describe('RequestReleaseDateService', () => {
@@ -36,7 +50,7 @@ describe('RequestReleaseDateService', () => {
     });
     await expect(service.enrich(7)).resolves.toBe(true);
     expect(repo.setPublishedDate).toHaveBeenCalledWith(7, '2026-06-10', 2026);
-    expect(metadata.searchCandidates).toHaveBeenCalledTimes(1);
+    expect(metadata.search).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to Libro.fm when Audible has nothing', async () => {
@@ -63,7 +77,7 @@ describe('RequestReleaseDateService', () => {
   it('leaves an ebook request that already has a full date alone', async () => {
     const { service, metadata } = makeService({}, { mediaKind: 'ebook' });
     await expect(service.enrich(7)).resolves.toBe(false);
-    expect(metadata.searchCandidates).not.toHaveBeenCalled();
+    expect(metadata.search).not.toHaveBeenCalled();
   });
 
   it('looks up an ebook without a date on Amazon first', async () => {
@@ -73,10 +87,10 @@ describe('RequestReleaseDateService', () => {
     );
     await expect(service.enrich(7)).resolves.toBe(true);
     expect(repo.setPublishedDate).toHaveBeenCalledWith(7, '2026-05-19', 2026);
-    expect(metadata.searchCandidates).toHaveBeenCalledWith(expect.objectContaining({ mediaKind: 'ebook', isAudiobook: false }), ['amazon']);
+    expect(metadata.search).toHaveBeenCalledWith(expect.objectContaining({ mediaKind: 'ebook', isAudiobook: false }), ['amazon']);
   });
 
-  it('falls back to Kobo, then Google Books, for an ebook', async () => {
+  it('falls back to the other sites, in order, for an ebook', async () => {
     const { service, repo } = makeService(
       {
         amazon: [],
@@ -104,6 +118,110 @@ describe('RequestReleaseDateService', () => {
     });
     await service.enrich(7);
     expect(repo.setCoverUrlIfMissing).not.toHaveBeenCalled();
+  });
+
+  describe('what the sites said', () => {
+    const ebook = { mediaKind: 'ebook', title: 'When the Light Died', authors: ['Joshua T. Calvert'], publishedDate: null };
+    const match = { title: 'When the Light Died', authors: ['Joshua T. Calvert'] };
+
+    function answering(metadata: { search: ReturnType<typeof vi.fn> }, answers: Record<string, unknown>) {
+      metadata.search.mockImplementation((_params: unknown, keys: string[]) => answers[keys[0]!] ?? of());
+    }
+
+    it('carries on to the next site when one never answers', async () => {
+      vi.useFakeTimers();
+      try {
+        const { service, repo, metadata } = makeService({}, ebook);
+        answering(metadata, { kobo: NEVER, google: of({ kind: 'candidate', candidate: { ...match, publishedDate: '2026-08-04' } }) });
+        const enriched = service.enrich(7);
+        await vi.advanceTimersByTimeAsync(36_000);
+        await expect(enriched).resolves.toBe(true);
+        expect(repo.setPublishedDate).toHaveBeenCalledWith(7, '2026-08-04', 2026);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('remembers a refusal rather than reading it as nothing found', async () => {
+      const { service, repo, metadata, gateway } = makeService({}, ebook);
+      const problem = { reason: 'refused', httpStatus: 503 };
+      answering(metadata, {
+        amazon: of({ kind: 'status', status: { provider: 'amazon', outcome: 'failed', problem } }),
+        itunes: throwError(() => new Error('socket hang up')),
+        google: of({ kind: 'candidate', candidate: { ...match, publishedDate: '2026' } }),
+      });
+      await expect(service.enrich(7)).resolves.toBe(false);
+      expect(repo.recordReleaseCheck).toHaveBeenCalledWith(7, expect.any(Date), true, [
+        { provider: 'amazon', label: 'amazon', result: 'failed', outcome: 'failed', problem },
+        { provider: 'itunes', label: 'Apple Books', result: 'failed', outcome: 'failed' },
+        { provider: 'kobo', label: 'kobo', result: 'not_found' },
+        { provider: 'google', label: 'google', result: 'no_date' },
+        { provider: 'hardcover', label: 'hardcover', result: 'not_found' },
+      ]);
+      expect(gateway.emitChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts a failed request the site did not report itself', async () => {
+      const { service, repo, metadata } = makeService({}, ebook);
+      answering(metadata, { kobo: of({ kind: 'run', run: { provider: 'kobo', trouble: { reason: 'refused', httpStatus: 403 } } }) });
+      await service.enrich(7);
+      expect(repo.recordReleaseCheck).toHaveBeenCalledWith(7, expect.any(Date), true, expect.anything());
+    });
+
+    it('settles on nothing available when every site answered', async () => {
+      const { service, repo, gateway } = makeService({}, ebook);
+      await service.enrich(7);
+      expect(repo.recordReleaseCheck).toHaveBeenCalledWith(7, expect.any(Date), false, expect.anything());
+      expect(gateway.emitChanged).not.toHaveBeenCalled();
+    });
+
+    it('leaves out sites that are off, and claims nothing when none is on', async () => {
+      const { service, repo, metadata, providerConfig } = makeService({}, ebook);
+      providerConfig.getProviderStatuses.mockResolvedValue([
+        { key: 'amazon', label: 'Amazon', enabled: false, configured: true },
+        { key: 'google', label: 'Google Books', enabled: true, configured: false },
+      ]);
+      await service.enrich(7);
+      expect(metadata.search).not.toHaveBeenCalled();
+      expect(repo.recordReleaseCheck).toHaveBeenCalledWith(7, expect.any(Date), true, []);
+    });
+
+    it("uses only the ebook edition's own date on Hardcover", async () => {
+      const { service, repo, metadata, hardcover } = makeService({}, { ...ebook, language: 'en' });
+      answering(metadata, { hardcover: of({ kind: 'candidate', candidate: { ...match, providerId: 'light-died', publishedDate: '2020-01-01' } }) });
+      hardcover.findEbookEditions.mockResolvedValueOnce({
+        editions: [
+          { title: 'When the Light Died', language: 'de', releaseDate: '2026-01-01' },
+          { title: 'When the Light Died', language: 'en', releaseDate: '2026-08-04' },
+        ],
+      });
+      await service.enrich(7);
+      expect(hardcover.findEbookEditions).toHaveBeenCalledWith('light-died', expect.anything());
+      expect(repo.setPublishedDate).toHaveBeenCalledWith(7, '2026-08-04', 2026);
+
+      repo.setPublishedDate.mockClear();
+      await service.enrich(7);
+      expect(repo.setPublishedDate).not.toHaveBeenCalled();
+    });
+
+    it('asks every site when checked by hand, keeps the best one, and shares a check already running', async () => {
+      const { service, repo, metadata } = makeService(
+        { amazon: [{ ...match, publishedDate: '2026-08-04' }], google: [{ ...match, publishedDate: '2026-08-09' }] },
+        ebook,
+      );
+      await Promise.all([service.checkNow(7), service.checkNow(7)]);
+      expect(metadata.search).toHaveBeenCalledTimes(5);
+      expect(repo.setPublishedDate).toHaveBeenCalledTimes(1);
+      expect(repo.setPublishedDate).toHaveBeenCalledWith(7, '2026-08-04', 2026);
+    });
+
+    it('retries what could not be checked a day later, and sets aside what cannot be looked up', async () => {
+      const { service, repo } = makeService({}, { ...ebook, title: ' ' });
+      repo.findUncheckedReleaseIds.mockResolvedValue([7]);
+      await service.retryUnchecked(new Date('2026-12-29T12:43:00Z'));
+      expect(repo.findUncheckedReleaseIds).toHaveBeenCalledWith(new Date('2026-12-28T12:43:00Z'), 40);
+      expect(repo.recordReleaseCheck).toHaveBeenCalledWith(7, expect.any(Date), true, []);
+    });
   });
 
   describe('weekly re-check', () => {
@@ -138,10 +256,10 @@ describe('RequestReleaseDateService', () => {
       expect(repo.setPublishedDate).toHaveBeenCalledWith(7, '2026-07-07', 2026);
       expect(repo.setCoverUrlIfMissing).toHaveBeenCalledWith(7, 'https://img.example/lease.jpg');
       expect(gateway.emitChanged).toHaveBeenCalledTimes(1);
-      expect(metadata.searchCandidates).toHaveBeenCalledWith(expect.anything(), ['amazon'], {
+      expect(metadata.search).toHaveBeenCalledWith(expect.anything(), ['amazon'], {
         directive: { policy: 'refresh', allowFallback: true },
       });
-      expect(metadata.searchCandidates).toHaveBeenCalledTimes(1);
+      expect(metadata.search).toHaveBeenCalledTimes(1);
     });
 
     it('keeps looking on the next site for a cover the first match lacked', async () => {
@@ -168,8 +286,8 @@ describe('RequestReleaseDateService', () => {
       throttle.isThrottled.mockImplementation((key: string) => key === 'audible');
       await recheck(service, repo);
 
-      expect(metadata.searchCandidates).toHaveBeenCalledTimes(1);
-      expect(metadata.searchCandidates).toHaveBeenCalledWith(expect.anything(), ['librofm'], expect.anything());
+      expect(metadata.search).toHaveBeenCalledTimes(1);
+      expect(metadata.search).toHaveBeenCalledWith(expect.anything(), ['librofm'], expect.anything());
       expect(repo.setPublishedDate).toHaveBeenCalledWith(7, '2026-06-12', 2026);
       expect(repo.setCoverUrlIfMissing).not.toHaveBeenCalled();
     });
