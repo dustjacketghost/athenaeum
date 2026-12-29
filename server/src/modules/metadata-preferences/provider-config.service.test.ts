@@ -605,6 +605,33 @@ describe('ProviderConfigService', () => {
     });
   });
 
+  it.each([
+    ['', 'Add a session cookie'],
+    ['session-cookie', 'accepted the request'],
+  ])('passes the Amazon test for a results page with cookie "%s"', async (cookie, message) => {
+    db.query.appSettings.findFirst.mockResolvedValue(undefined);
+    fetchMock.mockResolvedValue(new Response('<div class="s-main-slot"></div>', { status: 200 }));
+
+    const result = await service.testProvider(MetadataProviderKey.AMAZON, { amazon: { cookie } });
+
+    expect(result.ok).toBe(true);
+    expect(result.message).toContain(message);
+  });
+
+  it('fails the Amazon test for a page that is not a results page, and says what it is', async () => {
+    db.query.appSettings.findFirst.mockResolvedValue(undefined);
+    fetchMock.mockResolvedValue(new Response('<title>Amazon.com</title><h4>Click the button below to continue shopping</h4>', { status: 200 }));
+
+    const result = await service.testProvider(MetadataProviderKey.AMAZON, { amazon: { cookie: 'session-cookie' } });
+
+    expect(result).toEqual({
+      key: MetadataProviderKey.AMAZON,
+      ok: false,
+      status: 'warning',
+      message: 'Amazon answered with a page that is not a results page. It says: "Amazon.com - Click the button below to continue shopping"',
+    });
+  });
+
   it('falls back to the allowlisted Amazon origin for an untrusted domain', async () => {
     db.query.appSettings.findFirst.mockResolvedValue(undefined);
     fetchMock.mockResolvedValue(new Response('<html>Amazon results</html>', { status: 200 }));

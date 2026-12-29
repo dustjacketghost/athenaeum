@@ -9524,6 +9524,7 @@
           "providerRefused": "{provider} refused the request.",
           "providerRefusedStatus": "{provider} refused the request (error {status}).",
           "providerUnreadable": "{provider} sent a page that could not be read.",
+          "providerUnreadablePage": "{provider} sent a page that could not be read. It says: \"{page}\"",
           "providerUnknownId": "{provider} has no page for the saved ID.",
           "searchInterruptedHint": "Try again, or narrow the search scope.",
           "searchPrompt": "Search above, then click a result to start comparing metadata."
@@ -14065,6 +14066,7 @@
     "trackingStatus": {
       "none": "None",
       "format_not_available": "Format Not Available",
+      "check_failed": "Couldn't Check",
       "not_yet_released": "Not Yet Released",
       "missing": "Missing",
       "grabbed": "Grabbed",
@@ -14073,6 +14075,25 @@
       "autoHint": "Set automatically from the release date",
       "groupAuto": "Automatic",
       "groupManual": "Set by hand"
+    },
+    "releaseCheck": {
+      "button": "Check again",
+      "label": "Check the release date again for {title}",
+      "found": "{provider}: {date}",
+      "noDate": "{provider}: no date",
+      "notFound": "{provider}: not found",
+      "refused": "{provider}: refused",
+      "refusedStatus": "{provider}: refused ({status})",
+      "botCheck": "{provider}: bot check",
+      "unreadable": "{provider}: unreadable page",
+      "timedOut": "{provider}: timed out",
+      "throttled": "{provider}: rate limited",
+      "unreachable": "{provider}: unreachable",
+      "toastFound": "Release date: {date}",
+      "toastNone": "No site lists this format",
+      "toastFailed": "Some sites couldn't be checked",
+      "toastNoSites": "No book sites are on",
+      "toastError": "Couldn't check the release date"
     },
     "columns": {
       "button": "Columns",

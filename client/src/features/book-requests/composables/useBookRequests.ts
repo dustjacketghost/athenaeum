@@ -490,6 +490,7 @@ export function useBookRequestActions(canManage: () => boolean) {
     setLanguage: (id: number, language: string | null) => run(id, `/api/v1/book-requests/${id}/language`, { language }),
     setTrackingStatus: (id: number, trackingStatus: BookRequestTrackingChoice) =>
       run(id, `/api/v1/book-requests/${id}/tracking-status`, { trackingStatus }),
+    checkRelease: (id: number) => run(id, `/api/v1/book-requests/${id}/release-check`),
     /** Who should read the audiobook a request asks for; null accepts any recording. */
     setNarrator: (id: number, narrator: string | null) => run(id, `/api/v1/book-requests/${id}/narrator`, { narrator }),
     cancelDownload: (id: number, downloadId: number, body?: RemoveBookRequestDownloadPayload) =>

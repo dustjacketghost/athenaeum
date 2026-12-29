@@ -509,6 +509,19 @@
   {
     "file": "server/src/modules/book-request/book-request.controller.ts",
     "className": "BookRequestController",
+    "methodName": "checkRelease",
+    "httpMethod": "POST",
+    "path": "/book-requests/:id/release-check",
+    "permissions": ["Permission.BookRequestAccess"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/book-request/book-request.controller.ts",
+    "className": "BookRequestController",
     "methodName": "setTrackingStatus",
     "httpMethod": "POST",
     "path": "/book-requests/:id/tracking-status",

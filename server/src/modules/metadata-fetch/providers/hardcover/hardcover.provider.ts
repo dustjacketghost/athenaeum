@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { MetadataCandidate, MetadataProviderKey, type CoverMedium } from '@bookorbit/types';
+import { MetadataCandidate, MetadataProviderKey, type CoverMedium, type MetadataProviderProblem } from '@bookorbit/types';
 
 import { ProviderConfigService } from '../../../metadata-preferences/provider-config.service';
-import { markProviderFailed } from '../../../../common/provider-cache/provider-call-context';
+import { markProviderFailed, ProviderCallRecord, runWithProviderCallRecord } from '../../../../common/provider-cache/provider-call-context';
 import type { ProviderCacheSpec } from '../../../../common/provider-cache/provider-cache-spec';
 import { parseHardcoverEditionId } from '../../../../common/utils/hardcover-id.utils';
 import { candidateHasNormalizedIsbn, normalizeMetadataIsbn } from '../../isbn-match';
@@ -35,6 +35,15 @@ function mapDocument(doc: HardcoverSearchDocument): MetadataCandidate {
     markProviderFailed('hardcover: search document did not map');
     throw err;
   }
+}
+
+const EBOOK_READING_FORMAT_ID = 4;
+
+/** Fork: one ebook edition of a book, for telling when that format came out. */
+export interface HardcoverEbookEdition {
+  title: string;
+  language?: string;
+  releaseDate?: string;
 }
 
 @Injectable()
@@ -133,5 +142,20 @@ export class HardcoverProvider implements IdentifiableProvider {
     }
 
     return candidates[0] ?? null;
+  }
+
+  /**
+   * Fork: a book's ebook editions only. The search and lookup answers fall back to the book's own
+   * date, which is usually the print one, so they cannot say whether an ebook exists.
+   */
+  async findEbookEditions(slug: string, signal?: AbortSignal): Promise<{ editions: HardcoverEbookEdition[]; trouble?: MetadataProviderProblem }> {
+    const { enabled, apiKey } = await this.providerConfig.getConfig().then((c) => c.hardcover);
+    if (!enabled || !apiKey) return { editions: [] };
+    const record = new ProviderCallRecord();
+    const book = await runWithProviderCallRecord(record, () => this.client.lookupBySlug(slug, apiKey, signal));
+    const editions = (book?.editions ?? [])
+      .filter((edition) => edition.reading_format_id === EBOOK_READING_FORMAT_ID)
+      .map((edition) => ({ title: edition.title ?? book!.title, language: edition.language?.code2, releaseDate: edition.release_date }));
+    return record.trouble ? { editions, trouble: record.trouble } : { editions };
   }
 }

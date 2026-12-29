@@ -53,6 +53,7 @@ import { REQUEST_PAGE_SIZE, useBookRequestActions, useBookRequests } from './com
 import { useBookRequestProgress } from './composables/useBookRequestProgress'
 import { useBookRequestSummary } from './composables/useBookRequestSummary'
 import { useRequestSourceStatus } from './composables/useRequestSourceStatus'
+import { useReleaseCheckToast } from './composables/useReleaseCheck'
 import { useCoalescedRefresh } from './composables/useCoalescedRefresh'
 import { useRequestListDensity } from './composables/useRequestListDensity'
 import { useRequestQueue } from './composables/useRequestQueue'
@@ -99,6 +100,7 @@ const all = useBookRequests('all')
 const actions = useBookRequestActions(() => hasPermission(Permission.ManageBookRequests))
 const { summary: requestSummary, fetchSummary, refreshSummary } = useBookRequestSummary()
 const { noSourcesEnabled, noSourcesConfigured, automaticDownloads, fetchSourceStatus } = useRequestSourceStatus()
+const showReleaseCheckResult = useReleaseCheckToast()
 const { density, setDensity } = useRequestListDensity()
 const { progressByRequest, onRequestsChanged, pruneSettledProgress } = useBookRequestProgress()
 
@@ -758,6 +760,23 @@ function handleSetTrackingStatus(request: BookRequestItem, trackingStatus: BookR
   void setTrackingStatus(request, trackingStatus)
 }
 
+/** Fork: asks the book sites for one request's release date, busy on its own row until they answer. */
+async function checkRelease(request: BookRequestItem) {
+  const outcome = await actions.checkRelease(request.id)
+  if (!outcome.item) {
+    const localized = localizedRequestActionFailure(outcome)
+    const description = localized ? t(localized.key, localized.params) : outcome.reason
+    toast.error(t('bookRequests.releaseCheck.toastError'), description ? { description } : undefined)
+    return
+  }
+  replaceInLists(outcome.item)
+  showReleaseCheckResult(outcome.item)
+}
+
+function handleCheckRelease(request: BookRequestItem) {
+  void checkRelease(request)
+}
+
 // ── Banner: automation is off ───────────────────────────────────────────────
 
 const awaitingManualPick = computed(() => activeList.value.viewCounts.value.awaitingManualPick)
@@ -1037,6 +1056,7 @@ const emptyMessage = computed(() => {
           @toggle-select="toggleSelect"
           @toggle-select-page="toggleSelectPage"
           @set-tracking-status="handleSetTrackingStatus"
+          @check-release="handleCheckRelease"
           @track="handleRowTrack"
         />
 

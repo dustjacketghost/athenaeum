@@ -67,6 +67,8 @@ export interface ProviderOperationResult<T> {
   uncacheableReason?: string;
   /** What the provider said went wrong during the live call, if anything. */
   problem?: MetadataProviderProblem;
+  /** Fork: `problem`, or what the live call's failed requests imply when the provider reported none. */
+  trouble?: MetadataProviderProblem;
 }
 
 interface CachePlan {
@@ -198,6 +200,7 @@ export class ProviderOperationExecutor {
         outboundRequests: shared.record.outboundRequests,
         uncacheableReason: outcome.uncacheableReason,
         problem: shared.record.problem,
+        trouble: shared.record.trouble,
       };
     }
     return this.afterFailure(request, plan, fallbackCandidate, outcome, outcome.outcome, shared.record);
@@ -228,6 +231,7 @@ export class ProviderOperationExecutor {
       partial: request.codec.isEmpty(liveValue) ? undefined : liveValue,
       outboundRequests: record.outboundRequests,
       problem: record.problem,
+      trouble: record.trouble,
     };
   }
 
@@ -354,6 +358,7 @@ export class ProviderOperationExecutor {
       partial: failure.partial,
       outboundRequests: record?.outboundRequests ?? 0,
       problem: record?.problem,
+      trouble: record?.trouble,
     };
     if (request.directive.allowFallback) {
       const stored = strictCandidate ?? (await this.readStored(request, plan, true));
@@ -547,6 +552,7 @@ export class ProviderOperationExecutor {
         partial: outcome.partial,
         outboundRequests: record.outboundRequests,
         problem: record.problem,
+        trouble: record.trouble,
       };
     } finally {
       request.signal?.removeEventListener('abort', forwardAbort);

@@ -4,7 +4,7 @@ import { coverShapeFromSize, MetadataCandidate, MetadataProviderKey, parseSeries
 import { ProviderConfigService } from '../../../metadata-preferences/provider-config.service';
 import { markProviderDegraded, markProviderFailed, reportProviderProblem } from '../../../../common/provider-cache/provider-call-context';
 import type { ProviderCacheSpec } from '../../../../common/provider-cache/provider-cache-spec';
-import { amazonRequestHeaders, isAmazonBotChallenge } from '../../../../common/utils/amazon-http.utils';
+import { amazonRequestHeaders, describeAmazonPage, isAmazonBotChallenge, isSearchResultsPage } from '../../../../common/utils/amazon-http.utils';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { amazonOrigin } from '../../../../common/utils/metadata-provider-hosts.utils';
 import { fetchWithThrottle } from '../../fetch-with-throttle';
@@ -15,7 +15,7 @@ import { MetadataSearchParams } from '../metadata-search-params';
 import { pickSearchInputs, providerCacheContext, requestedMax } from '../provider-cache';
 import { buildRequestSignal, normalizeMaxCandidates, rethrowWithPartialCandidates, sleep } from '../provider-utils';
 import { amazonLocaleCookies } from './amazon-locale-cookies';
-import { extractAsins, isSearchResultsPage, parseBookPage } from './amazon.scraper';
+import { extractAsins, parseBookPage } from './amazon.scraper';
 
 @Injectable()
 export class AmazonProvider implements IdentifiableProvider {
@@ -80,7 +80,7 @@ export class AmazonProvider implements IdentifiableProvider {
     if (html === null) return [];
     if (!isSearchResultsPage(html)) {
       markProviderDegraded('amazon.search: not a results page');
-      reportProviderProblem({ reason: 'unreadable' });
+      this.reportUnreadablePage('search', html);
     }
     return extractAsins(html, limit);
   }
@@ -98,7 +98,7 @@ export class AmazonProvider implements IdentifiableProvider {
     const data = parseBookPage(html);
     if (!data.title) {
       markProviderDegraded('amazon.lookup: product page did not parse');
-      reportProviderProblem({ reason: 'unreadable' });
+      this.reportUnreadablePage('lookup', html, asin);
       return null;
     }
     return {
@@ -130,6 +130,14 @@ export class AmazonProvider implements IdentifiableProvider {
       ...(data.communityRating !== undefined ? { communityRating: data.communityRating } : {}),
       ...(data.communityRatingCount !== undefined ? { communityRatingCount: data.communityRatingCount } : {}),
     };
+  }
+
+  private reportUnreadablePage(op: 'search' | 'lookup', html: string, providerId?: string): void {
+    const page = describeAmazonPage(html);
+    reportProviderProblem({ reason: 'unreadable', ...(page ? { page } : {}) });
+    this.logger.warn(
+      `[amazon] [fail] op=${op}${providerId ? ` providerId="${sanitizeLogValue(providerId)}"` : ''} htmlLength=${html.length} page="${sanitizeLogValue(page ?? '')}" message="unrecognised page"`,
+    );
   }
 
   private async fetchHtml(
