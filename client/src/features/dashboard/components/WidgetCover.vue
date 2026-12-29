@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { isAudioFormat, isComicFormat, type WidgetBook } from '@bookorbit/types'
+import { isAudioFormat, isComicFormat, type CoverMedium, type WidgetBook } from '@bookorbit/types'
 
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
@@ -10,6 +10,8 @@ const props = defineProps<{
   book: Pick<WidgetBook, 'bookId' | 'title' | 'authors' | 'hasCover' | 'coverVersion' | 'fileFormat'>
   /** A thumbnail: it fills its frame, where a larger cover is shown whole. */
   mini?: boolean
+  /** Fork: the cover to show where the book has it. Without one it shows its other cover. */
+  medium?: CoverMedium
 }>()
 
 const { coverUrl } = useCoverVersions()
@@ -31,7 +33,7 @@ const mode = computed(() => (props.mini ? 'fill-crop' : 'blurred-fit'))
     aria-hidden="true"
   >
     <BookCoverArtwork
-      :src="coverUrl(book.bookId, 'thumbnail', book.coverVersion)"
+      :src="coverUrl(book.bookId, 'thumbnail', book.coverVersion, medium)"
       :has-cover="book.hasCover"
       :title="book.title"
       :author-line="book.authors.join(', ') || null"
