@@ -26,7 +26,7 @@ const showName = computed(() => coverMode.value !== 'icon' || !showIcon.value)
     role="img"
     data-testid="card-age-group-badge"
   >
-    <TaxonomyIcon v-if="showIcon" :icon="group.icon" :size="12" />
+    <TaxonomyIcon v-if="showIcon" :icon="group.icon" :size="14" />
     <span v-if="showName" aria-hidden="true">{{ group.name }}</span>
   </span>
 </template>

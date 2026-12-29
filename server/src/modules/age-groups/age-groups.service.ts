@@ -28,10 +28,10 @@ import { AgeGroupsRepository, type GenreAgeGroupMatch } from './age-groups.repos
 
 /** The list a new server starts with. */
 export const DEFAULT_AGE_GROUPS = [
-  { name: 'Middle Grade', ages: 'Ages 8 to 12', icon: 'solar:backpack-linear' },
-  { name: 'Young Adult', ages: 'Ages 12 to 18', icon: 'hugeicons:cassette-tape' },
-  { name: 'New Adult', ages: 'Ages 18 to 25', icon: 'iconoven:martini-glass' },
-  { name: 'Adult', ages: 'Ages 18 and up', icon: 'iconoven:coffee' },
+  { name: 'Middle Grade', ages: 'Ages 8 to 12', icon: 'tabler:lego-filled' },
+  { name: 'Young Adult', ages: 'Ages 12 to 18', icon: 'tabler:device-gamepad-2-filled' },
+  { name: 'New Adult', ages: 'Ages 18 to 25', icon: 'iconaut:cocktail-solid' },
+  { name: 'Adult', ages: 'Ages 18 and up', icon: 'lucide-extended:coffee-filled' },
 ] as const;
 
 /** Books per bulk genre edit when moving genres into age groups. */

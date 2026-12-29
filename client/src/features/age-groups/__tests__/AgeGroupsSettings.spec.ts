@@ -14,7 +14,7 @@ const mockApi = vi.mocked(api)
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
 const groups = [
-  { id: 1, name: 'Middle Grade', ages: 'Ages 8 to 12', icon: 'solar:backpack-linear', position: 0, bookCount: 3 },
+  { id: 1, name: 'Middle Grade', ages: 'Ages 8 to 12', icon: 'tabler:lego-filled', position: 0, bookCount: 3 },
   { id: 2, name: 'Young Adult', ages: null, icon: null, position: 1, bookCount: 0 },
 ]
 const preview = (books: number, extra: Record<string, unknown> = {}) => ({

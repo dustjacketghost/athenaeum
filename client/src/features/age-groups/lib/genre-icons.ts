@@ -5,21 +5,21 @@
  * icon from the book page instead.
  */
 const GENRE_ICONS: readonly (readonly [keywords: readonly string[], icon: string])[] = [
-  [['litrpg', 'gamelit'], 'hugeicons:dices'],
+  [['litrpg', 'gamelit'], 'iconoven:dice-d20'],
   [['self-help', 'self help', 'personal growth', 'self-improvement'], 'hugeicons:sprout'],
-  [['non-fiction', 'nonfiction', 'non fiction'], 'hugeicons:brain-02'],
-  [['memoir', 'biography', 'autobiography'], 'iconoven:signature'],
-  [['science fiction', 'sci-fi', 'scifi', 'sf'], 'iconoven:galaxy-spiral'],
-  [['realistic fiction', 'realistic'], 'hugeicons:home-03'],
-  [['literary fiction', 'literary'], 'solar:feather-linear'],
+  [['non-fiction', 'nonfiction', 'non fiction'], 'reicon:lightbulb'],
+  [['memoir', 'biography', 'autobiography'], 'keyline-icons:signature'],
+  [['science fiction', 'sci-fi', 'scifi', 'sf'], 'keyline-icons:alien'],
+  [['realistic fiction', 'realistic'], 'keyline-icons:buildings'],
+  [['literary fiction', 'literary'], 'keyline-icons:feather-2'],
   [['paranormal', 'supernatural'], 'solar:moon-stars-linear'],
   [['fantasy'], 'hugeicons:potion'],
   [['romance', 'romantic'], 'solar:heart-linear'],
-  [['mystery', 'mysteries', 'detective', 'crime'], 'hugeicons:search-01'],
+  [['mystery', 'mysteries', 'detective', 'crime'], 'keyline-icons:fingerprint-pattern'],
   [['thriller', 'thrillers', 'suspense'], 'iconoven:crosshair'],
-  [['horror'], 'hugeicons:knife-01'],
+  [['horror'], 'iconaut:axe'],
   [['historical', 'history'], 'iconoven:column-greek'],
-  [['adventure', 'adventures'], 'hugeicons:hot-air-balloon'],
+  [['adventure', 'adventures'], 'keyline-icons:map'],
 ]
 
 function normalizeGenre(name: string): string {

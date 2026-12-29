@@ -5,8 +5,9 @@
 // matching upstream and the twice-weekly upstream merges never conflict with it.
 //
 // Most icons change without touching a source file: the build's copy of @lucide/vue gets a new
-// drawing under each Lucide name. The source edits below cover the places where one Lucide icon
-// is split by meaning (an author is not a user, Retry is not Refresh).
+// drawing under each Lucide name. An icon with a solid drawing carries both, and solid-icons.css
+// shows the solid one while its page, tab or option is on. The source edits below cover the places
+// where one Lucide icon is split by meaning (an author is not a user, Retry is not Refresh).
 //
 // Every edit must find what it looks for. When an upstream change moves one of them,
 // fork-icons/apply.spec.mjs fails on the PR that brings the change in, before it can break a
@@ -26,13 +27,21 @@ const MARKER = '// fork-icons'
 export const WEIGHT = 1.5
 
 export const ICON_CREDIT =
-  'Icons: Huge Icons, IconOven, Iconaut, Myna UI, coolicons and Kubai Icons (MIT), Solar by 480 Design (CC BY 4.0), and Lucide (ISC).'
+  'Icons: Huge Icons, IconOven, Iconaut, coolicons, Kubai Icons, Keyline Icons, Tabler Icons, ProIcons and Reicon (MIT), Solar by 480 Design (CC BY 4.0), Lucide and Lucide Extended (ISC).'
+/** The genre and age group drawings, which live in the source. */
+export const TAXONOMY_FILE = 'src/features/age-groups/lib/taxonomy-icons.json'
 const CREDIT_KEY = ['components', 'legalNotices', 'contributors']
 
 /** Where the build puts the families' own license texts (NOTICES.txt), so every copy carries them. */
 export const NOTICES_FILE = 'public/icon-licenses.txt'
 const NOTICES_LINK =
   '<a href="/icon-licenses.txt" target="_blank" rel="noopener noreferrer" class="font-medium text-primary underline-offset-4 hover:underline">Icon licenses</a>'
+
+/** Where the build puts solid-icons.css, which main.ts then imports. */
+export const SOLID_CSS_FILE = 'src/assets/fork-solid-icons.css'
+/** Each drawing is shown or hidden by a CSS variable, so it also works inside the stored icons' <use>. */
+const LINE_DISPLAY = 'var(--icon-line, inline)'
+const SOLID_DISPLAY = 'var(--icon-solid, none)'
 
 const AUTHOR = 'job-author'
 const AUTHORS = 'job-authors'
@@ -77,6 +86,40 @@ export const IMPORT_EDITS = [
 
   ['features/book/composables/useBookStatus.ts', 'Ban', NOT_INTERESTED],
 
+  // A series and a library each have their own icon, and adding to a collection is a folder.
+  ...[
+    'components/browse-header/BrowseLibraryPicker.vue',
+    'features/achievements/components/AchievementShelf.vue',
+    'features/admin/components/UserRosterTable.vue',
+    'features/audit/audit-display.ts',
+    'features/book-dock/components/LibraryDocksTable.vue',
+    'features/book-requests/components/BookMissingFormatRequest.vue',
+    'features/book-requests/components/ReleasePickerPanel.vue',
+    'features/book-requests/components/RequestDetailPanel.vue',
+    'features/book-requests/components/RequestSearchPanel.vue',
+    'features/book-requests/components/RequestUploadSection.vue',
+    'features/settings/KoreaderSettings.vue',
+    'features/settings/metadata-preferences/components/FieldRulesScopeTabs.vue',
+    'features/setup-overview/lib/icons.ts',
+  ].map((file) => [file, 'Library', 'LibraryBig']),
+  ...[
+    'features/book/components/BookListRow.vue',
+    'features/book/components/table/BookTableCollapsedSeriesCell.vue',
+    'features/dashboard/lib/widget-icons.ts',
+  ].map((file) => [file, 'LibraryBig', 'Library']),
+  ...[
+    'features/book/components/detail/layouts/parts/LayoutActions.vue',
+    'features/book/components/detail/tabs/DetailsTab.vue',
+    'features/collection/components/AddToCollectionSheet.vue',
+  ].map((file) => [file, 'Library', 'FolderPlus']),
+
+  // Writing details into files is the pen on a file, renaming them the pen with a line.
+  ['features/library/components/LibraryCreatorModal.vue', 'FilePenLine', 'FilePen'],
+  ['features/settings/libraries/components/LibraryAutomationList.vue', 'Pencil', 'FilePenLine'],
+
+  // The ship is the Library Dock only. The list of metadata sources keeps the box.
+  ['features/settings/metadata-preferences/components/ProviderDirectoryPanel.vue', 'PackageOpen', 'job-provider-list'],
+
   // CAWPILE's Characters, Writing, Plot and Intrigue have their own icons, apart from these icons' other uses.
   ...CAWPILE_FILES.flatMap((file) => CAWPILE_EXTRAS.map(([name, extra]) => [file, name, extra])),
 
@@ -112,6 +155,35 @@ export const IMPORT_EDITS = [
 
 /** Places where only one of a file's uses of an icon changes. Each `find` must match once. */
 export const TEXT_EDITS = [
+  {
+    file: 'main.ts',
+    find: /^import '\.\/assets\/main\.css'$/gm,
+    replace: "import './assets/main.css'\nimport './assets/fork-solid-icons.css'",
+  },
+  ...[
+    'features/admin/UserFormDrawer.vue',
+    'features/book-requests/components/QuickRequestCard.vue',
+    'features/library/components/LibraryCreatorModal.vue',
+    'features/library/components/folder-picker/FolderPickerTreeRow.vue',
+  ].map((file) => ({ file, find: /\bLibrary as LibraryIcon\b/g, replace: 'LibraryBig as LibraryIcon' })),
+  { file: 'features/settings/lib/settings-nav.ts', find: /icon: Library,/g, replace: 'icon: LibraryBig,', uses: 'LibraryBig' },
+  ...[
+    ['file_write_back_completed', 'FilePen'],
+    ['file_write_back_failed', 'FilePen'],
+    ['file_rename_completed', 'FilePenLine'],
+    ['file_rename_failed', 'FilePenLine'],
+  ].map(([event, icon]) => ({
+    file: 'features/notifications/composables/useNotificationPresentation.ts',
+    find: new RegExp(`${event}: FileDown,`, 'g'),
+    replace: `${event}: ${icon},`,
+    uses: icon,
+  })),
+  // The usual dim gray is hard to see on a dark cover.
+  {
+    file: 'features/book/composables/useBookStatus.ts',
+    find: /not_interested: 'text-zinc-500'/g,
+    replace: "not_interested: 'text-zinc-500 dark:text-[oklch(.78_.016_286)]'",
+  },
   {
     file: 'components/legal/LegalNotices.vue',
     find: /^( *)(<p>\{\{ t\('components\.legalNotices\.contributors'\) \}\}<\/p>)$/gm,
@@ -184,7 +256,12 @@ export function ensureImport(text, name) {
   return text.replace(match[0], match[0].replace(match[1], ` ${name},${match[1]}`))
 }
 
-function iconModule(file, node) {
+function shownBy(node, display) {
+  return node.map(([tag, attrs]) => [tag, { ...attrs, display }])
+}
+
+function iconModule(file, line, solid) {
+  const node = solid ? [...shownBy(line, LINE_DISPLAY), ...shownBy(solid, SOLID_DISPLAY)] : line
   return [
     MARKER,
     "import createLucideIcon from '../createLucideIcon.mjs';",
@@ -206,6 +283,12 @@ function replaceFile(path, text) {
 /** The families NOTICES.txt has an entry for: each entry is named "Icons: <family> (<Iconify prefix>)". */
 export function noticeFamilies(notices) {
   return new Set([...notices.matchAll(/^Icons: .+ \(([a-z0-9-]+)\)$/gm)].map((match) => match[1]))
+}
+
+/** Every family the website draws from, the genre and age group drawings included. */
+export function usedFamilies(choices, taxonomy) {
+  const ids = [...Object.values(choices.icons), ...Object.values(choices.extra), ...Object.values(choices.solid), ...Object.keys(taxonomy)]
+  return new Set([...ids.map((id) => id.split(':')[0]), 'lucide'])
 }
 
 function addCredit(catalog) {
@@ -230,14 +313,19 @@ export function applyIcons(clientPath, { write = true } = {}) {
   const esmDir = join(dirname(createRequire(join(clientDir, 'package.json')).resolve(`${LUCIDE}/package.json`)), 'dist', 'esm')
   const iconPath = (file) => join(esmDir, 'icons', `${file}.mjs`)
   const modules = new Map()
+  for (const file of Object.keys(choices.solid)) {
+    if (!choices.icons[file] && !choices.extra[file]) problems.push(`choices.json has a solid but no line drawing for ${file}`)
+  }
   for (const [file, id] of [...Object.entries(choices.icons), ...Object.entries(choices.extra)]) {
+    const solidId = choices.solid[file]
     const isExtra = extraNames.includes(file)
     const present = existsSync(iconPath(file))
     if (!drawings[id]) problems.push(`icons.json has no drawing for ${id}: run make-icons.mjs`)
+    else if (solidId && !drawings[solidId]) problems.push(`icons.json has no drawing for ${solidId}: run make-icons.mjs`)
     else if (!isExtra && !present) problems.push(`${LUCIDE} has no icon named ${file}`)
     else if (isExtra && present && !readFileSync(iconPath(file), 'utf8').startsWith(MARKER))
       problems.push(`${LUCIDE} now has its own icon named ${file}`)
-    else modules.set(file, iconModule(file, drawings[id]))
+    else modules.set(file, iconModule(file, drawings[id], drawings[solidId]))
   }
 
   // Stored icon names are drawn from files in a folder named after the package version, which
@@ -290,11 +378,11 @@ export function applyIcons(clientPath, { write = true } = {}) {
   }
 
   const notices = readFileSync(join(HERE, 'NOTICES.txt'), 'utf8')
-  const families = new Set([...Object.values(choices.icons), ...Object.values(choices.extra)].map((id) => id.split(':')[0]))
-  for (const family of [...families, 'lucide']) {
+  for (const family of usedFamilies(choices, JSON.parse(read(TAXONOMY_FILE)))) {
     if (!noticeFamilies(notices).has(family)) problems.push(`NOTICES.txt has no license entry for the ${family} icons`)
   }
   files.set(NOTICES_FILE, notices)
+  files.set(SOLID_CSS_FILE, readFileSync(join(HERE, 'solid-icons.css'), 'utf8'))
 
   if (write && problems.length === 0) {
     for (const [file, text] of modules) replaceFile(iconPath(file), text)

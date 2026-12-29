@@ -2,7 +2,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, Matches,
 
 import { BulkSelectionDto } from '../../../common/dto/bulk-selection.dto';
 
-/** An Iconify id such as `solar:backpack-linear`. */
+/** An Iconify id such as `tabler:lego-filled`. */
 const ICON_ID = /^[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export class CreateAgeGroupDto {
