@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { BookRequestItem } from '@bookorbit/types'
 
+import type { SeriesTarget } from '@/features/new-releases/lib/seriesOffer'
 import RequestListTable from '../components/RequestListTable.vue'
 import { useRequestSeriesLine } from '../composables/useRequestSeriesLine'
 
-const series = { allowed: ref(true), showSeries: vi.fn() }
+const series = { allowed: ref(true), showSeries: vi.fn<(target: SeriesTarget) => void>() }
 vi.mock('@/features/new-releases/composables/useSeriesBooks', () => ({ useSeriesBooks: () => series }))
 
 const LONG_TITLE = 'Teddy and Booker T: How Two American Icons Blazed a Path for Racial Equality (Unabridged)'
