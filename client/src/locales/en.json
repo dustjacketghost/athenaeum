@@ -17154,6 +17154,11 @@
       "scored": "CAWPILE score {score} out of 10",
       "scoredByHand": "CAWPILE score {score} out of 10, stars changed by hand"
     },
+    "card": {
+      "show": "Show CAWPILE scores",
+      "hide": "Hide CAWPILE scores",
+      "edit": "Change CAWPILE scores"
+    },
     "kind": {
       "label": "Kind of book",
       "fiction": "Fiction",

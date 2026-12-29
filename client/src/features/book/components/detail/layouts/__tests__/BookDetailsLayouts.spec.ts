@@ -8,6 +8,11 @@ import { api } from '@/lib/api'
 
 enableAutoUnmount(afterEach)
 
+const cawpileSetting = vi.hoisted(() => ({ enabled: false }))
+vi.mock('@/features/book/composables/useCawpileSetting', async () => {
+  const { computed } = await import('vue')
+  return { useCawpileSetting: () => ({ enabled: computed(() => cawpileSetting.enabled) }) }
+})
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
   return {
@@ -130,6 +135,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cawpileSetting.enabled = false
   bookDetailsLayout.value = 'original'
 })
 
@@ -159,6 +165,28 @@ describe('Book details layouts', () => {
 
     expect(wrapper.findComponent({ name: 'StoryGuideCard' }).props('bookId')).toBe(7)
     expect(wrapper.findComponent({ name: 'SceneSkipCard' }).props('bookId')).toBe(7)
+  })
+
+  it.each([
+    ['original', 2],
+    ['spread', 1],
+    ['cinematic', 1],
+  ] as const)('starts the CAWPILE card folded on the exact score in the %s layout', async (layout, count) => {
+    cawpileSetting.enabled = true
+    bookDetailsLayout.value = layout
+    const cawpile = { variant: 'fiction' as const, scores: { c: 9, a: 8, w: 9, p: 7, i: 8, l: 7, e: 10 }, score: 8.3 }
+    const wrapper = mount(DetailsTab, { props: { book: makeBook({ rating: 4, cawpile }) }, global: globalStubs })
+
+    const summaries = wrapper.findAll('[data-cawpile-summary]')
+    expect(summaries).toHaveLength(count)
+    for (const summary of summaries) expect(summary.text()).toContain('8.3')
+    expect(wrapper.find('[data-cawpile-panel]').exists()).toBe(false)
+
+    await summaries[0]!.trigger('click')
+    expect(wrapper.findAll('[data-cawpile-score]')).toHaveLength(7)
+
+    await wrapper.setProps({ book: makeBook({ id: 2, rating: 4, cawpile }) })
+    expect(wrapper.find('[data-cawpile-panel]').exists()).toBe(false)
   })
 
   it('averages the rated sites and moves sites with no rating to the more menu', async () => {
