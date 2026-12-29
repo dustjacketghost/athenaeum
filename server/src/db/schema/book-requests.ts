@@ -9,6 +9,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   serial,
   text,
   timestamp,
@@ -73,7 +74,8 @@ export const bookRequests = pgTable(
     subtitle: varchar('subtitle', { length: 500 }),
     authors: jsonb('authors').$type<string[]>().notNull().default([]),
     seriesName: varchar('series_name', { length: 500 }),
-    seriesIndex: integer('series_index'),
+    /** Fork: a decimal, so a novella keeps its 6.5. Requests made before this hold the whole number only. */
+    seriesIndex: real('series_index'),
     isbn10: varchar('isbn10', { length: 20 }),
     isbn13: varchar('isbn13', { length: 20 }),
     publishedYear: integer('published_year'),

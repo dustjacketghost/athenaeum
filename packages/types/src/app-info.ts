@@ -253,6 +253,11 @@ export const SERVER_FEATURES = [
    * `POST /book-requests/:id/narrator`. Automation then grabs only a release that names them.
    */
   "book-request-narrator",
+  /**
+   * Fork: `seriesIndex` on `POST /book-requests` and `POST /book-requests/pairs` accepts a decimal
+   * (6.5). A server without it refuses the request with a 400.
+   */
+  "book-request-decimal-series",
 ] as const;
 
 export type ServerFeature = (typeof SERVER_FEATURES)[number];

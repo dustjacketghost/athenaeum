@@ -1,5 +1,19 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { BOOK_REQUEST_MEDIA_KINDS, MAX_BOOK_REQUEST_NARRATOR_LENGTH } from '@bookorbit/types';
 import type { BookRequestMediaKind } from '@bookorbit/types';
 
@@ -77,7 +91,7 @@ export class BookRequestWorkDto {
 
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
+  @IsNumber()
   @Min(0)
   seriesIndex?: number;
 

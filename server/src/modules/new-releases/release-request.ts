@@ -44,7 +44,7 @@ export function requestFor(
     note,
   };
   if (release.seriesName) dto.seriesName = release.seriesName;
-  if (release.seriesIndex !== null && Number.isInteger(release.seriesIndex) && release.seriesIndex >= 0) dto.seriesIndex = release.seriesIndex;
+  if (release.seriesIndex !== null && release.seriesIndex >= 0) dto.seriesIndex = release.seriesIndex;
   if (release.isbn13 && format === 'ebook') dto.isbn13 = release.isbn13;
   if (release.coverUrl) dto.coverUrl = release.coverUrl;
   if (date) {
