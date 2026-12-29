@@ -185,7 +185,7 @@ const isComic = computed(() => primaryFile.value?.format != null && isComicForma
     :read-only="!canEditMetadata"
     @toggle-lock="emit('toggleLock')"
   >
-    <BookTableRatingCell :value="asNumber(value)" :is-read-only="isReadOnly" @save="emit('save', $event)" />
+    <BookTableRatingCell :value="asNumber(value)" :cawpile-score="book.cawpileScore" :is-read-only="isReadOnly" @save="emit('save', $event)" />
   </BookTableLockableCell>
 
   <BookTableLockableCell

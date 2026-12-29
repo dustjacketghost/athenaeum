@@ -2,12 +2,13 @@ import { ref, watch } from 'vue'
 import type { RatingScale } from '@bookorbit/types'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { api } from '@/lib/api'
+import { currentCawpileEnabled } from '../lib/cawpile-card-score'
 import { currentRatingScale, useCurrentRatingScale } from '../lib/rating-scale'
 
 const saving = ref(false)
 let syncing = false
 
-/** Keeps `currentRatingScale` in step with the signed-in reader's settings. Call once at app start. */
+/** Keeps `currentRatingScale` and `currentCawpileEnabled` in step with the signed-in reader's settings. Call once at app start. */
 export function syncRatingScale() {
   if (syncing) return
   syncing = true
@@ -16,6 +17,13 @@ export function syncRatingScale() {
     () => user.value?.settings?.ratingScale,
     (value) => {
       currentRatingScale.value = value === 'ten' ? 'ten' : 'five'
+    },
+    { immediate: true },
+  )
+  watch(
+    () => user.value?.settings?.cawpileRatings === true,
+    (value) => {
+      currentCawpileEnabled.value = value
     },
     { immediate: true },
   )

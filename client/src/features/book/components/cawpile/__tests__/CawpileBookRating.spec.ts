@@ -64,6 +64,17 @@ describe('CawpileBookRating', () => {
     expect(card.find('[data-cawpile-panel]').exists()).toBe(false)
   })
 
+  it('starts folded again when a cleared score is replaced', async () => {
+    const card = mountRating()
+    await unfold(card)
+
+    await card.setProps({ cawpile: null, stars: null })
+    await card.setProps({ cawpile: scored, stars: 4 })
+
+    expect(card.get('[data-cawpile-summary]').attributes('aria-expanded')).toBe('false')
+    expect(card.find('[data-cawpile-panel]').exists()).toBe(false)
+  })
+
   it('unfolds the scores in the place it is given', async () => {
     const panelTarget = document.body.appendChild(document.createElement('div'))
     const card = mountRating({ panelTarget })

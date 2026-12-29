@@ -35,6 +35,7 @@ export function mergeBookCardWithDetail(book: BookCard, detail: BookDetail): Boo
     issue: detail.issue,
     rating: detail.rating,
     ratingExact: detail.ratingExact,
+    cawpileScore: detail.cawpile?.score ?? null,
     authors: detail.authors.map((author) => author.name),
     genres: detail.genres,
     files: detail.files.map(toBookFileRef),
@@ -87,7 +88,11 @@ export function detectChangedColumns(previous: BookCard, next: BookCard): Column
   if (previous.publishedDate !== next.publishedDate || JSON.stringify(previous.issue) !== JSON.stringify(next.issue)) changed.add('publishedDate')
   if (previous.publishedYear !== next.publishedYear) changed.add('publishedYear')
   if (previous.language !== next.language) changed.add('language')
-  if ((previous.ratingExact ?? previous.rating) !== (next.ratingExact ?? next.rating)) changed.add('rating')
+  if (
+    (previous.ratingExact ?? previous.rating) !== (next.ratingExact ?? next.rating) ||
+    (previous.cawpileScore ?? null) !== (next.cawpileScore ?? null)
+  )
+    changed.add('rating')
   if (previous.metadataScore !== next.metadataScore) changed.add('metadataScore')
   if (!sameStringArray(previous.genres, next.genres)) changed.add('genres')
   if (previous.publisher !== next.publisher) changed.add('publisher')
