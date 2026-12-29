@@ -33,13 +33,16 @@ function cancelClose() {
   closeTimer = null
 }
 
-function handleEnter() {
+/** A tap also enters the badge first; opening there would leave the click after it to close the card. */
+function handleEnter(event: PointerEvent) {
+  if (event.pointerType === 'touch') return
   cancelClose()
   open.value = true
 }
 
 /** A short delay, so moving the pointer from the badge onto the card does not close it. */
-function handleLeave() {
+function handleLeave(event: PointerEvent) {
+  if (event.pointerType === 'touch') return
   cancelClose()
   closeTimer = setTimeout(() => {
     open.value = false
@@ -71,14 +74,14 @@ function fieldLabel(part: BookDockConfidencePart) {
         :data-narrow-hidden="narrowHidden ? '1' : undefined"
         :aria-expanded="open"
         :aria-label="t('bookDock.layout.row.matchBreakdown.show', { percent: confidence })"
-        @mouseenter="handleEnter"
-        @mouseleave="handleLeave"
+        @pointerenter="handleEnter"
+        @pointerleave="handleLeave"
         @click="handleClick"
       >
         {{ t('bookDock.layout.row.match', { percent: confidence }) }}
       </button>
     </PopoverAnchor>
-    <PopoverContent class="w-64 p-3 text-xs" side="top" align="start" @mouseenter="handleEnter" @mouseleave="handleLeave">
+    <PopoverContent class="w-64 p-3 text-xs" side="top" align="start" @pointerenter="handleEnter" @pointerleave="handleLeave">
       <p class="mb-2 font-semibold text-foreground">{{ t('bookDock.layout.row.matchBreakdown.title') }}</p>
 
       <p v-if="isbnSentence" class="text-muted-foreground" data-testid="match-breakdown-isbn">{{ isbnSentence }}</p>

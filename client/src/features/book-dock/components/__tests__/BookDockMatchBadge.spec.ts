@@ -26,7 +26,7 @@ describe('BookDockMatchBadge', () => {
     })
 
     expect(wrapper.text()).toContain('85% match')
-    await wrapper.find('button').trigger('mouseenter')
+    await wrapper.find('button').trigger('pointerenter')
     await nextTick()
 
     const card = await vi.waitFor(() => {
@@ -73,6 +73,18 @@ describe('BookDockMatchBadge', () => {
     await nextTick()
 
     expect(document.body.querySelector('[data-testid="match-breakdown-isbn"]')?.textContent).toContain('ISBN-13')
+    wrapper.unmount()
+  })
+
+  it('stays open after a tap, which enters the badge before it clicks', async () => {
+    const wrapper = mountBadge({ confidence: 60, badgeClass: '', breakdown: null })
+    const button = wrapper.find('button')
+
+    await button.trigger('pointerenter', { pointerType: 'touch' })
+    await button.trigger('pointerleave', { pointerType: 'touch' })
+    await button.trigger('click')
+
+    expect(button.attributes('aria-expanded')).toBe('true')
     wrapper.unmount()
   })
 
