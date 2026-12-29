@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, Pencil, Star } from '@lucide/vue'
 import { CAWPILE_SCORE_MAX, CAWPILE_SLOTS, cawpileStars } from '@bookorbit/types'
@@ -52,6 +52,13 @@ const rows = computed(() => {
     }
   })
 })
+
+watch(
+  () => props.cawpile,
+  (rating) => {
+    if (!rating) expanded.value = false
+  },
+)
 
 function toggle() {
   expanded.value = !expanded.value
