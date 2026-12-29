@@ -193,6 +193,14 @@ describe('DashboardBoard', () => {
       expect(state.mounted).toHaveLength(6)
     })
 
+    it('holds a card to the height of its size, however long what it shows is', async () => {
+      const card = (await show()).get('[data-block="currently-reading"]').element
+
+      const row = 'grid-rows-[minmax(0,1fr)]'
+      expect(card.parentElement!.classList.contains(row)).toBe(true)
+      expect(card.parentElement!.parentElement!.classList.contains(row)).toBe(true)
+    })
+
     it('gives the requests card a place only while something is coming', async () => {
       chooseWidgets('reading-goal', 'on-its-way')
       expect(blocks(await show())).not.toContain('on-its-way')
