@@ -141,11 +141,7 @@ async function handleLink(book: StorygraphLinkedBook) {
       refreshRating(book.bookId)
       await loadBooks()
     } else if (result.saved) {
-      toast.info(
-        result.reason === 'session_expired'
-          ? 'Link saved. StoryGraph signed you out, so paste fresh cookies above.'
-          : 'Link saved. It goes through once StoryGraph answers.',
-      )
+      toast.info(result.reason === 'session_expired' ? 'Link saved. StoryGraph cookies expired.' : 'Link saved, waiting for StoryGraph')
       linkInputs[book.bookId] = ''
       emit('pendingChanged')
       await reload()
@@ -273,7 +269,7 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
               rel="noopener"
               class="inline-flex min-w-0 items-center gap-1.5 hover:underline"
             >
-              {{ book.pendingLink.status === 'waiting' ? 'New link waiting for StoryGraph to answer' : 'StoryGraph has no book at this link' }}
+              New link
               <ExternalLink class="size-3.5 shrink-0" />
             </a>
             <Tooltip>

@@ -117,7 +117,7 @@ describe('useStorygraphBookRating', () => {
     expect(await book.link('new-one')).toBe(true)
     expect(book.label.value).toBe('4.12')
     expect(book.waiting.value).toBe(true)
-    expect(book.error.value).toBe('New link saved, waiting for StoryGraph to answer')
+    expect(book.error.value).toBe('New link waiting')
 
     await book.cancelLink()
     expect(cancelStorygraphPendingLink).toHaveBeenCalledWith(1)
@@ -130,7 +130,7 @@ describe('useStorygraphBookRating', () => {
     const book = useStorygraphBookRating(ref(1), vi.fn<() => void>())
     await flushPromises()
     expect(book.waiting.value).toBe(false)
-    expect(book.error.value).toBe('StoryGraph has no book at the new link')
+    expect(book.error.value).toBe('New link not found')
   })
 
   it('ignores a slow answer for a book the page has moved away from', async () => {

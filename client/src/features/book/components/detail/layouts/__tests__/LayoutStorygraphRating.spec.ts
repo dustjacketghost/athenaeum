@@ -146,7 +146,7 @@ describe.each(['spread', 'cinematic'] as const)('StoryGraph rating in the %s lay
     const wrapper = await open(layout, true)
     await wrapper.get('[data-test="layout-more"]').trigger('click')
     await flushPromises()
-    expect(body().get('[data-test="layout-storygraph-menu"] [role="status"]').text()).toBe('New link saved, waiting for StoryGraph to answer')
+    expect(body().get('[data-test="layout-storygraph-menu"] [role="status"]').text()).toBe('New link waiting')
     expect(body().find('[data-test="layout-storygraph-menu"] [role="alert"]').exists()).toBe(false)
 
     await body().get('[data-test="layout-storygraph-forget"]').trigger('click')

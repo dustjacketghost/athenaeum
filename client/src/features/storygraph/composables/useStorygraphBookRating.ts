@@ -19,7 +19,7 @@ export function useStorygraphBookRating(bookId: Ref<number>, onChanged: () => vo
   const waiting = computed(() => actionError.value === null && pendingLink.value?.status === 'waiting')
   const error = computed(() => {
     if (actionError.value !== null || !pendingLink.value) return actionError.value
-    return waiting.value ? 'New link saved, waiting for StoryGraph to answer' : 'StoryGraph has no book at the new link'
+    return waiting.value ? 'New link waiting' : 'New link not found'
   })
   const label = computed(() => {
     const current = state.value

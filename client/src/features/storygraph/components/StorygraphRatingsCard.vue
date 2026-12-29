@@ -28,12 +28,12 @@ watch(
 )
 
 const REFUSAL_LABELS: Record<StorygraphRefusal['reason'], string> = {
-  bot_check: "StoryGraph's bot check is blocking requests",
-  refused: 'StoryGraph is refusing requests',
-  rate_limited: 'StoryGraph says there were too many requests',
-  down: 'StoryGraph is having trouble on its side',
-  no_answer: 'StoryGraph is not answering',
-  signed_out: 'StoryGraph signed you out. Paste fresh cookies above.',
+  bot_check: "Blocked by StoryGraph's bot check",
+  refused: 'Refused by StoryGraph',
+  rate_limited: 'Too many requests to StoryGraph',
+  down: 'StoryGraph server error',
+  no_answer: 'No answer from StoryGraph',
+  signed_out: 'StoryGraph cookies expired',
 }
 
 function formatTime(value: string): string {
@@ -80,7 +80,7 @@ const stopLabel = computed(() => {
     case 'session_expired':
       return 'StoryGraph signed you out. Paste fresh cookies above, then check again.'
     case 'blocked':
-      return 'StoryGraph turned the requests away. It checks again soon.'
+      return 'StoryGraph turned requests away'
     default:
       return null
   }
@@ -136,7 +136,7 @@ async function handleToggle(value: boolean) {
       </template>
       <p v-if="waitingLinks > 0" class="flex items-center gap-1">
         <Clock class="size-3.5 shrink-0" />
-        {{ count(waitingLinks, 'link', 'links') }} waiting to go through
+        {{ count(waitingLinks, 'link', 'links') }} waiting
       </p>
     </div>
     <p v-if="error" class="flex items-center gap-1 text-xs text-destructive">

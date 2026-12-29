@@ -56,9 +56,9 @@ describe('StorygraphRatingsCard', () => {
     status.value = makeStatus({ refusal: refusal(), run: blockedRun, waitingLinks: 1 })
     const text = mount(StorygraphRatingsCard).text()
 
-    expect(text).toContain("StoryGraph's bot check is blocking requests (code 403)")
+    expect(text).toContain("Blocked by StoryGraph's bot check (code 403)")
     expect(text).toMatch(/Since .+ · Last worked .+ · Next try /)
-    expect(text).toContain('1 link waiting to go through')
+    expect(text).toContain('1 link waiting')
     expect(text).not.toContain('turned the requests away')
   })
 
@@ -66,7 +66,7 @@ describe('StorygraphRatingsCard', () => {
     status.value = makeStatus({ refusal: refusal({ reason: 'signed_out', status: null, lastAnsweredAt: null, nextTryAt: null }) })
     const text = mount(StorygraphRatingsCard).text()
 
-    expect(text).toContain('Paste fresh cookies above.')
+    expect(text).toContain('StoryGraph cookies expired')
     expect(text).not.toContain('code')
     expect(text).not.toContain('Last worked')
     expect(text).not.toContain('Next try')

@@ -282,8 +282,8 @@ describe('StorygraphLinkedBooks', () => {
   })
 
   it.each([
-    ['unavailable', 'Link saved. It goes through once StoryGraph answers.'],
-    ['session_expired', 'Link saved. StoryGraph signed you out, so paste fresh cookies above.'],
+    ['unavailable', 'Link saved, waiting for StoryGraph'],
+    ['session_expired', 'Link saved. StoryGraph cookies expired.'],
   ] as const)('says a refused link was kept: %s', async (reason, message) => {
     await linkWith({ success: false, reason, saved: true })
     expect(toastInfo).toHaveBeenCalledWith(message)
@@ -299,7 +299,7 @@ describe('StorygraphLinkedBooks', () => {
     expect(wrapper.text()).toContain('Link waiting')
 
     await wrapper.find('button').trigger('click')
-    expect(wrapper.find('a[href="https://app.thestorygraph.com/books/sg-9"]').text()).toBe('New link waiting for StoryGraph to answer')
+    expect(wrapper.find('a[href="https://app.thestorygraph.com/books/sg-9"]').text()).toBe('New link')
     await wrapper.find('button[aria-label="Forget this link"]').trigger('click')
     await flushPromises()
 
