@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber } from '@/i18n/formatters'
 import { toScaleValue, useCurrentRatingScale } from '@/features/book/lib/rating-scale'
-import { useBookDetailsLayout } from '../context'
+import { useBookDetailsLayout, type LayoutRatingBadge } from '../context'
+import { useLayoutStorygraphRating } from '../storygraph-rating'
 
 /**
  * Fork. The average of every site's community rating, then each rated site with its own score. A site
@@ -12,6 +13,7 @@ import { useBookDetailsLayout } from '../context'
 withDefaults(defineProps<{ card?: boolean }>(), { card: false })
 
 const ctx = useBookDetailsLayout()
+const storygraph = useLayoutStorygraphRating()
 const { t } = useI18n()
 const { scale, max } = useCurrentRatingScale()
 
@@ -21,6 +23,11 @@ const average = computed(() => {
   const total = rated.value.reduce((sum, rating) => sum + (rating.rating ?? 0), 0)
   return formatNumber(toScaleValue(total / rated.value.length, scale.value), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 })
+
+// StoryGraph's book id is kept apart from the other providers' ids, so its badge arrives without a link.
+const badges = computed<LayoutRatingBadge[]>(() =>
+  ctx.communityRatingBadges.map((badge) => (badge.key === 'storygraph' ? { ...badge, url: badge.url ?? storygraph.storygraphUrl } : badge)),
+)
 
 function markIconFailed(key: string) {
   ctx.providerIconErrors[key] = true
@@ -48,7 +55,7 @@ function markIconFailed(key: string) {
     <div class="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2">
       <component
         :is="badge.url ? 'a' : 'span'"
-        v-for="badge in ctx.communityRatingBadges"
+        v-for="badge in badges"
         :key="badge.key"
         :href="badge.url ?? undefined"
         :target="badge.url ? '_blank' : undefined"

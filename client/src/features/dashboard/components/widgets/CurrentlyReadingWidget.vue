@@ -95,6 +95,7 @@ function choose(bookId: number) {
     :error="error && !data"
     :empty="current ? null : t('dashboard.widgets.currentlyReading.empty')"
     :glow="current"
+    glow-medium="ebook"
     @retry="refresh"
   >
     <template #side>
@@ -109,7 +110,7 @@ function choose(bookId: number) {
           :aria-label="titleOf(current)"
           class="shrink-0 rounded-[3px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <WidgetCover :key="current.bookId" :book="current" mini class="h-11 w-7.5 rounded-[3px]" />
+          <WidgetCover :key="current.bookId" :book="current" medium="ebook" mini class="h-11 w-7.5 rounded-[3px]" />
         </RouterLink>
         <span class="grid min-w-0 flex-1 gap-1.5">
           <RouterLink
@@ -138,7 +139,7 @@ function choose(bookId: number) {
             :to="bookLocation(book.bookId)"
             class="flex items-center gap-3 rounded-md p-1 transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
-            <WidgetCover :book="book" mini class="h-12 w-8 rounded-[3px]" />
+            <WidgetCover :book="book" medium="ebook" mini class="h-12 w-8 rounded-[3px]" />
             <span class="grid min-w-0 flex-1 gap-1">
               <span class="truncate text-[13.5px] font-semibold text-foreground">{{ titleOf(book) }}</span>
               <span v-if="creditText(t, book)" class="truncate text-xs text-muted-foreground">{{ creditText(t, book) }}</span>
@@ -162,7 +163,7 @@ function choose(bookId: number) {
         :aria-label="titleOf(current)"
         class="h-39 w-26 shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <WidgetCover :key="current.bookId" :book="current" class="h-39 w-26 rounded-md" />
+        <WidgetCover :key="current.bookId" :book="current" medium="ebook" class="h-39 w-26 rounded-md" />
       </RouterLink>
 
       <div class="ms-4 flex min-w-0 flex-1 flex-col @[700px]:ms-5">
@@ -212,6 +213,7 @@ function choose(bookId: number) {
         >
           <WidgetCover
             :book="book"
+            medium="ebook"
             class="h-31.75 w-21.25 rounded-[5px] transition-transform duration-150 group-hover/other:-translate-y-0.75 motion-reduce:transform-none"
           />
           <WidgetBar :progress="book.progress" class="h-1 w-full" />

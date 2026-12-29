@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw } from '@lucide/vue'
+import type { CoverMedium } from '@bookorbit/types'
 
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import { useWidgetSize } from '../composables/useWidgetSize'
@@ -21,8 +22,10 @@ const props = withDefaults(
     skeleton?: 'book' | 'rows' | 'covers'
     /** The book whose colours light the card. */
     glow?: { bookId: number; hasCover: boolean; coverVersion?: string } | null
+    /** Fork: the cover the glow is taken from, the one the card shows. */
+    glowMedium?: CoverMedium
   }>(),
-  { shortTitle: undefined, loading: false, error: false, empty: null, skeleton: 'book', glow: null },
+  { shortTitle: undefined, loading: false, error: false, empty: null, skeleton: 'book', glow: null, glowMedium: undefined },
 )
 const emit = defineEmits<{ retry: [] }>()
 
@@ -41,7 +44,7 @@ const state = computed(() => {
   return props.empty ? 'empty' : 'ready'
 })
 const glowSrc = computed(() =>
-  state.value === 'ready' && props.glow?.hasCover ? coverUrl(props.glow.bookId, 'thumbnail', props.glow.coverVersion) : null,
+  state.value === 'ready' && props.glow?.hasCover ? coverUrl(props.glow.bookId, 'thumbnail', props.glow.coverVersion, props.glowMedium) : null,
 )
 
 function handleRetry() {
