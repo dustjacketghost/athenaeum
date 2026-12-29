@@ -9,7 +9,7 @@ import { seriesIndexSortKey, seriesVolumeSortKey } from '../../common/utils/seri
 import { seriesUnitRank } from '../../common/utils/series-unit.utils';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
-import { books, bookSeries, bookSeriesMemberships, seriesDropBooks, seriesDrops, userBookStatus, type SeriesDropRow } from '../../db/schema';
+import { books, bookSeries, bookSeriesMemberships, seriesDropBooks, seriesDrops, userBookStatus, users, type SeriesDropRow } from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -64,6 +64,47 @@ export class SeriesDropRepository {
       )
       .limit(1);
     return row ?? null;
+  }
+
+  /**
+   * Books administrators abandoned before drops existed. Series they went on with are left out: a
+   * same or later book was started at any time, or put on Want to Read after the abandon.
+   */
+  async findPast(limit: number): Promise<(DropTarget & { userId: number; bookId: number })[]> {
+    const later = alias(bookSeriesMemberships, 'later');
+    const laterStatus = alias(userBookStatus, 'later_status');
+    return this.db
+      .select({ userId: userBookStatus.userId, bookId: userBookStatus.bookId, seriesId: bookSeries.id, seriesName: bookSeries.name })
+      .from(userBookStatus)
+      .innerJoin(users, and(eq(users.id, userBookStatus.userId), eq(users.isSuperuser, true)))
+      .innerJoin(bookSeriesMemberships, and(eq(bookSeriesMemberships.bookId, userBookStatus.bookId), eq(bookSeriesMemberships.displayOrder, 0)))
+      .innerJoin(bookSeries, and(eq(bookSeries.id, bookSeriesMemberships.seriesId), eq(bookSeries.kind, 'books')))
+      .leftJoin(seriesDrops, and(eq(seriesDrops.userId, userBookStatus.userId), eq(seriesDrops.bookId, userBookStatus.bookId)))
+      .where(
+        and(
+          eq(userBookStatus.status, 'abandoned'),
+          isNull(seriesDrops.id),
+          sql`${bookSeriesMemberships.seriesIndex} IS NOT NULL`,
+          notExists(
+            this.db
+              .select({ one: sql`1` })
+              .from(later)
+              .innerJoin(laterStatus, and(eq(laterStatus.bookId, later.bookId), eq(laterStatus.userId, userBookStatus.userId)))
+              .where(
+                and(
+                  eq(later.seriesId, bookSeriesMemberships.seriesId),
+                  or(isAfter(later, bookSeriesMemberships), samePosition(later, bookSeriesMemberships)),
+                  or(
+                    inArray(laterStatus.status, CARRIED_ON),
+                    and(eq(laterStatus.status, 'want_to_read'), gt(laterStatus.updatedAt, userBookStatus.updatedAt)),
+                  ),
+                ),
+              ),
+          ),
+        ),
+      )
+      .orderBy(asc(userBookStatus.userId), asc(userBookStatus.bookId))
+      .limit(limit);
   }
 
   async find(userId: number, bookId: number): Promise<SeriesDropRow | null> {

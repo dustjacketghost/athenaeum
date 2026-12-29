@@ -10,6 +10,7 @@ import {
   AchievementEventsService,
   type BookStatusChangedPayload,
 } from '../achievement/achievement-events.service';
+import { AppSettingsService } from '../app-settings/app-settings.service';
 import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
 import { NewReleasesService } from '../new-releases/new-releases.service';
@@ -20,6 +21,7 @@ import { SeriesDropRepository, type DropCandidate, type DropTarget, type DropVis
 const BATCH = 50;
 /** How soon a book added to a dropped series is marked. */
 const SWEEP_INTERVAL_MS = 60_000;
+const PAST_DONE_KEY = 'series_drop_past_done';
 
 /**
  * Fork. Abandoning a book gives up on the rest of its series: the later books turn Not Interested,
@@ -30,6 +32,7 @@ const SWEEP_INTERVAL_MS = 60_000;
 export class SeriesDropService implements OnModuleInit {
   private readonly logger = new Logger(SeriesDropService.name);
   private sweeping = false;
+  private pastDone = false;
   private readonly restoring = new Map<string, Promise<SeriesDropUndoResult['restored']>>();
 
   constructor(
@@ -39,6 +42,7 @@ export class SeriesDropService implements OnModuleInit {
     private readonly statuses: UserBookStatusService,
     private readonly newReleases: NewReleasesService,
     private readonly events: AchievementEventsService,
+    private readonly appSettings: AppSettingsService,
   ) {}
 
   onModuleInit(): void {
@@ -94,6 +98,7 @@ export class SeriesDropService implements OnModuleInit {
     this.sweeping = true;
     const startedAt = Date.now();
     try {
+      if (!this.pastDone) await this.dropPast();
       for (const { userId, bookId } of await this.repository.findLeft(BATCH)) await this.undoAfterReturn(userId, bookId);
       const marked = await this.markAll();
       if (marked.length > 0) {
@@ -105,6 +110,31 @@ export class SeriesDropService implements OnModuleInit {
       this.logFailure('series.drop_sweep', '', startedAt, error);
     } finally {
       this.sweeping = false;
+    }
+  }
+
+  /** Once ever: gives up on the series administrators abandoned before this existed. The sweep then marks their later books. */
+  private async dropPast(): Promise<void> {
+    const event = 'series.drop_past';
+    const startedAt = Date.now();
+    try {
+      if ((await this.appSettings.getValues([PAST_DONE_KEY])).get(PAST_DONE_KEY) !== 'true') {
+        this.logger.log(`[${event}] [start] - dropping the rest of series abandoned earlier`);
+        let dropped = 0;
+        for (;;) {
+          const past = await this.repository.findPast(BATCH);
+          for (const { userId, bookId, ...target } of past) {
+            await this.start(userId, bookId, target);
+            dropped++;
+          }
+          if (past.length < BATCH) break;
+        }
+        await this.appSettings.setValue(PAST_DONE_KEY, 'true');
+        this.logger.log(`[${event}] [end] durationMs=${Date.now() - startedAt} dropped=${dropped} - dropped the rest of series abandoned earlier`);
+      }
+      this.pastDone = true;
+    } catch (error) {
+      this.logFailure(event, '', startedAt, error);
     }
   }
 

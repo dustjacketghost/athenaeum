@@ -10,6 +10,7 @@ const follow = { name: 'The Saga', authorHint: null, autoRequest: true, hardcove
 describe('SeriesDropService', () => {
   const repository = {
     findTarget: vi.fn(),
+    findPast: vi.fn(),
     find: vi.fn(),
     create: vi.fn(),
     saveFollow: vi.fn(),
@@ -26,18 +27,29 @@ describe('SeriesDropService', () => {
   const libraries = { findAccessibleLibraryIds: vi.fn() };
   const statuses = { bulkSetManual: vi.fn() };
   const releases = { dropSeries: vi.fn(), undropSeries: vi.fn() };
+  const settings = { getValues: vi.fn(), setValue: vi.fn() };
   let events: AchievementEventsService;
   let service: SeriesDropService;
 
   beforeEach(() => {
     vi.resetAllMocks();
     events = new AchievementEventsService();
-    service = new SeriesDropService(repository as never, books as never, libraries as never, statuses as never, releases as never, events);
+    service = new SeriesDropService(
+      repository as never,
+      books as never,
+      libraries as never,
+      statuses as never,
+      releases as never,
+      events,
+      settings as never,
+    );
     service.onModuleInit();
     repository.findTarget.mockResolvedValue({ seriesId: 5, seriesName: 'The Saga' });
     repository.create.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5 });
     repository.claim.mockImplementation((rows: unknown[]) => Promise.resolve(rows));
     repository.findLeft.mockResolvedValue([]);
+    repository.findPast.mockResolvedValue([]);
+    settings.getValues.mockResolvedValue(new Map([['series_drop_past_done', 'true']]));
     repository.findCandidates.mockResolvedValue([]);
     repository.handOverFollow.mockResolvedValue(false);
     libraries.findAccessibleLibraryIds.mockResolvedValue([2]);
@@ -131,6 +143,28 @@ describe('SeriesDropService', () => {
     await service.sweep();
     expect(repository.release.mock.calls).toEqual([[7, [mine]]]);
     expect(statuses.bulkSetManual).toHaveBeenLastCalledWith(8, [10], 'not_interested');
+  });
+
+  it('drops series abandoned earlier once, and tries again after a failure', async () => {
+    settings.getValues.mockResolvedValue(new Map());
+    repository.findPast.mockResolvedValue([{ userId: 7, bookId: 3, seriesId: 5, seriesName: 'The Saga' }]);
+    releases.dropSeries.mockRejectedValueOnce(new Error('down'));
+    await service.sweep();
+    expect(settings.setValue).not.toHaveBeenCalled();
+    expect(repository.findCandidates).toHaveBeenCalledTimes(1);
+
+    await service.sweep();
+    expect(repository.create).toHaveBeenLastCalledWith(7, 3, 5);
+    expect(settings.setValue).toHaveBeenCalledWith('series_drop_past_done', 'true');
+    await service.sweep();
+    expect(repository.findPast).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves series abandoned earlier alone when they were done before', async () => {
+    await service.sweep();
+    await service.sweep();
+    expect(settings.getValues).toHaveBeenCalledTimes(1);
+    expect(repository.findPast).not.toHaveBeenCalled();
   });
 
   it('sweeps each reader separately and survives a failure', async () => {

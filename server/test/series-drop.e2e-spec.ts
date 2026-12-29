@@ -26,12 +26,19 @@ describe('Giving up on a series (e2e)', { timeout: TIMEOUT }, () => {
   let reader: { id: number; token: string };
   let other: { id: number; token: string };
 
-  async function createUser() {
+  async function createUser(isSuperuser = false) {
     const username = `series-drop-${randomUUID()}`;
     const password = 'SeriesDrop123!';
     const [user] = await ctx.db
       .insert(schema.users)
-      .values({ username, name: 'Series Reader', passwordHash: await hash(password, 4), isDefaultPassword: false, provisioningMethod: 'local' })
+      .values({
+        username,
+        name: 'Series Reader',
+        passwordHash: await hash(password, 4),
+        isDefaultPassword: false,
+        provisioningMethod: 'local',
+        isSuperuser,
+      })
       .returning({ id: schema.users.id });
     await ctx.db.insert(schema.userLibraryAccess).values({ userId: user.id, libraryId, accessLevel: 'viewer' });
     const login = await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { username, password } });
@@ -102,6 +109,38 @@ describe('Giving up on a series (e2e)', { timeout: TIMEOUT }, () => {
   afterAll(async () => {
     await closeE2EContext(ctx);
   }, TIMEOUT);
+
+  it('gives up once on series an administrator abandoned earlier and did not go on with', async () => {
+    const admin = await createUser(true);
+    const abandonedSeries = async () => {
+      const series = await createSeries();
+      const [first, second] = [await addBook(series, '1'), await addBook(series, '2')];
+      await setStatus(admin, first, 'abandoned');
+      return { ...series, first, second };
+    };
+    const left = await abandonedSeries();
+    await setStatus(reader, left.first, 'abandoned');
+    await follow(admin, left.name);
+    const resumed = await abandonedSeries();
+    const fourth = await addBook(resumed, '4');
+    await setStatus(admin, resumed.second, 'read');
+    const wanted = await abandonedSeries();
+    await setStatus(admin, wanted.second, 'want_to_read');
+
+    await sweep();
+    expect(await statusOf(admin, left.second)).toBe('not_interested');
+    expect(await followsOf(admin, left.name)).toHaveLength(0);
+    expect(await statusOf(admin, fourth)).toBe('unread');
+    expect(await statusOf(admin, wanted.second)).toBe('want_to_read');
+    expect(await statusOf(reader, left.second)).toBe('unread');
+
+    const later = await abandonedSeries();
+    await sweep();
+    expect(await statusOf(admin, later.second)).toBe('unread');
+    await undo(admin, left.first);
+    expect(await statusOf(admin, left.second)).toBe('unread');
+    expect(await followsOf(admin, left.name)).toHaveLength(1);
+  });
 
   it('marks only unopened books after the abandoned one, for this reader', async () => {
     const series = await createSeries();
