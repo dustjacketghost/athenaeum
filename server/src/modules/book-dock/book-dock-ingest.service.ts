@@ -5,20 +5,10 @@ import { basename, dirname, extname, join, relative, sep } from 'path';
 import { mkdir, realpath, stat } from 'fs/promises';
 import { Readable } from 'stream';
 
-import {
-  isAudioFormat,
-  isComicFormat,
-  MetadataProviderKey,
-  resolveBookDockSearchTitle,
-  type BookDockConfidenceBreakdown,
-  type BookDockConfidencePart,
-  type BookDockMetadata,
-} from '@bookorbit/types';
+import { isAudioFormat, isComicFormat, MetadataProviderKey, resolveBookDockSearchTitle, type BookDockMetadata } from '@bookorbit/types';
 import type { BookDockFileRow, NewBookDockFileRow } from '../../db/schema';
 import { resolveSearchMediaKind } from '../../common/utils/book-media.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { canonicalIsbn13, normalizeMetadataIsbn } from '../../common/text-match/isbn-normalize';
-import { foldTextForComparison, normalizeTitleText } from '../../common/text-match/title-match';
 import { waitForDirectoryStability } from '../../common/utils/fs-stability.utils';
 import { SUPPORTED_BOOK_FORMATS, UploadValidatorService } from '../upload/upload-validator.service';
 import { UploadStorageService } from '../upload/upload-storage.service';
@@ -35,6 +25,7 @@ import { BookDockEventsService, BOOK_DOCK_FILE_INGESTED } from './book-dock-even
 import { BookDockGateway } from './book-dock.gateway';
 import { mergeFormatLookups, type MediumLookup } from './book-dock-both-formats';
 import { isIgnoredDockPath } from './book-dock-ignored-entries';
+import { computeConfidenceBreakdown } from './book-dock-match-score';
 import { normalizeBookDockMetadata, normalizeBookDockMetadataSources } from './book-dock-metadata.utils';
 import { BookDockProcessingStateService } from './book-dock-processing-state.service';
 import { BookDockJobTimeoutError, BookDockWorkQueue, type BookDockQueueState, type BookDockWorkPriority } from './book-dock-work-queue';
@@ -621,7 +612,7 @@ export class BookDockIngestService implements OnApplicationBootstrap, OnModuleDe
           ? {
               status: 'ready' as const,
               fetchedMetadata: fetched,
-              confidence: computeConfidence(row.embeddedMetadata ?? {}, fetched),
+              confidence: computeConfidenceBreakdown(row.embeddedMetadata ?? {}, fetched, row.fileName).score,
               fetchedMetadataSources,
             }
           : force
@@ -741,127 +732,4 @@ function metadataQueuePriority(row: Pick<BookDockFileRow, 'id'> & Partial<Pick<B
     primary: Number.isFinite(createdAtMs) ? createdAtMs : row.id,
     secondary: row.id,
   };
-}
-
-const STOP_WORDS = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'in', 'to', 'for', 'by', 'at', 'on', 'is', 'it']);
-
-const NO_STOP_WORDS: ReadonlySet<string> = new Set();
-
-/** Falls back to every token when filtering leaves none, so a title such as "It" or "V." can still match itself. */
-function significantTokens(tokens: string[], stopWords: ReadonlySet<string>): Set<string> {
-  const significant = tokens.filter((t) => t.length > 1 && !stopWords.has(t));
-  return new Set(significant.length > 0 ? significant : tokens);
-}
-
-function tokenize(s: string): Set<string> {
-  return significantTokens(normalizeTitleText(s).split(' ').filter(Boolean), STOP_WORDS);
-}
-
-function jaccard(a: Set<string>, b: Set<string>): number {
-  // An empty side has nothing comparable, which is no evidence that the two values agree.
-  if (a.size === 0 || b.size === 0) return 0;
-  const intersection = [...a].filter((t) => b.has(t)).length;
-  return intersection / (a.size + b.size - intersection);
-}
-
-function titleSimilarity(a: string, b: string): number {
-  // Strip subtitles (after ': ' or ' - ') before comparing
-  const strip = (s: string) => s.split(/:\s+|-\s+/)[0].trim();
-  return jaccard(tokenize(strip(a)), tokenize(strip(b)));
-}
-
-function normalizeAuthorName(name: string): string {
-  // Normalize "Last, First" → "first last"
-  const comma = name.indexOf(',');
-  if (comma > 0) {
-    const last = name.slice(0, comma).trim();
-    const first = name.slice(comma + 1).trim();
-    return `${first} ${last}`.toLowerCase();
-  }
-  return name.toLowerCase();
-}
-
-function authorTokens(name: string): Set<string> {
-  const tokens = foldTextForComparison(normalizeAuthorName(name))
-    .replace(/[^\p{L}\p{M}\s]/gu, '')
-    .split(/\s+/)
-    .filter(Boolean);
-  return significantTokens(tokens, NO_STOP_WORDS);
-}
-
-function authorSimilarity(embAuthors: string[], fetchAuthors: string[]): number {
-  const fetchedTokens = fetchAuthors.map(authorTokens);
-  let best = 0;
-  for (const ea of embAuthors) {
-    const tokA = authorTokens(ea);
-    for (const tokB of fetchedTokens) {
-      best = Math.max(best, jaccard(tokA, tokB));
-    }
-  }
-  return best;
-}
-
-function computeConfidence(embedded: BookDockMetadata, fetched: BookDockMetadata): number {
-  return computeConfidenceBreakdown(embedded, fetched).score;
-}
-
-/**
- * Fork. The match score with its working shown. The score itself is unchanged from upstream's
- * `computeConfidence`; this only records which rule or which fields produced it.
- */
-export function computeConfidenceBreakdown(embedded: BookDockMetadata, fetched: BookDockMetadata): BookDockConfidenceBreakdown {
-  const embedded13 = normalizeMetadataIsbn(embedded.isbn13);
-  const embedded10 = normalizeMetadataIsbn(embedded.isbn10);
-  const fetched13 = normalizeMetadataIsbn(fetched.isbn13);
-  const fetched10 = normalizeMetadataIsbn(fetched.isbn10);
-  // ISBN exact match - definitive
-  if (embedded13 && embedded13 === fetched13) return { kind: 'isbn', match: 'isbn13', score: 95 };
-  if (embedded10 && embedded10 === fetched10) return { kind: 'isbn', match: 'isbn10', score: 90 };
-
-  const embIsbn = embedded13 || embedded10;
-  const fetchIsbn = fetched13 || fetched10;
-  const canonical = canonicalIsbn13(embIsbn);
-  if (canonical && canonical === canonicalIsbn13(fetchIsbn)) return { kind: 'isbn', match: 'isbn10', score: 90 };
-
-  // Conflicting ISBNs - almost certainly wrong book
-  if (embIsbn && fetchIsbn && embIsbn !== fetchIsbn) return { kind: 'isbn', match: 'conflict', score: 10 };
-
-  const parts: BookDockConfidencePart[] = [];
-
-  // Title: up to 55 points
-  const titleCompared = Boolean(embedded.title && fetched.title);
-  parts.push({
-    field: 'title',
-    max: 55,
-    compared: titleCompared,
-    points: titleCompared ? Math.round(titleSimilarity(embedded.title!, fetched.title!) * 55) : 0,
-  });
-
-  // Authors: up to 30 points
-  const authorsCompared = Boolean(embedded.authors?.length && fetched.authors?.length);
-  parts.push({
-    field: 'authors',
-    max: 30,
-    compared: authorsCompared,
-    points: authorsCompared ? Math.round(authorSimilarity(embedded.authors!, fetched.authors!) * 30) : 0,
-  });
-
-  // Published year: up to 10 points
-  const yearCompared = Boolean(embedded.publishedYear && fetched.publishedYear);
-  parts.push({ field: 'year', max: 10, compared: yearCompared, points: yearCompared && embedded.publishedYear === fetched.publishedYear ? 10 : 0 });
-
-  // Series: up to 5 points
-  const seriesCompared = Boolean(embedded.seriesName && fetched.seriesName);
-  parts.push({
-    field: 'series',
-    max: 5,
-    compared: seriesCompared,
-    points: seriesCompared && jaccard(tokenize(embedded.seriesName!), tokenize(fetched.seriesName!)) >= 0.5 ? 5 : 0,
-  });
-
-  const score = Math.min(
-    parts.reduce((total, part) => total + part.points, 0),
-    100,
-  );
-  return { kind: 'fields', parts, score };
 }

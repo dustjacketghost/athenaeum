@@ -41,6 +41,31 @@ describe('BookDockMatchBadge', () => {
     wrapper.unmount()
   })
 
+  it('shows what a different ISBN and volume number took off', async () => {
+    const wrapper = mountBadge({
+      confidence: 60,
+      badgeClass: '',
+      breakdown: {
+        kind: 'fields',
+        score: 60,
+        parts: [
+          { field: 'title', points: 55, max: 55, compared: true },
+          { field: 'authors', points: 30, max: 30, compared: true },
+          { field: 'isbn', points: -5, max: 0, compared: true },
+          { field: 'volume', points: -20, max: 0, compared: true },
+        ],
+      },
+    })
+
+    await wrapper.find('button').trigger('click')
+    await nextTick()
+
+    const rows = [...document.body.querySelectorAll('[data-testid="match-breakdown-fields"] tr')].map((row) => row.textContent)
+    expect(rows).toContain('Different ISBN-5')
+    expect(rows).toContain('Different volume number-20')
+    wrapper.unmount()
+  })
+
   it('explains an ISBN match in one sentence when tapped', async () => {
     const wrapper = mountBadge({ confidence: 95, badgeClass: '', breakdown: { kind: 'isbn', match: 'isbn13', score: 95 } })
 

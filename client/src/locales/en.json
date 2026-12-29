@@ -12784,12 +12784,13 @@
           "title": "How this score was worked out",
           "isbn13": "The ISBN-13 in the file matches the details that were found, so the score is 95%.",
           "isbn10": "The ISBN-10 in the file matches the details that were found, so the score is 90%.",
-          "conflict": "The file's ISBN is different from the one that was found, so this is probably the wrong book. The score is 10%.",
           "fields": {
             "title": "Title",
             "authors": "Author",
             "year": "Published year",
-            "series": "Series"
+            "series": "Series",
+            "isbn": "Different ISBN",
+            "volume": "Different volume number"
           },
           "points": "{points} / {max}",
           "notCompared": "not compared",

@@ -24,7 +24,8 @@ import { LibraryService } from '../library/library.service';
 import { isMergePrimary } from './book-dock-merge';
 import { BookDockRepository, type BookDockFilter, type ListOptions } from './book-dock.repository';
 import { BookDockPathsService, removeLeftoverFolders } from './book-dock-paths.service';
-import { BookDockIngestService, computeConfidenceBreakdown, PROCESSABLE_METADATA_STATUSES } from './book-dock-ingest.service';
+import { BookDockIngestService, PROCESSABLE_METADATA_STATUSES } from './book-dock-ingest.service';
+import { computeConfidenceBreakdown } from './book-dock-match-score';
 import { BookDockDuplicateService } from './book-dock-duplicate.service';
 import { BookDockEventsService } from './book-dock-events.service';
 import { BookDockKeptFilesService } from './book-dock-kept-files.service';
@@ -822,7 +823,7 @@ export class BookDockService {
  */
 function confidenceBreakdownFor(row: BookDockFileRow): BookDockConfidenceBreakdown | null {
   if (row.confidence === null || !row.fetchedMetadata) return null;
-  const breakdown = computeConfidenceBreakdown(row.embeddedMetadata ?? {}, row.fetchedMetadata);
+  const breakdown = computeConfidenceBreakdown(row.embeddedMetadata ?? {}, row.fetchedMetadata, row.fileName);
   return breakdown.score === row.confidence ? breakdown : null;
 }
 

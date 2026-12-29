@@ -13,6 +13,8 @@ export const APP_SETTING_KEYS = {
   BOOK_DOCK_AUTO_FINALIZE_METADATA_MODE: 'book_dock_auto_finalize_metadata_mode',
   BOOK_DOCK_UNSORTED_AUTO_JOIN: 'book_dock_unsorted_auto_join',
   BOOK_DOCK_UNSORTED_KEEP_ORIGINAL: 'book_dock_unsorted_keep_original',
+  // Fork: the match rules version every waiting file was last scored with.
+  BOOK_DOCK_MATCH_RULES_VERSION: 'book_dock_match_rules_version',
   BOOK_DOCK_UPLOAD_DEFAULT_LIBRARY_ID: 'book_dock_upload_default_library_id',
   AUTHORS_AUTO_ENRICHMENT_ENABLED: 'authors_auto_enrichment_enabled',
   AUTHORS_AUTO_ENRICHMENT_WRITE_MODE: 'authors_auto_enrichment_write_mode',

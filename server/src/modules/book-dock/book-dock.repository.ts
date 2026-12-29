@@ -73,6 +73,8 @@ export type BookDockMatchCheckRow = Pick<
   'id' | 'dockId' | 'targetLibraryId' | 'embeddedMetadata' | 'fetchedMetadata' | 'selectedMetadata'
 >;
 
+export type BookDockRescoreRow = Pick<BookDockFileRow, 'id' | 'fileName' | 'confidence' | 'embeddedMetadata' | 'fetchedMetadata'>;
+
 /** Matching reads titles, authors and ids; the long text would only make a page of rows heavy. */
 function withoutBulkyFields(
   column: typeof bookDockFiles.embeddedMetadata | typeof bookDockFiles.fetchedMetadata | typeof bookDockFiles.selectedMetadata,
@@ -417,6 +419,39 @@ export class BookDockRepository {
       )
       .orderBy(asc(bookDockFiles.id))
       .limit(limit);
+  }
+
+  /** Fork. Files whose stored match score may be out of date, oldest first, a page at a time. */
+  async findFilesToRescore(limit: number, afterId = 0): Promise<BookDockRescoreRow[]> {
+    return this.db
+      .select({
+        id: bookDockFiles.id,
+        fileName: bookDockFiles.fileName,
+        confidence: bookDockFiles.confidence,
+        embeddedMetadata: withoutBulkyFields(bookDockFiles.embeddedMetadata),
+        fetchedMetadata: withoutBulkyFields(bookDockFiles.fetchedMetadata),
+      })
+      .from(bookDockFiles)
+      .where(
+        and(
+          eq(bookDockFiles.status, 'ready'),
+          isNotNull(bookDockFiles.confidence),
+          isNotNull(bookDockFiles.fetchedMetadata),
+          gt(bookDockFiles.id, afterId),
+        ),
+      )
+      .orderBy(asc(bookDockFiles.id))
+      .limit(limit);
+  }
+
+  /** Fork. Leaves a file alone when a new lookup scored it meanwhile, and does not count as an edit of it. */
+  async replaceConfidence(id: number, previous: number | null, confidence: number): Promise<boolean> {
+    const rows = await this.db
+      .update(bookDockFiles)
+      .set({ confidence, updatedAt: sql`${bookDockFiles.updatedAt}` })
+      .where(and(eq(bookDockFiles.id, id), eq(bookDockFiles.status, 'ready'), sql`${bookDockFiles.confidence} is not distinct from ${previous}`))
+      .returning({ id: bookDockFiles.id });
+    return rows.length > 0;
   }
 
   async findById(id: number): Promise<BookDockFileRow | undefined> {

@@ -17,7 +17,7 @@ const props = defineProps<{
   narrowHidden?: boolean
 }>()
 
-const { t } = useI18n()
+const { t, n } = useI18n()
 const open = ref(false)
 let closeTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -89,7 +89,8 @@ function fieldLabel(part: BookDockConfidencePart) {
             <tr v-for="part in parts" :key="part.field">
               <td class="py-0.5 text-muted-foreground">{{ fieldLabel(part) }}</td>
               <td class="py-0.5 text-right text-foreground">
-                <span v-if="part.compared">{{ t('bookDock.layout.row.matchBreakdown.points', { points: part.points, max: part.max }) }}</span>
+                <span v-if="part.points < 0" data-testid="match-breakdown-penalty">{{ n(part.points) }}</span>
+                <span v-else-if="part.compared">{{ t('bookDock.layout.row.matchBreakdown.points', { points: part.points, max: part.max }) }}</span>
                 <span v-else class="text-muted-foreground">{{ t('bookDock.layout.row.matchBreakdown.notCompared') }}</span>
               </td>
             </tr>

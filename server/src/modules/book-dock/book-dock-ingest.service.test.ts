@@ -1372,7 +1372,7 @@ describe('BookDockIngestService', () => {
     it.each([
       [{ isbn10: '0-306-40615-2' }, { isbn13: '9780306406157' }, 90],
       [{ isbn13: '978-0-306-40615-7' }, { isbn13: '9780306406157' }, 95],
-      [{ isbn10: '0306406152' }, { isbn13: '9780525512196' }, 10],
+      [{ isbn10: '0306406152' }, { isbn13: '9780525512196' }, 0],
     ])('compares dock ISBN editions across formats (%j, %j)', async (embedded, fetched, confidence) => {
       const { service, appSettings, repo, metadataFetchPipeline } = makeService();
       appSettings.isBookDockAutoFetchEnabled.mockResolvedValue(true);
@@ -1400,7 +1400,7 @@ describe('BookDockIngestService', () => {
       expect(repo.update).toHaveBeenLastCalledWith(10, { status: 'ready' });
     });
 
-    it('computes low confidence for conflicting ISBN values', async () => {
+    it('scores the other details when the ISBNs differ', async () => {
       const { service, appSettings, repo, metadataFetchPipeline } = makeService();
       appSettings.isBookDockAutoFetchEnabled.mockResolvedValue(true);
       repo.findById.mockResolvedValue({
@@ -1412,7 +1412,7 @@ describe('BookDockIngestService', () => {
       (metadataFetchPipeline as any).runWithSources = vi.fn().mockResolvedValue({
         resolved: {
           title: 'Dune',
-          isbn13: '9780312890173',
+          isbn13: '9780441013593',
           authors: ['Frank Herbert'],
         },
         sources: {},
@@ -1424,7 +1424,7 @@ describe('BookDockIngestService', () => {
         11,
         expect.objectContaining({
           status: 'ready',
-          confidence: 10,
+          confidence: 80,
         }),
       );
     });
