@@ -1,8 +1,13 @@
 import { mount, RouterLinkStub } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import type { BookRequestItem } from '@bookorbit/types'
 
 import RequestListTable from '../components/RequestListTable.vue'
+import { useRequestSeriesLine } from '../composables/useRequestSeriesLine'
+
+const series = { allowed: ref(true), showSeries: vi.fn() }
+vi.mock('@/features/new-releases/composables/useSeriesBooks', () => ({ useSeriesBooks: () => series }))
 
 const LONG_TITLE = 'Teddy and Booker T: How Two American Icons Blazed a Path for Racial Equality (Unabridged)'
 
@@ -242,5 +247,48 @@ describe('RequestListTable released and tracking', () => {
     const wrapper = render()
     expect(wrapper.findAll('table tbody [data-testid="copy-text"]')).toHaveLength(2)
     expect(wrapper.findAll('ul [data-testid="copy-text"]')).toHaveLength(2)
+  })
+})
+
+describe('RequestListTable series line', () => {
+  const novella = request({ title: 'Strange Dogs', authors: ['James S. A. Corey'], seriesName: 'The Expanse', seriesIndex: 6.5 })
+
+  afterEach(() => {
+    series.allowed.value = true
+    series.showSeries.mockClear()
+    useRequestSeriesLine().setShown(true)
+  })
+
+  it('names the series and number in the table and on the phone card', () => {
+    const lines = render([novella]).findAll('[data-testid="request-series-line"]')
+    expect(lines.map((line) => line.text())).toEqual(['The Expanse #6.5', 'The Expanse #6.5'])
+  })
+
+  it('names the series alone when the number is unknown, and nothing for a standalone book', () => {
+    expect(
+      render([{ ...novella, seriesIndex: null }])
+        .get('[data-testid="request-series-line"]')
+        .text(),
+    ).toBe('The Expanse')
+    expect(render([request()]).find('[data-testid="request-series-line"]').exists()).toBe(false)
+  })
+
+  it('goes away when turned off in the Columns menu', () => {
+    useRequestSeriesLine().setShown(false)
+    expect(render([novella]).find('[data-testid="request-series-line"]').exists()).toBe(false)
+  })
+
+  it('opens the series without opening the request', async () => {
+    const wrapper = render([novella])
+    await wrapper.get('table [data-testid="request-series-line"] button').trigger('click')
+    expect(series.showSeries).toHaveBeenCalledWith({ name: 'The Expanse', author: 'James S. A. Corey', title: 'Strange Dogs', seriesIndex: 6.5 })
+    expect(wrapper.emitted('open')).toBeUndefined()
+  })
+
+  it('is plain text for someone who cannot open the series', () => {
+    series.allowed.value = false
+    const line = render([novella]).get('[data-testid="request-series-line"]')
+    expect(line.find('button').exists()).toBe(false)
+    expect(line.text()).toBe('The Expanse #6.5')
   })
 })

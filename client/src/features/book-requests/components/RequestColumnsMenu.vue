@@ -11,11 +11,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useRequestFormatText } from '../composables/useRequestFormatText'
+import { useRequestSeriesLine } from '../composables/useRequestSeriesLine'
 import { LOCKED_COLUMNS, useRequestTableColumns, type RequestTableColumn } from '../composables/useRequestTableColumns'
 
 const { t } = useI18n()
 const columns = useRequestTableColumns()
 const { shown: formatTextShown, setShown: setFormatTextShown } = useRequestFormatText()
+const { shown: seriesLineShown, setShown: setSeriesLineShown } = useRequestSeriesLine()
 
 function isLocked(column: RequestTableColumn): boolean {
   return LOCKED_COLUMNS.includes(column)
@@ -32,6 +34,10 @@ function keepOpen(event: Event) {
 
 function toggleFormatText() {
   setFormatTextShown(!formatTextShown.value)
+}
+
+function toggleSeriesLine() {
+  setSeriesLineShown(!seriesLineShown.value)
 }
 
 function resetColumns() {
@@ -59,6 +65,9 @@ function resetColumns() {
         {{ t(`bookRequests.columns.${column}`) }}
       </DropdownMenuCheckboxItem>
       <DropdownMenuSeparator />
+      <DropdownMenuCheckboxItem :model-value="seriesLineShown" @select="keepOpen" @update:model-value="toggleSeriesLine">
+        {{ t('bookRequests.columns.showSeries') }}
+      </DropdownMenuCheckboxItem>
       <DropdownMenuCheckboxItem :model-value="formatTextShown" @select="keepOpen" @update:model-value="toggleFormatText">
         {{ t('bookRequests.columns.showFormatText') }}
       </DropdownMenuCheckboxItem>
