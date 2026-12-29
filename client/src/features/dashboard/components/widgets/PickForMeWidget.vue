@@ -95,6 +95,7 @@ function handleAgain() {
     :error="error && !data"
     :empty="book ? null : t('dashboard.widgets.pickForMe.empty')"
     :glow="book"
+    glow-medium="ebook"
     @retry="refresh"
   >
     <template #side>
@@ -118,7 +119,7 @@ function handleAgain() {
           :aria-label="title"
           class="shrink-0 rounded-[3px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <WidgetCover :key="book.bookId" :book="book" mini class="h-11 w-7.5 rounded-[3px]" />
+          <WidgetCover :key="book.bookId" :book="book" medium="ebook" mini class="h-11 w-7.5 rounded-[3px]" />
         </RouterLink>
         <span class="grid min-w-0 flex-1" aria-live="polite">
           <RouterLink
@@ -166,7 +167,7 @@ function handleAgain() {
           :aria-label="pick.book.title ?? t('dashboard.common.untitled')"
           class="h-31.5 w-21 shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <WidgetCover :book="pick.book" class="h-31.5 w-21 rounded-md" />
+          <WidgetCover :book="pick.book" medium="ebook" class="h-31.5 w-21 rounded-md" />
         </RouterLink>
         <div class="flex min-w-0 flex-1 flex-col">
           <RouterLink
@@ -206,7 +207,7 @@ function handleAgain() {
         :aria-label="title"
         class="h-39 w-26 shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <WidgetCover :key="book.bookId" :book="book" class="h-39 w-26 rounded-md" />
+        <WidgetCover :key="book.bookId" :book="book" medium="ebook" class="h-39 w-26 rounded-md" />
       </RouterLink>
       <div class="flex min-w-0 flex-1 flex-col">
         <!-- A line that does not fit above the buttons wraps into a second column, out of sight. -->

@@ -1,12 +1,14 @@
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import type { CurrentlyReadingWidgetData, HighlightOfTheDayWidgetData } from '@bookorbit/types'
+import type { CurrentlyReadingBook, CurrentlyReadingWidgetData, HighlightOfTheDayWidgetData, PickForMeWidgetData } from '@bookorbit/types'
 import en from '@/locales/en.json'
 import CurrentlyReadingWidget from '../CurrentlyReadingWidget.vue'
 import HighlightOfTheDayWidget from '../HighlightOfTheDayWidget.vue'
+import PickForMeWidget from '../PickForMeWidget.vue'
 
 const api = vi.hoisted(() => ({
   fetchCurrentlyReading: vi.fn<() => Promise<CurrentlyReadingWidgetData>>(),
+  fetchPickForMe: vi.fn<() => Promise<PickForMeWidgetData>>(),
   fetchHighlightOfTheDay: vi.fn<() => Promise<HighlightOfTheDayWidgetData | null>>(),
 }))
 
@@ -64,7 +66,7 @@ describe('dashboard widget cover urls', () => {
     const wrapper = mount(CurrentlyReadingWidget, { global: { stubs } })
     await flushPromises()
 
-    expect(artworkSrc(wrapper)).toBe(VERSIONED(1, 'ebook:v1:-'))
+    expect(artworkSrc(wrapper)).toBe(`${VERSIONED(1, 'ebook:v1:-')}&medium=ebook`)
   })
 
   it('requests the cover of the highlight book by the version the server names', async () => {
@@ -83,6 +85,45 @@ describe('dashboard widget cover urls', () => {
     await flushPromises()
 
     expect(artworkSrc(wrapper)).toBe('/api/v1/books/3/thumbnail')
+  })
+})
+
+describe('fork: ebook covers on the cards that show a tall cover', () => {
+  const AUDIOBOOK: CurrentlyReadingBook = {
+    bookId: 7,
+    title: 'Dune',
+    authors: [],
+    progress: 40,
+    hasCover: true,
+    coverVersion: 'audio:v1:v2',
+    fileId: 9,
+    fileFormat: 'm4b',
+    readFileId: 10,
+    readFileFormat: 'epub',
+    readAlongFileId: null,
+    hasAudio: true,
+  }
+  const EBOOK_COVER = `${VERSIONED(7, 'audio:v1:v2')}&medium=ebook`
+
+  function imageSrcs(wrapper: ReturnType<typeof mount>) {
+    return [...wrapper.findAll('[data-testid="artwork"]').map((art) => art.attributes('data-src')), wrapper.get('img').attributes('src')]
+  }
+
+  it('asks for the ebook cover of an audiobook being read, for its glow too', async () => {
+    api.fetchCurrentlyReading.mockResolvedValue({ books: [AUDIOBOOK] })
+    const wrapper = mount(CurrentlyReadingWidget, { global: { stubs } })
+    await flushPromises()
+
+    expect(imageSrcs(wrapper)).toEqual([EBOOK_COVER, EBOOK_COVER])
+  })
+
+  it('asks for the ebook cover of an audiobook it picks, for its glow too', async () => {
+    const pick = { ...AUDIOBOOK, reason: 'short' as const, waitingDays: 3, rating: null, pageCount: null, secondsTotal: null, seriesIndex: null }
+    api.fetchPickForMe.mockResolvedValue({ books: [pick] })
+    const wrapper = mount(PickForMeWidget, { global: { stubs } })
+    await flushPromises()
+
+    expect(imageSrcs(wrapper)).toEqual([EBOOK_COVER, EBOOK_COVER])
   })
 })
 
