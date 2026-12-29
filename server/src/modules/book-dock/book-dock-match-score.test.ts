@@ -29,12 +29,12 @@ describe('computeConfidenceBreakdown', () => {
       ),
     ).toEqual({
       kind: 'fields',
-      score: 85,
+      score: 100,
       parts: [
-        { field: 'title', points: 55, max: 55, compared: true },
-        { field: 'authors', points: 30, max: 30, compared: true },
-        { field: 'year', points: 0, max: 10, compared: false },
-        { field: 'series', points: 0, max: 5, compared: false },
+        { field: 'title', points: 65, max: 65, compared: true },
+        { field: 'authors', points: 35, max: 35, compared: true },
+        { field: 'year', points: 0, max: 0, compared: false },
+        { field: 'series', points: 0, max: 0, compared: false },
       ],
     });
   });
@@ -46,23 +46,44 @@ describe('computeConfidenceBreakdown', () => {
     );
     if (breakdown.kind !== 'fields') throw new Error('expected a breakdown by field');
     expect(breakdown.parts.reduce((total, part) => total + part.points, 0)).toBe(breakdown.score);
-    expect(breakdown.parts.find((part) => part.field === 'year')).toEqual({ field: 'year', points: 0, max: 10, compared: true });
+    expect(breakdown.parts.find((part) => part.field === 'year')).toEqual({ field: 'year', points: 0, max: 6, compared: true });
+  });
+
+  it.each([
+    ['nothing else', {}],
+    ['a year', { publishedYear: 1965 }],
+    ['a series', { seriesName: 'Dune' }],
+    ['a year and a series', { publishedYear: 1965, seriesName: 'Dune' }],
+  ])('makes the fields that count worth 100 points with %s to compare', (_label, extra) => {
+    const book = { title: 'Dune', authors: ['Frank Herbert'], ...extra };
+    const breakdown = computeConfidenceBreakdown(book, book);
+    if (breakdown.kind !== 'fields') throw new Error('expected a breakdown by field');
+    expect(breakdown.parts.reduce((total, part) => total + part.max, 0)).toBe(100);
+    expect(breakdown.score).toBe(100);
+  });
+
+  it('keeps a missing author costly, since a title alone is thin proof', () => {
+    expect(score({ title: 'Dune' }, { title: 'Dune', authors: ['Frank Herbert'] })).toBe(65);
   });
 
   describe('different ISBNs', () => {
     const book = { title: 'Slow Burn', authors: ['Trinity Nguyen'] };
 
     it.each([
-      ['title and author', {}, 80],
-      ['title, author and series', { seriesName: 'Heat' }, 85],
-      ['title, author and year', { publishedYear: 2025 }, 90],
-      ['everything', { seriesName: 'Heat', publishedYear: 2025 }, 95],
-    ])('takes 5 off when %s agree', (_label, extra, expected) => {
-      expect(score({ ...book, ...extra, isbn13: FILE_ISBN }, { ...book, ...extra, isbn13: OTHER_ISBN })).toBe(expected);
+      ['title and author', {}],
+      ['title, author and series', { seriesName: 'Heat' }],
+      ['title, author and year', { publishedYear: 2025 }],
+      ['everything', { seriesName: 'Heat', publishedYear: 2025 }],
+    ])('takes 5 off when %s agree', (_label, extra) => {
+      expect(score({ ...book, ...extra, isbn13: FILE_ISBN }, { ...book, ...extra, isbn13: OTHER_ISBN })).toBe(95);
+    });
+
+    it('keeps another edition, with its own ISBN and year, above the default filing line', () => {
+      expect(score({ ...book, isbn13: FILE_ISBN, publishedYear: 2020 }, { ...book, isbn13: OTHER_ISBN, publishedYear: 2025 })).toBe(89);
     });
 
     it('ignores an ISBN that is not a real one', () => {
-      expect(score({ ...book, isbn13: '1234567890123' }, { ...book, isbn13: OTHER_ISBN })).toBe(85);
+      expect(score({ ...book, isbn13: '1234567890123' }, { ...book, isbn13: OTHER_ISBN })).toBe(100);
     });
 
     it('never goes below zero', () => {
@@ -73,7 +94,8 @@ describe('computeConfidenceBreakdown', () => {
   describe('volume numbers', () => {
     it('takes 20 off when they disagree', () => {
       const file = { title: 'Saga: Volume 1', authors: ['Brian K. Vaughan'], seriesName: 'Saga' };
-      expect(points(file, { ...file, title: 'Saga: Volume 2' })).toEqual({ title: 55, authors: 30, year: 0, series: 5, volume: -20 });
+      expect(points(file, { ...file, title: 'Saga: Volume 2' })).toEqual({ title: 61, authors: 33, year: 0, series: 6, volume: -20 });
+      expect(score(file, { ...file, title: 'Saga: Volume 2' })).toBe(80);
       expect(points(file, { ...file, title: 'Saga', seriesIndex: '01' })).not.toHaveProperty('volume');
     });
 
@@ -136,22 +158,23 @@ describe('computeConfidenceBreakdown', () => {
       ['a series before the title on both sides', 'Dune: House Atreides', { title: 'House Atreides', seriesName: 'Dune' }],
       ['an ampersand', 'Lightning & Thunder', { title: 'Lightning and Thunder' }],
     ])('sees past %s', (_label, title, fetched) => {
-      const parts = points({ title }, fetched);
-      expect(parts.title).toBe(55);
-      expect(parts).not.toHaveProperty('volume');
+      const breakdown = computeConfidenceBreakdown({ title }, fetched);
+      if (breakdown.kind !== 'fields') throw new Error('expected a breakdown by field');
+      expect(breakdown.parts[0]).toMatchObject({ field: 'title', points: breakdown.parts[0].max });
+      expect(breakdown.parts.some((part) => part.field === 'volume')).toBe(false);
     });
 
     it('keeps two books of one series apart', () => {
       const file = { title: 'Harry Potter - 4 - The Goblet of Fire', authors: rowling, seriesName: 'Harry Potter' };
       const found = { title: 'Harry Potter - 5 - The Order of the Phoenix', authors: rowling, seriesName: 'Harry Potter' };
-      expect(points(file, found)).toEqual({ title: 0, authors: 30, year: 0, series: 5, volume: -20 });
-      expect(points({ title: 'Dune: House Atreides' }, { title: 'Dune: House Harkonnen', seriesName: 'Dune' }).title).toBeLessThan(20);
-      expect(points({ title: 'Dune' }, { title: 'Dune Messiah', seriesName: 'Dune' }).title).toBe(28);
+      expect(points(file, found)).toEqual({ title: 0, authors: 33, year: 0, series: 6, volume: -20 });
+      expect(points({ title: 'Dune: House Atreides' }, { title: 'Dune: House Harkonnen', seriesName: 'Dune' }).title).toBeLessThan(25);
+      expect(points({ title: 'Dune' }, { title: 'Dune Messiah', seriesName: 'Dune' }).title).toBe(33);
     });
 
     it('keeps a number that is the title', () => {
-      expect(points({ title: '1984' }, { title: '1984' }).title).toBe(55);
-      expect(points({ title: 'Catch-22' }, { title: 'Catch 22' }).title).toBe(55);
+      expect(points({ title: '1984' }, { title: '1984' }).title).toBe(65);
+      expect(points({ title: 'Catch-22' }, { title: 'Catch 22' }).title).toBe(65);
     });
   });
 
@@ -161,12 +184,12 @@ describe('computeConfidenceBreakdown', () => {
       ['unpunctuated initials', ['J K Rowling'], ['J.K. Rowling']],
       ['several authors on one line', ['Aukes, Rachel, Chaney, J.N.'], ['Rachel Aukes', 'J.N. Chaney']],
     ])('sees past %s', (_label, own, found) => {
-      expect(points({ title: 'X', authors: own }, { title: 'X', authors: found }).authors).toBe(30);
+      expect(points({ title: 'X', authors: own }, { title: 'X', authors: found }).authors).toBe(35);
     });
 
     it('treats a placeholder as no author', () => {
       const breakdown = computeConfidenceBreakdown({ title: 'Emma', authors: ['Unknown Author'] }, { title: 'Emma', authors: ['Jane Austen'] });
-      expect(breakdown).toMatchObject({ parts: expect.arrayContaining([{ field: 'authors', points: 0, max: 30, compared: false }]) });
+      expect(breakdown).toMatchObject({ parts: expect.arrayContaining([{ field: 'authors', points: 0, max: 35, compared: false }]) });
     });
   });
 
@@ -177,7 +200,7 @@ describe('computeConfidenceBreakdown', () => {
         { title: 'King of Duels', authors: ['pirateaba'], publishedYear: 2025, seriesName: 'The Wandering Inn', seriesIndex: '16' },
         'The Wandering Inn - vol_16 - King of Duels [2025] [pirateaba] [ASIN.B0F6VVC8QX].m4b',
       );
-      expect(parts).toEqual({ title: 55, authors: 30, year: 10, series: 5 });
+      expect(parts).toEqual({ title: 58, authors: 32, year: 5, series: 5 });
     });
 
     it('scores the title when the name leaves the author off', () => {
@@ -186,13 +209,13 @@ describe('computeConfidenceBreakdown', () => {
         { title: 'Inferno', authors: ['Travis Bagwell'], seriesName: 'Awaken Online: Tarot', seriesIndex: '3' },
         'Tarot (Awaken Online Universe) Book 3 - Inferno.m4b',
       );
-      expect(parts).toEqual({ title: 55, authors: 0, year: 0, series: 5 });
+      expect(parts).toEqual({ title: 61, authors: 0, year: 0, series: 6 });
     });
 
     it('finds the title on either side of the author', () => {
       const found = { title: 'Slow Burn', authors: ['Trinity Nguyen'] };
-      expect(score({}, found, 'Trinity Nguyen - Slow Burn.epub')).toBe(85);
-      expect(score({}, found, 'Slow Burn - Trinity Nguyen.epub')).toBe(85);
+      expect(score({}, found, 'Trinity Nguyen - Slow Burn.epub')).toBe(100);
+      expect(score({}, found, 'Slow Burn - Trinity Nguyen.epub')).toBe(100);
     });
 
     it('does not take the wrong book of the series', () => {

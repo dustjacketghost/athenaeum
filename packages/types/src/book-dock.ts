@@ -697,8 +697,9 @@ export interface BookDockConfidencePart {
   /** `isbn` and `volume` appear only when they differ, and take points off. */
   field: "title" | "authors" | "year" | "series" | "isbn" | "volume";
   points: number;
+  /** The fields that count add up to 100. Zero for one left out of the score. */
   max: number;
-  /** False when the file or the looked-up details had nothing for this field, so it could not count. */
+  /** False when the file or the looked-up details had nothing for this field. A `max` above zero means that cost points. */
   compared: boolean;
 }
 

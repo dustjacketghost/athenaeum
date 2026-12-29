@@ -26,7 +26,7 @@ const isbnSentence = computed(() => {
   if (props.breakdown?.kind !== 'isbn') return null
   return t(`bookDock.layout.row.matchBreakdown.${props.breakdown.match}`)
 })
-const anyNotCompared = computed(() => parts.value.some((part) => !part.compared))
+const anyNotCompared = computed(() => parts.value.some((part) => !part.compared && part.max === 0))
 
 function cancelClose() {
   if (closeTimer) clearTimeout(closeTimer)
@@ -94,6 +94,7 @@ function fieldLabel(part: BookDockConfidencePart) {
               <td class="py-0.5 text-right text-foreground">
                 <span v-if="part.points < 0" data-testid="match-breakdown-penalty">{{ n(part.points) }}</span>
                 <span v-else-if="part.compared">{{ t('bookDock.layout.row.matchBreakdown.points', { points: part.points, max: part.max }) }}</span>
+                <span v-else-if="part.max > 0">{{ t('bookDock.layout.row.matchBreakdown.missing', { max: part.max }) }}</span>
                 <span v-else class="text-muted-foreground">{{ t('bookDock.layout.row.matchBreakdown.notCompared') }}</span>
               </td>
             </tr>

@@ -32,12 +32,12 @@ describe('BookDockRescoreService', () => {
   afterEach(() => vi.useRealTimers());
 
   it('scores waiting files again after the rules change, without filing any', async () => {
-    const { service, repo, finalize, appSettings, gateway } = makeService([waiting(1, 10), waiting(2, 80)]);
+    const { service, repo, finalize, appSettings, gateway } = makeService([waiting(1, 10), waiting(2, 95)]);
 
     service.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(RESCORE_DELAY_MS);
 
-    expect(repo.replaceConfidence.mock.calls).toEqual([[1, 10, 80]]);
+    expect(repo.replaceConfidence.mock.calls).toEqual([[1, 10, 95]]);
     expect(finalize.reviewHolds.mock.calls).toEqual([[[1]]]);
     expect(finalize.enqueueAutoFinalize).not.toHaveBeenCalled();
     expect(appSettings.setValue).toHaveBeenCalledWith(APP_SETTING_KEYS.BOOK_DOCK_MATCH_RULES_VERSION, String(BOOK_DOCK_MATCH_RULES_VERSION));

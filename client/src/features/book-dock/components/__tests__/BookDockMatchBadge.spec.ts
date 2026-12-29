@@ -11,21 +11,21 @@ function mountBadge(props: InstanceType<typeof BookDockMatchBadge>['$props']) {
 describe('BookDockMatchBadge', () => {
   it('shows the points each field earned when hovered', async () => {
     const wrapper = mountBadge({
-      confidence: 85,
+      confidence: 65,
       badgeClass: '',
       breakdown: {
         kind: 'fields',
-        score: 85,
+        score: 65,
         parts: [
-          { field: 'title', points: 55, max: 55, compared: true },
-          { field: 'authors', points: 30, max: 30, compared: true },
-          { field: 'year', points: 0, max: 10, compared: false },
-          { field: 'series', points: 0, max: 5, compared: false },
+          { field: 'title', points: 65, max: 65, compared: true },
+          { field: 'authors', points: 0, max: 35, compared: false },
+          { field: 'year', points: 0, max: 0, compared: false },
+          { field: 'series', points: 0, max: 0, compared: false },
         ],
       },
     })
 
-    expect(wrapper.text()).toContain('85% match')
+    expect(wrapper.text()).toContain('65% match')
     await wrapper.find('button').trigger('pointerenter')
     await nextTick()
 
@@ -35,7 +35,8 @@ describe('BookDockMatchBadge', () => {
       return found
     })
     expect(card?.textContent).toContain('Title')
-    expect(card?.textContent).toContain('55 / 55')
+    expect(card?.textContent).toContain('65 / 65')
+    expect(card?.textContent).toContain('missing, 0 / 35')
     expect(card?.textContent).toContain('not compared')
     expect(document.body.textContent).toContain('Not compared means')
     wrapper.unmount()
@@ -43,14 +44,14 @@ describe('BookDockMatchBadge', () => {
 
   it('shows what a different ISBN and volume number took off', async () => {
     const wrapper = mountBadge({
-      confidence: 60,
+      confidence: 75,
       badgeClass: '',
       breakdown: {
         kind: 'fields',
-        score: 60,
+        score: 75,
         parts: [
-          { field: 'title', points: 55, max: 55, compared: true },
-          { field: 'authors', points: 30, max: 30, compared: true },
+          { field: 'title', points: 65, max: 65, compared: true },
+          { field: 'authors', points: 35, max: 35, compared: true },
           { field: 'isbn', points: -5, max: 0, compared: true },
           { field: 'volume', points: -20, max: 0, compared: true },
         ],

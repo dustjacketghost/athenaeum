@@ -10,10 +10,8 @@ import { isSubset, jaccard, matchTokens, normalizeVolume, readTitle, withoutAsid
  */
 export const BOOK_DOCK_MATCH_RULES_VERSION = 1;
 
-const TITLE_POINTS = 55;
-const AUTHOR_POINTS = 30;
-const YEAR_POINTS = 10;
-const SERIES_POINTS = 5;
+/** How much each field matters next to the others; the ones that count are scaled to add up to 100. */
+const WEIGHTS = { title: 55, authors: 30, year: 5, series: 5 };
 /** Each edition of a book has its own ISBN, so two different ones say little about the book itself. */
 const DIFFERENT_ISBN_PENALTY = 5;
 const DIFFERENT_VOLUME_PENALTY = 20;
@@ -29,9 +27,19 @@ interface FileFacts {
   text: string;
 }
 
+interface FieldMatch {
+  /** From 0 (nothing alike) to 1 (the same). */
+  similarity: number;
+  compared: boolean;
+}
+
+const NOT_COMPARED: FieldMatch = { similarity: 0, compared: false };
+
 /**
  * Fork. The match score with its working shown. The same ISBN decides it outright; otherwise title,
- * author, year and series earn points, and a different ISBN or volume number takes some off.
+ * author, year and series earn points, and a different ISBN or volume number takes some off. A year
+ * or series that is missing counts neither way, but a missing title or author does cost its points:
+ * the other fields alone are thin proof of the right book.
  */
 export function computeConfidenceBreakdown(embedded: BookDockMetadata, fetched: BookDockMetadata, fileName = ''): BookDockConfidenceBreakdown {
   const isbn = compareIsbns(embedded, fetched);
@@ -48,12 +56,12 @@ export function computeConfidenceBreakdown(embedded: BookDockMetadata, fetched: 
     ...(found?.series ?? []),
   ]);
 
-  const parts: BookDockConfidencePart[] = [
-    scoreTitle(file.title, found, [...fileSeries, ...foundSeries]),
-    scoreAuthors(file, fetchedAuthors),
-    scoreYear(file.years, publishedYears(fetched)),
-    scoreSeries([...fileSeries, ...(file.title?.notes ?? [])], foundSeries, fileSeries.length > 0),
-  ];
+  const parts = toParts({
+    title: matchTitle(file.title, found, [...fileSeries, ...foundSeries]),
+    authors: matchAuthors(file, fetchedAuthors),
+    year: matchYear(file.years, publishedYears(fetched)),
+    series: matchSeries([...fileSeries, ...(file.title?.notes ?? [])], foundSeries, fileSeries.length > 0),
+  });
   if (isbn === 'different') parts.push({ field: 'isbn', points: -DIFFERENT_ISBN_PENALTY, max: 0, compared: true });
   if (volumesDiffer(embedded, fetched, file.title, found, fileSeries, foundSeries)) {
     parts.push({ field: 'volume', points: -DIFFERENT_VOLUME_PENALTY, max: 0, compared: true });
@@ -61,6 +69,22 @@ export function computeConfidenceBreakdown(embedded: BookDockMetadata, fetched: 
 
   const total = parts.reduce((sum, part) => sum + part.points, 0);
   return { kind: 'fields', parts, score: Math.min(Math.max(total, 0), 100) };
+}
+
+function toParts(matches: Record<keyof typeof WEIGHTS, FieldMatch>): BookDockConfidencePart[] {
+  const yearWeight = matches.year.compared ? WEIGHTS.year : 0;
+  const seriesWeight = matches.series.compared ? WEIGHTS.series : 0;
+  const scale = 100 / (WEIGHTS.title + WEIGHTS.authors + yearWeight + seriesWeight);
+  const authors = Math.round(WEIGHTS.authors * scale);
+  const year = Math.round(yearWeight * scale);
+  const series = Math.round(seriesWeight * scale);
+  const max = { title: 100 - authors - year - series, authors, year, series };
+  return (['title', 'authors', 'year', 'series'] as const).map((field) => ({
+    field,
+    points: Math.round(matches[field].similarity * max[field]),
+    max: max[field],
+    compared: matches[field].compared,
+  }));
 }
 
 function compareIsbns(embedded: BookDockMetadata, fetched: BookDockMetadata): 'isbn13' | 'isbn10' | 'different' | null {
@@ -98,9 +122,9 @@ function readFile(embedded: BookDockMetadata, fileName: string, fetchedAuthors: 
   };
 }
 
-function scoreTitle(file: TitleReading | null, found: TitleReading | null, knownSeries: string[]): BookDockConfidencePart {
-  if (!file || !found) return { field: 'title', points: 0, max: TITLE_POINTS, compared: false };
-  return { field: 'title', points: Math.round(titleSimilarity(file, found, knownSeries) * TITLE_POINTS), max: TITLE_POINTS, compared: true };
+function matchTitle(file: TitleReading | null, found: TitleReading | null, knownSeries: string[]): FieldMatch {
+  if (!file || !found) return NOT_COMPARED;
+  return { similarity: titleSimilarity(file, found, knownSeries), compared: true };
 }
 
 /**
@@ -141,18 +165,17 @@ function compareWithPrefixes(left: string, right: string, prefixes: ReadonlyArra
   );
 }
 
-function scoreAuthors(file: FileFacts, fetchedAuthors: string[]): BookDockConfidencePart {
-  const part = { field: 'authors', max: AUTHOR_POINTS } as const;
+function matchAuthors(file: FileFacts, fetchedAuthors: string[]): FieldMatch {
   const found = fetchedAuthors.map(authorTokens).filter((tokens) => tokens.size > 0);
-  if (found.length === 0) return { ...part, points: 0, compared: false };
+  if (found.length === 0) return NOT_COMPARED;
   if (file.authors.length === 0) {
     // The name can confirm an author but not rule one out: most file names simply leave it off.
     const words = authorTokens(file.text);
     const named = found.some((name) => isSubset(name, words) && [...name].join('').length > 3);
-    return { ...part, points: named ? AUTHOR_POINTS : 0, compared: named };
+    return named ? { similarity: 1, compared: true } : NOT_COMPARED;
   }
-  const best = Math.max(...file.authors.map(authorTokens).flatMap((own) => found.map((name) => authorSimilarity(own, name))));
-  return { ...part, points: Math.round(best * AUTHOR_POINTS), compared: true };
+  const similarity = Math.max(...file.authors.map(authorTokens).flatMap((own) => found.map((name) => authorSimilarity(own, name))));
+  return { similarity, compared: true };
 }
 
 function authorSimilarity(own: ReadonlySet<string>, name: ReadonlySet<string>): number {
@@ -161,14 +184,14 @@ function authorSimilarity(own: ReadonlySet<string>, name: ReadonlySet<string>): 
   return jaccard(own, name);
 }
 
-function scoreYear(file: number[], found: number[]): BookDockConfidencePart {
-  const compared = file.length > 0 && found.length > 0;
-  return { field: 'year', points: compared && file.some((year) => found.includes(year)) ? YEAR_POINTS : 0, max: YEAR_POINTS, compared };
+function matchYear(file: number[], found: number[]): FieldMatch {
+  if (file.length === 0 || found.length === 0) return NOT_COMPARED;
+  return { similarity: file.some((year) => found.includes(year)) ? 1 : 0, compared: true };
 }
 
-function scoreSeries(file: string[], found: string[], fileNamesSeries: boolean): BookDockConfidencePart {
-  const agrees = sameSeries(file, found);
-  return { field: 'series', points: agrees ? SERIES_POINTS : 0, max: SERIES_POINTS, compared: agrees || (fileNamesSeries && found.length > 0) };
+function matchSeries(file: string[], found: string[], fileNamesSeries: boolean): FieldMatch {
+  if (sameSeries(file, found)) return { similarity: 1, compared: true };
+  return { similarity: 0, compared: fileNamesSeries && found.length > 0 };
 }
 
 function volumesDiffer(
