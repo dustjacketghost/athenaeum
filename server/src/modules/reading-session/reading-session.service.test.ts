@@ -76,6 +76,7 @@ describe('ReadingSessionService', () => {
       mockUserStatistics as never,
       mockKoreaderDevices as never,
       mockRelink as never,
+      mockAttempts as never,
     );
   });
 
@@ -259,7 +260,10 @@ const mockBookServiceExtended = {
   verifyFileAccess: vi.fn(),
   verifyBookAccess: vi.fn(),
   autoUpdateReadStatusForProgress: vi.fn(),
+  clearBookProgressForReread: vi.fn(),
 };
+
+const mockAttempts = { deleteWithSessions: vi.fn() };
 
 function makeServiceExtended() {
   return new ReadingSessionService(
@@ -269,6 +273,7 @@ function makeServiceExtended() {
     mockUserStatistics as never,
     mockKoreaderDevices as never,
     mockRelink as never,
+    mockAttempts as never,
   );
 }
 
@@ -422,6 +427,7 @@ describe('ReadingSessionService - createManualSession', () => {
       mockUserStatistics as never,
       mockKoreaderDevices as never,
       mockRelink as never,
+      mockAttempts as never,
     );
   }
 
@@ -635,6 +641,44 @@ describe('ReadingSessionService - changing sessions', () => {
     await expect(makeServiceExtended().moveSessions(10, { sessionIds: [555, 556], startedAt: START }, reader)).rejects.toThrow(BadRequestException);
   });
 
+  describe('deleteAttemptWithSessions', () => {
+    const tx = {};
+
+    beforeEach(() => {
+      mockAttempts.deleteWithSessions.mockImplementation(
+        async (_user, _book, _attempt, _zone, remove: (tx: object, ids: number[]) => Promise<void>) => {
+          await remove(tx, [555, 556]);
+          return true;
+        },
+      );
+    });
+
+    it("deletes the read's sessions as their reader would, in the same transaction", async () => {
+      await makeServiceExtended().deleteAttemptWithSessions(10, 30, reader);
+
+      expect(mockAttempts.deleteWithSessions).toHaveBeenCalledWith(5, 10, 30, 'America/Halifax', expect.any(Function));
+      expect(mockRepoExtended.deleteSessions).toHaveBeenCalledExactlyOnceWith(tx, scope, [555, 556]);
+      expect(mockBookServiceExtended.clearBookProgressForReread).toHaveBeenCalledExactlyOnceWith(5, 10, reader);
+    });
+
+    it('leaves the saved place alone when a later read moved it', async () => {
+      mockAttempts.deleteWithSessions.mockResolvedValue(false);
+      await makeServiceExtended().deleteAttemptWithSessions(10, 30, reader);
+      expect(mockBookServiceExtended.clearBookProgressForReread).not.toHaveBeenCalled();
+    });
+
+    it('fails when a session is gone, so nothing is deleted', async () => {
+      mockRepoExtended.deleteSessions.mockResolvedValue(null);
+      await expect(makeServiceExtended().deleteAttemptWithSessions(10, 30, reader)).rejects.toThrow(NotFoundException);
+    });
+
+    it('changes nothing on a book its caller cannot open', async () => {
+      mockBookServiceExtended.verifyBookAccess.mockRejectedValueOnce(new ForbiddenException());
+      await expect(makeServiceExtended().deleteAttemptWithSessions(10, 30, reader)).rejects.toThrow(ForbiddenException);
+      expect(mockAttempts.deleteWithSessions).not.toHaveBeenCalled();
+    });
+  });
+
   it('never touches the read status', async () => {
     const svc = makeServiceExtended();
     await svc.updateSession(10, 555, { endProgress: 100 }, reader);
@@ -674,6 +718,7 @@ describe('ReadingSessionService - read status activity', () => {
       { invalidateUser: vi.fn() } as never,
       mockKoreaderDevices as never,
       mockRelink as never,
+      mockAttempts as never,
     );
   });
 

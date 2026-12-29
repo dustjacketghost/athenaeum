@@ -22,6 +22,70 @@ describe('ReadingAttemptService', () => {
     expect(result.status).toBe('rereading');
   });
 
+  describe('deleting a read with its sessions', () => {
+    const finished = () =>
+      fake.repo.create({}, {
+        userId: 1,
+        bookId: 10,
+        startedOn: '2026-12-17',
+        endedOn: '2026-12-26',
+        outcome: 'completed',
+        origin: 'bookorbit',
+      } as never);
+    const reread = (startInferred: boolean) =>
+      fake.repo.create({}, {
+        userId: 1,
+        bookId: 10,
+        startedOn: '2026-12-27',
+        startInferred,
+        endedOn: null,
+        outcome: null,
+        origin: 'manual',
+      } as never);
+
+    it('hands over its sessions inside the transaction and puts the book back to read', async () => {
+      await finished();
+      const read = await reread(false);
+      fake.repo.findAttemptSessionIds.mockResolvedValue([5, 6]);
+      const deleteSessions = vi.fn().mockResolvedValue(undefined);
+
+      await expect(service.deleteWithSessions(1, 10, read.id, 'America/Chicago', deleteSessions)).resolves.toBe(true);
+
+      expect(deleteSessions).toHaveBeenCalledExactlyOnceWith(fake.transactionContext, [5, 6]);
+      expect(fake.repo.linkSessionsToRead).not.toHaveBeenCalled();
+      expect(fake.rows.map((row) => row.deletedAt === null)).toEqual([true, false]);
+      expect(fake.projections.at(-1)).toMatchObject({ status: 'read' });
+    });
+
+    it('says when the saved place belongs to another read', async () => {
+      const earlier = await finished();
+      await reread(false);
+      await expect(service.deleteWithSessions(1, 10, earlier.id, 'UTC', vi.fn())).resolves.toBe(false);
+    });
+
+    it('first files the session that opened a read still in progress', async () => {
+      const read = await reread(true);
+      await service.deleteWithSessions(1, 10, read.id, 'America/Chicago', vi.fn());
+      expect(fake.repo.linkSessionsToRead).toHaveBeenCalledExactlyOnceWith(fake.transactionContext, 1, 10, read.id, 'America/Chicago');
+    });
+
+    it('keeps the read when its sessions cannot be deleted', async () => {
+      const read = await finished();
+      fake.repo.findAttemptSessionIds.mockResolvedValue([5]);
+      await expect(service.deleteWithSessions(1, 10, read.id, 'UTC', vi.fn().mockRejectedValue(new NotFoundException()))).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(fake.repo.softDelete).not.toHaveBeenCalled();
+    });
+
+    it("answers 404 for another reader's read and deletes nothing", async () => {
+      const read = await finished();
+      const deleteSessions = vi.fn();
+      await expect(service.deleteWithSessions(2, 10, read.id, 'UTC', deleteSessions)).rejects.toThrow(NotFoundException);
+      expect(deleteSessions).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not create a reread from weak activity after completion', async () => {
     await fake.repo.create(
       {},

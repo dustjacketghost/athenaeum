@@ -10836,6 +10836,14 @@
           "deleteAria": "Delete this attempt",
           "cancelDeleteAria": "Cancel deleting this attempt",
           "confirmDeleteAria": "Confirm deleting this attempt",
+          "deletePrompt": "Delete attempt {index}?",
+          "deleteSessions": "Delete its sessions too",
+          "deleteSessionsHint": "Their time leaves your stats as well, and the latest attempt takes the saved place with it. This cannot be undone.",
+          "origin": {
+            "app": "App",
+            "web": "Website",
+            "manual": "Manual"
+          },
           "mergeAria": "Merge with the previous attempt",
           "mergePrompt": "Merge attempt {later} with attempt {earlier}?",
           "mergeHint": "One attempt remains, with the sessions of both. It starts when attempt {earlier} did and keeps the outcome of attempt {later}. This cannot be undone.",

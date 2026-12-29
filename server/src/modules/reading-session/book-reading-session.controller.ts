@@ -60,4 +60,15 @@ export class BookReadingSessionController {
   async deleteSessions(@Param('bookId', ParseIntPipe) bookId: number, @Body() dto: DeleteBookReadingSessionsDto, @CurrentUser() user: RequestUser) {
     await this.service.deleteSessions(bookId, dto.sessionIds, user);
   }
+
+  @ResolvesMergedBook({ params: ['bookId'] })
+  @Delete(':bookId/reading-attempts/:attemptId/with-sessions')
+  @HttpCode(204)
+  async deleteAttemptWithSessions(
+    @Param('bookId', ParseIntPipe) bookId: number,
+    @Param('attemptId', ParseIntPipe) attemptId: number,
+    @CurrentUser() user: RequestUser,
+  ) {
+    await this.service.deleteAttemptWithSessions(bookId, attemptId, user);
+  }
 }
