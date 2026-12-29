@@ -105,10 +105,10 @@ useEventListener(window, 'popstate', close)
 <template>
   <DialogRoot :open="open" @update:open="handleOpenChange">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-50 bg-scrim" />
+      <DialogOverlay class="fixed inset-0 z-[70] bg-scrim" />
       <DialogContent
         aria-modal="true"
-        class="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border border-border bg-card shadow-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        class="fixed top-1/2 left-1/2 z-[70] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border border-border bg-card shadow-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         data-testid="series-books-dialog"
       >
         <header class="flex items-start gap-3 border-b border-border px-5 pt-5 pb-4">
