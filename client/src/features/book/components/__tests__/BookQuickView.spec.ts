@@ -1,6 +1,7 @@
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { currentCawpileEnabled } from '../../lib/cawpile-card-score'
 import type { BookDetail } from '@bookorbit/types'
 import BookQuickView from '../BookQuickView.vue'
 
@@ -188,6 +189,17 @@ describe('BookQuickView', () => {
     })
 
     expect(fetchMock).toHaveBeenCalledWith(42)
+  })
+
+  it('shows the exact CAWPILE score of a scored book', () => {
+    currentCawpileEnabled.value = true
+    try {
+      detailRef.value = makeDetail({ rating: 4, cawpile: { variant: 'fiction', scores: { c: 9, a: 9, w: 8, p: 8, i: 8, l: 8, e: 8 }, score: 8.3 } })
+      const wrapper = mount(BookQuickView, { props: { open: true, bookId: 42 }, global: globalStubs })
+      expect(wrapper.get('[data-cawpile-score-star]').text()).toContain('8.3')
+    } finally {
+      currentCawpileEnabled.value = false
+    }
   })
 
   it('emits close and add-to-collection action from the add button', async () => {

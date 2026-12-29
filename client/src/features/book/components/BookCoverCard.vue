@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BookCard, BookFileRef, ConcreteBookMediaKind, CoverAspectRatio } from '@bookorbit/types'
 import { pickableReadStatuses } from '@/features/book/lib/read-status-options'
-import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS } from '@bookorbit/types'
+import { cawpileStars, getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS } from '@bookorbit/types'
 import BookCardFormatBadges from './BookCardFormatBadges.vue'
 import ExplicitCoverBadge from './ExplicitCoverBadge.vue'
 import AgeGroupCoverBadge from '@/features/age-groups/components/AgeGroupCoverBadge.vue'
@@ -79,6 +79,8 @@ import { seriesNameWithPosition, seriesPositionToken } from '@/features/series/l
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
 import { useLongPress } from '../composables/useLongPress'
 import { useCurrentRatingScale } from '../lib/rating-scale'
+import { shownCawpileScore } from '../lib/cawpile-card-score'
+import { formatCawpileScore } from '../lib/cawpile'
 import { regenerateCover } from '../api/regenerate-cover'
 
 const { t } = useI18n()
@@ -256,7 +258,11 @@ const hasProgress = computed(() => props.book.readingProgress != null && props.b
 const showProgressBar = computed(() => cardOverlays.value.includes('progress-bar') && hasProgress.value)
 const showFormatOverlay = computed(() => cardOverlays.value.includes('format') && hasFormatBadges.value)
 const showPanelFormats = computed(() => chosenOverlays.value.includes('format') && hasFormatBadges.value)
-const showRatingOverlay = computed(() => cardOverlays.value.includes('rating') && props.book.rating != null)
+const cawpileScore = computed(() => shownCawpileScore(props.book.cawpileScore))
+const showRatingOverlay = computed(() => cardOverlays.value.includes('rating') && (cawpileScore.value !== null || props.book.rating != null))
+const ratingLabel = computed(() =>
+  cawpileScore.value === null ? formatRating(props.book.ratingExact ?? props.book.rating ?? 0) : formatCawpileScore(cawpileScore.value),
+)
 /** Only where the server says the book has a guide, and the person turned the mark on: it is off by default. */
 const showStoryGuideMark = computed(() => cardOverlays.value.includes('story-guide') && props.book.hasStoryGuide === true && !isMissing.value)
 const showLockStatusPill = computed(() => cardOverlays.value.includes('lock-status') && !props.selectionMode && !isMissing.value)
@@ -277,7 +283,7 @@ const menuLabel = computed(() => t('book.card.moreActions', { title: props.book.
 const showEditionsPill = computed(() => !props.quiet && editionCount.value > 0 && !props.selectionMode && !isMissing.value)
 
 const ratingColor = computed(() => {
-  const r = Math.round(props.book.rating ?? 0)
+  const r = Math.round(cawpileScore.value === null ? (props.book.rating ?? 0) : cawpileStars(cawpileScore.value))
   if (r <= 1) return '#dc2626'
   if (r === 2) return '#ea580c'
   if (r === 3) return '#ca8a04'
@@ -783,7 +789,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               :class="restFadeClass"
             >
               <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
-              <span class="text-[9px] font-bold text-white leading-none">{{ formatRating(book.ratingExact ?? book.rating ?? 0) }}</span>
+              <span class="text-[9px] font-bold text-white leading-none">{{ ratingLabel }}</span>
             </div>
             <div
               v-if="showStoryGuideMark"
