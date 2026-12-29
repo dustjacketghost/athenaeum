@@ -544,6 +544,20 @@ export class BookConsolidationRepository {
       update series_drops d set book_id = ${k}
       where d.book_id = ${s} and not exists (select 1 from series_drops t where t.book_id = ${k} and t.user_id = d.user_id)
     `);
+    // Given up on at both books: the kept one's drop takes over what the source's marked and the follow it holds.
+    await tx.execute(sql`
+      update series_drops t
+      set follow = coalesce(t.follow, d.follow), was_unfollowed = t.was_unfollowed and d.was_unfollowed
+      from series_drops d
+      where t.book_id = ${k} and d.book_id = ${s} and d.user_id = t.user_id and d.series_id = t.series_id
+    `);
+    await tx.execute(sql`
+      update series_drop_books m set drop_id = t.id
+      from series_drops d
+      join series_drops t on t.book_id = ${k} and t.user_id = d.user_id and t.series_id = d.series_id
+      where m.drop_id = d.id and d.book_id = ${s}
+        and not exists (select 1 from series_drop_books e where e.drop_id = t.id and e.book_id = m.book_id)
+    `);
     await tx.execute(sql`
       update series_drop_books d set book_id = ${k}
       where d.book_id = ${s} and not exists (select 1 from series_drop_books t where t.book_id = ${k} and t.drop_id = d.drop_id)

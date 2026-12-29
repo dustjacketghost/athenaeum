@@ -51,6 +51,32 @@ describe('useSeriesDrop', () => {
     expect(mocks.toast.mock.calls[1]![0]).toBe('1 later book in The Saga marked Not Interested, series unfollowed')
   })
 
+  it('keeps a status picked while the server was answering', async () => {
+    const books = ref<Card[]>([{ id: 2, readStatus: null }])
+    const scope = effectScope()
+    scope.run(() => useSeriesDropSync(books))
+    mocks.api.mockImplementationOnce(async () => {
+      books.value = [{ id: 2, readStatus: { status: 'reading' } as UserBookStatus }]
+      return answer({ seriesName: 'The Saga', markedBookIds: [2], unfollowed: false })
+    })
+    await dropRestOfSeries(1)
+    expect(books.value[0]!.readStatus?.status).toBe('reading')
+    scope.stop()
+  })
+
+  it('shows the later books as before when the book leaves Abandoned', async () => {
+    const books = ref<Card[]>([{ id: 2, readStatus: null }])
+    const scope = effectScope()
+    scope.run(() => useSeriesDropSync(books))
+    mocks.api.mockResolvedValueOnce(answer({ seriesName: 'The Saga', markedBookIds: [2], unfollowed: false }))
+    await dropRestOfSeries(1)
+    mocks.api.mockResolvedValueOnce(answer({ restored: [{ bookId: 2, status: 'unread' }] })).mockResolvedValueOnce(answer({ status: 'reading' }))
+    await useBookStatus().setStatus(1, 'reading')
+    expect(mocks.api.mock.calls.slice(1).map(([url]) => url)).toEqual(['/api/v1/books/1/series-drop', '/api/v1/books/1/status'])
+    expect(books.value[0]!.readStatus?.status).toBe('unread')
+    scope.stop()
+  })
+
   it('stays quiet when nothing changed or the server refused', async () => {
     mocks.api.mockResolvedValueOnce(answer({ seriesName: null, markedBookIds: [], unfollowed: false }))
     await dropRestOfSeries(1)

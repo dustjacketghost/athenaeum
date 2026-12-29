@@ -14,9 +14,10 @@ import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
 import { NewReleasesService } from '../new-releases/new-releases.service';
 import { UserBookStatusService } from '../user-book-status/user-book-status.service';
-import { SeriesDropRepository, type DropCandidate, type DropVisibility } from './series-drop.repository';
+import { SeriesDropRepository, type DropCandidate, type DropTarget, type DropVisibility } from './series-drop.repository';
 
-const BATCH = 500;
+/** Small, so a status the reader picks meanwhile is seen before the next books are written. */
+const BATCH = 50;
 /** How soon a book added to a dropped series is marked. */
 const SWEEP_INTERVAL_MS = 60_000;
 
@@ -29,6 +30,7 @@ const SWEEP_INTERVAL_MS = 60_000;
 export class SeriesDropService implements OnModuleInit {
   private readonly logger = new Logger(SeriesDropService.name);
   private sweeping = false;
+  private readonly restoring = new Map<string, Promise<SeriesDropUndoResult['restored']>>();
 
   constructor(
     private readonly repository: SeriesDropRepository,
@@ -50,15 +52,19 @@ export class SeriesDropService implements OnModuleInit {
     const nothing: SeriesDropResult = { seriesName: null, markedBookIds: [], unfollowed: false };
     const target = await this.repository.findTarget(user.id, bookId);
     if (!target) return nothing;
-    const drop = await this.repository.create(user.id, bookId, target.seriesId);
-    if (!drop) return nothing;
 
     const event = 'series.drop';
     const startedAt = Date.now();
     this.logger.log(`[${event}] [start] userId=${user.id} bookId=${bookId} seriesId=${target.seriesId} - dropping the rest of a series`);
     try {
-      const { follow, wasUnfollowed } = await this.newReleases.dropSeries(user.id, target.seriesName, target.seriesId);
-      await this.repository.saveFollow(drop.id, follow, wasUnfollowed);
+      const drop = await this.start(user.id, bookId, target);
+      if (!drop) return nothing;
+      // The book may have left Abandoned before there was a drop to undo.
+      if (!(await this.repository.findTarget(user.id, bookId))) {
+        await this.restore(user.id, bookId);
+        return nothing;
+      }
+      const { follow } = drop;
       const markedBookIds = await this.markAll({
         dropId: drop.id,
         visible: {
@@ -81,13 +87,14 @@ export class SeriesDropService implements OnModuleInit {
     return { restored: await this.restore(user.id, bookId) };
   }
 
-  /** Marks books that joined a dropped series since the last look. */
+  /** Marks books that joined a dropped series since the last look, and undoes drops whose book left Abandoned unnoticed. */
   @Interval(SWEEP_INTERVAL_MS)
   async sweep(): Promise<void> {
     if (this.sweeping) return;
     this.sweeping = true;
     const startedAt = Date.now();
     try {
+      for (const { userId, bookId } of await this.repository.findLeft(BATCH)) await this.undoAfterReturn(userId, bookId);
       const marked = await this.markAll();
       if (marked.length > 0) {
         this.logger.log(
@@ -101,6 +108,22 @@ export class SeriesDropService implements OnModuleInit {
     }
   }
 
+  /** Null when the book already has a drop. One that cannot be set up is taken back whole, so it can be tried again. */
+  private async start(userId: number, bookId: number, { seriesId, seriesName }: DropTarget): Promise<SeriesDropRow | null> {
+    const drop = await this.repository.create(userId, bookId, seriesId);
+    if (!drop) return null;
+    let taken: Pick<SeriesDropRow, 'follow' | 'wasUnfollowed'> | null = null;
+    try {
+      taken = await this.newReleases.dropSeries(userId, seriesName, seriesId);
+      await this.repository.saveFollow(drop.id, taken.follow, taken.wasUnfollowed);
+      return { ...drop, ...taken };
+    } catch (error) {
+      if (taken) await this.restoreFollow({ ...drop, ...taken });
+      await this.repository.remove(drop.id);
+      throw error;
+    }
+  }
+
   private async markAll(scope?: { dropId: number; visible: DropVisibility }): Promise<number[]> {
     const marked: number[] = [];
     for (;;) {
@@ -108,11 +131,18 @@ export class SeriesDropService implements OnModuleInit {
       const claimed = await this.repository.claim(candidates);
       const byUser = new Map<number, DropCandidate[]>();
       for (const row of claimed) byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row]);
+      const failures: unknown[] = [];
       for (const [userId, rows] of byUser) {
         const ids = [...new Set(rows.map((row) => row.bookId))];
-        await this.statuses.bulkSetManual(userId, ids, 'not_interested');
-        marked.push(...ids);
+        try {
+          await this.statuses.bulkSetManual(userId, ids, 'not_interested');
+          marked.push(...ids);
+        } catch (error) {
+          failures.push(error);
+          await this.repository.release(userId, rows);
+        }
       }
+      if (failures.length > 0) throw failures[0];
       if (candidates.length < BATCH || claimed.length === 0) return marked;
     }
   }
@@ -126,20 +156,37 @@ export class SeriesDropService implements OnModuleInit {
     }
   }
 
-  private async restore(userId: number, bookId: number): Promise<SeriesDropUndoResult['restored']> {
+  /** An undo asked for while one runs shares its outcome. */
+  private restore(userId: number, bookId: number): Promise<SeriesDropUndoResult['restored']> {
+    const key = `${userId}:${bookId}`;
+    const running = this.restoring.get(key);
+    if (running) return running;
+    const started = this.restoreOnce(userId, bookId).finally(() => this.restoring.delete(key));
+    this.restoring.set(key, started);
+    return started;
+  }
+
+  /** The drop goes last, so an undo that fails halfway can be asked for again. */
+  private async restoreOnce(userId: number, bookId: number): Promise<SeriesDropUndoResult['restored']> {
     const drop = await this.repository.find(userId, bookId);
     if (!drop) return [];
     const startedAt = Date.now();
-    const marked = await this.repository.findMarked(drop);
-    if (!(await this.repository.remove(drop.id))) return [];
-    const byStatus = new Map<ReadStatus, number[]>();
-    for (const row of marked) byStatus.set(row.previousStatus, [...(byStatus.get(row.previousStatus) ?? []), row.bookId]);
-    for (const [status, ids] of byStatus) await this.statuses.bulkSetManual(userId, ids, status);
-    await this.restoreFollow(drop);
+    const restored: SeriesDropUndoResult['restored'] = [];
+    for (let after = 0; ;) {
+      const marked = await this.repository.findMarked(drop, after, BATCH);
+      const byStatus = new Map<ReadStatus, number[]>();
+      for (const row of marked) byStatus.set(row.previousStatus, [...(byStatus.get(row.previousStatus) ?? []), row.bookId]);
+      for (const [status, ids] of byStatus) await this.statuses.bulkSetManual(userId, ids, status);
+      restored.push(...marked.map((row) => ({ bookId: row.bookId, status: row.previousStatus })));
+      if (marked.length < BATCH) break;
+      after = marked[marked.length - 1].bookId;
+    }
+    if (!(await this.repository.handOverFollow(drop))) await this.restoreFollow(drop);
+    await this.repository.remove(drop.id);
     this.logger.log(
-      `[series.drop_undo] [end] userId=${userId} bookId=${bookId} seriesId=${drop.seriesId} durationMs=${Date.now() - startedAt} restored=${marked.length} refollowed=${drop.follow !== null} - picked a series back up`,
+      `[series.drop_undo] [end] userId=${userId} bookId=${bookId} seriesId=${drop.seriesId} durationMs=${Date.now() - startedAt} restored=${restored.length} refollowed=${drop.follow !== null} - picked a series back up`,
     );
-    return marked.map((row) => ({ bookId: row.bookId, status: row.previousStatus }));
+    return restored;
   }
 
   private async restoreFollow(drop: SeriesDropRow): Promise<void> {

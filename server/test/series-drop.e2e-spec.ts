@@ -222,6 +222,46 @@ describe('Giving up on a series (e2e)', { timeout: TIMEOUT }, () => {
     expect(await ctx.db.select().from(schema.releaseUnfollows).where(eq(schema.releaseUnfollows.name, series.name))).toHaveLength(0);
   });
 
+  it('keeps the series dropped until its last abandoned book is taken back', async () => {
+    const series = await createSeries();
+    const [first, second, third] = [await addBook(series, '1'), await addBook(series, '2'), await addBook(series, '3')];
+    const suppressed = () =>
+      ctx.db
+        .select({ skipRequests: schema.releaseUnfollows.skipRequests })
+        .from(schema.releaseUnfollows)
+        .where(eq(schema.releaseUnfollows.name, series.name));
+    await follow(reader, series.name);
+    await setStatus(reader, first, 'abandoned');
+    await drop(reader, first);
+    await setStatus(reader, second, 'abandoned');
+    await drop(reader, second);
+
+    await undo(reader, first);
+    expect(await followsOf(reader, series.name)).toHaveLength(0);
+    expect(await suppressed()).toEqual([{ skipRequests: true }]);
+    await sweep();
+    expect(await statusOf(reader, third)).toBe('not_interested');
+
+    await undo(reader, second);
+    expect(await followsOf(reader, series.name)).toHaveLength(1);
+    expect(await suppressed()).toEqual([]);
+    expect(await statusOf(reader, third)).toBe('unread');
+  });
+
+  it('undoes a drop whose book lost its Abandoned status without a notice', async () => {
+    const series = await createSeries();
+    const [first, second] = [await addBook(series, '1'), await addBook(series, '2')];
+    await setStatus(reader, first, 'abandoned');
+    await drop(reader, first);
+    await ctx.db
+      .update(schema.userBookStatus)
+      .set({ status: 'read' })
+      .where(and(eq(schema.userBookStatus.userId, reader.id), eq(schema.userBookStatus.bookId, first)));
+    await sweep();
+    expect(await statusOf(reader, second)).toBe('unread');
+    expect(await ctx.db.select().from(schema.seriesDrops).where(eq(schema.seriesDrops.bookId, first))).toHaveLength(0);
+  });
+
   it('does not request a book of the series through its followed author', async () => {
     const series = await createSeries();
     const first = await addBook(series, '1');

@@ -15,6 +15,9 @@ describe('SeriesDropService', () => {
     saveFollow: vi.fn(),
     findCandidates: vi.fn(),
     claim: vi.fn(),
+    release: vi.fn(),
+    findLeft: vi.fn(),
+    handOverFollow: vi.fn(),
     findMarked: vi.fn(),
     findSeriesName: vi.fn(),
     remove: vi.fn(),
@@ -34,7 +37,9 @@ describe('SeriesDropService', () => {
     repository.findTarget.mockResolvedValue({ seriesId: 5, seriesName: 'The Saga' });
     repository.create.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5 });
     repository.claim.mockImplementation((rows: unknown[]) => Promise.resolve(rows));
-    repository.remove.mockResolvedValue(true);
+    repository.findLeft.mockResolvedValue([]);
+    repository.findCandidates.mockResolvedValue([]);
+    repository.handOverFollow.mockResolvedValue(false);
     libraries.findAccessibleLibraryIds.mockResolvedValue([2]);
     releases.dropSeries.mockResolvedValue({ follow: null, wasUnfollowed: false });
   });
@@ -82,12 +87,50 @@ describe('SeriesDropService', () => {
     ]);
   });
 
-  it('leaves the work to whoever removed the drop first', async () => {
+  it('does the work once for two undos at the same time', async () => {
     repository.find.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5, follow, wasUnfollowed: false });
     repository.findMarked.mockResolvedValue([{ bookId: 10, previousStatus: 'unread' }]);
-    repository.remove.mockResolvedValue(false);
-    await expect(service.undo(3, user)).resolves.toEqual({ restored: [] });
-    expect(statuses.bulkSetManual).not.toHaveBeenCalled();
+    const restored = [{ bookId: 10, status: 'unread' }];
+    await expect(Promise.all([service.undo(3, user), service.undo(3, user)])).resolves.toEqual([{ restored }, { restored }]);
+    expect(statuses.bulkSetManual).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the drop when an undo fails, so it can be asked for again', async () => {
+    repository.find.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5, follow, wasUnfollowed: false });
+    repository.findMarked.mockResolvedValue([{ bookId: 10, previousStatus: 'unread' }]);
+    statuses.bulkSetManual.mockRejectedValueOnce(new Error('down'));
+    await expect(service.undo(3, user)).rejects.toThrow('down');
+    expect(repository.remove).not.toHaveBeenCalled();
+    await expect(service.undo(3, user)).resolves.toEqual({ restored: [{ bookId: 10, status: 'unread' }] });
+    expect(repository.remove).toHaveBeenCalledWith(1);
+  });
+
+  it('takes a drop back whole when it could not be set up', async () => {
+    releases.dropSeries.mockResolvedValue({ follow, wasUnfollowed: false });
+    repository.saveFollow.mockRejectedValueOnce(new Error('down'));
+    await expect(service.drop(3, user)).rejects.toThrow('down');
+    expect(releases.undropSeries).toHaveBeenCalledWith(7, 'The Saga', 5, follow, false);
+    expect(repository.remove).toHaveBeenCalledWith(1);
+    expect(repository.findCandidates).not.toHaveBeenCalled();
+  });
+
+  it('undoes a drop whose book left Abandoned while it was made', async () => {
+    repository.findTarget.mockResolvedValueOnce({ seriesId: 5, seriesName: 'The Saga' }).mockResolvedValueOnce(null);
+    repository.find.mockResolvedValue({ id: 1, userId: 7, bookId: 3, seriesId: 5, follow, wasUnfollowed: false });
+    repository.findMarked.mockResolvedValue([]);
+    await expect(service.drop(3, user)).resolves.toMatchObject({ markedBookIds: [], unfollowed: false });
+    expect(releases.undropSeries).toHaveBeenCalledWith(7, 'The Saga', 5, follow, false);
+    expect(repository.findCandidates).not.toHaveBeenCalled();
+  });
+
+  it('tries books again whose status could not be saved, without holding up other readers', async () => {
+    const mine = { dropId: 1, userId: 7, bookId: 10, previousStatus: 'unread' };
+    const theirs = { dropId: 2, userId: 8, bookId: 10, previousStatus: 'unread' };
+    repository.findCandidates.mockResolvedValueOnce([mine, theirs]);
+    statuses.bulkSetManual.mockRejectedValueOnce(new Error('down'));
+    await service.sweep();
+    expect(repository.release.mock.calls).toEqual([[7, [mine]]]);
+    expect(statuses.bulkSetManual).toHaveBeenLastCalledWith(8, [10], 'not_interested');
   });
 
   it('sweeps each reader separately and survives a failure', async () => {

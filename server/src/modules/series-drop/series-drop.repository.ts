@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ContentFilterRules, ReadStatus } from '@bookorbit/types';
-import { and, asc, eq, gt, inArray, isNull, notExists, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, ne, notExists, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { alias } from 'drizzle-orm/pg-core';
 
@@ -159,8 +159,57 @@ export class SeriesDropRepository {
     return candidates.filter((row) => keys.has(`${row.dropId}:${row.bookId}`));
   }
 
-  /** Books the drop marked that still are Not Interested, with the status each had before. */
-  async findMarked(drop: Pick<SeriesDropRow, 'id' | 'userId'>): Promise<{ bookId: number; previousStatus: ReadStatus }[]> {
+  /** Forgets claims whose books were not marked after all, so the next look tries them again. */
+  async release(userId: number, claimed: DropCandidate[]): Promise<void> {
+    if (claimed.length === 0) return;
+    await this.db.delete(seriesDropBooks).where(
+      and(
+        or(...claimed.map((row) => and(eq(seriesDropBooks.dropId, row.dropId), eq(seriesDropBooks.bookId, row.bookId)))),
+        notExists(
+          this.db
+            .select({ one: sql`1` })
+            .from(userBookStatus)
+            .where(
+              and(eq(userBookStatus.bookId, seriesDropBooks.bookId), eq(userBookStatus.userId, userId), eq(userBookStatus.status, 'not_interested')),
+            ),
+        ),
+      ),
+    );
+  }
+
+  /** Drops whose book is no longer Abandoned: a merge settled on another status, or an undo was cut short. */
+  async findLeft(limit: number): Promise<Pick<SeriesDropRow, 'userId' | 'bookId'>[]> {
+    return this.db
+      .select({ userId: seriesDrops.userId, bookId: seriesDrops.bookId })
+      .from(seriesDrops)
+      .leftJoin(userBookStatus, and(eq(userBookStatus.bookId, seriesDrops.bookId), eq(userBookStatus.userId, seriesDrops.userId)))
+      .where(or(isNull(userBookStatus.status), ne(userBookStatus.status, 'abandoned')))
+      .orderBy(asc(seriesDrops.id))
+      .limit(limit);
+  }
+
+  /**
+   * Leaves the New Releases follow to another drop of the same series, whose undo then puts it back.
+   * False when there is none.
+   */
+  async handOverFollow(drop: SeriesDropRow): Promise<boolean> {
+    const [other] = await this.db
+      .select()
+      .from(seriesDrops)
+      .where(and(eq(seriesDrops.userId, drop.userId), eq(seriesDrops.seriesId, drop.seriesId), ne(seriesDrops.id, drop.id)))
+      .orderBy(asc(seriesDrops.id))
+      .limit(1);
+    if (!other) return false;
+    await this.saveFollow(other.id, other.follow ?? drop.follow, other.wasUnfollowed && drop.wasUnfollowed);
+    return true;
+  }
+
+  /** The next books the drop marked that still are Not Interested, with the status each had before. */
+  async findMarked(
+    drop: Pick<SeriesDropRow, 'id' | 'userId'>,
+    afterBookId: number,
+    limit: number,
+  ): Promise<{ bookId: number; previousStatus: ReadStatus }[]> {
     return this.db
       .select({ bookId: seriesDropBooks.bookId, previousStatus: seriesDropBooks.previousStatus })
       .from(seriesDropBooks)
@@ -168,8 +217,9 @@ export class SeriesDropRepository {
         userBookStatus,
         and(eq(userBookStatus.bookId, seriesDropBooks.bookId), eq(userBookStatus.userId, drop.userId), eq(userBookStatus.status, 'not_interested')),
       )
-      .where(eq(seriesDropBooks.dropId, drop.id))
-      .orderBy(asc(seriesDropBooks.bookId));
+      .where(and(eq(seriesDropBooks.dropId, drop.id), gt(seriesDropBooks.bookId, afterBookId)))
+      .orderBy(asc(seriesDropBooks.bookId))
+      .limit(limit);
   }
 
   async findSeriesName(seriesId: number): Promise<string | null> {
@@ -177,10 +227,8 @@ export class SeriesDropRepository {
     return row?.name ?? null;
   }
 
-  /** False when it was already gone, so two undos at once do the work only once. */
-  async remove(dropId: number): Promise<boolean> {
-    const rows = await this.db.delete(seriesDrops).where(eq(seriesDrops.id, dropId)).returning({ id: seriesDrops.id });
-    return rows.length > 0;
+  async remove(dropId: number): Promise<void> {
+    await this.db.delete(seriesDrops).where(eq(seriesDrops.id, dropId));
   }
 }
 
