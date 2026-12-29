@@ -122,6 +122,7 @@ function mountTab(overrides: Partial<BookDetail> = {}) {
     props: { book: makeBook(overrides) },
     global: {
       stubs: {
+        CawpileBookRating: false,
         Popover: { template: '<div><slot /><slot name="content" /></div>' },
         PopoverTrigger: { template: '<div><slot /></div>' },
         PopoverContent: { template: '<div><slot /></div>' },

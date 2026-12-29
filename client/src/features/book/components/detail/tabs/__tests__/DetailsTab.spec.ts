@@ -8,6 +8,7 @@ import ReadAloudSyncMeter from '../../details/ReadAloudSyncMeter.vue'
 import BookCoverStack from '../../details/BookCoverStack.vue'
 import BookCoverLightbox from '@/features/book/components/BookCoverLightbox.vue'
 import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
+import CawpileBookRating from '@/features/book/components/cawpile/CawpileBookRating.vue'
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
 import PersonalRatingStars from '@/features/book/components/PersonalRatingStars.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
@@ -147,6 +148,7 @@ function mountDetails(book: BookDetail & BookDetailReadAloudSyncDeferral) {
     props: { book },
     global: {
       stubs: {
+        CawpileBookRating: false,
         BookCoverArtwork: false,
         BookCoverSurface: false,
         BookReadingActivityCard: false,
@@ -822,7 +824,13 @@ describe('DetailsTab cover surface', () => {
 
     expect(mocks.api).toHaveBeenCalledWith('/api/v1/books/12/cawpile', expect.objectContaining({ method: 'PUT' }))
     expect(wrapper.emitted('saved')?.at(-1)).toEqual([saved])
-    for (const control of wrapper.findAllComponents(CawpileRatingControl)) expect(control.props()).toMatchObject({ cawpile, stars: 4 })
+    const cards = wrapper.findAllComponents(CawpileBookRating)
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      expect(card.props()).toMatchObject({ cawpile, stars: 4 })
+      expect(card.get('[data-cawpile-summary]').text()).toContain('8.4')
+    }
+    expect(row.findComponent(PersonalRatingStars).exists()).toBe(false)
   })
 
   it('uses the configured Amazon domain for the book provider link', async () => {
