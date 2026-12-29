@@ -14,7 +14,7 @@ import {
 } from '@bookorbit/types';
 
 import { stripBearerPrefix, toBearerAuthorization } from '../../common/utils/bearer-token.utils';
-import { amazonRequestHeaders, isAmazonBotChallenge } from '../../common/utils/amazon-http.utils';
+import { amazonRequestHeaders, describeAmazonPage, isAmazonBotChallenge, isSearchResultsPage } from '../../common/utils/amazon-http.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { amazonOrigin, normalizeAmazonDomain, normalizeAudibleDomain } from '../../common/utils/metadata-provider-hosts.utils';
 import { DB } from '../../db';
@@ -634,6 +634,16 @@ export class ProviderConfigService implements OnModuleInit {
         ok: false,
         status: 'warning',
         message: 'Amazon responded with a bot-check page. Use a fresh browser session cookie.',
+      };
+    }
+
+    if (!isSearchResultsPage(body)) {
+      const page = describeAmazonPage(body);
+      return {
+        key: MetadataProviderKey.AMAZON,
+        ok: false,
+        status: 'warning',
+        message: `Amazon answered with a page that is not a results page.${page ? ` It says: "${page}"` : ''}`,
       };
     }
 

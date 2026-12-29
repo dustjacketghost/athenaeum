@@ -331,6 +331,8 @@ export type MetadataProviderProblemReason =
 export interface MetadataProviderProblem {
   reason: MetadataProviderProblemReason;
   httpStatus?: number;
+  /** What a page that could not be read says about itself, shortened. Absent when it says nothing. */
+  page?: string;
 }
 
 export interface MetadataProviderSearchStatus {
