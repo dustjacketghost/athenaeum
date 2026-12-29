@@ -1818,5 +1818,31 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/series-drop/series-drop.controller.ts",
+    "className": "SeriesDropController",
+    "methodName": "drop",
+    "httpMethod": "POST",
+    "path": "/books/:bookId/series-drop",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/series-drop/series-drop.controller.ts",
+    "className": "SeriesDropController",
+    "methodName": "undo",
+    "httpMethod": "DELETE",
+    "path": "/books/:bookId/series-drop",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]

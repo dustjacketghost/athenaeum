@@ -1074,6 +1074,29 @@ describe('Book merge (e2e)', () => {
         { userId: listener.userId, bookId: sourceId },
       ]);
 
+      // Series given up on: the admin at the source; the listener at both, each drop with a mark, the source's with the follow.
+      const heldFollow = { name: 'Given up', authorHint: null, autoRequest: true, hardcoverIds: [], audibleAsins: [] };
+      const [later] = await ctx.db
+        .insert(schema.books)
+        .values({ libraryId: sourceBook.libraryId, libraryFolderId: sourceBook.libraryFolderId, folderPath: `later-${randomUUID()}` })
+        .returning();
+      const [givenUp] = await ctx.db
+        .insert(schema.bookSeries)
+        .values({ name: `Given up ${randomUUID()}`, normalizedName: `given up ${randomUUID()}` })
+        .returning();
+      const drops = await ctx.db
+        .insert(schema.seriesDrops)
+        .values([
+          { userId: adminId, bookId: sourceId, seriesId: givenUp.id },
+          { userId: listener.userId, bookId: keptId, seriesId: givenUp.id, wasUnfollowed: true },
+          { userId: listener.userId, bookId: sourceId, seriesId: givenUp.id, follow: heldFollow },
+        ])
+        .returning();
+      await ctx.db.insert(schema.seriesDropBooks).values([
+        { dropId: drops[1].id, bookId: sourceId, previousStatus: 'want_to_read' },
+        { dropId: drops[2].id, bookId: later.id, previousStatus: 'unread' },
+      ]);
+
       // The kept book has no authors, so the source's list is taken whole.
       await ctx.db.delete(schema.bookAuthors).where(eq(schema.bookAuthors.bookId, keptId));
       const sourceAuthors = await ctx.db.select().from(schema.bookAuthors).where(eq(schema.bookAuthors.bookId, sourceId));
@@ -1150,6 +1173,22 @@ describe('Book merge (e2e)', () => {
         ]),
       );
       expect(setAside).toHaveLength(2);
+      const keptDrops = await ctx.db.select().from(schema.seriesDrops).where(eq(schema.seriesDrops.seriesId, givenUp.id));
+      expect(keptDrops).toHaveLength(2);
+      expect(keptDrops).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: drops[0].id, bookId: keptId }),
+          expect.objectContaining({ id: drops[1].id, bookId: keptId, follow: heldFollow, wasUnfollowed: false }),
+        ]),
+      );
+      const keptMarks = await ctx.db.select().from(schema.seriesDropBooks).where(eq(schema.seriesDropBooks.dropId, drops[1].id));
+      expect(keptMarks).toHaveLength(2);
+      expect(keptMarks).toEqual(
+        expect.arrayContaining([
+          { dropId: drops[1].id, bookId: keptId, previousStatus: 'want_to_read' },
+          { dropId: drops[1].id, bookId: later.id, previousStatus: 'unread' },
+        ]),
+      );
       const [moved] = await ctx.db.select().from(schema.koboBookEntitlements).where(eq(schema.koboBookEntitlements.id, entitlement.id));
       expect(moved.bookId).toBe(keptId);
       expect(await ctx.db.select().from(schema.koboSnapshotBooks).where(eq(schema.koboSnapshotBooks.bookId, keptId))).toHaveLength(1);

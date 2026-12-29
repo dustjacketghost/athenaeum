@@ -131,6 +131,7 @@ import { ReadingHelpModule } from './modules/reading-help/reading-help.module';
 import { StoryEditsModule } from './modules/story-edits/story-edits.module';
 import { StoryGuidesModule } from './modules/story-guides/story-guides.module';
 import { HowItEndsModule } from './modules/how-it-ends/how-it-ends.module';
+import { SeriesDropModule } from './modules/series-drop/series-drop.module';
 import { SceneSkipModule } from './modules/scene-skip/scene-skip.module';
 import { ExplicitContentModule } from './modules/explicit-content/explicit-content.module';
 import { AgeGroupsModule } from './modules/age-groups/age-groups.module';
@@ -284,6 +285,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     StoryRecapModule,
     SceneSkipModule,
     HowItEndsModule,
+    SeriesDropModule,
     ExplicitContentModule,
     AgeGroupsModule,
     TaxonomyListsModule,

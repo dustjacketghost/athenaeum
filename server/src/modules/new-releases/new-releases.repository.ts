@@ -270,6 +270,28 @@ export class NewReleasesRepository {
       .onConflictDoNothing({ target: [schema.releaseUnfollows.userId, schema.releaseUnfollows.kind, schema.releaseUnfollows.nameKey] });
   }
 
+  /** Fork. Remembers a series the user gave up on, so no follow of its author requests its books. True when they had unfollowed it before. */
+  async recordDroppedSeries(userId: number, entry: { name: string; nameKey: string; seriesId: number | null }): Promise<boolean> {
+    const known = await this.findUnfollowedKeys(userId, 'series', [entry.nameKey]);
+    await this.db
+      .insert(schema.releaseUnfollows)
+      .values({ userId, kind: 'series', ...entry, skipRequests: true })
+      .onConflictDoUpdate({
+        target: [schema.releaseUnfollows.userId, schema.releaseUnfollows.kind, schema.releaseUnfollows.nameKey],
+        set: { skipRequests: true },
+      });
+    return known.has(entry.nameKey);
+  }
+
+  async allowSeriesRequests(userId: number, nameKey: string): Promise<void> {
+    await this.db
+      .update(schema.releaseUnfollows)
+      .set({ skipRequests: false })
+      .where(
+        and(eq(schema.releaseUnfollows.userId, userId), eq(schema.releaseUnfollows.kind, 'series'), eq(schema.releaseUnfollows.nameKey, nameKey)),
+      );
+  }
+
   /** Fork. Forgets that the user stopped following these names, because they chose to follow them. */
   async clearUnfollows(userId: number, kind: ReleaseFollowKind, nameKeys: string[]): Promise<void> {
     const keys = [...new Set(nameKeys.filter(Boolean))];
@@ -744,6 +766,10 @@ export class NewReleasesRepository {
         AND (u.is_superuser OR EXISTS (
           SELECT 1 FROM user_permissions p WHERE p.user_id = u.id AND p.permission_name = 'new_releases_access'
         ))
+        AND NOT EXISTS (
+          SELECT 1 FROM release_unfollows d
+          WHERE d.user_id = u.id AND d.kind = 'series' AND d.skip_requests AND (d.name_key = r.series_key OR d.name_key = ANY(r.series_keys))
+        )
       ORDER BY r.release_date, r.id, u.id
       LIMIT ${limit} OFFSET ${offset}
     `);

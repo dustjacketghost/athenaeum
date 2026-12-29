@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
+import { dropRestOfSeries, pickUpSeries } from './useSeriesDrop'
 import { i18n } from '@/i18n'
 import type { BookCard, CustomMetadataBookValue, ReadStatus } from '@bookorbit/types'
 import { patchCardIssue } from '@/features/series/lib/issue-patch'
@@ -90,6 +91,7 @@ export function useTableCellEditor() {
     try {
       if (columnId === 'readStatus') {
         const status = newValue as ReadStatus
+        if (status !== 'abandoned') await pickUpSeries(bookId)
         const res = await api(`/api/v1/books/${bookId}/status`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -102,6 +104,7 @@ export function useTableCellEditor() {
         } catch {
           updatedReadStatus = { status, source: 'manual', startedAt: null, finishedAt: null, updatedAt: new Date().toISOString() }
         }
+        if (status === 'abandoned') void dropRestOfSeries(bookId)
         onSuccess({ readStatus: updatedReadStatus })
       } else if (columnId === 'rating') {
         const { rating, ratingExact } = await savePersonalRating(bookId, newValue as number | null)

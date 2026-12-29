@@ -27,6 +27,7 @@ import {
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { normalizePersonNameKey } from '../../common/utils/person-name.utils';
+import type { DroppedFollow } from '../../db/schema';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { AuthService } from '../auth/auth.service';
 import { BookRequestService } from '../book-request/book-request.service';
@@ -200,6 +201,26 @@ export class NewReleasesService implements OnApplicationBootstrap {
     }
     if (!(await this.repository.deleteFollow(user.id, id))) throw new NotFoundException('Follow not found');
     await this.repository.recordUnfollows(user.id, forgotten);
+  }
+
+  /** Fork: stops following a series the user gave up on and keeps its books from being requested through its author. */
+  async dropSeries(userId: number, name: string, seriesId: number): Promise<{ follow: DroppedFollow | null; wasUnfollowed: boolean }> {
+    const key = nameKey(name);
+    if (!key) return { follow: null, wasUnfollowed: false };
+    const row = await this.repository.findFollow(userId, 'series', key);
+    const wasUnfollowed = await this.repository.recordDroppedSeries(userId, { name, nameKey: key, seriesId });
+    if (!row || !(await this.repository.deleteFollow(userId, row.id))) return { follow: null, wasUnfollowed };
+    const { authorHint, autoRequest, hardcoverIds, audibleAsins } = row;
+    return { follow: { name: row.name, authorHint, autoRequest, hardcoverIds, audibleAsins }, wasUnfollowed };
+  }
+
+  /** Fork: takes back `dropSeries`, given what it answered. */
+  async undropSeries(userId: number, name: string, seriesId: number, follow: DroppedFollow | null, wasUnfollowed: boolean): Promise<void> {
+    const key = nameKey(name);
+    if (!key) return;
+    if (follow) await this.repository.insertFollow(userId, { kind: 'series', nameKey: key, authorId: null, seriesId, ...follow });
+    if (follow || !wasUnfollowed) await this.repository.clearUnfollows(userId, 'series', [key]);
+    else await this.repository.allowSeriesRequests(userId, key);
   }
 
   /**

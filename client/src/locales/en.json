@@ -8313,6 +8313,12 @@
       "abandoned": "Abandoned",
       "notInterested": "Not Interested"
     },
+    "seriesDrop": {
+      "marked": "{count, plural, one {# later book in {series} marked Not Interested} other {# later books in {series} marked Not Interested}}",
+      "markedUnfollowed": "{count, plural, one {# later book in {series} marked Not Interested, series unfollowed} other {# later books in {series} marked Not Interested, series unfollowed}}",
+      "unfollowed": "Unfollowed {series}",
+      "undoFailed": "Could not undo"
+    },
     "download": {
       "action": "Download",
       "audiobookZip": "Audiobook (ZIP)",

@@ -1,6 +1,7 @@
 import { api } from '@/lib/api'
 import { Ban, Book, BookCheck, BookMarked, BookOpen, BookX, Pause, RotateCcw, ScanLine } from '@lucide/vue'
 import type { ReadStatus, UserBookStatus } from '@bookorbit/types'
+import { dropRestOfSeries, pickUpSeries } from './useSeriesDrop'
 
 export const STATUS_ICONS: Record<ReadStatus, unknown> = {
   unread: Book,
@@ -46,6 +47,7 @@ export class ReadStatusUpdateError extends Error {
 
 export function useBookStatus() {
   async function updateStatus(bookId: number, patch: ReadStatusPatch): Promise<UserBookStatus> {
+    if (patch.status && patch.status !== 'abandoned') await pickUpSeries(bookId)
     const res = await api(`/api/v1/books/${bookId}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -61,6 +63,7 @@ export function useBookStatus() {
       }
       throw new ReadStatusUpdateError(`HTTP ${res.status}`, errorCode)
     }
+    if (patch.status === 'abandoned') void dropRestOfSeries(bookId)
     return (await res.json()) as UserBookStatus
   }
 
