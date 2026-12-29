@@ -15,6 +15,10 @@ describe('interruptionMessage', () => {
     [{ outcome: 'failed', problem: { reason: 'refused', httpStatus: 503 } }, 'Amazon refused the request (error 503).'],
     [{ outcome: 'failed', problem: { reason: 'refused' } }, 'Amazon refused the request.'],
     [{ outcome: 'failed', problem: { reason: 'unreadable' } }, 'Amazon sent a page that could not be read.'],
+    [
+      { outcome: 'failed', problem: { reason: 'unreadable', page: 'Amazon.com - Continue shopping' } },
+      'Amazon sent a page that could not be read. It says: "Amazon.com - Continue shopping"',
+    ],
     [{ outcome: 'failed', problem: { reason: 'unknown_id', httpStatus: 404 } }, 'Amazon has no page for the saved ID.'],
     [{ outcome: 'throttled', problem: { reason: 'bot_check' } }, 'Amazon asked for a bot check, which the server cannot answer.'],
   ] as [Omit<MetadataProviderSearchStatus, 'provider'>, string][])('words %o', (status, expected) => {
