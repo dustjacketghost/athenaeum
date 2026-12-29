@@ -73,7 +73,12 @@ export type BookDockMatchCheckRow = Pick<
   'id' | 'dockId' | 'targetLibraryId' | 'embeddedMetadata' | 'fetchedMetadata' | 'selectedMetadata'
 >;
 
-export type BookDockRescoreRow = Pick<BookDockFileRow, 'id' | 'fileName' | 'confidence' | 'embeddedMetadata' | 'fetchedMetadata'>;
+export type BookDockRescoreRow = Pick<BookDockFileRow, 'id' | 'fileName' | 'confidence' | 'embeddedMetadata' | 'fetchedMetadata'> & {
+  /** Fingerprint of the details the score is worked out from. */
+  scoredFrom: string;
+};
+
+const SCORED_FROM = sql<string>`md5(concat(${bookDockFiles.embeddedMetadata}::text, '|', ${bookDockFiles.fetchedMetadata}::text))`;
 
 /** Matching reads titles, authors and ids; the long text would only make a page of rows heavy. */
 function withoutBulkyFields(
@@ -430,6 +435,7 @@ export class BookDockRepository {
         confidence: bookDockFiles.confidence,
         embeddedMetadata: withoutBulkyFields(bookDockFiles.embeddedMetadata),
         fetchedMetadata: withoutBulkyFields(bookDockFiles.fetchedMetadata),
+        scoredFrom: SCORED_FROM,
       })
       .from(bookDockFiles)
       .where(
@@ -444,12 +450,19 @@ export class BookDockRepository {
       .limit(limit);
   }
 
-  /** Fork. Leaves a file alone when a new lookup scored it meanwhile, and does not count as an edit of it. */
-  async replaceConfidence(id: number, previous: number | null, confidence: number): Promise<boolean> {
+  /** Fork. Leaves a file alone when its details changed since they were read, and does not count as an edit of it. */
+  async replaceConfidence(row: Pick<BookDockRescoreRow, 'id' | 'confidence' | 'scoredFrom'>, confidence: number): Promise<boolean> {
     const rows = await this.db
       .update(bookDockFiles)
       .set({ confidence, updatedAt: sql`${bookDockFiles.updatedAt}` })
-      .where(and(eq(bookDockFiles.id, id), eq(bookDockFiles.status, 'ready'), sql`${bookDockFiles.confidence} is not distinct from ${previous}`))
+      .where(
+        and(
+          eq(bookDockFiles.id, row.id),
+          eq(bookDockFiles.status, 'ready'),
+          sql`${bookDockFiles.confidence} is not distinct from ${row.confidence}`,
+          eq(SCORED_FROM, row.scoredFrom),
+        ),
+      )
       .returning({ id: bookDockFiles.id });
     return rows.length > 0;
   }

@@ -33,16 +33,16 @@ function cancelClose() {
   closeTimer = null
 }
 
-/** A tap also enters the badge first; opening there would leave the click after it to close the card. */
+/** A finger or pen tap also enters the badge first; opening there would leave the click after it to close the card. */
 function handleEnter(event: PointerEvent) {
-  if (event.pointerType === 'touch') return
+  if (event.pointerType !== 'mouse') return
   cancelClose()
   open.value = true
 }
 
 /** A short delay, so moving the pointer from the badge onto the card does not close it. */
 function handleLeave(event: PointerEvent) {
-  if (event.pointerType === 'touch') return
+  if (event.pointerType !== 'mouse') return
   cancelClose()
   closeTimer = setTimeout(() => {
     open.value = false

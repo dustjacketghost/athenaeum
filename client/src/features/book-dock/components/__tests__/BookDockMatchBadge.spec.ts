@@ -26,7 +26,7 @@ describe('BookDockMatchBadge', () => {
     })
 
     expect(wrapper.text()).toContain('65% match')
-    await wrapper.find('button').trigger('pointerenter')
+    await wrapper.find('button').trigger('pointerenter', { pointerType: 'mouse' })
     await nextTick()
 
     const card = await vi.waitFor(() => {
@@ -77,12 +77,12 @@ describe('BookDockMatchBadge', () => {
     wrapper.unmount()
   })
 
-  it('stays open after a tap, which enters the badge before it clicks', async () => {
+  it.each(['touch', 'pen'])('stays open after a %s tap, which enters the badge before it clicks', async (pointerType) => {
     const wrapper = mountBadge({ confidence: 60, badgeClass: '', breakdown: null })
     const button = wrapper.find('button')
 
-    await button.trigger('pointerenter', { pointerType: 'touch' })
-    await button.trigger('pointerleave', { pointerType: 'touch' })
+    await button.trigger('pointerenter', { pointerType })
+    await button.trigger('pointerleave', { pointerType })
     await button.trigger('click')
 
     expect(button.attributes('aria-expanded')).toBe('true')

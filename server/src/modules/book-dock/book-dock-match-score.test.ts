@@ -129,7 +129,19 @@ describe('computeConfidenceBreakdown', () => {
     });
 
     it('leaves a range of volumes alone', () => {
-      expect(points({ title: 'Saga (Books 1-3)' }, { title: 'Saga', seriesIndex: '2' })).not.toHaveProperty('volume');
+      for (const title of ['Saga (Books 1-3)', 'Saga (Volume 1 & 2)', 'Saga (Books 1 - 3)', 'Saga (Books 1, 2)', 'Saga (Volumes 1 and 3)']) {
+        expect(points({ title }, { title: 'Saga', seriesIndex: '5' }), title).not.toHaveProperty('volume');
+      }
+      expect(points({ title: 'Saga', seriesIndex: '1-3' }, { title: 'Saga', seriesIndex: '2' })).not.toHaveProperty('volume');
+    });
+
+    it.each([
+      ['5.10', '5.1', true],
+      ['01', '1', false],
+      ['1.0', '1', false],
+    ])('compares %s with %s as places in a series', (file, found, differs) => {
+      const parts = points({ title: 'Saga', seriesIndex: file }, { title: 'Saga', seriesIndex: found });
+      expect('volume' in parts).toBe(differs);
     });
   });
 
@@ -172,6 +184,16 @@ describe('computeConfidenceBreakdown', () => {
       expect(points({ title: 'Dune' }, { title: 'Dune Messiah', seriesName: 'Dune' }).title).toBe(33);
     });
 
+    it('keeps a title that holds the words of an edition note', () => {
+      expect(points({ title: 'A Novel Obsession: A Thriller' }, { title: 'A Novel Obsession' }).title).toBe(65);
+    });
+
+    it('reads a very long title without slowing down', () => {
+      const startedAt = performance.now();
+      points({ title: `Saga (${'a'.repeat(100_000)})` }, { title: 'Saga' });
+      expect(performance.now() - startedAt).toBeLessThan(500);
+    });
+
     it('keeps a number that is the title', () => {
       expect(points({ title: '1984' }, { title: '1984' }).title).toBe(65);
       expect(points({ title: 'Catch-22' }, { title: 'Catch 22' }).title).toBe(65);
@@ -210,6 +232,12 @@ describe('computeConfidenceBreakdown', () => {
         'Tarot (Awaken Online Universe) Book 3 - Inferno.m4b',
       );
       expect(parts).toEqual({ title: 61, authors: 0, year: 0, series: 6 });
+    });
+
+    it('reads the number in the name when the title was only made from that name', () => {
+      const found = { title: 'Saga', authors: ['Jane Smith'], seriesIndex: '2' };
+      expect(points({ title: 'Saga - Jane Smith' }, found, '01. Saga - Jane Smith.pdf')).toHaveProperty('volume', -20);
+      expect(points({ title: 'Saga - Jane Smith' }, found, '02. Saga - Jane Smith.pdf')).not.toHaveProperty('volume');
     });
 
     it('finds the title on either side of the author', () => {

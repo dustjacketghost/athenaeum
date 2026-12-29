@@ -12,6 +12,7 @@ function waiting(id: number, confidence: number): BookDockRescoreRow {
     confidence,
     embeddedMetadata: { ...slowBurn, isbn13: '9780441013593' },
     fetchedMetadata: { ...slowBurn, isbn13: '9780306406157' },
+    scoredFrom: 'fingerprint',
   };
 }
 
@@ -37,7 +38,7 @@ describe('BookDockRescoreService', () => {
     service.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(RESCORE_DELAY_MS);
 
-    expect(repo.replaceConfidence.mock.calls).toEqual([[1, 10, 95]]);
+    expect(repo.replaceConfidence.mock.calls).toEqual([[expect.objectContaining({ id: 1, confidence: 10, scoredFrom: 'fingerprint' }), 95]]);
     expect(finalize.reviewHolds.mock.calls).toEqual([[[1]]]);
     expect(finalize.enqueueAutoFinalize).not.toHaveBeenCalled();
     expect(appSettings.setValue).toHaveBeenCalledWith(APP_SETTING_KEYS.BOOK_DOCK_MATCH_RULES_VERSION, String(BOOK_DOCK_MATCH_RULES_VERSION));
@@ -67,12 +68,13 @@ describe('BookDockRescoreService', () => {
   });
 
   it('runs again on the next start when a pass fails', async () => {
-    const { service, repo, appSettings } = makeService([waiting(1, 10)]);
-    repo.replaceConfidence.mockRejectedValue(new Error('connection lost'));
+    const { service, repo, finalize, appSettings } = makeService([waiting(1, 10), waiting(2, 10)]);
+    repo.replaceConfidence.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('connection lost'));
 
     service.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(RESCORE_DELAY_MS);
 
     expect(appSettings.setValue).not.toHaveBeenCalled();
+    expect(finalize.reviewHolds.mock.calls).toEqual([[[1]]]);
   });
 });

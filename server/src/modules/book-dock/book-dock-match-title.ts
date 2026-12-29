@@ -5,15 +5,20 @@ const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'sev
 
 const NUMBER = String.raw`\d{1,3}(?:\.\d{1,2})?`;
 const MARKER = String.raw`(?:(?:book|bk|volume|vol)\b[.\s]*(${NUMBER}|${NUMBER_WORDS.slice(1).join('|')})|#\s*(${NUMBER}))`;
-const LEADING_MARKER = new RegExp(String.raw`^${MARKER}(?![\w.]|\s*[-–&]\s*\d)[\s,.]*`, 'i');
+const LEADING_MARKER = new RegExp(String.raw`^${MARKER}(?![\w.]|\s*(?:[-–&]|and\b|to\b)\s*\d)[\s,.]*`, 'i');
 const TRAILING_MARKER = new RegExp(String.raw`(?:^|[\s,]+)${MARKER}$`, 'i');
 const NUMBER_ONLY = new RegExp(`^${NUMBER}$`);
 const LEADING_LIST_NUMBER = /^(\d{1,3})\.\s+(?=\S)/;
 const ASIDE = /\(([^()]*)\)|\[([^[\]]*)\]|\{([^{}]*)\}/g;
 const ASIDE_TRAILING_NUMBER = new RegExp(String.raw`^(.*\p{L}.*?)[\s,]+(${NUMBER})$`, 'u');
 const SEGMENT_BREAK = /:\s+|\s*[-–—]\s+/;
-const EDITION_NOTE = /\b(?:unabridged|abridged|edition|a novel|a novella)\b/i;
+/** The end of "Volume 1 & 2" or "Books 1 - 3" with its last number taken away: a bind-up, not one volume. */
+const RANGE_START = /\d\s*(?:[-–—&+]|and|to)?$/i;
+/** The whole piece has to be the note, since a title can hold the same words: "A Novel Obsession". */
+const EDITION_NOTE = /^(?:(?:un)?abridged(?: \w+)?|.*\bedition|a novel(?:la)?)$/i;
 const YEAR = /^(?:19|20)\d{2}$/;
+/** File tags have no length limit, and the patterns above slow down sharply on very long text. */
+const MAX_TITLE_LENGTH = 500;
 
 /** What a title says once its series, volume number and bracketed notes are told apart. */
 export interface TitleReading {
@@ -47,9 +52,14 @@ export function isSubset(part: ReadonlySet<string>, whole: ReadonlySet<string>):
   return part.size > 0 && [...part].every((token) => whole.has(token));
 }
 
+/** Kept as text, because 5.10 and 5.1 are two different places in a series. */
 export function normalizeVolume(value: string): string {
   const word = NUMBER_WORDS.indexOf(value.toLowerCase());
-  return String(word > 0 ? word : Number(value));
+  if (word > 0) return String(word);
+  return value
+    .trim()
+    .replace(/^0+(?=\d)/, '')
+    .replace(/\.0+$/, '');
 }
 
 /** A series name without its bracketed notes, so "Harry Potter (Full-Cast Editions)" reads as the series. */
@@ -60,7 +70,7 @@ export function withoutAsides(value: string): string {
 /** `isAuthor` names the pieces to skip, since file names often carry the author beside the title. */
 export function readTitle(raw: string, isAuthor: (segment: string) => boolean = () => false): TitleReading {
   const reading: TitleReading = { title: '', prefix: null, second: null, series: [], notes: [], volumes: [], years: [] };
-  const text = tidy(raw.replace(/_/g, ' '));
+  const text = tidy(raw.slice(0, MAX_TITLE_LENGTH).replace(/_/g, ' '));
   const body = text.replace(ASIDE, (_match, round?: string, square?: string, curly?: string) => {
     readAside(tidy(round ?? square ?? curly ?? ''), reading);
     return ' ';
@@ -114,7 +124,8 @@ function readAside(aside: string, reading: TitleReading): void {
     return;
   }
   const marked = takeVolume(aside, false);
-  const bare = marked.volume === null ? ASIDE_TRAILING_NUMBER.exec(aside) : null;
+  const trailing = marked.volume === null ? ASIDE_TRAILING_NUMBER.exec(aside) : null;
+  const bare = trailing && !RANGE_START.test(trailing[1]!) ? trailing : null;
   const volume = marked.volume ?? (bare ? normalizeVolume(bare[2]!) : null);
   const name = bare ? tidy(bare[1]!) : marked.text;
   if (volume === null) {

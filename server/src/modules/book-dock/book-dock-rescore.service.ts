@@ -75,11 +75,15 @@ export class BookDockRescoreService implements OnApplicationBootstrap, OnModuleD
         const rows = await this.repo.findFilesToRescore(BATCH_SIZE, afterId);
         if (rows.length === 0) break;
         const updated: number[] = [];
-        for (const row of rows) {
-          const { score } = computeConfidenceBreakdown(row.embeddedMetadata ?? {}, row.fetchedMetadata ?? {}, row.fileName);
-          if (score !== row.confidence && (await this.repo.replaceConfidence(row.id, row.confidence, score))) updated.push(row.id);
+        try {
+          for (const row of rows) {
+            const { score } = computeConfidenceBreakdown(row.embeddedMetadata ?? {}, row.fetchedMetadata ?? {}, row.fileName);
+            if (score !== row.confidence && (await this.repo.replaceConfidence(row, score))) updated.push(row.id);
+          }
+        } finally {
+          // A later pass skips a file that already has its new score, so its hold is reviewed now or never.
+          if (updated.length > 0) this.finalize.reviewHolds(updated);
         }
-        if (updated.length > 0) this.finalize.reviewHolds(updated);
         scored += rows.length;
         changed += updated.length;
         afterId = rows[rows.length - 1]!.id;

@@ -2,6 +2,7 @@ import type { BookDockConfidenceBreakdown, BookDockConfidencePart, BookDockMetad
 
 import { canonicalIsbn13, normalizeMetadataIsbn } from '../../common/text-match/isbn-normalize';
 import { foldTextForComparison } from '../../common/text-match/title-match';
+import { parseBookFilename } from '../metadata/lib/filename-parser';
 import { isSubset, jaccard, matchTokens, normalizeVolume, readTitle, withoutAsides, type TitleReading } from './book-dock-match-title';
 
 /**
@@ -16,6 +17,7 @@ const WEIGHTS = { title: 55, authors: 30, year: 5, series: 5 };
 const DIFFERENT_ISBN_PENALTY = 5;
 const DIFFERENT_VOLUME_PENALTY = 20;
 
+const PLAIN_VOLUME = /^\d+(?:\.\d+)?$/;
 const PLACEHOLDER_AUTHOR = /^(?:unknown(?: author)?|various(?: authors)?|n\/?a|none)$/i;
 
 /** What the file says about itself: its tags, or its name where it has no title tag. */
@@ -104,7 +106,9 @@ function compareIsbns(embedded: BookDockMetadata, fetched: BookDockMetadata): 'i
 
 function readFile(embedded: BookDockMetadata, fileName: string, fetchedAuthors: string[]): FileFacts {
   const stem = fileName.replace(/\.[A-Za-z0-9]{2,5}$/, '');
-  const taggedTitle = embedded.title?.trim();
+  // Reading an untagged PDF fills in a title made from its name, which drops the number in front.
+  const ownTitle = embedded.title?.trim();
+  const taggedTitle = ownTitle === parseBookFilename(fileName).title ? '' : ownTitle;
   const authors = realAuthors(embedded.authors);
   const authorNames = [...authors, ...fetchedAuthors].map(authorTokens);
   const source = taggedTitle || stem;
@@ -202,17 +206,26 @@ function volumesDiffer(
   fileSeries: string[],
   foundSeries: string[],
 ): boolean {
-  const fileVolumes = present([embedded.seriesIndex, ...(file?.volumes ?? [])]).map(normalizeVolume);
+  const fileVolumes = present([embedded.seriesIndex, ...(file?.volumes ?? [])])
+    .map(normalizeVolume)
+    .filter(isPlainVolume);
   const foundVolumes = present([
     fetched.seriesIndex,
     fetched.comicMetadata?.issueNumber,
     ...(fetched.seriesMemberships ?? []).map((series) => series.seriesIndex),
     ...(found?.volumes ?? []),
-  ]).map(normalizeVolume);
+  ])
+    .map(normalizeVolume)
+    .filter(isPlainVolume);
   if (fileVolumes.length === 0 || foundVolumes.length === 0) return false;
   // Two different series each count from one, so their numbers cannot be held against each other.
   if (fileSeries.length > 0 && foundSeries.length > 0 && !sameSeries(fileSeries, foundSeries)) return false;
   return !fileVolumes.some((volume) => foundVolumes.includes(volume));
+}
+
+/** A range such as "1-3" covers several volumes, so it cannot disagree with one of them. */
+function isPlainVolume(volume: string): boolean {
+  return PLAIN_VOLUME.test(volume);
 }
 
 function sameSeries(left: string[], right: string[]): boolean {
