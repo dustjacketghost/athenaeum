@@ -905,10 +905,17 @@ const HEADER_LABEL = 'truncate text-xs font-semibold tracking-wide whitespace-no
 
             <div class="mt-2 flex flex-col gap-1">
               <div v-for="half in orderedHalves(row)" :key="half.id" class="flex h-[22px] min-w-0 items-center gap-2">
-                <component :is="requestMediaIcon(half.mediaKind)" :size="13" :class="requestMediaColor(half.mediaKind)" aria-hidden="true" />
+                <component
+                  :is="requestMediaIcon(half.mediaKind)"
+                  class="shrink-0"
+                  :size="13"
+                  :class="requestMediaColor(half.mediaKind)"
+                  aria-hidden="true"
+                />
                 <span class="sr-only">{{ mediaLabel(half) }}</span>
                 <RequestTrackingStatusSelect
                   v-if="showsTracking(half)"
+                  class="shrink-0"
                   :request="half"
                   :editable="canEditTracking(half)"
                   :busy="busyIds.has(half.id)"

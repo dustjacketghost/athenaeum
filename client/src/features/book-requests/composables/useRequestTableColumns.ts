@@ -14,7 +14,7 @@ export type RequestTableColumn = (typeof REQUEST_TABLE_COLUMNS)[number]
 export const DEFAULT_COLUMN_WIDTHS: Record<Exclude<RequestTableColumn, 'book'>, number> = {
   requested: 128,
   released: 104,
-  status: 200,
+  status: 244,
   nextStep: 220,
   actions: 176,
 }
