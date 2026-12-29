@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { BookDetailsLayout } from '@/composables/useDisplaySettings'
+import type { BookDetailsLayout, EditMetadataLayout } from '@/composables/useDisplaySettings'
 import DetailsCinematicSketch from './DetailsCinematicSketch.vue'
 import DetailsOriginalSketch from './DetailsOriginalSketch.vue'
 import DetailsSpreadSketch from './DetailsSpreadSketch.vue'
 import LayoutPreviewFrame from './LayoutPreviewFrame.vue'
 
-const { layout } = defineProps<{ layout: BookDetailsLayout }>()
+const { layout, editLayout = 'original' } = defineProps<{ layout: BookDetailsLayout; editLayout?: EditMetadataLayout }>()
 const { t } = useI18n()
 
 const sketches = { original: DetailsOriginalSketch, spread: DetailsSpreadSketch, cinematic: DetailsCinematicSketch }
@@ -23,7 +23,13 @@ const label = computed(() => t('settings.appearance.layout.layoutPreview', { lay
       leave-active-class="transition-opacity duration-100"
       leave-to-class="opacity-0"
     >
-      <LayoutPreviewFrame :key="layout" :label="label" chrome="details" :folded="layout !== 'original'" :data-layout="layout">
+      <LayoutPreviewFrame
+        :key="`${layout}-${editLayout === 'details'}`"
+        :label="label"
+        chrome="details"
+        :folded="editLayout === 'details'"
+        :data-layout="layout"
+      >
         <component :is="sketches[layout]" />
       </LayoutPreviewFrame>
     </Transition>

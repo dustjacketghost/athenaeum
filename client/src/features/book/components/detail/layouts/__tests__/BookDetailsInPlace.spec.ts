@@ -194,6 +194,20 @@ describe('Editing on the Details page', () => {
     expect(push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 7 }, query: { tab: 'edit' } })
   })
 
+  it('offers the Editing switch in the original layout only when editing on the Details page', async () => {
+    bookDetailsLayout.value = 'original'
+    const wrapper = mountDetails(makeBook(), false)
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="details-layout"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="details-editing-switch"] button').trigger('click')
+    expect(push).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 7 }, query: { tab: 'edit' } })
+
+    editMetadataLayout.value = 'sheet'
+    await flushPromises()
+    expect(wrapper.find('[data-testid="details-editing-switch"]').exists()).toBe(false)
+  })
+
   it.each(['original', 'sheet'] as const)('opens the %s Edit Metadata layout as a whole page from the Editing switch', async (editLayout) => {
     editMetadataLayout.value = editLayout
     const reading = mountDetails(makeBook(), false)
@@ -210,7 +224,7 @@ describe('Editing on the Details page', () => {
     expect(wrapper.find('[data-testid="edit-metadata-sheet"]').exists()).toBe(editLayout === 'sheet')
   })
 
-  it.each(['spread', 'cinematic'] as const)('edits the %s layout in place and saves what is typed', async (layout) => {
+  it.each(['original', 'spread', 'cinematic'] as const)('edits the %s layout in place and saves what is typed', async (layout) => {
     bookDetailsLayout.value = layout
     const wrapper = mountDetails(makeBook(), true)
     await flushPromises()
@@ -233,7 +247,7 @@ describe('Editing on the Details page', () => {
   })
 
   // An upstream update that adds a lockable field to the original columns fails here until editing in place shows it too.
-  it.each(['spread', 'cinematic'] as const)(
+  it.each(['original', 'spread', 'cinematic'] as const)(
     'shows every lockable field the original Edit Metadata layout shows, in the %s layout',
     async (layout) => {
       vi.mocked(api).mockImplementation(async (url) => {

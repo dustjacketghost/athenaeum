@@ -29,18 +29,12 @@ describe('EditMetadataLayoutPreview', () => {
   it.each<[EditMetadataLayout, BookDetailsLayout, string]>([
     ['original', 'original', 'original'],
     ['sheet', 'spread', 'sheet'],
+    ['details', 'original', 'details-original'],
     ['details', 'spread', 'details-spread'],
     ['details', 'cinematic', 'details-cinematic'],
   ])('shows %s editing with %s details as %s', (layout, detailsLayout, expected) => {
     const wrapper = mount(EditMetadataLayoutPreview, { props: { layout, detailsLayout } })
     expect(previewOf(wrapper).attributes('data-layout')).toBe(expected)
-    expect(wrapper.find('[data-testid="edit-metadata-layout-preview-note"]').exists()).toBe(false)
-  })
-
-  it('flags that editing on the Details page needs Book spread or Cinematic', () => {
-    const wrapper = mount(EditMetadataLayoutPreview, { props: { layout: 'details', detailsLayout: 'original' } })
-    expect(wrapper.get('[data-testid="edit-metadata-layout-preview-note"]').text()).toBe('Needs Book spread or Cinematic')
-    expect(previewOf(wrapper).classes()).toContain('opacity-35')
   })
 
   it.each<[EditMetadataLayout, BookDetailsLayout, boolean]>([
@@ -48,9 +42,15 @@ describe('EditMetadataLayoutPreview', () => {
     ['original', 'cinematic', true],
     ['sheet', 'original', false],
     ['sheet', 'spread', true],
-  ])('opens %s editing from the Editing switch on the Details tab with %s details: %s', (layout, detailsLayout, folded) => {
+  ])('draws the Editing switch above %s editing with %s details: %s', (layout, detailsLayout, hasSwitch) => {
     const wrapper = mount(EditMetadataLayoutPreview, { props: { layout, detailsLayout } })
-    expect(wrapper.find('[data-testid="sketch-editing-switch"]').exists()).toBe(folded)
+    expect(wrapper.find('[data-testid="sketch-editing-switch"]').exists()).toBe(hasSwitch)
+  })
+
+  it.each<BookDetailsLayout>(['original', 'spread', 'cinematic'])('marks the fields when editing on the %s Details page', (detailsLayout) => {
+    const wrapper = mount(EditMetadataLayoutPreview, { props: { layout: 'details', detailsLayout } })
+    expect(wrapper.find('[data-testid="sketch-editing-switch"]').exists()).toBe(true)
+    expect(wrapper.find('line[stroke-dasharray]').exists()).toBe(true)
   })
 
   it('only gives the editing marks to the Details page layouts', () => {

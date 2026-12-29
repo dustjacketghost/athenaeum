@@ -124,6 +124,8 @@ import { issueDateText } from '@/features/series/lib/issue-label'
 import { seriesLocation } from '@/features/series/lib/series-location'
 import { seriesPlaceLabel } from '@/features/series/lib/series-place-label'
 import BookDetailsInPlace from '@/features/book/components/detail/layouts/BookDetailsInPlace.vue'
+import EditingSwitch from '@/features/book/components/detail/layouts/editing/EditingSwitch.vue'
+import { useEditOnDetailsPage } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
 import { provideBookDetailsLayout } from '@/features/book/components/detail/layouts/context'
 
 type FileProgress = {
@@ -1356,6 +1358,11 @@ watch(
 
 // Fork: the book spread and cinematic layouts (Settings > Display > Layout) draw this page from the same state and dialogs.
 const { bookDetailsLayout } = useDisplaySettings()
+const editOnDetailsPage = useEditOnDetailsPage()
+const showsOriginalLayout = computed(() => bookDetailsLayout.value === 'original' && !(props.editing && canEditMetadata.value))
+function handleEditingSwitch(on: boolean) {
+  void router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: on ? 'edit' : 'details' } })
+}
 function handleInPlaceSaved(updated: BookDetail) {
   emit('saved', updated)
 }
@@ -1539,10 +1546,15 @@ provideBookDetailsLayout({
     </div>
   </div>
 
+  <!-- Fork: the original layout's Editing switch, when metadata is edited on this page. -->
+  <div v-if="showsOriginalLayout && editOnDetailsPage && canEditMetadata" class="mb-3 flex">
+    <EditingSwitch :model-value="false" @update:model-value="handleEditingSwitch" />
+  </div>
+
   <!-- Below 46rem of pane width the page is a single column. Above it, the shelf follows the
        natural height of the three-column content instead of being pinned to the viewport bottom. -->
   <div
-    v-if="bookDetailsLayout === 'original'"
+    v-if="showsOriginalLayout"
     data-test="details-layout"
     class="flex flex-col gap-5 @min-[46rem]/book-detail:grid @min-[46rem]/book-detail:content-start @min-[46rem]/book-detail:grid-cols-[clamp(12rem,23cqi,17rem)_minmax(16rem,1fr)_clamp(15rem,26cqi,19.25rem)] @min-[46rem]/book-detail:gap-x-6 @min-[46rem]/book-detail:gap-y-5"
   >

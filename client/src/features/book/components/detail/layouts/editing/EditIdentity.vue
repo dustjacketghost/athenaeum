@@ -15,6 +15,8 @@ import { DASHED, DASHED_CHIPS } from './in-place-styles'
  * Fork. LayoutIdentity while editing: series, title, subtitle, byline, audience and genres and tags as fields where
  * the page shows them, each with its lock.
  */
+// `compact` keeps the title at the original page's size, for its narrower middle column.
+withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 const ctx = useBookDetailsLayout()
 const {
   book,
@@ -47,6 +49,7 @@ const {
   formDisabled,
 } = useEditMetadataSheet()
 const { t } = useI18n()
+const TITLE_LARGE = 'text-3xl leading-[1.12] font-semibold tracking-tight @min-[46rem]/book-detail:text-5xl'
 
 function handleTitleLockToggle() {
   handleLockToggle('title')
@@ -84,8 +87,8 @@ function handleSubtitleLockToggle() {
             rows="1"
             :aria-label="t('book.detail.editMetadata.titleLabel')"
             :placeholder="t('book.detail.editMetadata.titleLabel')"
-            :class="DASHED"
-            class="field-sizing-content resize-none text-3xl leading-[1.12] font-semibold tracking-tight @min-[46rem]/book-detail:text-5xl"
+            :class="[DASHED, compact ? 'text-2xl leading-tight font-bold' : TITLE_LARGE]"
+            class="field-sizing-content resize-none"
             :disabled="isLocked('title')"
             @keydown.enter.prevent
           />
