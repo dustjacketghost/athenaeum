@@ -562,7 +562,7 @@ function handleAuthorCoverSizeInput(event: Event) {
                 {{ opt.label }}
               </button>
             </div>
-            <BookDetailsLayoutPreview :layout="bookDetailsLayout" />
+            <BookDetailsLayoutPreview :layout="bookDetailsLayout" :edit-layout="editMetadataLayout" />
           </div>
         </div>
         <div class="settings-row md:items-start">

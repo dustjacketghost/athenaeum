@@ -627,6 +627,22 @@ describe('CAWPILE ratings (e2e)', { timeout: TIMEOUT }, () => {
       expect((await sortedNames([{ field: 'cawpileScore', dir: 'asc' }], false)).slice(-2)).toEqual(['E', 'F']);
     });
 
+    it('sends each reader their own score with a listed book, flat and collapsed', async () => {
+      const listedScores = async (token: string, collapseSeries: boolean) => {
+        const page = await call<BooksPage>(token, 'POST', `/libraries/${rulesLibraryId}/books`, {
+          pagination: { page: 0, size: 100 },
+          ...(collapseSeries ? { collapseSeries: true } : {}),
+        });
+        expect(page.status, JSON.stringify(page.body)).toBe(201);
+        return Object.fromEntries(page.body.items.map((item) => [names.get(item.id)!, item.cawpileScore]));
+      };
+
+      const flat = { A: 8.4, B: 7.9, C: 5, D: 8, E: undefined, F: undefined, S1: 7 };
+      expect(await listedScores(reader.token, false)).toEqual({ ...flat, S2: 10 });
+      expect(await listedScores(reader.token, true)).toEqual(flat);
+      expect(await listedScores(other.token, false)).toMatchObject({ A: 9, B: undefined, F: 6 });
+    });
+
     it('serves a CAWPILE second sort level on jump rails, flat and collapsed, and refuses it as the rail field', async () => {
       const buckets = (sort: unknown, collapseSeries: boolean) =>
         call<{ buckets: unknown[]; total: number }>(reader.token, 'POST', `/libraries/${rulesLibraryId}/books/jump-buckets`, {

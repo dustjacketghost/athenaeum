@@ -275,6 +275,8 @@ export type BookCard = {
   rating: number | null;
   /** Fractional personal rating when present. Fall back to rating. */
   ratingExact?: number | null;
+  /** Fork. The caller's CAWPILE score from 1 to 10, present only on a book they scored. */
+  cawpileScore?: number | null;
   readingProgress: number | null;
   readStatus: UserBookStatus | null;
   addedAt: string;

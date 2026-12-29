@@ -810,11 +810,10 @@
         },
         "editMetadataLayout": {
           "label": "Edit Metadata layout",
-          "hint": "Property sheet lists every field with its lock. On the Details page edits values where they sit (Book spread or Cinematic only).",
+          "hint": "Property sheet lists every field with its lock. On the Details page edits values where they sit.",
           "original": "Original",
           "sheet": "Property sheet",
-          "details": "On the Details page",
-          "needsAltDetails": "Needs Book spread or Cinematic"
+          "details": "On the Details page"
         },
         "layoutPreview": "Preview of the {layout} layout"
       },

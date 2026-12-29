@@ -9,6 +9,7 @@ import type {
 } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
+import { StorygraphAccessService } from './storygraph-access.service';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
 import { StorygraphRepository } from './storygraph.repository';
 
@@ -21,6 +22,7 @@ export class StorygraphSettingsService {
   constructor(
     private readonly repo: StorygraphRepository,
     private readonly client: StorygraphClientService,
+    private readonly access: StorygraphAccessService,
   ) {}
 
   async getSettings(userId: number): Promise<StorygraphSettings> {
@@ -72,6 +74,7 @@ export class StorygraphSettingsService {
     if (payload.excludedLibraryIds !== undefined) data.excludedLibraryIds = [...new Set(payload.excludedLibraryIds)].sort((a, b) => a - b);
 
     await this.repo.upsertSettings(userId, data);
+    if (sessionCookie || rememberToken) await this.access.noteCookiesSaved(userId);
     return this.getSettings(userId);
   }
 

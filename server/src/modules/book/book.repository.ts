@@ -124,6 +124,7 @@ type CollapsedRawRow = {
   language: string | null;
   rating: number | null;
   rating_exact: number | null;
+  cawpile_score_tenths: number | null;
   metadata_score: number | null;
   cover_source: string | null;
   locked_fields: string[] | null;
@@ -650,6 +651,7 @@ export class BookRepository {
           language: bookMetadata.language,
           rating: userBookRatings.rating,
           ratingExact: userBookRatings.ratingExact,
+          cawpileScoreTenths: userBookRatings.cawpileScoreTenths,
           coverSource: bookMetadata.coverSource,
           lockedFields: bookMetadata.lockedFields,
           subtitle: bookMetadata.subtitle,
@@ -1111,6 +1113,7 @@ export class BookRepository {
       language: string | null;
       rating: number | null;
       ratingExact?: number | null;
+      cawpileScoreTenths?: number | null;
       metadataScore: number | null;
       coverSource: string | null;
       lockedFields: string[] | null;
@@ -1441,6 +1444,7 @@ export class BookRepository {
       language: r.language,
       rating: r.rating,
       ratingExact: r.rating_exact,
+      cawpileScoreTenths: r.cawpile_score_tenths,
       metadataScore: r.metadata_score !== null ? Number(r.metadata_score) : null,
       coverSource: r.cover_source,
       lockedFields: r.locked_fields,

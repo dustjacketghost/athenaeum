@@ -64,9 +64,9 @@ const tab = computed(() => {
 
 const { detail, loading, notFound, mergedInto, fetch } = useBookDetail({ deferReadAloudSync: true })
 const canEditMetadata = computed(() => hasLibraryPermission('library_edit_metadata', detail.value?.libraryId, 'editor'))
-// Fork: with the book spread or cinematic Details layout, the edit route opens under Details with its Editing switch.
-const editOnDetailsPage = useDetailsEditingSwitch()
-const showsDetailsTab = computed(() => tab.value === 'details' || (tab.value === 'edit' && editOnDetailsPage.value))
+// Fork: where the Details page has an Editing switch, DetailsTab draws the edit route so the switch stays on the page.
+const editsInDetailsTab = useDetailsEditingSwitch()
+const showsDetailsTab = computed(() => tab.value === 'details' || (tab.value === 'edit' && editsInDetailsTab.value))
 const parentLibrary = computed(() =>
   detail.value?.libraryId != null && detail.value.libraryName ? { id: detail.value.libraryId, name: detail.value.libraryName } : null,
 )

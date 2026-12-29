@@ -33,6 +33,7 @@ function makeService(books: BookSyncData[], checks: Array<{ bookId: number; outc
     saveCheck: vi.fn().mockResolvedValue(undefined),
     countRated: vi.fn().mockResolvedValue(0),
     findRating: vi.fn().mockResolvedValue(null),
+    expireCheck: vi.fn().mockResolvedValue(undefined),
   };
   const storygraph = {
     findSettings: vi.fn().mockResolvedValue({ sessionCookie: 's', rememberToken: 'r', enabled: false }),
@@ -59,6 +60,13 @@ function makeService(books: BookSyncData[], checks: Array<{ bookId: number; outc
   const bookService = { saveStorygraphRating: vi.fn().mockResolvedValue('updated') };
   const libraryService = { findAccessibleLibraryIds: vi.fn().mockResolvedValue([1]) };
   const users = { findByIdWithPermissions: vi.fn().mockResolvedValue(user) };
+  const access = { refusal: vi.fn().mockResolvedValue(null) };
+  const pendingLinks = {
+    save: vi.fn().mockResolvedValue(false),
+    discard: vi.fn().mockResolvedValue(undefined),
+    forBook: vi.fn().mockResolvedValue(null),
+    countWaiting: vi.fn().mockResolvedValue(0),
+  };
   const service = new StorygraphRatingsService(
     repository as never,
     storygraph as never,
@@ -67,8 +75,10 @@ function makeService(books: BookSyncData[], checks: Array<{ bookId: number; outc
     bookService as never,
     libraryService as never,
     users as never,
+    access as never,
+    pendingLinks as never,
   );
-  return { service, repository, storygraph, client, matcher, bookService, users };
+  return { service, pendingLinks, repository, storygraph, client, matcher, bookService, users };
 }
 
 describe('parseStorygraphAverageRating', () => {
@@ -275,6 +285,45 @@ describe('StorygraphRatingsService', () => {
       return Promise.resolve(null);
     });
     await expect(service.linkBook(user, 4, 'picked')).rejects.toThrow('turning requests away');
+  });
+
+  it('keeps a link StoryGraph would not answer about, and leaves the book as it was', async () => {
+    const { service, matcher, pendingLinks, storygraph } = makeService([book(4)]);
+    const waiting = { storygraphBookId: 'picked', status: 'waiting', savedAt: '2026-12-29T12:00:00.000Z' };
+    matcher.resolveManualInput.mockImplementation((_userId, _cookies, _input, onFailure) => {
+      onFailure('unavailable');
+      return Promise.resolve(null);
+    });
+    pendingLinks.save.mockResolvedValue(true);
+    pendingLinks.forBook.mockResolvedValue(waiting);
+
+    expect(await service.linkBook(user, 4, 'picked')).toMatchObject({ bookId: 4, pendingLink: waiting });
+    expect(pendingLinks.save).toHaveBeenCalledWith(7, 4, 'picked', 'unavailable');
+    expect(storygraph.upsertBookState).not.toHaveBeenCalled();
+  });
+
+  it('has the next pass read a retried link when its rating cannot be read now', async () => {
+    const { service, client, repository } = makeService([book(4)]);
+    client.get.mockResolvedValue(page(403));
+    await service.readAfterLink(user, 4);
+    expect(repository.expireCheck).toHaveBeenCalledWith(4);
+  });
+
+  it('starts a pass StoryGraph cut short again, and no other', async () => {
+    const { service, client } = makeService([]);
+    await service.resumeIfBlocked(user);
+    expect(client.get).not.toHaveBeenCalled();
+
+    client.get.mockResolvedValueOnce(page(403));
+    await service.start(user);
+    await service.whenIdle(7);
+    expect(service.wasBlocked(7)).toBe(true);
+
+    client.get.mockResolvedValue(page(200));
+    await service.resumeIfBlocked(user);
+    await service.whenIdle(7);
+    expect(service.wasBlocked(7)).toBe(false);
+    expect((await service.status(7)).run).toMatchObject({ trigger: 'scheduled', stoppedReason: null });
   });
 
   it('keeps the saved rating and says so when a single refresh is turned away', async () => {

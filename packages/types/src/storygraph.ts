@@ -97,6 +97,32 @@ export interface StorygraphLinkedBook {
   storygraphBookId: string | null;
   matchMethod: string | null;
   matchError: string | null;
+  /** Fork: a link StoryGraph has not confirmed yet. */
+  pendingLink: StorygraphPendingLink | null;
+}
+
+/** Fork: `not_found` is a saved link StoryGraph later answered it has no book for. */
+export type StorygraphPendingLinkStatus = "waiting" | "not_found";
+
+/** Fork: a link kept while StoryGraph turns requests away. The book keeps its current link until this one goes through. */
+export interface StorygraphPendingLink {
+  storygraphBookId: string;
+  status: StorygraphPendingLinkStatus;
+  savedAt: string;
+}
+
+/** Fork: how StoryGraph turned requests away: its bot check, a plain no, too many requests, its own error, silence, or an ended sign-in. */
+export type StorygraphRefusalReason = "bot_check" | "refused" | "rate_limited" | "down" | "no_answer" | "signed_out";
+
+export interface StorygraphRefusal {
+  reason: StorygraphRefusalReason;
+  /** The HTTP status StoryGraph gave, or null when there was none. */
+  status: number | null;
+  since: string;
+  lastTriedAt: string;
+  lastAnsweredAt: string | null;
+  /** Null while signed out: only fresh cookies help then. */
+  nextTryAt: string | null;
 }
 
 /** Fork: why StoryGraph gave no answer about a book, or `not_found` when it answered that it has no such book. */
@@ -108,6 +134,8 @@ export type StorygraphRematchResult = "synced" | "skipped" | "failed" | "matched
 export interface StorygraphLinkResult {
   success: boolean;
   reason?: StorygraphLookupFailure;
+  /** The link was kept and is tried again on its own. */
+  saved?: boolean;
   storygraphBookId?: string;
   title?: string;
 }

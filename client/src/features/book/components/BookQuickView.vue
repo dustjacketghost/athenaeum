@@ -24,6 +24,8 @@ import { useSafeHtml } from '@/features/book/composables/useSafeHtml'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverSurface from './BookCoverSurface.vue'
 import PersonalRatingStars from './PersonalRatingStars.vue'
+import CawpileScoreStar from './cawpile/CawpileScoreStar.vue'
+import { shownCawpileScore } from '../lib/cawpile-card-score'
 import { useCurrentRatingScale } from '../lib/rating-scale'
 import { useI18n } from 'vue-i18n'
 import { issueDateText } from '@/features/series/lib/issue-label'
@@ -46,6 +48,7 @@ const emit = defineEmits<{
 const router = useRouter()
 const route = useRoute()
 const { detail, loading, fetch } = useBookDetail()
+const cawpileScore = computed(() => shownCawpileScore(detail.value?.cawpile?.score))
 
 const coverLoaded = ref(false)
 const coverFailed = ref(false)
@@ -302,7 +305,10 @@ function handleDelete() {
                   >
                   <template v-else>{{ seriesLine }}</template>
                 </p>
-                <div v-if="detail.rating != null" class="mt-2 flex items-center gap-1">
+                <div v-if="cawpileScore !== null" class="mt-2 flex items-center">
+                  <CawpileScoreStar :score="cawpileScore" :stars="detail.ratingExact ?? detail.rating" :size="12" />
+                </div>
+                <div v-else-if="detail.rating != null" class="mt-2 flex items-center gap-1">
                   <PersonalRatingStars :rating="detail.ratingExact ?? detail.rating" :size="12" />
                   <span v-if="ratingScale !== 'ten'" class="text-[10px] text-muted-foreground ml-1"
                     >{{ formatRating(detail.ratingExact ?? detail.rating) }}/{{ ratingMax }}</span

@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, pgTable, real, serial, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, primaryKey, real, serial, text, timestamp, unique, varchar } from 'drizzle-orm/pg-core';
+
+import type { StorygraphPendingLinkStatus, StorygraphRefusalReason } from '@bookorbit/types';
 
 import { books } from './books';
 import { users } from './auth';
@@ -66,3 +68,49 @@ export type StorygraphUserSetting = typeof storygraphUserSettings.$inferSelect;
 export type NewStorygraphUserSetting = typeof storygraphUserSettings.$inferInsert;
 export type StorygraphBookState = typeof storygraphBookState.$inferSelect;
 export type NewStorygraphBookState = typeof storygraphBookState.$inferInsert;
+
+/**
+ * Fork. Links a person asked for that StoryGraph would not confirm at the time, kept to try again.
+ * The foreign key is to the sign-in rather than the user, so disconnecting StoryGraph clears them.
+ */
+export const storygraphPendingLinks = pgTable(
+  'storygraph_pending_links',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => storygraphUserSettings.userId, { onDelete: 'cascade' }),
+    bookId: integer('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    storygraphBookId: varchar('storygraph_book_id', { length: 64 }).notNull(),
+    status: varchar('status', { length: 16 }).$type<StorygraphPendingLinkStatus>().notNull().default('waiting'),
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
+    lastTriedAt: timestamp('last_tried_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.bookId] }),
+    index('storygraph_pending_links_book_id_idx').on(t.bookId),
+    index('storygraph_pending_links_user_status_idx').on(t.userId, t.status, t.lastTriedAt),
+  ],
+);
+
+/** Fork. Whether StoryGraph is answering a person's sign-in, and when it is tried next. No row means nothing was noted yet. */
+export const storygraphAccess = pgTable(
+  'storygraph_access',
+  {
+    userId: integer('user_id')
+      .primaryKey()
+      .references(() => storygraphUserSettings.userId, { onDelete: 'cascade' }),
+    refusalReason: varchar('refusal_reason', { length: 16 }).$type<StorygraphRefusalReason>(),
+    refusalStatus: integer('refusal_status'),
+    refusedSince: timestamp('refused_since', { withTimezone: true }),
+    lastRefusedAt: timestamp('last_refused_at', { withTimezone: true }),
+    lastAnsweredAt: timestamp('last_answered_at', { withTimezone: true }),
+    tries: integer('tries').notNull().default(0),
+    nextTryAt: timestamp('next_try_at', { withTimezone: true }),
+  },
+  (t) => [index('storygraph_access_next_try_at_idx').on(t.nextTryAt)],
+);
+
+export type StorygraphPendingLinkRow = typeof storygraphPendingLinks.$inferSelect;
+export type StorygraphAccessRow = typeof storygraphAccess.$inferSelect;

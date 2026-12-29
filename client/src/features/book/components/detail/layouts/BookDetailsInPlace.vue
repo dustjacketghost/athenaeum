@@ -7,7 +7,7 @@ import BookDetailsAltLayout from './BookDetailsAltLayout.vue'
 import EditingSwitch from './editing/EditingSwitch.vue'
 
 /**
- * Fork. The book spread and cinematic Details layouts with their Editing switch. Editing is the Edit Metadata
+ * Fork. The book spread and cinematic Details layouts with their Editing switch, and the original one while editing. Editing is the Edit Metadata
  * route (?tab=edit), so links to Edit Metadata open the page in editing. With "On the Details page" the layout is
  * drawn inside EditMetadataTab with its values as fields; otherwise the chosen Edit Metadata layout replaces it.
  */

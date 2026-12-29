@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import EditToolbarSketch from './EditToolbarSketch.vue'
 
-// `folded`: Book spread and Cinematic fold the Edit Metadata tab into Details.
+// `folded`: editing on the Details page folds the Edit Metadata tab into Details.
 const { label, chrome, folded = false } = defineProps<{ label: string; chrome: 'details' | 'edit' | 'inline-edit'; folded?: boolean }>()
 
 const tabs = computed(() => {

@@ -4,15 +4,15 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Lock } from '@lucide/vue'
 import { normalizeBookDetailTab, type BookDetailTab } from '@/features/book/lib/book-detail-tabs'
-import { useDetailsEditingSwitch } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
+import { useEditOnDetailsPage } from '@/features/book/components/detail/tabs/sheet/useEditOnDetailsPage'
 import { usePublicDemo } from '@/composables/usePublicDemo'
 
 const props = defineProps<{ bookId: number; canEditMetadata?: boolean; hasChapters?: boolean; chaptersProtected?: boolean; hasStory?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
-// Fork: the book spread and cinematic layouts edit through their Editing switch, so the Edit Metadata tab folds into Details.
-const editOnDetailsPage = useDetailsEditingSwitch()
+// Fork: when metadata is edited in place, the Edit Metadata tab folds into Details and its Editing switch.
+const editOnDetailsPage = useEditOnDetailsPage()
 const { publicDemo } = usePublicDemo()
 
 const activeTab = computed(() => {

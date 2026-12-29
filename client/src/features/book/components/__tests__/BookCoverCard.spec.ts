@@ -2,6 +2,7 @@ import { config, mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import BookCoverCard from '../BookCoverCard.vue'
+import { currentCawpileEnabled } from '../../lib/cawpile-card-score'
 import type { BookCard } from '@bookorbit/types'
 import { nextTick, ref } from 'vue'
 import { COVER_ASPECT_RATIO_KEY } from '@/features/book/lib/cover-aspect-ratio'
@@ -592,6 +593,27 @@ describe('BookCoverCard - present state', () => {
 
     expect(wrapper.find('.text-emerald-400').exists()).toBe(true)
     expect(wrapper.find('.text-amber-400').exists()).toBe(false)
+  })
+})
+
+describe('BookCoverCard - CAWPILE score', () => {
+  const ratingBadge = (wrapper: ReturnType<typeof mountCard>) => wrapper.find('.bottom-1\\.5.left-1\\.5')
+  const scoredBook = { ...presentBook, rating: 4, cawpileScore: 8.3 }
+
+  afterEach(() => {
+    currentCawpileEnabled.value = false
+  })
+
+  it('shows the exact score instead of the stars it saved', () => {
+    currentCawpileEnabled.value = true
+    expect(ratingBadge(mountCard(scoredBook)).text()).toBe('8.3')
+    expect(ratingBadge(mountCard({ ...scoredBook, rating: null })).text()).toBe('8.3')
+  })
+
+  it('shows the stars with CAWPILE off or on a book without a score', () => {
+    expect(ratingBadge(mountCard(scoredBook)).text()).toBe('4')
+    currentCawpileEnabled.value = true
+    expect(ratingBadge(mountCard({ ...presentBook, rating: 4 })).text()).toBe('4')
   })
 })
 
