@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, Lock } from '@lucide/vue'
 import { formatNumber } from '@/i18n/formatters'
 import PersonalRatingStars from '@/features/book/components/PersonalRatingStars.vue'
+import CawpileBookRating from '@/features/book/components/cawpile/CawpileBookRating.vue'
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
 import HeroReadingProgress from '@/features/book/components/detail/details/HeroReadingProgress.vue'
 import { STATUS_COLORS, STATUS_ICONS } from '@/features/book/composables/useBookStatus'
@@ -20,20 +21,35 @@ const { setRating, persistCawpile, handleSetReadStatus } = ctx
 
 <template>
   <div class="flex flex-wrap items-center gap-x-2.5 gap-y-2" data-test="layout-rating-row">
-    <span class="inline-flex items-center gap-1">
-      <PersonalRatingStars :rating="ctx.localRating" :interactive="!ctx.isRatingLocked" :disabled="ctx.isSavingRating" :size="18" @rate="setRating" />
-      <span v-if="ctx.localRating !== null && currentRatingScale !== 'ten'" class="text-xs tabular-nums text-muted-foreground">{{
-        formatNumber(ctx.localRating)
-      }}</span>
-    </span>
-    <CawpileRatingControl
-      v-if="ctx.cawpileEnabled"
+    <CawpileBookRating
+      :key="ctx.book.id"
       :cawpile="ctx.localCawpile"
       :stars="ctx.localRating"
       :readonly="ctx.isRatingLocked"
       :disabled="ctx.isSavingRating"
       :persist="persistCawpile"
-    />
+    >
+      <span class="inline-flex items-center gap-1">
+        <PersonalRatingStars
+          :rating="ctx.localRating"
+          :interactive="!ctx.isRatingLocked"
+          :disabled="ctx.isSavingRating"
+          :size="18"
+          @rate="setRating"
+        />
+        <span v-if="ctx.localRating !== null && currentRatingScale !== 'ten'" class="text-xs tabular-nums text-muted-foreground">{{
+          formatNumber(ctx.localRating)
+        }}</span>
+      </span>
+      <CawpileRatingControl
+        v-if="ctx.cawpileEnabled"
+        :cawpile="ctx.localCawpile"
+        :stars="ctx.localRating"
+        :readonly="ctx.isRatingLocked"
+        :disabled="ctx.isSavingRating"
+        :persist="persistCawpile"
+      />
+    </CawpileBookRating>
     <Tooltip v-if="ctx.isRatingLocked">
       <TooltipTrigger as-child>
         <span class="rounded-full bg-primary/10 p-1 text-primary">

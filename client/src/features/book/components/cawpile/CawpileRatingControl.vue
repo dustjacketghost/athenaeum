@@ -90,7 +90,9 @@ function handleOpenAutoFocus(event: Event) {
     <CawpileChip v-if="readonly" :cawpile="rating" :stars="stars" :size="size" readonly />
     <Sheet v-else-if="isPhone" v-model:open="open">
       <SheetTrigger as-child>
-        <CawpileChip :cawpile="rating" :stars="stars" :size="size" :disabled="disabled" />
+        <slot name="trigger">
+          <CawpileChip :cawpile="rating" :stars="stars" :size="size" :disabled="disabled" />
+        </slot>
       </SheetTrigger>
       <SheetContent
         side="bottom"
@@ -114,7 +116,9 @@ function handleOpenAutoFocus(event: Event) {
     </Sheet>
     <Popover v-else v-model:open="open">
       <PopoverTrigger as-child>
-        <CawpileChip :cawpile="rating" :stars="stars" :size="size" :disabled="disabled" />
+        <slot name="trigger">
+          <CawpileChip :cawpile="rating" :stars="stars" :size="size" :disabled="disabled" />
+        </slot>
       </PopoverTrigger>
       <PopoverContent
         align="start"
