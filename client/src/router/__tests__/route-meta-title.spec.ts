@@ -70,6 +70,12 @@ describe('router redirects', () => {
     expect(redirect({ query: { tab: 'kobo' } })).toEqual({ name: 'settings-kobo', query: {} })
   })
 
+  it('opens the hidden books in Discover’s settings from the old Hidden tab', () => {
+    const enter = findRoute(routes, 'discover')!.beforeEnter as unknown as (to: { query: Record<string, unknown> }) => unknown
+    expect(enter({ query: { tab: 'hidden' } })).toEqual({ name: 'discover', query: { tab: 'settings', section: 'hidden' } })
+    expect(enter({ query: { tab: 'soon' } })).toBe(true)
+  })
+
   it('maps every legacy settings tab query to its own route', () => {
     const cases: { name: string; tab: string; expected: string }[] = [
       { name: 'settings-admin', tab: 'oidc', expected: 'settings-admin-oidc' },

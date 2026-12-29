@@ -45,7 +45,7 @@ describe('parseGoodreadsSimilarPage', () => {
         coverUrl: 'https://i.gr-assets.com/images/S/compressed.photo.goodreads.com/books/1601959039i/2._SY180_.jpg',
         communityRating: 4.25,
         communityRatingCount: 1200,
-        description: 'Bold & plain…',
+        description: '<b>Bold</b> &amp; plain…',
       },
       {
         provider: MetadataProviderKey.GOODREADS,

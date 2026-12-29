@@ -64,7 +64,7 @@ describe('requesting from Discover', () => {
   })
 
   it('leaves the formats to the server, tells the page, and takes both requests back on Undo', async () => {
-    const changed = vi.fn<(workKey: string) => void>()
+    const changed = vi.fn<(workKey: string, requested: boolean) => void>()
     const scope = effectScope()
     scope.run(() => onDiscoverRequestChange(changed))
     expect(await useDiscoverRequest().request({ ...book, releaseDate: '2027-05' })).toBe('requested')
@@ -73,7 +73,7 @@ describe('requesting from Discover', () => {
     expect(payload).not.toHaveProperty('formats')
     expect(payload).not.toHaveProperty('releaseDate')
     await flushPromises()
-    expect(changed).toHaveBeenCalledTimes(1)
+    expect(changed).toHaveBeenCalledExactlyOnceWith('other', true)
     expect(mocks.offerSeries).not.toHaveBeenCalled()
 
     const [message, options] = mocks.success.mock.calls[0]!
@@ -82,7 +82,7 @@ describe('requesting from Discover', () => {
     await flushPromises()
     expect(mocks.cancelRequests).toHaveBeenCalledWith([1, 2])
     expect(mocks.success).toHaveBeenLastCalledWith('Cancelled the request for Other')
-    expect(changed).toHaveBeenCalledTimes(2)
+    expect(changed).toHaveBeenLastCalledWith('other', false)
     scope.stop()
   })
 
@@ -108,14 +108,14 @@ describe('requesting from Discover', () => {
   it('opens the form once when the server cannot tell where the book goes', async () => {
     const hub = useDiscoverRequest()
     mocks.requestSuggestion.mockResolvedValue({ outcome: 'choose', reason: 'library', formats: [], libraries: [] })
-    expect(await hub.request(book)).toBe('choose')
-    expect(hub.takeChoice('next')).toBe(false)
-    expect(hub.takeChoice('other')).toBe(true)
-    expect(hub.takeChoice('other')).toBe(false)
+    expect(await hub.request(book, ['ebook'])).toBe('choose')
+    expect(hub.takeChoice('next')).toBeNull()
+    expect(hub.takeChoice('other')).toMatchObject({ formats: ['ebook'] })
+    expect(hub.takeChoice('other')).toBeNull()
 
     mocks.requestNewRelease.mockRejectedValue(new ApiError('Pick a library', 400, null, null))
     expect(await hub.request(release)).toBe('choose')
-    expect(hub.takeChoice('next')).toBe(true)
+    expect(hub.takeChoice('next')?.formats).toBeUndefined()
     expect(mocks.success).not.toHaveBeenCalled()
   })
 

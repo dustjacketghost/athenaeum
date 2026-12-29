@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, KeepAlive, nextTick, ref, shallowRef } from 'vue'
 import type { BookRequestAvailability, BookRequestAvailabilityQuery, BookRequestItem, DiscoverSuggestion } from '@bookorbit/types'
+import { useDiscoverRequest } from '@/features/discover-hub/composables/useDiscoverRequest'
 import { useDiscoveryRequests } from '../composables/useDiscoveryRequests'
 
 const mocks = vi.hoisted(() => ({ api: vi.fn<(url: string, options: RequestInit) => Promise<unknown>>() }))
@@ -97,6 +98,31 @@ describe('useDiscoveryRequests', () => {
     await flushPromises()
     expect(result.requestsFor(book('mine'))).toEqual([{ id: 1, mediaKind: 'ebook', status: 'available' }])
     expect(result.requested.value.size).toBe(0)
+  })
+
+  it('keeps the newest answer when an older one arrives last', async () => {
+    const waiting: (() => void)[] = []
+    const respond = mocks.api.getMockImplementation()!
+    mocks.api.mockImplementation(async (url, options) => {
+      const mine = waiting.length === 0
+      const response = await respond(url, options)
+      const body = await (response as { json: () => Promise<BookRequestAvailability[]> }).json()
+      await new Promise<void>((resolve) => waiting.push(resolve))
+      return {
+        ok: true,
+        json: async () => (mine ? body.map((entry) => ({ ...entry, existingRequestId: 1, existingRequestStatus: 'pending' })) : body),
+      }
+    })
+    const { result, suggestions } = open([book('late')])
+    await flushPromises()
+    await useDiscoverRequest().recordSent(suggestions.value[0]!, [])
+    await flushPromises()
+    expect(waiting).toHaveLength(2)
+    waiting[1]!()
+    await flushPromises()
+    waiting[0]!()
+    await flushPromises()
+    expect([...result.requested.value]).toEqual([])
   })
 
   it('leaves the list usable when the lookup fails', async () => {

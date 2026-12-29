@@ -820,6 +820,8 @@ export const routes: RouteRecordRaw[] = [
         path: '/discover',
         name: 'discover',
         component: () => import('@/features/discover/views/DiscoverView.vue'),
+        // Fork: Hidden was a tab of its own before Discover's settings held it.
+        beforeEnter: (to) => (to.query.tab === 'hidden' ? { name: 'discover', query: { tab: 'settings', section: 'hidden' } } : true),
         meta: { titleRow: true, title: () => t('titles.discover'), requiredPermission: [Permission.DiscoverExternal, Permission.NewReleasesAccess] },
       },
       {

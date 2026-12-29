@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DISCOVER_REQUESTED_DAYS, type DiscoveryHideReason } from '@bookorbit/types';
-import { and, desc, eq, gte, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -127,14 +127,15 @@ export class DiscoverHubRepository {
     return new Map(rows.map(({ id, ...release }) => [id, release] as const));
   }
 
-  /** Shows everything again that either shelf hid. Hashes without a work are Coming soon's own marks. */
-  async clearHidden(userId: number, sources: HiddenSources): Promise<void> {
+  /**
+   * Shows everything again that the reader's shelves hid. With Coming soon alone, that is the books
+   * hidden there (`releaseHashes`) and marks without a work, which no list can show.
+   */
+  async clearHidden(userId: number, sources: HiddenSources, releaseHashes: string[]): Promise<void> {
+    if (!sources.works && !sources.releases) return;
+    const marks = sources.works ? undefined : or(isNull(discoveryDismissals.work), inArray(discoveryDismissals.workHash, releaseHashes));
     await this.db.transaction(async (tx) => {
-      const kept = [
-        ...(sources.works ? [isNotNull(discoveryDismissals.work)] : []),
-        ...(sources.releases ? [sql`${discoveryDismissals.work} IS NULL`] : []),
-      ];
-      if (kept.length > 0) await tx.delete(discoveryDismissals).where(and(eq(discoveryDismissals.userId, userId), or(...kept)));
+      await tx.delete(discoveryDismissals).where(and(eq(discoveryDismissals.userId, userId), marks));
       if (sources.releases) {
         await tx.delete(releaseUserStates).where(and(eq(releaseUserStates.userId, userId), eq(releaseUserStates.state, 'dismissed')));
       }

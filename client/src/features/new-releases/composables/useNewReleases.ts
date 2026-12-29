@@ -82,15 +82,20 @@ export function useNewReleases() {
     return !!sources && (sources.hardcover || sources.audible || sources.google)
   })
 
+  /** Fork: a request and its Undo each read the list again, and only the newest answer counts. */
+  let latest = 0
   async function load(): Promise<void> {
+    const run = ++latest
     loading.value = true
     try {
-      overview.value = await getNewReleases()
+      const next = await getNewReleases()
+      if (run !== latest) return
+      overview.value = next
       failed.value = false
     } catch {
-      failed.value = true
+      if (run === latest) failed.value = true
     } finally {
-      loading.value = false
+      if (run === latest) loading.value = false
     }
   }
 
@@ -101,6 +106,12 @@ export function useNewReleases() {
       ...overview.value,
       items: overview.value.items.filter((entry) => entry.id !== item.id),
     }
+  }
+
+  /** Fork: takes a book just requested off at once, whatever the next load brings. */
+  function removeWork(workKey: string): void {
+    if (!overview.value) return
+    overview.value = { ...overview.value, items: overview.value.items.filter((entry) => entry.workKey !== workKey) }
   }
 
   async function unhide(item: NewReleaseItem): Promise<void> {
@@ -152,6 +163,7 @@ export function useNewReleases() {
     anySource,
     load,
     hide,
+    removeWork,
     unhide,
     followAll,
     saveSettings,

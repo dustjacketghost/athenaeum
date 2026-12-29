@@ -52,7 +52,8 @@ async function restore(work: DiscoverHiddenBook) {
   try {
     await restoreHiddenBook(work.key)
     noteHidden(work.workKey, false)
-    drop(work)
+    // Hidden on both shelves, a book has two rows, and one Restore brings back both.
+    for (const entry of works.value.filter(({ workKey }) => workKey === work.workKey)) drop(entry)
   } catch {
     failedToast()
   }

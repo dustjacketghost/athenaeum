@@ -52,6 +52,8 @@ describe('DiscoverHubService', () => {
     fileFromDiscover: vi.fn(),
     recordFromDiscover: vi.fn(),
     setState: vi.fn(),
+    showWork: vi.fn(),
+    dismissedReleases: vi.fn(),
   };
   const bookRequests = { getOne: vi.fn(), cancel: vi.fn(), unsubscribe: vi.fn() };
   const libraries = { findAll: vi.fn() };
@@ -197,5 +199,16 @@ describe('DiscoverHubService', () => {
     expect(newReleases.setState).toHaveBeenCalledWith(reader, 9, null);
     await service.restoreHidden(reader, `work:${HASH}`);
     expect(discoverRepository.setDismissal).toHaveBeenCalledWith(3, HASH, null);
+    expect(newReleases.showWork).toHaveBeenCalledWith(3, HASH);
+  });
+
+  it('restores everything, naming the releases when only Coming soon is open', async () => {
+    await service.clearHidden(reader);
+    expect(repository.clearHidden).toHaveBeenLastCalledWith(3, { works: true, releases: true }, []);
+
+    discover.requireAccess.mockRejectedValue(new ForbiddenException());
+    newReleases.dismissedReleases.mockResolvedValue([{ id: 9, workHash: HASH }]);
+    await service.clearHidden(reader);
+    expect(repository.clearHidden).toHaveBeenLastCalledWith(3, { works: false, releases: true }, [HASH]);
   });
 });

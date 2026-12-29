@@ -26,7 +26,7 @@ function pick(id: Section) {
 </script>
 
 <template>
-  <div class="grid gap-6 md:grid-cols-[11rem_minmax(0,1fr)]">
+  <div class="grid gap-6" :class="sections.length > 1 && 'md:grid-cols-[11rem_minmax(0,1fr)]'">
     <nav v-if="sections.length > 1" class="flex gap-1 md:flex-col" :aria-label="t('discoverHub.settings')">
       <button
         v-for="id in sections"

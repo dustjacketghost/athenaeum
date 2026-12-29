@@ -1,5 +1,5 @@
 import { MetadataProviderKey, parseSeriesIndex, type MetadataCandidate } from '@bookorbit/types';
-import { stripHtml } from '../provider-utils';
+import { sanitizeDescriptionHtml } from '../../../../common/utils/description-html.utils';
 
 const MAX_BOOKS = 25;
 const NUMERIC_ID = /^\d{1,12}$/;
@@ -75,7 +75,7 @@ function toCandidate(book: SimilarBook): MetadataCandidate | null {
   if (Number.isSafeInteger(book.ratingsCount) && (book.ratingsCount as number) > 0) candidate.communityRatingCount = book.ratingsCount as number;
   // Fork: the whole description when the page has it, not the teaser.
   const html = text(book.description?.html, 20_000) ?? text(book.description?.truncatedHtml, 20_000);
-  const description = html ? stripHtml(html).trim() : '';
+  const description = sanitizeDescriptionHtml(html ?? '');
   if (description) candidate.description = description;
   return candidate;
 }

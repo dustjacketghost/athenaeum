@@ -201,12 +201,21 @@ export class DiscoverHubService {
     const release = RELEASE_KEY.exec(key);
     if (release && sources.releases) return this.newReleases.setState(user, Number(release[1]), null);
     const work = WORK_KEY.exec(key);
-    if (work && sources.works) return this.discoverRepository.setDismissal(user.id, work[1], null);
+    if (work && sources.works) {
+      await this.newReleases.showWork(user.id, work[1]);
+      return this.discoverRepository.setDismissal(user.id, work[1], null);
+    }
     throw new NotFoundException('Hidden book not found');
   }
 
   async clearHidden(user: RequestUser): Promise<void> {
-    await this.repository.clearHidden(user.id, await this.hiddenSources(user));
+    const sources = await this.hiddenSources(user);
+    const releases = sources.releases && !sources.works ? await this.newReleases.dismissedReleases(user.id) : [];
+    await this.repository.clearHidden(
+      user.id,
+      sources,
+      releases.map(({ workHash }) => workHash),
+    );
   }
 }
 

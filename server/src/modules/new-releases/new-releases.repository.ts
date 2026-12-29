@@ -712,7 +712,20 @@ export class NewReleasesRepository {
         });
       // Without the work, Discover hides the book but does not list it a second time.
       await tx.insert(dismissals).values({ userId, workHash }).onConflictDoNothing();
+      const saved = schema.discoverySaved;
+      await tx.delete(saved).where(and(eq(saved.userId, userId), eq(saved.workHash, workHash)));
     });
+  }
+
+  /** The books the user hid on Coming soon, by what names them. */
+  async findDismissedReleases(userId: number): Promise<{ id: number; title: string; authors: string[] }[]> {
+    const states = schema.releaseUserStates;
+    const releases = schema.upcomingReleases;
+    return this.db
+      .select({ id: releases.id, title: releases.title, authors: releases.authors })
+      .from(states)
+      .innerJoin(releases, eq(releases.id, states.releaseId))
+      .where(and(eq(states.userId, userId), eq(states.state, 'dismissed')));
   }
 
   /** Which of these works the user hid on either of Discover's shelves. */

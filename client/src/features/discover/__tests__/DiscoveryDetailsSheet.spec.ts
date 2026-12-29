@@ -6,6 +6,7 @@ import { i18n } from '@/i18n'
 import QuickRequestCard from '@/features/book-requests/components/QuickRequestCard.vue'
 import RequestedCard from '@/features/book-requests/components/RequestedCard.vue'
 import RequestSplitButton from '@/features/discover-hub/components/RequestSplitButton.vue'
+import { useDiscoverRequest } from '@/features/discover-hub/composables/useDiscoverRequest'
 import type { FollowedRequest } from '@/features/book-requests/followedRequest'
 import DiscoveryDetailsSheet from '../components/DiscoveryDetailsSheet.vue'
 
@@ -69,6 +70,13 @@ describe('requesting from the Discover sheet', () => {
       choice: 'ebook',
       choiceGiven: false,
     })
+  })
+
+  it('keeps the formats already picked when one click was not enough', async () => {
+    expect(await useDiscoverRequest().request(item, ['ebook', 'audiobook'])).toBe('choose')
+    const wrapper = open()
+    await flushPromises()
+    expect(wrapper.getComponent(QuickRequestCard).props('work')).toMatchObject({ choice: 'pair', choiceGiven: true })
   })
 
   it('stays open after sending and says where the request stands', async () => {

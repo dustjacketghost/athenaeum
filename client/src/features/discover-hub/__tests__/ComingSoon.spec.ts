@@ -136,6 +136,14 @@ describe('Coming soon', () => {
     expect(titles(wrapper)).toEqual(['out', 'twin'])
   })
 
+  it('takes a requested book off even when the list cannot be read again', async () => {
+    const wrapper = await open()
+    mocks.getNewReleases.mockRejectedValue(new Error('offline'))
+    await wrapper.get('[data-work-key="next"] button[aria-label="Request Next"]').trigger('click')
+    await flushPromises()
+    expect(titles(wrapper)).toEqual(['out', 'twin'])
+  })
+
   it('hides from the cover, and shows the book again on Undo', async () => {
     const wrapper = await open()
     await wrapper.get('button[aria-label="Not interested in Next"]').trigger('click')

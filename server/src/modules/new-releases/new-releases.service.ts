@@ -455,6 +455,18 @@ export class NewReleasesService implements OnApplicationBootstrap {
     await this.repository.setUserState(user.id, releaseId, state, releaseWorkHash(release));
   }
 
+  /** The books this user hid on Coming soon, by the hash Discover knows them under. */
+  async dismissedReleases(userId: number): Promise<{ id: number; workHash: string }[]> {
+    const releases = await this.repository.findDismissedReleases(userId);
+    return releases.map((release) => ({ id: release.id, workHash: releaseWorkHash(release) }));
+  }
+
+  /** Shows a book hidden under this hash again on both of Discover's shelves. */
+  async showWork(userId: number, workHash: string): Promise<void> {
+    const matching = (await this.dismissedReleases(userId)).filter((release) => release.workHash === workHash);
+    for (const { id } of matching) await this.repository.setUserState(userId, id, null, workHash);
+  }
+
   /**
    * The summary, narrators and length for a book's card. Looked up when the card opens rather than
    * for every book found, then kept for everybody.
@@ -466,9 +478,14 @@ export class NewReleasesService implements OnApplicationBootstrap {
     if (kept && now - Date.parse(kept.checkedAt) < (kept.description ? DETAILS_FRESH_MS : EMPTY_DETAILS_FRESH_MS)) return detailsOf(kept);
     const startedAt = Date.now();
     const { details, failed } = await this.sources.details(providerIdsOf(release.sources));
-    // A site that could not answer never replaces what an earlier look found, and is asked again next time.
+    // A site that could not answer never replaces what an earlier look found, and is asked again within a day.
     if (failed && !details.description) return kept ? detailsOf(kept) : details;
-    await this.repository.saveDetails(releaseId, { ...details, checkedAt: new Date(now).toISOString() });
+    if (failed && kept) {
+      if (details.narrators.length === 0) details.narrators = kept.narrators;
+      details.durationSeconds ??= kept.durationSeconds;
+    }
+    const checkedAt = failed ? now - DETAILS_FRESH_MS + EMPTY_DETAILS_FRESH_MS : now;
+    await this.repository.saveDetails(releaseId, { ...details, checkedAt: new Date(checkedAt).toISOString() });
     this.logger.log(
       `[new_releases.details] [end] releaseId=${releaseId} durationMs=${Date.now() - startedAt} hasDescription=${details.description !== null} narrators=${details.narrators.length} - book details looked up`,
     );

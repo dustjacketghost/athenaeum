@@ -21,7 +21,7 @@ import { asReleaseSuggestion, releaseOf, withDetails, type ReleaseSuggestion } f
 /** Fork: Coming soon inside Discover: books on the way from followed authors and series, by release day. */
 const emit = defineEmits<{ follow: [] }>()
 const { t } = useI18n()
-const { overview, loading, failed, groups, followTotal, anySource, load, hide, unhide, unfollow, refollow } = useNewReleases()
+const { overview, loading, failed, groups, followTotal, anySource, load, hide, removeWork, unhide, unfollow, refollow } = useNewReleases()
 const { noteHidden } = useDiscoveryMarks()
 const canRequest = useCanRequestFromDiscovery()
 const canSave = useDiscoveryAccess('page', false)
@@ -49,7 +49,10 @@ const days = computed(() =>
 )
 
 onMounted(load)
-onDiscoverRequestChange(() => void load())
+onDiscoverRequestChange((workKey, requested) => {
+  if (requested) removeWork(workKey)
+  void load()
+})
 
 function setView(next: ReleaseView) {
   view.value = next

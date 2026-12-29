@@ -77,4 +77,16 @@ describe('unfollowing from a new release', () => {
     expect(followForReleases).toHaveBeenCalledWith({ kind: 'author', name: 'Jane Writer', authorId: 7 })
     expect(getNewReleases).toHaveBeenCalled()
   })
+
+  it('keeps the newest list when an older one arrives last', async () => {
+    let answerFirst!: (value: unknown) => void
+    getNewReleases.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve))).mockResolvedValueOnce({ items: [item(1, [author])] })
+    const releases = useNewReleases()
+    const older = releases.load()
+    await releases.load()
+    answerFirst({ items: [] })
+    await older
+    expect(releases.overview.value?.items).toHaveLength(1)
+    expect(releases.loading.value).toBe(false)
+  })
 })

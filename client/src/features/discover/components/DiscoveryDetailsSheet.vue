@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
@@ -26,6 +26,7 @@ import type {
   DiscoverSuggestion,
   DiscoverySource,
   NewReleaseMatchedFollow,
+  NewReleaseRequestFormat,
 } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -78,6 +79,8 @@ const { hide, mute, isSaved, toggleSaved, setAsideSeed } = useDiscoveryMarks()
 
 const notForYouOpen = ref(false)
 const requesting = ref(false)
+/** Fork: the formats picked before the form turned out to be needed. */
+const pickedFormats = shallowRef<NewReleaseRequestFormat[] | undefined>()
 const justSent = ref(false)
 const actions = useTemplateRef<HTMLElement>('actions')
 watch(
@@ -97,7 +100,10 @@ const { choosing, takeChoice, recordSent } = useDiscoverRequest()
 watch(
   [() => props.item?.workKey, choosing],
   ([workKey]) => {
-    if (workKey && props.canRequest && takeChoice(workKey)) startRequest()
+    const picked = workKey && props.canRequest ? takeChoice(workKey) : null
+    if (!picked) return
+    startRequest()
+    pickedFormats.value = picked.formats
   },
   { immediate: true },
 )
@@ -159,12 +165,13 @@ const work = computed<RequestWork | null>(() => {
   const item = props.item
   if (!item) return null
   const asked = props.requests[0]?.mediaKind
+  const picked = pickedFormats.value?.length ? (pickedFormats.value.length > 1 ? 'pair' : pickedFormats.value[0]!) : undefined
   return {
     title: item.title,
     authors: item.authors,
     libraryId: suggestedLibraryId(item),
-    choice: asked ? (asked === 'ebook' ? 'audiobook' : 'ebook') : suggestedMedium(item),
-    choiceGiven: asked !== undefined,
+    choice: asked ? (asked === 'ebook' ? 'audiobook' : 'ebook') : (picked ?? suggestedMedium(item)),
+    choiceGiven: asked !== undefined || picked !== undefined,
   }
 })
 
@@ -176,6 +183,7 @@ async function settleFocus() {
 
 function startRequest() {
   if (!props.canRequest) return
+  pickedFormats.value = undefined
   requesting.value = true
   void settleFocus()
 }

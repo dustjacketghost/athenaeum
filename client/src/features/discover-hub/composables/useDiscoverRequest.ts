@@ -1,4 +1,4 @@
-import { reactive, readonly, ref, shallowRef, watch } from 'vue'
+import { reactive, readonly, shallowRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import type { BookRequestItem, DiscoverSuggestion, NewReleaseRequestFormat } from '@bookorbit/types'
 import { requestNewRelease } from '@/features/new-releases/api/new-releases'
@@ -14,13 +14,13 @@ const UNDO_MS = 8000
 /** Shared by the button on a cover and the one on the card, so either shows a request already on its way. */
 const sending = reactive(new Set<string>())
 /** The book whose card should open on the request form, because one click was not enough. */
-const choosing = ref<string | null>(null)
-const changed = shallowRef<{ workKey: string } | null>(null)
+const choosing = shallowRef<{ workKey: string; formats?: NewReleaseRequestFormat[] } | null>(null)
+const changed = shallowRef<{ workKey: string; requested: boolean } | null>(null)
 
 /** Runs whenever a book was requested from Discover, or its request was taken back. */
-export function onDiscoverRequestChange(run: (workKey: string) => void) {
+export function onDiscoverRequestChange(run: (workKey: string, requested: boolean) => void) {
   watch(changed, (change) => {
-    if (change) run(change.workKey)
+    if (change) run(change.workKey, change.requested)
   })
 }
 
@@ -32,8 +32,8 @@ export function useDiscoverRequest() {
   const t = i18n.global.t
   const { offerSeries } = useSeriesBooks()
 
-  function announce(workKey: string) {
-    changed.value = { workKey }
+  function announce(workKey: string, requested: boolean) {
+    changed.value = { workKey, requested }
   }
 
   /** The formats a request now exists for and their ids, or null when the reader has to choose something first. */
@@ -64,7 +64,7 @@ export function useDiscoverRequest() {
     } catch (error) {
       toast.error(errorMessage(error, 'discoverHub.requested.cancelFailed'))
     } finally {
-      announce(workKey)
+      announce(workKey, false)
     }
   }
 
@@ -94,7 +94,7 @@ export function useDiscoverRequest() {
     try {
       const filed = await file(item, formats)
       if (!filed) {
-        choosing.value = workKey
+        choosing.value = { workKey, formats }
         return 'choose'
       }
       const { requested, requestIds } = filed
@@ -102,7 +102,7 @@ export function useDiscoverRequest() {
         duration: UNDO_MS,
         ...(requestIds.length ? { action: { label: t('common.undo'), onClick: () => void undo(workKey, title, requestIds) } } : {}),
       })
-      announce(workKey)
+      announce(workKey, true)
       offerRestOfSeries(item)
       return 'requested'
     } catch (error) {
@@ -120,15 +120,16 @@ export function useDiscoverRequest() {
     } catch {
       // The request stands; it is only missing from the short list in Discover's settings.
     }
-    announce(item.workKey)
+    announce(item.workKey, made.length > 0)
   }
 
-  /** True once for the book whose card should open on the form. */
-  function takeChoice(workKey: string): boolean {
-    if (choosing.value !== workKey) return false
+  /** Given once, for the book whose card should open on the form, with the formats the reader had picked. */
+  function takeChoice(workKey: string): { formats?: NewReleaseRequestFormat[] } | null {
+    const choice = choosing.value
+    if (choice?.workKey !== workKey) return null
     choosing.value = null
-    return true
+    return choice
   }
 
-  return { sending: readonly(sending), choosing: readonly(choosing), request, recordSent, takeChoice, announce }
+  return { sending: readonly(sending), choosing: readonly(choosing), request, recordSent, takeChoice }
 }

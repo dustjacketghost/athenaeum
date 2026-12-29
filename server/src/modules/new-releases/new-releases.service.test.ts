@@ -47,6 +47,8 @@ describe('NewReleasesService', () => {
     findPendingAutoRequests: ReturnType<typeof vi.fn<NewReleasesRepository['findPendingAutoRequests']>>;
     setRequested: ReturnType<typeof vi.fn<NewReleasesRepository['setRequested']>>;
     findDismissedWorks: ReturnType<typeof vi.fn<NewReleasesRepository['findDismissedWorks']>>;
+    setUserState: ReturnType<typeof vi.fn<NewReleasesRepository['setUserState']>>;
+    findDismissedReleases: ReturnType<typeof vi.fn<NewReleasesRepository['findDismissedReleases']>>;
     recordDiscoverRequests: ReturnType<typeof vi.fn<NewReleasesRepository['recordDiscoverRequests']>>;
     saveDetails: ReturnType<typeof vi.fn<NewReleasesRepository['saveDetails']>>;
     findUserSettings: ReturnType<typeof vi.fn<NewReleasesRepository['findUserSettings']>>;
@@ -90,6 +92,8 @@ describe('NewReleasesService', () => {
       findPendingAutoRequests: vi.fn<NewReleasesRepository['findPendingAutoRequests']>().mockResolvedValue([]),
       setRequested: vi.fn<NewReleasesRepository['setRequested']>().mockResolvedValue(undefined),
       findDismissedWorks: vi.fn<NewReleasesRepository['findDismissedWorks']>().mockResolvedValue(new Set()),
+      setUserState: vi.fn<NewReleasesRepository['setUserState']>().mockResolvedValue(undefined),
+      findDismissedReleases: vi.fn<NewReleasesRepository['findDismissedReleases']>().mockResolvedValue([]),
       recordDiscoverRequests: vi.fn<NewReleasesRepository['recordDiscoverRequests']>().mockResolvedValue(undefined),
       saveDetails: vi.fn<NewReleasesRepository['saveDetails']>().mockResolvedValue(undefined),
       findUserSettings: vi.fn<NewReleasesRepository['findUserSettings']>().mockResolvedValue({ userId: 3, delivery: 'request', retentionDays: 60 }),
@@ -360,6 +364,17 @@ describe('NewReleasesService', () => {
     expect(submitPair).not.toHaveBeenCalled();
   });
 
+  it('shows a work again by every release hidden under its hash', async () => {
+    const { title, authors } = listed as unknown as { title: string; authors: string[] };
+    repository.findDismissedReleases.mockResolvedValue([
+      { id: 8, title, authors },
+      { id: 9, title: 'Another Book', authors },
+    ]);
+    const [{ workHash }] = await service.dismissedReleases(7);
+    await service.showWork(7, workHash);
+    expect(repository.setUserState).toHaveBeenCalledExactlyOnceWith(7, 8, null, workHash);
+  });
+
   it('looks details up once, keeps them, and never lets a failed look replace them', async () => {
     const found = { description: '<p>Long</p>', narrators: ['A Reader'], durationSeconds: 3600 };
     const now = Date.parse('2026-11-13T12:00:00Z');
@@ -375,6 +390,12 @@ describe('NewReleasesService', () => {
     details.mockResolvedValue({ details: { description: null, narrators: [], durationSeconds: null }, failed: true });
     await expect(service.details(8, now + 30 * 86_400_000)).resolves.toEqual(found);
     expect(repository.saveDetails).toHaveBeenCalledTimes(1);
+
+    details.mockResolvedValue({ details: { description: '<p>Other site</p>', narrators: [], durationSeconds: null }, failed: true });
+    const merged = { ...found, description: '<p>Other site</p>' };
+    await expect(service.details(8, now + 30 * 86_400_000)).resolves.toEqual(merged);
+    const retryable = new Date(now + 24 * 86_400_000).toISOString();
+    expect(repository.saveDetails).toHaveBeenLastCalledWith(8, { ...merged, checkedAt: retryable });
 
     repository.findReleaseById.mockResolvedValue(null);
     await expect(service.details(9)).rejects.toThrow('Release not found');
