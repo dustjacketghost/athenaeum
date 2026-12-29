@@ -67,6 +67,8 @@ const SIDEBAR_WIDTH = 284
 const SIDEBAR_FROM = 768
 /** Blocks fade in as the page opens, and never again: one that is moved would fade each time. */
 const ARRIVAL_MS = 1_000
+/** Fork: holds a card to the height of its size. An automatic row would grow with a long quote and cover the card below. */
+const SIZED_ROW = 'grid-rows-[minmax(0,1fr)]'
 
 const props = defineProps<{ skipArrival?: boolean; discoveryEnabled?: boolean }>()
 const arranging = defineModel<boolean>('arranging', { default: false })
@@ -364,13 +366,14 @@ function handleLeave() {
             :class="[
               arrivalClass(),
               { 'cursor-grab select-none [&_[data-card-side]]:invisible': arranging, 'opacity-30 ring-2 ring-primary': dragging === block.key },
+              block.size ? SIZED_ROW : '',
             ]"
             :style="
               block.area ? { ...block.area, animationDelay: arrivalDelay(index) } : { flexBasis: block.basis, animationDelay: arrivalDelay(index) }
             "
             @pointerdown="handleGrabBlock"
           >
-            <div class="grid min-w-0 grid-cols-[minmax(0,1fr)]" :inert="arranging">
+            <div class="grid min-w-0 grid-cols-[minmax(0,1fr)]" :class="block.size ? SIZED_ROW : ''" :inert="arranging">
               <WidgetSized v-if="block.size" :size="block.size">
                 <WaitingCard v-if="arranging && hidden.has(block.type)" :type="block.type as DashboardWidgetType" />
                 <component :is="WIDGETS[block.type]" v-else v-bind="widgetProps(block.type)" />
