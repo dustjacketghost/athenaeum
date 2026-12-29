@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ExternalLink, Link2, Loader2, RefreshCw } from '@lucide/vue'
+import { ExternalLink, Link2, Loader2, RefreshCw, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -10,7 +10,10 @@ const props = defineProps<{ bookId: number }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const bookIdRef = computed(() => props.bookId)
-const { state, visible, label, storygraphUrl, working, error, refresh, link } = useStorygraphBookRating(bookIdRef, handleRatingChanged)
+const { state, visible, label, storygraphUrl, pendingLink, waiting, working, error, refresh, link, cancelLink } = useStorygraphBookRating(
+  bookIdRef,
+  handleRatingChanged,
+)
 
 const linkOpen = ref(false)
 const linkInput = ref('')
@@ -23,6 +26,10 @@ function handleRatingChanged() {
 
 async function handleRefresh() {
   await refresh()
+}
+
+async function handleCancelLink() {
+  await cancelLink()
 }
 
 function handleLinkOpenChange(open: boolean) {
@@ -87,7 +94,17 @@ async function handleLinkSubmit() {
           </div>
         </PopoverContent>
       </Popover>
-      <span v-if="error" class="basis-full text-xs text-destructive">{{ error }}</span>
+      <span v-if="error" class="flex basis-full items-center gap-1 text-xs" :class="waiting ? 'text-muted-foreground' : 'text-destructive'">
+        {{ error }}
+        <Tooltip v-if="pendingLink">
+          <TooltipTrigger as-child>
+            <button type="button" :class="iconButton" :disabled="working" aria-label="Forget this link" @click="handleCancelLink">
+              <X class="size-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Forget this link</TooltipContent>
+        </Tooltip>
+      </span>
     </dd>
   </div>
 </template>

@@ -24,7 +24,7 @@ const mockStart = vi.mocked(startStorygraphRatingsRun)
 const mockEnabled = vi.mocked(updateStorygraphRatingsEnabled)
 
 function status(overrides: Partial<StorygraphRatingsStatus> = {}): StorygraphRatingsStatus {
-  return { enabled: true, connected: true, running: false, run: null, ratedBooks: 0, ...overrides }
+  return { enabled: true, connected: true, running: false, run: null, ratedBooks: 0, refusal: null, waitingLinks: 0, ...overrides }
 }
 
 describe('useStorygraphRatings', () => {
@@ -103,5 +103,19 @@ describe('useStorygraphRatings', () => {
 
     expect(mockStatus).not.toHaveBeenCalled()
     expect(ratings.status.value).toBeNull()
+  })
+
+  it('looks again every minute while a link waits, and stops once none does', async () => {
+    mockStatus.mockResolvedValueOnce(status({ waitingLinks: 1 })).mockResolvedValue(status())
+    const scope = effectScope()
+    const ratings = scope.run(() => useStorygraphRatings())!
+    await ratings.load()
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(mockStatus).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(mockStatus).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(mockStatus).toHaveBeenCalledTimes(2)
+    scope.stop()
   })
 })

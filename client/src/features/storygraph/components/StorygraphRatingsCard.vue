@@ -1,17 +1,60 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { AlertCircle, Loader2, RefreshCw, Star, XCircle } from '@lucide/vue'
+import { computed, onMounted, watch } from 'vue'
+import { AlertCircle, Clock, Loader2, RefreshCw, Star, XCircle } from '@lucide/vue'
+import type { StorygraphRefusal } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { useStorygraphRatings } from '../composables/useStorygraphRatings'
 
 const { status, busy, error, load, setEnabled, start, cancel } = useStorygraphRatings()
 
+const emit = defineEmits<{ linksChanged: [] }>()
+defineExpose({ reload: load })
+
 onMounted(load)
 
 const enabled = computed(() => status.value?.enabled ?? true)
 const running = computed(() => status.value?.running === true)
 const run = computed(() => status.value?.run ?? null)
+
+const refusal = computed(() => status.value?.refusal ?? null)
+const waitingLinks = computed(() => status.value?.waitingLinks ?? 0)
+
+watch(
+  () => status.value?.waitingLinks,
+  (next, previous) => {
+    if (previous !== undefined && next !== previous) emit('linksChanged')
+  },
+)
+
+const REFUSAL_LABELS: Record<StorygraphRefusal['reason'], string> = {
+  bot_check: "Blocked by StoryGraph's bot check",
+  refused: 'Refused by StoryGraph',
+  rate_limited: 'Too many requests to StoryGraph',
+  down: 'StoryGraph server error',
+  no_answer: 'No answer from StoryGraph',
+  signed_out: 'StoryGraph cookies expired',
+}
+
+function formatTime(value: string): string {
+  return new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+const refusalLabel = computed(() => {
+  const current = refusal.value
+  if (!current) return null
+  const reason = REFUSAL_LABELS[current.reason]
+  return current.status === null ? reason : `${reason} (code ${current.status})`
+})
+
+const refusalTimes = computed(() => {
+  const current = refusal.value
+  if (!current) return ''
+  const parts = [`Since ${formatTime(current.since)}`]
+  if (current.lastAnsweredAt) parts.push(`Last worked ${formatTime(current.lastAnsweredAt)}`)
+  if (current.nextTryAt) parts.push(`Next try ${formatTime(current.nextTryAt)}`)
+  return parts.join(' · ')
+})
 
 function count(value: number, one: string, many: string): string {
   return `${value} ${value === 1 ? one : many}`
@@ -28,16 +71,16 @@ const progressLabel = computed(() => {
 const lastRunLabel = computed(() => {
   const current = run.value
   if (!current?.finishedAt || running.value) return null
-  const when = new Date(current.finishedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-  return `Last check ${when}: ${progressLabel.value}`
+  return `Last check ${formatTime(current.finishedAt)}: ${progressLabel.value}`
 })
 
 const stopLabel = computed(() => {
+  if (refusal.value) return null
   switch (run.value?.stoppedReason) {
     case 'session_expired':
       return 'StoryGraph signed you out. Paste fresh cookies above, then check again.'
     case 'blocked':
-      return 'StoryGraph turned the requests away. It tries again tomorrow.'
+      return 'StoryGraph turned requests away'
     default:
       return null
   }
@@ -82,6 +125,19 @@ async function handleToggle(value: boolean) {
         <RefreshCw class="size-3.5" />
         Check now
       </Button>
+    </div>
+    <div v-if="refusal || waitingLinks > 0" class="space-y-0.5 border-t border-border pt-3 text-xs text-muted-foreground">
+      <template v-if="refusal">
+        <p class="flex items-start gap-1 text-destructive">
+          <AlertCircle class="mt-px size-3.5 shrink-0" />
+          {{ refusalLabel }}
+        </p>
+        <p>{{ refusalTimes }}</p>
+      </template>
+      <p v-if="waitingLinks > 0" class="flex items-center gap-1">
+        <Clock class="size-3.5 shrink-0" />
+        {{ count(waitingLinks, 'link', 'links') }} waiting
+      </p>
     </div>
     <p v-if="error" class="flex items-center gap-1 text-xs text-destructive">
       <AlertCircle class="size-3.5 shrink-0" />

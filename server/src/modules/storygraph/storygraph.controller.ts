@@ -92,6 +92,12 @@ export class StorygraphController {
     return this.syncService.linkBookManually(user.id, bookId, dto.input);
   }
 
+  @Delete('books/:bookId/pending-link')
+  async cancelPendingLink(@CurrentUser() user: RequestUser, @Param('bookId', ParseIntPipe) bookId: number) {
+    await this.bookService.verifyBookAccess(bookId, user);
+    await this.syncService.cancelPendingLink(user.id, bookId);
+  }
+
   @Get('books/:bookId/editions')
   async listEditions(@CurrentUser() user: RequestUser, @Param('bookId', ParseIntPipe) bookId: number) {
     await this.bookService.verifyBookAccess(bookId, user);
