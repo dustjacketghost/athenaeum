@@ -109,6 +109,8 @@ export type ReadingAttempt = {
   cawpile?: import("./cawpile").CawpileRating | null;
   totalSessions: number;
   totalSeconds: number;
+  /** Where its sessions were read: `app` when any came from a phone, tablet or watch app. Null when none say, absent from older servers. */
+  readIn?: "app" | "web" | null;
   createdAt: string;
   updatedAt: string;
 };

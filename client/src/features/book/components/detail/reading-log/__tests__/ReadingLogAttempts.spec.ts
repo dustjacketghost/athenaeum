@@ -155,3 +155,64 @@ describe('ReadingLogAttempts merge', () => {
     expect(panel(wrapper).exists()).toBe(false)
   })
 })
+
+describe('ReadingLogAttempts delete', () => {
+  const mountReads = (reads: ReadingAttempt[]) =>
+    mount(ReadingLogAttempts, {
+      props: { attempts: reads, loading: false, saving: false, error: null, canManage: true, bookId: 12 },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+  const panel = (wrapper: ReturnType<typeof mountReads>) => wrapper.find('[data-test="attempt-delete"]')
+  const button = (wrapper: ReturnType<typeof mountReads>, label: string) =>
+    panel(wrapper)
+      .findAll('button')
+      .find((candidate) => candidate.text() === label)!
+  const reads = [
+    attempt({ id: 3, startedOn: '2026-10-01', totalSessions: 0 }),
+    attempt({ id: 4, startedOn: '2026-11-01', endedOn: null, outcome: null, totalSessions: 2 }),
+  ]
+
+  it('asks first, and keeps the sessions unless told otherwise', async () => {
+    const wrapper = mountReads(reads)
+    await wrapper.findAll('button[aria-label="Delete this attempt"]')[0]!.trigger('click')
+    expect(panel(wrapper).text()).toContain('Delete attempt 2?')
+    expect(wrapper.emitted('remove')).toBeUndefined()
+
+    await button(wrapper, 'Delete').trigger('click')
+    expect(wrapper.emitted('remove')).toEqual([[4, false]])
+    expect(panel(wrapper).exists()).toBe(false)
+  })
+
+  it('deletes the sessions too when ticked, and forgets the tick after a cancel', async () => {
+    const wrapper = mountReads(reads)
+    const bin = wrapper.findAll('button[aria-label="Delete this attempt"]')[0]!
+    await bin.trigger('click')
+    await panel(wrapper).get('input').setValue(true)
+    await button(wrapper, 'Cancel').trigger('click')
+    expect(panel(wrapper).exists()).toBe(false)
+
+    await bin.trigger('click')
+    expect(panel(wrapper).get<HTMLInputElement>('input').element.checked).toBe(false)
+    await panel(wrapper).get('input').setValue(true)
+    await button(wrapper, 'Delete').trigger('click')
+    expect(wrapper.emitted('remove')).toEqual([[4, true]])
+  })
+
+  it('offers no sessions on a finished read that has none', async () => {
+    const wrapper = mountReads(reads)
+    await wrapper.findAll('button[aria-label="Delete this attempt"]')[1]!.trigger('click')
+    expect(panel(wrapper).find('input').exists()).toBe(false)
+  })
+
+  it.each([
+    ['manual', 'app', 'App'],
+    ['bookorbit', 'app', 'App'],
+    ['bookorbit', 'web', 'Website'],
+    ['bookorbit', null, 'App'],
+    ['manual', null, 'Manual'],
+    ['koreader', null, 'koreader'],
+  ] as const)('labels a %s read whose sessions say %s as %s', (origin, readIn, label) => {
+    const wrapper = mountReads([attempt({ origin, readIn })])
+    expect(wrapper.get('[data-test="attempt-origin"]').text()).toBe(label)
+  })
+})

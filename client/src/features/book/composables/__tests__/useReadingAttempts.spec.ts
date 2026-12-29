@@ -167,3 +167,23 @@ describe('useReadingAttempts merge', () => {
     expect(reads.saving.value).toBe(false)
   })
 })
+
+describe('useReadingAttempts remove', () => {
+  const deletes = () => vi.mocked(api).mock.calls.flatMap(([input, init]) => (init?.method === 'DELETE' ? [String(input)] : []))
+
+  it('deletes the read alone or with its sessions', async () => {
+    const reads = await setup([attempt()], vi.fn())
+    await expect(reads.remove(5)).resolves.toBe(true)
+    await expect(reads.remove(5, true)).resolves.toBe(true)
+    expect(deletes()).toEqual(['/api/v1/books/10/reading-attempts/5', '/api/v1/books/10/reading-attempts/5/with-sessions'])
+  })
+
+  it('keeps the list and says so when the server refuses', async () => {
+    const reads = await setup([attempt()], vi.fn())
+    vi.mocked(api).mockResolvedValue(new Response(null, { status: 500 }))
+    await expect(reads.remove(5, true)).resolves.toBe(false)
+    expect(reads.error.value).toBe('Failed to delete reading attempt')
+    expect(reads.attempts.value).toHaveLength(1)
+    expect(reads.saving.value).toBe(false)
+  })
+})

@@ -1857,5 +1857,18 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/reading-session/book-reading-session.controller.ts",
+    "className": "BookReadingSessionController",
+    "methodName": "deleteAttemptWithSessions",
+    "httpMethod": "DELETE",
+    "path": "/books/:bookId/reading-attempts/:attemptId/with-sessions",
+    "permissions": [],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
   }
 ]

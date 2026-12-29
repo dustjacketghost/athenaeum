@@ -27,7 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   save: [draft: ReadingAttemptDraft, attemptId: number | null]
   startReread: [resetProgress: boolean]
-  remove: [attemptId: number]
+  remove: [attemptId: number, withSessions: boolean]
   merge: [attemptId: number, previousAttemptId: number]
   rate: [attemptId: number, rating: number | null]
 }>()
@@ -38,7 +38,8 @@ const { enabled: cawpileEnabled } = useCawpileSetting()
 const addOpen = ref(false)
 const rereadOpen = ref(false)
 const editingId = ref<number | null>(null)
-const confirmDeleteId = ref<number | null>(null)
+const deletingId = ref<number | null>(null)
+const deleteSessions = ref(false)
 const mergingId = ref<number | null>(null)
 const resetProgress = ref(true)
 const draft = ref<{ startedOn: string; endedOn: string; outcome: ReadingAttemptOutcome }>({ startedOn: '', endedOn: '', outcome: 'completed' })
@@ -66,6 +67,11 @@ const merging = computed(() => {
   }
 })
 
+/** The read waiting to be deleted, gone as soon as the list no longer holds it. */
+const deleting = computed(() => props.attempts.find((attempt) => attempt.id === deletingId.value) ?? null)
+/** A read in progress counts no session until its second one, though the first belongs to it too. */
+const deletingHasSessions = computed(() => deleting.value !== null && (deleting.value.totalSessions > 0 || deleting.value.outcome === null))
+
 const outcomeOptions = computed(() =>
   READING_ATTEMPT_OUTCOMES.filter((outcome) => outcome !== 'skimmed' || draft.value.outcome === 'skimmed').map((outcome) => ({
     value: outcome,
@@ -82,6 +88,13 @@ function outcomeColor(attempt: ReadingAttempt): string {
   if (attempt.outcome === 'abandoned') return 'var(--pill-warning)'
   if (attempt.outcome === 'skimmed') return 'var(--pill-kobo)'
   return 'var(--primary)'
+}
+
+/** Reads opened by listening or by hand say where they were read; the others keep the service they came from. */
+function originLabel(attempt: ReadingAttempt): string {
+  if (attempt.origin !== 'bookorbit' && attempt.origin !== 'manual') return attempt.origin
+  if (attempt.readIn) return t(`book.detail.readingLog.attempts.origin.${attempt.readIn}`)
+  return t(`book.detail.readingLog.attempts.origin.${attempt.origin === 'manual' ? 'manual' : 'app'}`)
 }
 
 function displayDate(value: string | null): string {
@@ -110,6 +123,7 @@ function resetDraft() {
   draft.value = { startedOn: '', endedOn: '', outcome: 'completed' }
   editingId.value = null
   mergingId.value = null
+  deletingId.value = null
   localError.value = null
 }
 
@@ -128,7 +142,7 @@ function handleToggleReread() {
 function handleEdit(attempt: ReadingAttempt) {
   addOpen.value = false
   rereadOpen.value = false
-  confirmDeleteId.value = null
+  deletingId.value = null
   mergingId.value = null
   editingId.value = attempt.id
   draft.value = { startedOn: attempt.startedOn ?? '', endedOn: attempt.endedOn ?? '', outcome: attempt.outcome ?? 'completed' }
@@ -159,19 +173,23 @@ function handleStartReread() {
 }
 
 function handleDeleteClick(attempt: ReadingAttempt) {
-  if (confirmDeleteId.value === attempt.id) {
-    emit('remove', attempt.id)
-    confirmDeleteId.value = null
-    return
-  }
-  confirmDeleteId.value = attempt.id
+  resetDraft()
+  addOpen.value = false
+  rereadOpen.value = false
+  deleteSessions.value = false
+  deletingId.value = attempt.id
+}
+
+function handleConfirmDelete() {
+  if (props.saving || !deleting.value) return
+  emit('remove', deleting.value.id, deletingHasSessions.value && deleteSessions.value)
+  deletingId.value = null
 }
 
 function handleMergeClick(attempt: ReadingAttempt) {
   resetDraft()
   addOpen.value = false
   rereadOpen.value = false
-  confirmDeleteId.value = null
   mergingId.value = attempt.id
 }
 
@@ -208,7 +226,7 @@ const historyRoute = computed(() => ({ name: 'reading-history', query: { book: S
 const hasFinished = computed(() => props.attempts.some((attempt) => attempt.outcome !== null))
 
 function handleCancelDelete() {
-  confirmDeleteId.value = null
+  deletingId.value = null
 }
 
 /** The empty stage offers "record a past reading" before this card is on screen. */
@@ -294,6 +312,37 @@ defineExpose({ openAddForm })
       </div>
     </div>
 
+    <div v-if="deleting" class="flex-none border-b border-border bg-muted/40 px-3 py-2.5" data-test="attempt-delete">
+      <p class="text-xs font-medium text-foreground">
+        {{ t('book.detail.readingLog.attempts.deletePrompt', { index: ordinalById.get(deleting.id) }) }}
+      </p>
+      <label
+        v-if="deletingHasSessions"
+        class="mt-2 flex items-start gap-2 text-[11px] leading-snug text-muted-foreground"
+        :title="t('book.detail.readingLog.attempts.deleteSessionsHint')"
+      >
+        <input v-model="deleteSessions" type="checkbox" class="mt-0.5 size-3.5 shrink-0 rounded-xs border-input" />
+        {{ t('book.detail.readingLog.attempts.deleteSessions') }}
+      </label>
+      <div class="mt-2.5 flex gap-2">
+        <button
+          class="inline-flex h-7 items-center rounded-md bg-destructive px-2.5 text-[11px] font-medium text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:opacity-50"
+          :disabled="saving"
+          :aria-label="t('book.detail.readingLog.attempts.confirmDeleteAria')"
+          @click="handleConfirmDelete"
+        >
+          {{ t('common.delete') }}
+        </button>
+        <button
+          class="inline-flex h-7 items-center rounded-md border border-border px-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          :aria-label="t('book.detail.readingLog.attempts.cancelDeleteAria')"
+          @click="handleCancelDelete"
+        >
+          {{ t('common.cancel') }}
+        </button>
+      </div>
+    </div>
+
     <div v-if="addOpen || editingId !== null" class="flex-none border-b border-border bg-muted/40 px-3 py-2.5">
       <div class="grid gap-2 sm:grid-cols-3">
         <label class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -367,9 +416,10 @@ defineExpose({ openAddForm })
               {{ t('book.detail.readingLog.attempts.ordinal', { index: ordinalById.get(attempt.id) }) }} · {{ outcomeLabel(attempt) }}
             </span>
             <span
+              data-test="attempt-origin"
               class="inline-flex h-4 items-center rounded-xs border border-border px-1 text-[9px] font-medium uppercase tracking-wider text-muted-foreground transition-opacity group-hover:opacity-0 [@media(hover:hover)]:group-focus-within/title:opacity-0"
             >
-              {{ attempt.origin }}
+              {{ originLabel(attempt) }}
             </span>
             <span
               class="absolute inset-y-0 end-0 flex items-center gap-0.5 bg-card ps-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:ms-auto [@media(hover:none)]:ps-0 [@media(hover:none)]:opacity-100"
@@ -390,32 +440,15 @@ defineExpose({ openAddForm })
               >
                 <Merge class="size-3" />
               </button>
-              <template v-if="canManage">
-                <button
-                  v-if="confirmDeleteId === attempt.id"
-                  class="inline-flex size-5 items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  :aria-label="t('book.detail.readingLog.attempts.cancelDeleteAria')"
-                  @click="handleCancelDelete"
-                >
-                  <X class="size-3" />
-                </button>
-                <button
-                  class="inline-flex size-5 items-center justify-center rounded-xs transition-colors"
-                  :class="
-                    confirmDeleteId === attempt.id
-                      ? 'bg-destructive/15 text-destructive ring-1 ring-destructive/40'
-                      : 'text-muted-foreground hover:bg-muted hover:text-destructive'
-                  "
-                  :aria-label="
-                    confirmDeleteId === attempt.id
-                      ? t('book.detail.readingLog.attempts.confirmDeleteAria')
-                      : t('book.detail.readingLog.attempts.deleteAria')
-                  "
-                  @click="handleDeleteClick(attempt)"
-                >
-                  <Trash2 class="size-3" />
-                </button>
-              </template>
+              <button
+                v-if="canManage"
+                class="inline-flex size-5 items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                :title="t('book.detail.readingLog.attempts.deleteAria')"
+                :aria-label="t('book.detail.readingLog.attempts.deleteAria')"
+                @click="handleDeleteClick(attempt)"
+              >
+                <Trash2 class="size-3" />
+              </button>
             </span>
           </div>
           <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-muted-foreground">

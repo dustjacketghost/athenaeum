@@ -137,6 +137,7 @@ export function makeFakeRepo() {
       const completed = rows.filter((row) => row.userId === userId && row.bookId === bookId && row.outcome === 'completed' && row.deletedAt === null);
       return Promise.resolve(completed.sort((a, b) => (b.endedOn ?? '').localeCompare(a.endedOn ?? '') || b.id - a.id)[0]?.id === id);
     }),
+    findAttemptSessionIds: vi.fn((): Promise<number[]> => Promise.resolve([])),
     softDelete: vi.fn((userId: number, bookId: number, id: number) => {
       const row = rows.find((item) => item.id === id && item.userId === userId && item.bookId === bookId && item.deletedAt === null);
       if (!row) return Promise.resolve(false);

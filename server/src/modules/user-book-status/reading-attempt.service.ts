@@ -557,6 +557,32 @@ export class ReadingAttemptService {
   }
 
   /**
+   * Deletes a read together with its sessions, both or neither. `deleteSessions` runs under the book's
+   * read lock. Resolves true when it was the read under way, or the last one, so the saved place is its own.
+   */
+  async deleteWithSessions(
+    userId: number,
+    bookId: number,
+    attemptId: number,
+    timeZone: string,
+    deleteSessions: (tx: AttemptTransaction, sessionIds: number[]) => Promise<void>,
+  ): Promise<boolean> {
+    const wasCurrent = await this.repo.bookTransaction(userId, bookId, async (tx) => {
+      const read = await this.repo.findOwned(userId, bookId, attemptId, tx);
+      if (!read) throw new NotFoundException('Reading attempt not found');
+      const current = (await this.repo.findActive(tx, userId, bookId)) ?? (await this.repo.findLatest(tx, userId, bookId));
+      // The session that opened a read joins it only once the read is finished.
+      if (read.outcome === null && read.startInferred) await this.repo.linkSessionsToRead(tx, userId, bookId, attemptId, timeZone);
+      const sessionIds = await this.repo.findAttemptSessionIds(tx, userId, bookId, attemptId);
+      if (sessionIds.length > 0) await deleteSessions(tx, sessionIds);
+      await this.repo.softDelete(userId, bookId, attemptId, tx);
+      return current?.id === attemptId;
+    });
+    await this.rebuildProjection(userId, bookId);
+    return wasCurrent;
+  }
+
+  /**
    * A finished read takes the book's unlinked sessions its dates cover (#2656): a book can reach the
    * server already finished, after its sessions were stored with no read to join. Its start is then
    * taken from its earliest session, unless the caller stated the start, even as empty.
@@ -664,6 +690,7 @@ export class ReadingAttemptService {
       ratingExact?: number | null;
       totalSessions: number;
       totalSeconds: number;
+      readIn?: ReadingAttempt['readIn'];
       createdAt: Date;
       updatedAt: Date;
     } & Partial<CawpileColumnValues>,
