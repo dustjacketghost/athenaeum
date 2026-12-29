@@ -65,18 +65,17 @@ describe('CawpileEditor', () => {
     await scoreAll(editor, [9, 8, 9, 7, 8, 8, 10])
     expect(saveButton(editor).attributes('disabled')).toBeUndefined()
     expect(editor.text()).toContain('8.4')
-    expect(editor.text()).toContain('4 stars')
+    expect(editor.text()).not.toContain('Score all seven to save')
   })
 
-  it('shows half the whole-number score as stars, half stars included', async () => {
+  it('stands one star beside the exact score, without the rounded stars it saves', async () => {
     const editor = mountEditor()
+    expect(editor.find('.lucide-star').exists()).toBe(false)
 
     await scoreAll(editor, [9, 9, 9, 9, 9, 9, 9])
     expect(editor.text()).toContain('9.0')
-    expect(editor.text()).toContain('4.5 stars')
-
-    await scoreAll(editor, [1, 1, 1, 1, 1, 1, 1])
-    expect(editor.text()).toContain('0.5 stars')
+    expect(editor.findAll('.lucide-star')).toHaveLength(1)
+    expect(editor.text()).not.toContain('stars')
   })
 
   it('saves the kind and exactly the seven slots', async () => {
