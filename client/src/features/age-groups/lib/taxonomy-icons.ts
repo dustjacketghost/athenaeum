@@ -1,8 +1,8 @@
 import icons from './taxonomy-icons.json'
 
 /**
- * Fork. The drawings age groups and genres can wear, by Iconify id. Copied from the Huge Icons,
- * Solar and IconOven packages, whose licences are in fork-icons/NOTICES.txt.
+ * Fork. The drawings age groups and genres can wear, by Iconify id. Copied from the icon
+ * families' own packages, whose licences are in fork-icons/NOTICES.txt.
  */
 const TAXONOMY_ICONS: Readonly<Record<string, string>> = icons
 

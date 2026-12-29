@@ -104,7 +104,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(1)
   }
   const choices = JSON.parse(readFileSync(join(here, 'choices.json'), 'utf8'))
-  const ids = [...new Set([...Object.values(choices.icons), ...Object.values(choices.extra)])].sort()
+  const ids = [...new Set([choices.icons, choices.extra, choices.solid].flatMap(Object.values))].sort()
   const sets = new Map()
   const icons = Object.fromEntries(ids.map((id) => [id, toNodes(id, readDrawing(jsonDir, sets, id))]))
   writeFileSync(join(here, 'icons.json'), `${JSON.stringify(icons, null, 2)}\n`)

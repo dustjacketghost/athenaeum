@@ -5,7 +5,7 @@ export interface AgeGroup {
   name: string;
   /** Shown when hovering the badge, such as "Ages 12 to 18". */
   ages: string | null;
-  /** An Iconify id such as `solar:backpack-linear`, from the website's bundled set. */
+  /** An Iconify id such as `tabler:lego-filled`, from the website's bundled set. */
   icon: string | null;
   /** The list's order, youngest first. Also picks the badge's colour slot. */
   position: number;

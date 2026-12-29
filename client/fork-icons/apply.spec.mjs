@@ -2,7 +2,18 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyIcons, ensureImport, ICON_CREDIT, noticeFamilies, NOTICES_FILE, redirectImport, WEIGHT } from './apply.mjs'
+import {
+  applyIcons,
+  ensureImport,
+  ICON_CREDIT,
+  noticeFamilies,
+  NOTICES_FILE,
+  redirectImport,
+  SOLID_CSS_FILE,
+  TAXONOMY_FILE,
+  usedFamilies,
+  WEIGHT,
+} from './apply.mjs'
 import { toNodes } from './make-icons.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -16,7 +27,7 @@ describe('fork icons', () => {
 
   it('keeps a drawing for every choice and no others', () => {
     const choices = readJson('choices.json')
-    const chosen = new Set([...Object.values(choices.icons), ...Object.values(choices.extra)])
+    const chosen = new Set([choices.icons, choices.extra, choices.solid].flatMap(Object.values))
     expect(Object.keys(readJson('icons.json')).sort()).toEqual([...chosen].sort())
   })
 
@@ -26,6 +37,41 @@ describe('fork icons', () => {
     expect(search).toContain('"name":"search"')
     expect(search).toContain(JSON.stringify(readJson('icons.json')[readJson('choices.json').icons.search]))
     expect(search).toContain('export { __iconData, Icon as default };')
+  })
+
+  it('gives an icon that can be on both drawings, and leaves the others alone', () => {
+    const { modules } = applyIcons(clientDir, { write: false })
+    const drawings = readJson('icons.json')
+    const { icons, solid } = readJson('choices.json')
+    const { node } = JSON.parse(modules.get('lock').match(/__iconData = (.*);/)[1])
+    const shown = (display) =>
+      node
+        .filter(([, attrs]) => attrs.display === display)
+        .map(([tag, attrs]) => {
+          const rest = { ...attrs }
+          delete rest.display
+          return [tag, rest]
+        })
+    expect(shown('var(--icon-line, inline)')).toEqual(drawings[icons.lock])
+    expect(shown('var(--icon-solid, none)')).toEqual(drawings[solid.lock])
+    expect(modules.get('search')).not.toContain('--icon-solid')
+  })
+
+  it('only keeps icons always solid that have a solid drawing, and loads the styles', () => {
+    const { files } = applyIcons(clientDir, { write: false })
+    const css = files.get(SOLID_CSS_FILE)
+    const { solid } = readJson('choices.json')
+    const always = [...css.matchAll(/\.lucide-([a-z0-9-]+)/g)].map(([, name]) => name)
+    expect(always.length).toBeGreaterThan(0)
+    expect(always.filter((name) => !solid[name])).toEqual([])
+    expect(files.get('src/main.ts')).toMatch(/^import '\.\/assets\/main\.css'\nimport '\.\/assets\/fork-solid-icons\.css'$/m)
+  })
+
+  it('tells a series from a library, and adds to a collection with a folder', () => {
+    const { files } = applyIcons(clientDir, { write: false })
+    expect(files.get('src/components/browse-header/BrowseLibraryPicker.vue')).toContain('LibraryBig as Library')
+    expect(files.get('src/features/book/components/BookListRow.vue')).toContain('Library as LibraryBig')
+    expect(files.get('src/features/collection/components/AddToCollectionSheet.vue')).toContain('FolderPlus as Library')
   })
 
   it('gives authors, several users, languages and Not Interested their own icons', () => {
@@ -60,9 +106,8 @@ describe('fork icons', () => {
     const { files } = applyIcons(clientDir, { write: false })
     const notices = files.get(NOTICES_FILE)
     expect(notices).toBe(readFileSync(join(here, 'NOTICES.txt'), 'utf8'))
-    const choices = readJson('choices.json')
-    const used = new Set([...Object.values(choices.icons), ...Object.values(choices.extra)].map((id) => id.split(':')[0]))
-    expect([...noticeFamilies(notices)].sort()).toEqual([...used, 'lucide'].sort())
+    const used = usedFamilies(readJson('choices.json'), JSON.parse(readFileSync(join(clientDir, TAXONOMY_FILE), 'utf8')))
+    expect([...noticeFamilies(notices)].sort()).toEqual([...used].sort())
     expect(notices).toContain('Permission is hereby granted, free of charge')
     expect(notices).toContain('https://creativecommons.org/licenses/by/4.0/')
     const about = files.get('src/components/legal/LegalNotices.vue')
