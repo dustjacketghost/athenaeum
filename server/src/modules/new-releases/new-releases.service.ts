@@ -5,6 +5,7 @@ import {
   NEW_RELEASE_DELIVERIES,
   NEW_RELEASE_FORMATS,
   type NewReleaseDelivery,
+  type NewReleaseDetails,
   type NewReleaseFormat,
   type NewReleaseItem,
   type NewReleaseProviderIds,
@@ -25,6 +26,8 @@ import {
 } from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
+import { discoveryWorkKey } from '../../common/text-match/discovery-work';
+import { releaseWorkHash } from '../../common/text-match/discovery-work-hash';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { normalizePersonNameKey } from '../../common/utils/person-name.utils';
 import type { DroppedFollow } from '../../db/schema';
@@ -32,9 +35,10 @@ import { AppSettingsService } from '../app-settings/app-settings.service';
 import { AuthService } from '../auth/auth.service';
 import { BookRequestService } from '../book-request/book-request.service';
 import { LibraryService } from '../library/library.service';
-import { NewReleasesRepository, type FollowInput, type ReleaseFollowRow } from './new-releases.repository';
+import { NewReleasesRepository, type FollowInput, type ListedReleaseRow, type ReleaseFollowRow } from './new-releases.repository';
+import { releaseCoverShape } from './release-cover';
 import { mergeReleases, nameKey, type SourceRelease } from './release-merge';
-import { formatsToRequest, pairRequestFor, requestFor, type RequestableRelease } from './release-request';
+import { formatsToRequest, pairRequestFor, requestFor, type RequestableRelease, type RequestExtras } from './release-request';
 import { ReleaseSourcesService, type ReleaseTarget } from './release-sources.service';
 
 const EVENT = 'new_releases.check';
@@ -62,6 +66,27 @@ const AUTO_REQUEST_MAX_PAGES = 5;
 const AUTO_REQUEST_RETRY_MS = 24 * 60 * 60 * 1000;
 /** Lets a new follow get its first look soon, without starting a run per click. */
 const KICK_DELAY_MS = 10_000;
+/** A summary looked up for a book's card is looked up again once it is this old. */
+const DETAILS_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+/** Nothing found yet is asked again sooner, since sites fill a page in as the date nears. */
+const EMPTY_DETAILS_FRESH_MS = 24 * 60 * 60 * 1000;
+
+/** One request that now exists for a format, new or one the user joined. */
+export interface FiledRequest {
+  format: NewReleaseRequestFormat;
+  requestId: number;
+}
+
+export interface FileRequestOptions {
+  releaseId?: number;
+  note?: string;
+  /** Where every format should land, when the reader picked. */
+  libraryId?: number;
+}
+
+function detailsOf({ description, narrators, durationSeconds }: NewReleaseDetails): NewReleaseDetails {
+  return { description, narrators, durationSeconds };
+}
 
 function todayIso(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
@@ -365,10 +390,11 @@ export class NewReleasesService implements OnApplicationBootstrap {
     ]);
     const retentionDays = (userSettings?.retentionDays ?? DEFAULT_NEW_RELEASE_RETENTION_DAYS) as NewReleaseRetentionDays;
     const delivery = (userSettings?.delivery as NewReleaseDelivery | null) ?? null;
-    const rows = await this.repository.listForUser(user.id, { retentionDays }, LIST_LIMIT, {
+    const listed = await this.repository.listForUser(user.id, { retentionDays }, LIST_LIMIT, {
       includeHidden: options.includeHidden === true,
       ...languageFilterOf(server),
     });
+    const rows = await this.withDiscoverHidden(user.id, listed, options.includeHidden === true);
     const links = await this.libraryLinksFor(user, rows);
     const items: NewReleaseItem[] = rows.map((row) => ({
       id: row.id,
@@ -386,6 +412,8 @@ export class NewReleasesService implements OnApplicationBootstrap {
       seriesId: row.seriesName ? (links.series.get(row.seriesName.toLowerCase()) ?? null) : null,
       providerIds: providerIdsOf(row.sources),
       isbn13: row.isbn13,
+      coverShape: releaseCoverShape(row.coverUrl),
+      workKey: discoveryWorkKey(row.title, row.authors[0] ?? ''),
     }));
     return {
       items,
@@ -411,9 +439,40 @@ export class NewReleasesService implements OnApplicationBootstrap {
     return this.repository.findLibraryLinks(authorKeys, seriesNames, libraryIds);
   }
 
+  /** A book hidden on Discover's For you shelf is hidden here too. */
+  private async withDiscoverHidden(userId: number, rows: ListedReleaseRow[], includeHidden: boolean): Promise<ListedReleaseRow[]> {
+    const hashes = rows.map(releaseWorkHash);
+    const hidden = await this.repository.findDismissedWorks(userId, hashes);
+    if (hidden.size === 0) return rows;
+    if (!includeHidden) return rows.filter((_, index) => !hidden.has(hashes[index]!));
+    return rows.map((row, index) => (hidden.has(hashes[index]!) && row.state === null ? { ...row, state: 'dismissed' } : row));
+  }
+
+  /** Hides a book on both of Discover's shelves, or shows it again on both. */
   async setState(user: RequestUser, releaseId: number, state: 'dismissed' | null): Promise<void> {
-    if (!(await this.repository.releaseExists(releaseId))) throw new NotFoundException('Release not found');
-    await this.repository.setUserState(user.id, releaseId, state);
+    const release = await this.repository.findReleaseById(releaseId);
+    if (!release) throw new NotFoundException('Release not found');
+    await this.repository.setUserState(user.id, releaseId, state, releaseWorkHash(release));
+  }
+
+  /**
+   * The summary, narrators and length for a book's card. Looked up when the card opens rather than
+   * for every book found, then kept for everybody.
+   */
+  async details(releaseId: number, now: number = Date.now()): Promise<NewReleaseDetails> {
+    const release = await this.repository.findReleaseById(releaseId);
+    if (!release) throw new NotFoundException('Release not found');
+    const kept = release.details;
+    if (kept && now - Date.parse(kept.checkedAt) < (kept.description ? DETAILS_FRESH_MS : EMPTY_DETAILS_FRESH_MS)) return detailsOf(kept);
+    const startedAt = Date.now();
+    const { details, failed } = await this.sources.details(providerIdsOf(release.sources));
+    // A site that could not answer never replaces what an earlier look found, and is asked again next time.
+    if (failed && !details.description) return kept ? detailsOf(kept) : details;
+    await this.repository.saveDetails(releaseId, { ...details, checkedAt: new Date(now).toISOString() });
+    this.logger.log(
+      `[new_releases.details] [end] releaseId=${releaseId} durationMs=${Date.now() - startedAt} hasDescription=${details.description !== null} narrators=${details.narrators.length} - book details looked up`,
+    );
+    return details;
   }
 
   async updateUserSettings(user: RequestUser, settings: UpdateNewReleasesUserSettingsPayload): Promise<NewReleasesUserSettings> {
@@ -439,24 +498,43 @@ export class NewReleasesService implements OnApplicationBootstrap {
   // ── Requests ────────────────────────────────────────────
 
   /** Files requests for one listed book, in the formats asked for, as the request form would. */
-  async requestRelease(user: RequestUser, releaseId: number, formats: NewReleaseRequestFormat[]): Promise<NewReleaseRequestResult> {
+  async requestRelease(user: RequestUser, releaseId: number, formats?: NewReleaseRequestFormat[]): Promise<NewReleaseRequestResult> {
     const release = await this.repository.findReleaseById(releaseId);
     if (!release) throw new NotFoundException('Release not found');
-    const wanted = [...new Set(formats)];
+    const wanted = formats ? [...new Set(formats)] : await this.defaultRequestFormats();
     if (wanted.length === 0) throw new BadRequestException('Pick a format to request');
-    const requested = await this.fileRequests(user, release, wanted);
-    if (requested.length === 0) throw new ConflictException('The request could not be filed');
-    return { requested };
+    const filed = await this.fileRequests(user, release, wanted);
+    if (filed.length === 0) throw new ConflictException('The request could not be filed');
+    return { requested: filed.map(({ format }) => format), requestIds: filed.map(({ requestId }) => requestId) };
   }
 
   private async fileRequests(
     user: RequestUser,
     release: NonNullable<Awaited<ReturnType<NewReleasesRepository['findReleaseById']>>>,
     formats: NewReleaseRequestFormat[],
-  ): Promise<NewReleaseRequestFormat[]> {
-    const requested = await this.fileRequestsFor(user, release, formats, { releaseId: release.id });
-    if (requested.length > 0) await this.repository.setRequested(user.id, release.id);
-    return requested;
+  ): Promise<FiledRequest[]> {
+    const filed = await this.fileFromDiscover(user, release, formats, { releaseId: release.id });
+    if (filed.length > 0) await this.repository.setRequested(user.id, release.id);
+    return filed;
+  }
+
+  recordFromDiscover(user: RequestUser, requestIds: number[]): Promise<void> {
+    return this.repository.recordDiscoverRequests(user.id, requestIds);
+  }
+
+  /** Files requests and lists them under Requested books in Discover's settings. */
+  async fileFromDiscover(
+    user: RequestUser,
+    release: RequestableRelease,
+    formats: NewReleaseRequestFormat[],
+    options: FileRequestOptions = {},
+  ): Promise<FiledRequest[]> {
+    const filed = await this.file(user, release, formats, options);
+    await this.repository.recordDiscoverRequests(
+      user.id,
+      filed.map(({ requestId }) => requestId),
+    );
+    return filed;
   }
 
   /**
@@ -467,29 +545,78 @@ export class NewReleasesService implements OnApplicationBootstrap {
     user: RequestUser,
     release: RequestableRelease,
     formats: NewReleaseRequestFormat[],
-    options: { releaseId?: number; note?: string } = {},
+    options: FileRequestOptions = {},
   ): Promise<NewReleaseRequestFormat[]> {
+    return (await this.file(user, release, formats, options)).map(({ format }) => format);
+  }
+
+  /** The language and libraries the request form would have started on for this user. */
+  private async requestExtras(user: RequestUser, formats: NewReleaseRequestFormat[], options: FileRequestOptions): Promise<RequestExtras> {
+    const [server, libraries] = await Promise.all([this.serverSettings(), this.librariesFor(user, formats, options.libraryId)]);
+    return { note: options.note, language: languageFilterOf(server).language, libraries };
+  }
+
+  /**
+   * The library each format has to name: the one given, or the only one this user has when the server
+   * sets no default for the format. A format left out uses the server's default, or has nowhere to go.
+   */
+  private async librariesFor(
+    user: RequestUser,
+    formats: NewReleaseRequestFormat[],
+    libraryId?: number,
+  ): Promise<Partial<Record<NewReleaseRequestFormat, number>>> {
+    if (libraryId !== undefined) return Object.fromEntries(formats.map((format) => [format, libraryId]));
+    const defaults = await this.bookRequests.getDefaultDestinations();
+    const unplaced = formats.filter((format) => defaults[format].libraryId === null);
+    if (unplaced.length === 0) return {};
+    const [only, ...others] = await this.libraryService.findAccessibleLibraryIds(user);
+    return only === undefined || others.length > 0 ? {} : Object.fromEntries(unplaced.map((format) => [format, only]));
+  }
+
+  /** Whether every format would land somewhere without the reader picking a library. */
+  async hasDestination(user: RequestUser, formats: NewReleaseRequestFormat[]): Promise<boolean> {
+    const [defaults, named] = await Promise.all([this.bookRequests.getDefaultDestinations(), this.librariesFor(user, formats)]);
+    return formats.every((format) => defaults[format].libraryId !== null || named[format] !== undefined);
+  }
+
+  /** What one click asks for: the default format for requests, or New Releases' own when that is not set. */
+  async defaultRequestFormats(): Promise<NewReleaseRequestFormat[]> {
+    const [policy, server] = await Promise.all([this.bookRequests.getFormatPolicy(), this.serverSettings()]);
+    if (policy.defaultFormat === 'pair') return ['ebook', 'audiobook'];
+    return policy.defaultFormat ? [policy.defaultFormat] : formatsToRequest(server.defaultFormat);
+  }
+
+  private async file(
+    user: RequestUser,
+    release: RequestableRelease,
+    formats: NewReleaseRequestFormat[],
+    options: FileRequestOptions,
+  ): Promise<FiledRequest[]> {
+    const extras = await this.requestExtras(user, formats, options);
     const ref = options.releaseId !== undefined ? `releaseId=${options.releaseId}` : `title="${sanitizeLogValue(release.title)}"`;
     // Fork. Both formats go in as one paired request, as the request form files "both", so the two halves
     // show as one request and the second lands beside the first. If the pair is refused, each format is
     // tried on its own below, so a refusal of one still files the other.
     if (formats.includes('ebook') && formats.includes('audiobook')) {
       try {
-        const pair = pairRequestFor(release, options.note);
-        await this.bookRequests.submitPair(pair.work, user, pair.halves);
-        return ['ebook', 'audiobook'];
+        const pair = pairRequestFor(release, extras);
+        const made = await this.bookRequests.submitPair(pair.work, user, pair.halves);
+        return [
+          { format: 'ebook', requestId: made.ebook.request.id },
+          { format: 'audiobook', requestId: made.audiobook.request.id },
+        ];
       } catch (error) {
         this.logger.warn(
           `[new_releases.request] [fail] userId=${user.id} ${ref} format=pair errorClass=${error instanceof Error ? error.name : 'UnknownError'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - could not file a paired request, filing each format`,
         );
       }
     }
-    const requested: NewReleaseRequestFormat[] = [];
+    const requested: FiledRequest[] = [];
     for (const format of formats) {
       // One at a time rather than as a pair, so a refusal of one format still files the other.
       try {
-        await this.bookRequests.submit(requestFor(release, format, options.note), user);
-        requested.push(format);
+        const { request } = await this.bookRequests.submit(requestFor(release, format, extras), user);
+        requested.push({ format, requestId: request.id });
       } catch (error) {
         this.logger.warn(
           `[new_releases.request] [fail] userId=${user.id} ${ref} format=${format} errorClass=${error instanceof Error ? error.name : 'UnknownError'} error="${sanitizeLogValue(error instanceof Error ? error.message : String(error))}" - could not file a request`,
@@ -520,7 +647,8 @@ export class NewReleasesService implements OnApplicationBootstrap {
         (user.isSuperuser || (user.permissions.includes(Permission.NewReleasesAccess) && user.permissions.includes(Permission.BookRequestAccess)));
       const release = allowed ? await this.repository.findReleaseById(releaseId) : null;
       const formats = release ? formatsToRequest(server.defaultFormat) : [];
-      if (!user || !release || formats.length === 0) {
+      const hidden = release ? (await this.repository.findDismissedWorks(userId, [releaseWorkHash(release)])).size > 0 : false;
+      if (!user || !release || hidden || formats.length === 0) {
         this.autoRequestRetryAt.set(key, now + AUTO_REQUEST_RETRY_MS);
         continue;
       }

@@ -104,15 +104,10 @@ describe('sidebar nav registry', () => {
     ])
   })
 
-  it('places Dashboard, Library Dock, Requests, New Releases, Tools and Jobs in the primary zone, above the entity sections', () => {
+  it('places Dashboard, Library Dock, Requests, Tools and Jobs in the primary zone, above the entity sections', () => {
     const primary = SIDEBAR_NAV_REGISTRY.filter((candidate) => candidate.zone === 'primary').map((candidate) => candidate.id)
 
-    expect(primary).toEqual(['dashboard', 'book-dock', 'book-requests', 'new-releases', 'tools', 'jobs'])
-  })
-
-  it('offers New Releases only to people with that access', () => {
-    const entry = SIDEBAR_NAV_REGISTRY.find((candidate) => candidate.id === 'new-releases')!
-    expect(entry.permission).toBe('new_releases_access')
+    expect(primary).toEqual(['dashboard', 'book-dock', 'book-requests', 'tools', 'jobs'])
   })
 
   it('shows Jobs to anyone holding a permission that sees jobs, whatever the story-guide switches', () => {
@@ -347,6 +342,7 @@ describe('sidebar nav registry', () => {
     expect(allowedIds(makeContext({ discoverEnabled: true }))).not.toContain('discover')
     expect(allowedIds(makeContext({ permissions: [Permission.DiscoverExternal] }))).not.toContain('discover')
     expect(allowedIds(makeContext({ permissions: [Permission.DiscoverExternal], discoverEnabled: true }))).toContain('discover')
+    expect(allowedIds(makeContext({ permissions: [Permission.NewReleasesAccess] }))).toContain('discover')
     expect(resolveNavEntry(entry('discover'), makeContext(), makeRoute('discover'), 'Discover').isActive).toBe(true)
   })
 

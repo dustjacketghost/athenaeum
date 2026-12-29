@@ -8,8 +8,13 @@ import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
 import { formatConjunctionList, formatList, formatNumber } from '@/i18n/formatters'
 import { providerIconPath } from '@/features/book/lib/provider-icons'
 import { shelfCover } from '@/features/dashboard/lib/shelf-tiles'
+import CoverDateChips from '@/features/discover-hub/components/CoverDateChips.vue'
+import CoverRequestButton from '@/features/discover-hub/components/CoverRequestButton.vue'
+import SeriesName from '@/features/discover-hub/components/SeriesName.vue'
+import { cardLines } from '@/features/discover-hub/lib/card-lines'
+import { releaseOf } from '@/features/discover-hub/lib/release-suggestion'
 import { useDiscoveryMarks } from '../composables/useDiscoveryMarks'
-import { discoveryCardLabel, HOVER_CARD_INFO, type DiscoveryCardInfo } from '../lib/card-info'
+import { HOVER_CARD_INFO, type DiscoveryCardInfo } from '../lib/card-info'
 import { formatSiteScore, siteScoreLabel } from '../lib/site-score'
 import { discoverySiteRatings, knownLinks, sourceLabelKey } from '../lib/sources'
 
@@ -61,17 +66,9 @@ const sitesChip = computed(() => links.value.length > 0 && !(props.ratingAtRest 
 const overlay = computed(() => props.info.mode === 'hover-overlay')
 /** A chip at rest gives way to the hover details, which say the same thing. */
 const restFade = computed(() => (overlay.value ? 'transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0' : ''))
-/**
- * Lines under the cover, each kept even when this book has nothing for it, so every card in a row
- * is the same height and the covers stay lined up.
- */
-const lines = computed(() => {
-  if (props.info.mode !== 'below-cover') return []
-  return [props.info.primary, props.info.secondary]
-    .map((field, index) => ({ field, index }))
-    .filter(({ field }) => field !== 'hidden')
-    .map(({ field, index }) => ({ key: index, text: discoveryCardLabel(t, props.item, field), primary: index === 0 }))
-})
+/** Fork: the series gets a line of its own between the title and the author. */
+const lines = computed(() => cardLines(t, props.item, props.info))
+const release = computed(() => releaseOf(props.item))
 
 function select() {
   emit('select', props.item)
@@ -114,7 +111,10 @@ function dismiss() {
             :frame-aspect-ratio="cover.ratio"
           />
         </BookCoverSurface>
-        <span v-if="requested || saved || label" class="absolute start-1.5 top-1.5 z-30 flex max-w-[calc(100%-3.25rem)] flex-col items-start gap-1">
+        <span
+          v-if="requested || saved || label || release"
+          class="absolute start-1.5 top-1.5 z-30 flex max-w-[calc(100%-3.25rem)] flex-col items-start gap-1"
+        >
           <span v-if="requested || saved" class="flex gap-1">
             <span v-if="requested" :class="[MARK, 'text-success']" :title="t('discover.requested')" data-testid="discover-card-requested">
               <Check class="size-3.5 stroke-3" aria-hidden="true" />
@@ -126,6 +126,7 @@ function dismiss() {
             </span>
           </span>
           <span v-if="label" :class="CHIP" data-testid="discover-card-label">{{ label }}</span>
+          <CoverDateChips v-if="release" :release="release" />
         </span>
         <span
           v-if="ratingAtRest && (siteRatings.length || rating)"
@@ -153,6 +154,7 @@ function dismiss() {
         </span>
         <span v-if="!overlay" class="sr-only">
           <span>{{ item.title }}</span>
+          <SeriesName v-if="item.seriesName" :name="item.seriesName" :index="item.seriesIndex" />
           <span v-if="authorLine"> {{ authorLine }}</span>
           <span v-if="rating"> {{ ratingLabel }}</span>
         </span>
@@ -168,6 +170,12 @@ function dismiss() {
               class="line-clamp-2 text-[clamp(11px,6.4cqi,15px)] font-[650] leading-[1.2] text-pretty text-cover-chip-foreground text-shadow-[0_1px_3px_rgb(0_0_0/0.5)]"
               >{{ item.title }}</span
             >
+            <SeriesName
+              v-if="item.seriesName"
+              :name="item.seriesName"
+              :index="item.seriesIndex"
+              class="mt-0.5 text-[clamp(9.5px,5.2cqi,12px)] leading-[1.3] text-cover-chip-muted-foreground"
+            />
             <span v-if="authorLine" class="mt-0.5 block truncate text-[clamp(9.5px,5.2cqi,12px)] leading-[1.3] text-cover-chip-muted-foreground">{{
               authorLine
             }}</span>
@@ -204,8 +212,11 @@ function dismiss() {
           :key="line.key"
           :title="line.text || undefined"
           class="block truncate"
+          :data-line="line.kind"
           :class="line.primary ? 'h-5 text-xs/5 font-medium text-foreground' : 'mt-0.5 h-3.5 text-[0.675rem]/3.5 text-muted-foreground'"
-          >{{ line.text }}</span
+          ><SeriesName v-if="line.kind === 'series'" :name="item.seriesName!" :index="item.seriesIndex" /><template v-else>{{
+            line.text
+          }}</template></span
         >
       </span>
     </button>
@@ -218,6 +229,7 @@ function dismiss() {
     >
       <EyeOff class="size-4" aria-hidden="true" />
     </button>
+    <CoverRequestButton v-if="!requested" :item="item" :aspect="cover.aspect" :stacked="overlay || sitesChip" @choose="select" />
   </div>
 </template>
 

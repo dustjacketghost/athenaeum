@@ -11,6 +11,7 @@ export * from "./locale";
 export * from "./permissions";
 export * from "./content-filter";
 export * from "./discover";
+export * from "./discover-hub";
 export * from "./metadata-preferences";
 export * from "./custom-metadata";
 export * from "./custom-icon";

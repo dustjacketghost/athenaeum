@@ -20,6 +20,9 @@ type SeedBook = Omit<DiscoveryBook, 'libraryId'> & { libraryId: number | null };
 export type Seed = SeedBook & { kind: DiscoverReason['kind'] };
 export type Answer = { seed: Seed; source: DiscoverySource; candidates: MetadataCandidate[] };
 
+/** Fork: room for a full summary with its formatting, where a short blurb used to be. */
+const MAX_DESCRIPTION = 20_000;
+
 type Work = {
   reasons: DiscoverReason[];
   picks: Partial<Record<DiscoverySource, MetadataCandidate>>;
@@ -112,7 +115,7 @@ function suggestion(workKey: string, work: Work, config: DiscoveryConfig): Disco
     ratingCount: rated?.count,
     ...(rated ? { ratingSource: rated.source } : {}),
     ...(ratings.length > 1 ? { ratings } : {}),
-    description: first((item) => item.description)?.slice(0, 4000),
+    description: first((item) => item.description)?.slice(0, MAX_DESCRIPTION),
     narrators: first((item) => (item.narrators?.length ? item.narrators : undefined)) ?? [],
     ...(placed ? { seriesName: placed.seriesName!.trim().slice(0, 300) } : {}),
     ...(placed?.seriesIndex ? { seriesIndex: placed.seriesIndex } : {}),

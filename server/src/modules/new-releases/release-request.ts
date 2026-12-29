@@ -6,7 +6,19 @@ import type { CreateBookRequestDto } from '../book-request/dto/create-book-reque
 import type { UpcomingReleaseRow } from './new-releases.repository';
 import type { SourceRelease } from './release-merge';
 
-export const NEW_RELEASE_REQUEST_NOTE = 'Requested from New Releases';
+/** Coming soon and For you both file under this. */
+export const NEW_RELEASE_REQUEST_NOTE = 'Requested from Discover';
+/** What requests from the old New Releases page say, so the Requested list can still tell them. */
+export const OLD_NEW_RELEASE_REQUEST_NOTE = 'Requested from New Releases';
+
+/** What a request says beyond the book itself. */
+export interface RequestExtras {
+  note?: string;
+  /** Two-letter code the found files should be in. */
+  language?: string | null;
+  /** The library each format lands in, when neither the reader nor the server's default says. */
+  libraries?: Partial<Record<NewReleaseRequestFormat, number>>;
+}
 
 /** Fork: what filing a request needs to know about a book, from New Releases or the series pop-up. */
 export type RequestableRelease = Pick<
@@ -32,7 +44,7 @@ export function formatsToRequest(defaultFormat: NewReleaseFormat): NewReleaseReq
 export function requestFor(
   release: RequestableRelease,
   format: NewReleaseRequestFormat,
-  note: string = NEW_RELEASE_REQUEST_NOTE,
+  { note = NEW_RELEASE_REQUEST_NOTE, language, libraries }: RequestExtras = {},
 ): CreateBookRequestDto {
   const date = formatDate(release, format);
   const sources = (release.sources as SourceRelease[] | null) ?? [];
@@ -43,6 +55,8 @@ export function requestFor(
     authors: release.authors,
     note,
   };
+  if (language) dto.language = language;
+  if (libraries?.[format]) dto.targetLibraryId = libraries[format];
   if (release.seriesName) dto.seriesName = release.seriesName;
   if (release.seriesIndex !== null && release.seriesIndex >= 0) dto.seriesIndex = release.seriesIndex;
   if (release.isbn13 && format === 'ebook') dto.isbn13 = release.isbn13;
@@ -65,14 +79,17 @@ export function requestFor(
  */
 export function pairRequestFor(
   release: RequestableRelease,
-  note: string = NEW_RELEASE_REQUEST_NOTE,
+  extras: RequestExtras = {},
 ): {
   work: CreateBookRequestPairDto;
   halves: Record<NewReleaseRequestFormat, PairHalfWork>;
 } {
-  const ebook = requestFor(release, 'ebook', note);
-  const audiobook = requestFor(release, 'audiobook', note);
+  const ebook = requestFor(release, 'ebook', extras);
+  const audiobook = requestFor(release, 'audiobook', extras);
   const shared: Partial<CreateBookRequestPairDto> = { title: ebook.title, authors: ebook.authors, note: ebook.note };
+  if (ebook.language !== undefined) shared.language = ebook.language;
+  if (ebook.targetLibraryId !== undefined) shared.ebook = { targetLibraryId: ebook.targetLibraryId };
+  if (audiobook.targetLibraryId !== undefined) shared.audiobook = { targetLibraryId: audiobook.targetLibraryId };
   if (ebook.seriesName !== undefined) shared.seriesName = ebook.seriesName;
   if (ebook.seriesIndex !== undefined) shared.seriesIndex = ebook.seriesIndex;
   if (ebook.coverUrl !== undefined) shared.coverUrl = ebook.coverUrl;

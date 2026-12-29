@@ -73,9 +73,10 @@ function toCandidate(book: SimilarBook): MetadataCandidate | null {
   if (cover) candidate.coverUrl = cover;
   if (typeof book.avgRating === 'number' && book.avgRating > 0 && book.avgRating <= 5) candidate.communityRating = book.avgRating;
   if (Number.isSafeInteger(book.ratingsCount) && (book.ratingsCount as number) > 0) candidate.communityRatingCount = book.ratingsCount as number;
-  const html = text(book.description?.truncatedHtml, 20_000) ?? text(book.description?.html, 20_000);
+  // Fork: the whole description when the page has it, not the teaser.
+  const html = text(book.description?.html, 20_000) ?? text(book.description?.truncatedHtml, 20_000);
   const description = html ? stripHtml(html).trim() : '';
-  if (description) candidate.description = description.slice(0, 4000);
+  if (description) candidate.description = description;
   return candidate;
 }
 

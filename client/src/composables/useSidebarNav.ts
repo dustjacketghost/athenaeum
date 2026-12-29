@@ -6,7 +6,6 @@ import {
   BarChart3,
   BookPlus,
   Building2,
-  CalendarClock,
   CalendarDays,
   Compass,
   Highlighter,
@@ -245,16 +244,6 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
       context.outstandingRequestTotal > 0 ? { value: context.outstandingRequestTotal, label: context.outstandingRequestLabel, tone: 'accent' } : null,
     returnsWithWork: true,
   },
-  // Fork: upcoming books from followed authors and series.
-  {
-    id: 'new-releases',
-    labelKey: 'components.sidebar.newReleases',
-    icon: CalendarClock,
-    zone: 'primary',
-    to: { name: 'new-releases' },
-    isActive: (route) => route.name === 'new-releases',
-    permission: 'new_releases_access',
-  },
   {
     id: 'tools',
     labelKey: 'components.sidebar.tools',
@@ -339,8 +328,9 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     zone: 'browse',
     to: { name: 'discover' },
     isActive: (route) => route.name === 'discover',
-    permission: Permission.DiscoverExternal,
-    visible: (context) => context.discoverEnabled === true,
+    permission: [Permission.DiscoverExternal, Permission.NewReleasesAccess],
+    // Fork: also for New Releases, whose Coming soon needs no Discover site.
+    visible: (context) => context.discoverEnabled === true || context.hasPermission(Permission.NewReleasesAccess),
   },
   {
     id: 'annotations',

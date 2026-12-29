@@ -1,9 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { languageSubtagOf, toRequestLanguage, type NewReleaseSourceStatus, type ReleaseFollowKind } from '@bookorbit/types';
+import {
+  languageSubtagOf,
+  toRequestLanguage,
+  type NewReleaseDetails,
+  type NewReleaseProviderIds,
+  type NewReleaseSourceStatus,
+  type ReleaseFollowKind,
+} from '@bookorbit/types';
 
 import { toBearerAuthorization } from '../../common/utils/bearer-token.utils';
+import { sanitizeDescriptionHtml } from '../../common/utils/description-html.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { fetchWithThrottle } from '../metadata-fetch/fetch-with-throttle';
+import { mapAudibleProduct as mapAudibleDetails } from '../metadata-fetch/providers/audible/audible.mapper';
+import type { AudibleProduct } from '../metadata-fetch/providers/audible/audible.types';
 import { buildRequestSignal, sanitizeLogError, sleep } from '../metadata-fetch/providers/provider-utils';
 import { PROVIDER_TIMEOUT_MS } from '../metadata-fetch/providers/provider-constants';
 import { ProviderConfigService } from '../metadata-preferences/provider-config.service';
@@ -77,6 +87,18 @@ const HARDCOVER_BOOK_SERIES_QUERY = `
     }
   }
 `;
+
+/** Fork: one book's summary, for its card. */
+const HARDCOVER_DETAILS_QUERY = `
+  query BookDetails($slug: String!) {
+    books(where: { slug: { _eq: $slug } }, limit: 1) { description }
+  }
+`;
+
+/** Everything a book's card shows, `product_extended_attrs` being the full summary rather than the short one. */
+const AUDIBLE_DETAIL_GROUPS = 'product_desc,product_extended_attrs,product_attrs,contributors,media';
+/** Far past any real summary; only guards the stored row. */
+const MAX_DESCRIPTION_LENGTH = 20_000;
 
 interface HardcoverUpcomingBook {
   id: number;
@@ -352,6 +374,72 @@ export class ReleaseSourcesService {
       audible: config.audible.enabled,
       google: config.google.enabled && config.google.apiKey.trim().length > 0,
     };
+  }
+
+  /**
+   * Fork: a listed book's summary, narrators and length. Audible first, since it alone has all
+   * three; the other sites are only asked while the summary is missing.
+   */
+  async details(ids: NewReleaseProviderIds): Promise<{ details: NewReleaseDetails; failed: boolean }> {
+    const config = await this.providerConfig.getConfig();
+    const details: NewReleaseDetails = { description: null, narrators: [], durationSeconds: null };
+    let failed = false;
+    const steps: { source: ReleaseSourceKey; run: () => Promise<void> }[] = [];
+    const { audible, hardcover, google } = ids;
+    if (audible && config.audible.enabled) {
+      steps.push({
+        source: 'audible',
+        run: async () => {
+          const body = await this.audibleJson<{ product?: AudibleProduct }>(`${AUDIBLE_US_PRODUCTS}/${encodeURIComponent(audible)}`, {
+            response_groups: AUDIBLE_DETAIL_GROUPS,
+          });
+          if (!body?.product) return;
+          const product = mapAudibleDetails(body.product);
+          details.description = product.description ?? null;
+          details.narrators = product.narrators ?? [];
+          details.durationSeconds = product.durationSeconds || null;
+        },
+      });
+    }
+    if (hardcover && config.hardcover.enabled && config.hardcover.apiKey.trim()) {
+      steps.push({
+        source: 'hardcover',
+        run: async () => {
+          const body = await this.hardcoverJson<{ books?: { description?: string | null }[] }>(
+            HARDCOVER_DETAILS_QUERY,
+            { slug: hardcover },
+            config.hardcover.apiKey,
+          );
+          details.description = sanitizeDescriptionHtml(body.books?.[0]?.description ?? '') ?? null;
+        },
+      });
+    }
+    if (google && config.google.enabled && config.google.apiKey.trim()) {
+      steps.push({
+        source: 'google',
+        run: async () => {
+          const url = new URL(`${GOOGLE_VOLUMES}/${encodeURIComponent(google)}`);
+          url.searchParams.set('key', config.google.apiKey);
+          const res = await fetchWithThrottle(url, { signal: buildRequestSignal(PROVIDER_TIMEOUT_MS.DEFAULT) });
+          if (!res.ok) throw new Error(`google books responded ${res.status}`);
+          const volume = (await res.json()) as { volumeInfo?: { description?: string } };
+          details.description = sanitizeDescriptionHtml(volume.volumeInfo?.description ?? '') ?? null;
+        },
+      });
+    }
+    for (const step of steps) {
+      if (details.description) break;
+      try {
+        await step.run();
+      } catch (error) {
+        failed = true;
+        this.logger.warn(
+          `[new_releases.details] [fail] source=${step.source} errorClass=${error instanceof Error ? error.name : 'UnknownError'} error="${sanitizeLogError(error)}" - one site failed, trying the next`,
+        );
+      }
+    }
+    details.description = details.description?.slice(0, MAX_DESCRIPTION_LENGTH) ?? null;
+    return { details, failed };
   }
 
   /** Every upcoming book the enabled sites report for one followed name, in source priority order. */

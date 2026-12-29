@@ -1,26 +1,32 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
+import { onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { RouterLink } from 'vue-router'
 import { LoaderCircle } from '@lucide/vue'
-import type { DiscoveryExcludedSeed, DiscoveryHiddenWork, DiscoveryMute } from '@bookorbit/types'
+import type { DiscoverHiddenBook, DiscoveryExcludedSeed, DiscoveryMute } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import RequestCover from '@/features/book-requests/components/RequestCover.vue'
+import { getHiddenBooks, restoreAllHiddenBooks, restoreHiddenBook } from '@/features/discover-hub/api/discover-hub'
+import SeriesName from '@/features/discover-hub/components/SeriesName.vue'
+import { useHubList } from '@/features/discover-hub/composables/useHubList'
 import { formatList } from '@/i18n/formatters'
 import { api } from '@/lib/api'
-import { useDiscoveryList } from '../../composables/useDiscoveryList'
+import { useDiscoveryAccess } from '../../composables/useDiscovery'
 import { useDiscoveryMarks } from '../../composables/useDiscoveryMarks'
 
 const { t } = useI18n()
-const { works, loading, failed, loaded, hasMore, load, drop } = useDiscoveryList('hidden')
-const { restoreBook, unmute, allowSeed, forgetHidden } = useDiscoveryMarks()
+/** Fork: one list for what was hidden under For you and under Coming soon. */
+const { books: works, loading, failed, loaded, hasMore, load, drop } = useHubList(getHiddenBooks)
+const { unmute, allowSeed, noteHidden, forgetHidden } = useDiscoveryMarks()
+/** Names and set-aside books only steer For you. */
+const suggests = useDiscoveryAccess('page', false)
 const mutes = shallowRef<DiscoveryMute[]>([])
 const seeds = shallowRef<DiscoveryExcludedSeed[]>([])
 const confirming = ref(false)
 const clearing = ref(false)
-const ROW = 'flex h-14 items-center gap-3 px-3'
+const ROW = 'flex min-h-14 items-center gap-3 px-3 py-1.5'
 
 async function read<T>(path: string): Promise<T | null> {
   try {
@@ -31,19 +37,25 @@ async function read<T>(path: string): Promise<T | null> {
   }
 }
 
-onMounted(async () => {
-  void load()
+onMounted(() => void load())
+async function loadChoices() {
   const [mutedNames, setAside] = await Promise.all([read<DiscoveryMute[]>('mutes'), read<DiscoveryExcludedSeed[]>('seed-exclusions')])
   mutes.value = mutedNames ?? []
   seeds.value = setAside ?? []
-})
+}
+watch(suggests, (on) => on && void loadChoices(), { immediate: true })
 
 function failedToast() {
   toast.error(t('discover.undoFailed'))
 }
-async function restore(work: DiscoveryHiddenWork) {
-  if (await restoreBook(work.workKey)) drop(work.workKey)
-  else failedToast()
+async function restore(work: DiscoverHiddenBook) {
+  try {
+    await restoreHiddenBook(work.key)
+    noteHidden(work.workKey, false)
+    drop(work)
+  } catch {
+    failedToast()
+  }
 }
 async function showAgain(mute: DiscoveryMute) {
   if (await unmute(mute.kind, mute.name)) mutes.value = mutes.value.filter((entry) => entry !== mute)
@@ -62,8 +74,7 @@ function cancelRestoreAll() {
 async function restoreAll() {
   clearing.value = true
   try {
-    const response = await api('/api/v1/discover/hidden', { method: 'DELETE' })
-    if (!response.ok) throw new Error('Restore failed')
+    await restoreAllHiddenBooks()
     forgetHidden()
     await load()
   } catch {
@@ -96,7 +107,7 @@ function retry() {
       </div>
       <p v-else-if="loaded && !works.length" class="text-sm text-muted-foreground">{{ t('discover.page.hiddenEmpty') }}</p>
       <ul v-if="works.length" class="divide-y divide-border rounded-xl border border-border bg-card/40">
-        <li v-for="work in works" :key="work.workKey" :class="ROW" data-testid="discover-hidden-row">
+        <li v-for="work in works" :key="work.key" :class="ROW" data-testid="discover-hidden-row">
           <RequestCover
             :src="work.coverUrl"
             :media-kind="work.coverShape === 'portrait' ? 'ebook' : 'audiobook'"
@@ -105,6 +116,7 @@ function retry() {
           />
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm font-medium text-foreground" :title="work.title">{{ work.title }}</p>
+            <SeriesName v-if="work.seriesName" :name="work.seriesName" :index="work.seriesIndex" class="text-xs text-muted-foreground" />
             <p class="truncate text-xs text-muted-foreground">
               {{ formatList(work.authors) }} · {{ work.reason === 'read' ? t('discover.page.readElsewhere') : t('discover.page.notInterested') }}
             </p>
@@ -125,7 +137,7 @@ function retry() {
       </div>
     </section>
 
-    <section class="space-y-3" aria-labelledby="discover-hidden-names">
+    <section v-if="suggests" class="space-y-3" aria-labelledby="discover-hidden-names">
       <h2 id="discover-hidden-names" class="text-base font-semibold">{{ t('discover.page.hiddenNames') }}</h2>
       <p v-if="!mutes.length" class="text-sm text-muted-foreground">{{ t('discover.page.hiddenNamesEmpty') }}</p>
       <ul v-else class="divide-y divide-border rounded-xl border border-border bg-card/40">
@@ -147,7 +159,7 @@ function retry() {
       </ul>
     </section>
 
-    <section class="space-y-3" aria-labelledby="discover-set-aside">
+    <section v-if="suggests" class="space-y-3" aria-labelledby="discover-set-aside">
       <h2 id="discover-set-aside" class="text-base font-semibold">{{ t('discover.page.setAside') }}</h2>
       <p class="text-sm text-muted-foreground">{{ seeds.length ? t('discover.page.setAsideHint') : t('discover.page.setAsideEmpty') }}</p>
       <ul v-if="seeds.length" class="divide-y divide-border rounded-xl border border-border bg-card/40">

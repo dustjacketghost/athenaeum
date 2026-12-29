@@ -5,6 +5,7 @@ import type { BookRequestItem, DiscoverSuggestion } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import QuickRequestCard from '@/features/book-requests/components/QuickRequestCard.vue'
 import RequestedCard from '@/features/book-requests/components/RequestedCard.vue'
+import RequestSplitButton from '@/features/discover-hub/components/RequestSplitButton.vue'
 import type { FollowedRequest } from '@/features/book-requests/followedRequest'
 import DiscoveryDetailsSheet from '../components/DiscoveryDetailsSheet.vue'
 
@@ -45,11 +46,12 @@ const made = { id: 31, mediaKind: 'ebook', status: 'pending' } as BookRequestIte
 function open(props: { canRequest?: boolean; requests?: FollowedRequest[] } = {}) {
   return mount(DiscoveryDetailsSheet, { props: { item, canRequest: true, ...props }, global: { stubs } })
 }
-const press = (wrapper: ReturnType<typeof open>, text: string) =>
-  wrapper
-    .findAll('button')
-    .find((button) => button.text() === text)!
-    .trigger('click')
+/** The menu beside Request opens the form; Request itself sends at once. */
+async function openForm(wrapper: ReturnType<typeof open>) {
+  wrapper.getComponent(RequestSplitButton).vm.$emit('options')
+  await flushPromises()
+}
+const split = (wrapper: ReturnType<typeof open>) => wrapper.findComponent(RequestSplitButton)
 
 beforeEach(() => {
   i18n.global.locale.value = 'en'
@@ -59,7 +61,7 @@ beforeEach(() => {
 describe('requesting from the Discover sheet', () => {
   it('hands the card the library and the format the suggestion points at', async () => {
     const wrapper = open()
-    await press(wrapper, 'Request')
+    await openForm(wrapper)
     expect(wrapper.getComponent(QuickRequestCard).props('work')).toEqual({
       title: 'Other',
       authors: ['Robin Lake'],
@@ -71,20 +73,21 @@ describe('requesting from the Discover sheet', () => {
 
   it('stays open after sending and says where the request stands', async () => {
     const wrapper = open()
-    await press(wrapper, 'Request')
+    await openForm(wrapper)
     wrapper.getComponent(QuickRequestCard).vm.$emit('sent', [made])
     await wrapper.setProps({ requests: [{ id: 31, mediaKind: 'ebook', status: 'pending' }] })
     expect(wrapper.emitted('requested')).toEqual([[item, [made]]])
     expect(wrapper.emitted('close')).toBeUndefined()
     expect(wrapper.getComponent(RequestedCard).props('requests')).toHaveLength(1)
     expect(wrapper.findComponent(QuickRequestCard).exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Request another format')
+    expect(split(wrapper).exists()).toBe(false)
     expect(mocks.push).not.toHaveBeenCalled()
   })
 
   it('offers the other format for a book already asked for in one, and nothing once both are', async () => {
     const wrapper = open({ requests: [{ id: 31, mediaKind: 'ebook', status: 'pending' }] })
-    await press(wrapper, 'Request another format')
+    expect(wrapper.get('[data-testid="discover-request"]').text()).toBe('Request audiobook')
+    await openForm(wrapper)
     expect(wrapper.getComponent(QuickRequestCard).props('work')).toMatchObject({ choice: 'audiobook', choiceGiven: true })
     const both = open({
       requests: [
@@ -92,12 +95,12 @@ describe('requesting from the Discover sheet', () => {
         { id: 32, mediaKind: 'audiobook', status: 'pending' },
       ],
     })
-    expect(both.text()).not.toContain('Request another format')
+    expect(split(both).exists()).toBe(false)
   })
 
   it('starts over for another book', async () => {
     const wrapper = open()
-    await press(wrapper, 'Request')
+    await openForm(wrapper)
     await wrapper.setProps({ item: { ...item, workKey: 'next', title: 'Next' } })
     expect(wrapper.findComponent(QuickRequestCard).exists()).toBe(false)
   })
@@ -110,7 +113,7 @@ describe('requesting from the Discover sheet', () => {
     wrapper.getComponent(RequestedCard).vm.$emit('openBook', 44)
     await flushPromises()
     expect(mocks.push).toHaveBeenLastCalledWith({ name: 'book-detail', params: { bookId: 44 } })
-    await press(wrapper, 'Request another format')
+    await openForm(wrapper)
     const card = wrapper.getComponent(QuickRequestCard)
     card.vm.$emit('pickRelease', { requestId: 32, searchIsbn: null })
     await flushPromises()
@@ -131,6 +134,6 @@ describe('requesting from the Discover sheet', () => {
 
   it('has nothing to request with for a reader who may not', () => {
     const wrapper = open({ canRequest: false })
-    expect(wrapper.findAll('button').some((button) => button.text() === 'Request')).toBe(false)
+    expect(split(wrapper).exists()).toBe(false)
   })
 })

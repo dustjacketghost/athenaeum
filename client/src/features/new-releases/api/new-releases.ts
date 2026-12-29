@@ -1,6 +1,7 @@
 import type {
   CreateReleaseFollowPayload,
   FollowAllResult,
+  NewReleaseDetails,
   NewReleaseRequestFormat,
   NewReleaseRequestResult,
   NewReleasesOverview,
@@ -20,8 +21,13 @@ import { apiJson, apiSend, jsonBody } from '@/lib/api-json'
 
 const BASE = '/api/v1/new-releases'
 
-export function getNewReleases(options: { includeHidden?: boolean } = {}): Promise<NewReleasesOverview> {
-  return apiJson(options.includeHidden ? `${BASE}?hidden=true` : BASE, undefined, 'newReleases.errors.load')
+export function getNewReleases(): Promise<NewReleasesOverview> {
+  return apiJson(BASE, undefined, 'newReleases.errors.load')
+}
+
+/** Fork: the summary, narrators and length of one listed book, looked up when its card opens. */
+export function getNewReleaseDetails(id: number): Promise<NewReleaseDetails> {
+  return apiJson(`${BASE}/${id}/details`, undefined, 'newReleases.errors.load')
 }
 
 export function listReleaseFollows(query: {
@@ -75,8 +81,9 @@ export function saveNewReleasesSettings(settings: UpdateNewReleasesUserSettingsP
   return apiJson(`${BASE}/settings`, jsonBody('PUT', settings), 'newReleases.errors.saveSettings')
 }
 
-export function requestNewRelease(id: number, formats: NewReleaseRequestFormat[]): Promise<NewReleaseRequestResult> {
-  return apiJson(`${BASE}/${id}/request`, jsonBody('POST', { formats }), 'newReleases.errors.request')
+/** Without `formats`, the server's default ones are requested. */
+export function requestNewRelease(id: number, formats?: NewReleaseRequestFormat[]): Promise<NewReleaseRequestResult> {
+  return apiJson(`${BASE}/${id}/request`, jsonBody('POST', formats ? { formats } : {}), 'newReleases.errors.request')
 }
 
 export function getNewReleasesServerSettings(): Promise<NewReleasesServerSettings> {

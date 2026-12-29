@@ -3,7 +3,6 @@ import type {
   FollowAllResult,
   NewReleaseItem,
   NewReleaseMatchedFollow,
-  NewReleaseRequestFormat,
   NewReleasesOverview,
   ReleaseFollow,
   ReleaseFollowKind,
@@ -16,7 +15,6 @@ import {
   getNewReleases,
   listReleaseFollows,
   setNewReleaseHidden,
-  requestNewRelease,
   setFollowAutoRequest,
   saveNewReleasesSettings,
   unfollowForReleases,
@@ -24,15 +22,15 @@ import {
 
 export const FOLLOW_PAGE_SIZE = 50
 
-export type ReleaseView = 'list' | 'calendar'
+export type ReleaseView = 'covers' | 'calendar'
 const VIEW_KEY = 'bookorbit.newReleases.view'
 
 /** The last view this browser used; per viewer, so it lives in the browser. */
 export function readReleaseView(): ReleaseView {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'list'
+    return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'covers'
   } catch {
-    return 'list'
+    return 'covers'
   }
 }
 
@@ -49,8 +47,8 @@ export function isReleased(releaseDate: string, today: Date = new Date()): boole
   return parseReleaseDate(releaseDate) <= new Date(today.getFullYear(), today.getMonth(), today.getDate())
 }
 
-export interface ReleaseMonthGroup {
-  key: string
+export interface ReleaseDayGroup {
+  day: string
   date: Date
   items: NewReleaseItem[]
 }
@@ -61,14 +59,13 @@ export function parseReleaseDate(value: string): Date {
   return new Date(year!, month! - 1, day!)
 }
 
-/** Releases grouped by the month they come out, soonest first. The list arrives sorted. */
-export function groupByMonth(items: readonly NewReleaseItem[]): ReleaseMonthGroup[] {
-  const groups: ReleaseMonthGroup[] = []
+/** Releases grouped by the day they come out, soonest first. The list arrives sorted. */
+export function groupByDay(items: readonly NewReleaseItem[]): ReleaseDayGroup[] {
+  const groups: ReleaseDayGroup[] = []
   for (const item of items) {
-    const key = item.releaseDate.slice(0, 7)
-    const last = groups[groups.length - 1]
-    if (last?.key === key) last.items.push(item)
-    else groups.push({ key, date: parseReleaseDate(`${key}-01`), items: [item] })
+    const last = groups.at(-1)
+    if (last?.day === item.releaseDate) last.items.push(item)
+    else groups.push({ day: item.releaseDate, date: parseReleaseDate(item.releaseDate), items: [item] })
   }
   return groups
 }
@@ -77,10 +74,8 @@ export function useNewReleases() {
   const overview = ref<NewReleasesOverview | null>(null)
   const loading = ref(false)
   const failed = ref(false)
-  /** Fork: list hidden books too, still within the listing window. */
-  const showHidden = ref(false)
 
-  const groups = computed(() => groupByMonth(overview.value?.items ?? []))
+  const groups = computed(() => groupByDay(overview.value?.items ?? []))
   const followTotal = computed(() => (overview.value ? overview.value.followCounts.author + overview.value.followCounts.series : 0))
   const anySource = computed(() => {
     const sources = overview.value?.sources
@@ -90,7 +85,7 @@ export function useNewReleases() {
   async function load(): Promise<void> {
     loading.value = true
     try {
-      overview.value = await getNewReleases({ includeHidden: showHidden.value })
+      overview.value = await getNewReleases()
       failed.value = false
     } catch {
       failed.value = true
@@ -104,9 +99,7 @@ export function useNewReleases() {
     if (!overview.value) return
     overview.value = {
       ...overview.value,
-      items: showHidden.value
-        ? overview.value.items.map((entry) => (entry.id === item.id ? { ...entry, state: 'dismissed' as const } : entry))
-        : overview.value.items.filter((entry) => entry.id !== item.id),
+      items: overview.value.items.filter((entry) => entry.id !== item.id),
     }
   }
 
@@ -125,19 +118,6 @@ export function useNewReleases() {
   async function saveSettings(settings: UpdateNewReleasesUserSettingsPayload): Promise<void> {
     await saveNewReleasesSettings(settings)
     await load()
-  }
-
-  async function request(item: NewReleaseItem, formats: NewReleaseRequestFormat[]): Promise<NewReleaseRequestFormat[]> {
-    const { requested } = await requestNewRelease(item.id, formats)
-    if (overview.value) {
-      overview.value = {
-        ...overview.value,
-        items: showHidden.value
-          ? overview.value.items.map((entry) => (entry.id === item.id ? { ...entry, state: 'requested' as const } : entry))
-          : overview.value.items.filter((entry) => entry.id !== item.id),
-      }
-    }
-    return requested
   }
 
   /**
@@ -167,7 +147,6 @@ export function useNewReleases() {
     overview,
     loading,
     failed,
-    showHidden,
     groups,
     followTotal,
     anySource,
@@ -176,7 +155,6 @@ export function useNewReleases() {
     unhide,
     followAll,
     saveSettings,
-    request,
     unfollow,
     refollow,
   }

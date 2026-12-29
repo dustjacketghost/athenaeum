@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { followedRequests, type FollowedRequest } from '@/features/book-requests/followedRequest'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
+import { onDiscoverRequestChange } from '@/features/discover-hub/composables/useDiscoverRequest'
 import { api } from '@/lib/api'
 
 /** Whether a Discover suggestion may be handed to Book Requests: the permission, and the reader not hiding Requests. */
@@ -56,6 +57,12 @@ export function useDiscoveryRequests(suggestions: Ref<DiscoverSuggestion[]>, can
     },
     { immediate: true },
   )
+
+  // Fork: a one-click request, or its Undo, shows as soon as the server has it.
+  onDiscoverRequestChange((workKey) => {
+    const book = suggestions.value.find((entry) => entry.workKey === workKey)
+    if (book && canRequest.value && user.value) void look([book], new AbortController().signal)
+  })
 
   /** Request badges are optional, so a failed lookup leaves the shelf usable and is asked again later. */
   async function look(books: DiscoverSuggestion[], signal: AbortSignal): Promise<boolean> {

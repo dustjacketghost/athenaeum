@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Permission } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -17,6 +18,9 @@ import { NewReleasesOverviewQueryDto, UpdateNewReleasesServerSettingsDto, Update
 import { RequestSeriesBooksDto, SeriesBooksQueryDto } from './dto/series-books.dto';
 import { NewReleasesService } from './new-releases.service';
 import { SeriesBooksService } from './series-books.service';
+
+/** Each may ask a book site, so a reader can open cards but not sweep the list. */
+const DETAILS_THROTTLE = { default: { limit: 60, ttl: 60_000 } };
 
 @Controller('new-releases')
 @RequirePermission(Permission.NewReleasesAccess)
@@ -87,6 +91,13 @@ export class NewReleasesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   unfollow(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number) {
     return this.service.unfollow(user, id);
+  }
+
+  /** Fork: the summary, narrators and length for one listed book, looked up when its card opens. */
+  @Get(':id/details')
+  @Throttle(DETAILS_THROTTLE)
+  details(@Param('id', ParseIntPipe) id: number) {
+    return this.service.details(id);
   }
 
   @Put(':id/state')

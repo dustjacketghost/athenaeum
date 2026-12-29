@@ -20,6 +20,7 @@ function release(overrides: Partial<UpcomingReleaseRow> = {}): UpcomingReleaseRo
     audiobookDate: '2027-03-16',
     releaseDate: '2027-03-09',
     sources: [{ source: 'audible', sourceId: 'B0', mediaKind: 'audiobook', asin: 'B0AUDIO' }],
+    details: null,
     ownedBookId: null,
     firstSeenAt: new Date(),
     lastSeenAt: new Date(),
@@ -46,7 +47,7 @@ describe('requestFor', () => {
       isbn13: '9781234567897',
       publishedDate: '2027-03-09',
       publishedYear: 2027,
-      note: 'Requested from New Releases',
+      note: 'Requested from Discover',
     });
   });
 

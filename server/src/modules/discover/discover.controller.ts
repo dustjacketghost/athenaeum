@@ -55,7 +55,8 @@ class DiscoverLinkDto implements DiscoverLink {
   url!: string;
 }
 
-class DiscoveryWorkDto implements DiscoveryWork {
+/** Exported for the fork's one-click requests. */
+export class DiscoveryWorkDto implements DiscoveryWork {
   @IsString()
   @Length(1, 4096)
   workKey!: string;

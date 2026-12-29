@@ -1,4 +1,5 @@
 import { coverPath, coverSourceUrl } from './discover-covers';
+import { coverOrigin, storeWork } from './discover-works';
 
 describe('discovery covers', () => {
   it('turns each site image into a token and back to that site only', () => {
@@ -20,5 +21,19 @@ describe('discovery covers', () => {
     expect(coverSourceUrl('goodreads', '51MPd+vtujL')).toBeNull();
     expect(coverSourceUrl('audible', '../secret')).toBeNull();
     expect(coverSourceUrl('goodreads', '1565909496i-35959740/../x')).toBeNull();
+  });
+
+  it('finds the address a request can keep behind one of our own covers', () => {
+    expect(coverOrigin('/api/v1/discover/covers/audible/51MPd%2BvtujL')).toBe('https://m.media-amazon.com/images/I/51MPd+vtujL._SL500_.jpg');
+    expect(coverOrigin('https://example.org/cover.jpg')).toBeNull();
+    expect(coverOrigin(null)).toBeNull();
+  });
+
+  it('keeps the cover of a saved Coming soon book behind our own address', () => {
+    const work = { workKey: 'one|jane', title: 'One', authors: ['Jane'], coverShape: 'square' as const };
+    const links = [{ source: 'audible' as const, id: 'B0AUDIO001', url: 'https://www.audible.com/pd/B0AUDIO001' }];
+    const audible = storeWork({ ...work, links, coverUrl: 'https://m.media-amazon.com/images/I/51MPd._SL500_.jpg' });
+    expect(audible?.coverUrl).toBe('/api/v1/discover/covers/audible/51MPd');
+    expect(storeWork({ ...work, links, coverUrl: 'https://example.org/cover.jpg' })?.coverUrl).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
-import { Permission, type DiscoverSuggestion, type DiscoveryHiddenWork } from '@bookorbit/types'
+import { Permission, type DiscoverHiddenBook, type DiscoverSuggestion } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import DiscoverView from '../views/DiscoverView.vue'
 import { forgetDiscoveryShelves } from '../composables/useDiscovery'
@@ -107,14 +107,14 @@ describe('Discover page', () => {
     forgetDiscoveryShelves()
     status = { enabled: true, sources: ['goodreads'] }
     const goodreads = await open('/discover?tab=soon')
-    expect(goodreads.wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['For you', 'Saved', 'Hidden'])
+    expect(goodreads.wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['For you', 'Saved', 'Discover settings'])
     expect(goodreads.router.currentRoute.value.query.tab).toBe('for-you')
     goodreads.wrapper.unmount()
 
     forgetDiscoveryShelves()
     status = { enabled: true, sources: ['audible', 'goodreads'] }
     const both = await open('/discover')
-    expect(both.wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['For you', 'Saved', 'Coming soon', 'Hidden'])
+    expect(both.wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['For you', 'Coming soon', 'Saved', 'Discover settings'])
     expect(both.wrapper.find('[role="group"][aria-label="Format"]').exists()).toBe(true)
   })
 
@@ -245,7 +245,7 @@ describe('Discover page', () => {
     expect(JSON.parse(localStorage.getItem('bookorbit:7:discover-filters')!)).toMatchObject({ ratingMatch: 'any' })
   })
 
-  it('gives each site its own rating in the sheet and lifts the blurb’s capitals into a label', async () => {
+  it('gives each site its own rating in the sheet, with the whole summary', async () => {
     const both = suggestion('Both', {
       rating: 4.6,
       ratingSource: 'audible',
@@ -256,7 +256,7 @@ describe('Discover page', () => {
       ],
       durationSeconds: 56340,
       releaseDate: '2026-09-15',
-      description: '#1 NEW YORK TIMES BESTSELLER This emotionally devastating novel',
+      description: '<p><b>#1 NEW YORK TIMES BESTSELLER</b></p><p>This emotionally devastating novel</p>',
     })
     routes['/api/v1/discover/library'] = { suggestions: [both], outcome: 'ok', partial: false }
     const { wrapper } = await open('/discover')
@@ -266,14 +266,42 @@ describe('Discover page', () => {
       '4.1 out of 5 on Goodreads, 90,000 ratings',
     ])
     expect(wrapper.get('[data-testid="discover-sheet-facts"]').text()).toContain('15h 39mListening time')
-    expect(wrapper.get('[data-testid="discover-sheet-tagline"]').text()).toBe('#1 NEW YORK TIMES BESTSELLER')
-    expect(wrapper.get('[data-testid="sheet"]').text()).toContain('This emotionally devastating novel')
+    const summary = wrapper.get('[data-testid="discover-sheet-summary"]')
+    expect(summary.findAll('p').map((paragraph) => paragraph.text())).toEqual(['#1 NEW YORK TIMES BESTSELLER', 'This emotionally devastating novel'])
     expect(wrapper.get('[data-testid="discover-sheet-release"]').text()).toBe('Released Sep 15, 2026')
     expect(wrapper.findAll('[data-testid="sheet"] a').map((link) => [link.text(), link.attributes('aria-label') ?? null])).toEqual([
-      ['Read more on Audible', null],
       ['Audible', 'View on Audible'],
       ['Goodreads', 'View on Goodreads'],
     ])
+  })
+
+  it('gives a reader with New Releases alone Coming soon and its settings, whatever the Discover switch says', async () => {
+    user.value.permissions = [Permission.NewReleasesAccess]
+    routes['/api/v1/discover-hub/hidden'] = { books: [], total: 0 }
+    routes['/api/v1/new-releases'] = {
+      items: [],
+      followCounts: { author: 0, series: 0 },
+      sources: { hardcover: true, audible: true, google: false },
+      server: { defaultFormat: 'both', defaultDelivery: 'suggest', language: 'en', languageStrict: false },
+      user: { delivery: null, retentionDays: 30 },
+      effectiveDelivery: 'suggest',
+      lastCheckedAt: null,
+      checking: false,
+      pendingChecks: 0,
+    }
+    const { wrapper, router } = await open('/discover')
+    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Coming soon', 'Discover settings'])
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Choose who to follow')!
+      .trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ tab: 'settings', section: 'following' })
+    expect(wrapper.find('[data-testid="discover-following"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="discover-settings-hidden"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('No hidden books.')
+    expect(wrapper.text()).not.toContain('No hidden authors or series.')
   })
 
   it('waits to be asked before looking up your reading, and opens on saved answers', async () => {
@@ -284,19 +312,31 @@ describe('Discover page', () => {
   })
 
   it('lists hidden books, names and set-aside books, and restores each', async () => {
-    const hidden: DiscoveryHiddenWork = { ...toWork(opener), reason: 'read', hiddenAt: '2026-12-01T00:00:00.000Z' }
-    routes['/api/v1/discover/hidden'] = { works: [hidden] }
+    const hidden: DiscoverHiddenBook = {
+      key: `work:${'a'.repeat(64)}`,
+      workKey: 'opener',
+      title: 'Opener',
+      authors: ['Robin Lake'],
+      seriesName: 'Run',
+      seriesIndex: '1',
+      coverUrl: null,
+      coverShape: 'square',
+      reason: 'read',
+      hiddenAt: '2026-12-01T00:00:00.000Z',
+    }
+    routes['/api/v1/discover-hub/hidden'] = { books: [hidden], total: 1 }
     routes['/api/v1/discover/mutes'] = [{ kind: 'series', name: 'Run' }]
     routes['/api/v1/discover/seed-exclusions'] = [{ bookId: 4, title: 'First', author: 'Ann' }]
     const { wrapper } = await open('/discover?tab=hidden')
     expect(wrapper.get('[data-testid="discover-hidden-row"]').text()).toContain('Already read')
+    expect(wrapper.get('[data-testid="discover-hidden-row"]').text()).toContain('Run #1')
 
     await wrapper.get('button[aria-label="Show Opener again"]').trigger('click')
     await wrapper.get('button[aria-label="Show Run again"]').trigger('click')
     await wrapper.get('button[aria-label="Use First for suggestions again"]').trigger('click')
     await flushPromises()
+    expect(calls('POST')).toEqual([['/api/v1/discover-hub/hidden/restore', { key: hidden.key }]])
     expect(calls('PUT')).toEqual([
-      ['/api/v1/discover/dismissal', { workKey: 'opener', dismissed: false }],
       ['/api/v1/discover/mute', { kind: 'series', name: 'Run', muted: false }],
       ['/api/v1/discover/seed-exclusion', { bookId: 4, excluded: false }],
     ])
@@ -371,7 +411,7 @@ describe('Discover page', () => {
       const { wrapper } = await open('/discover')
       expect(shown(wrapper).text()).toBe('1.2K')
       expect(shown(wrapper).attributes('aria-hidden')).toBe('true')
-      expect(wrapper.findAll('[role="tab"] .sr-only').map((text) => text.text())).toEqual(['1,234'])
+      expect(wrapper.findAll('[role="tab"] .sr-only').map((text) => text.text())).toEqual(['1,234', 'Discover settings'])
     })
 
     it('shows nothing for an empty list or while Discover is off', async () => {
