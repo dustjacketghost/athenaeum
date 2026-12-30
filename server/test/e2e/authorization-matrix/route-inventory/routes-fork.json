@@ -741,6 +741,32 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/explicit-content/romance-io/romance-io-explicit.controller.ts",
+    "className": "RomanceIoExplicitController",
+    "methodName": "status",
+    "httpMethod": "GET",
+    "path": "/explicit-content/romance-io",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/explicit-content/romance-io/romance-io-explicit.controller.ts",
+    "className": "RomanceIoExplicitController",
+    "methodName": "setLevel",
+    "httpMethod": "PUT",
+    "path": "/explicit-content/romance-io",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/genre-policy/genre-policy.controller.ts",
     "className": "GenrePolicyController",
     "methodName": "get",

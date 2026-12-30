@@ -14,7 +14,7 @@ export function useSceneSkipScenes(bookId: number, fileId: number | null) {
   const failed = ref(false)
   const saving = ref(false)
 
-  const needsReview = computed(() => info.value?.explicit === true && info.value.source === 'scene_skip')
+  const needsReview = computed(() => info.value?.explicit === true && (info.value.source === 'scene_skip' || info.value.source === 'romance_io'))
 
   async function load(): Promise<void> {
     loading.value = true

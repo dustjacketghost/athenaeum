@@ -10,6 +10,7 @@ import { BookFolderFilesService } from '../file-write/folder-files/book-folder-f
 import { NotificationService } from '../notification/notification.service';
 import { ExplicitContentRepository } from './explicit-content.repository';
 import { ExplicitContentService } from './explicit-content.service';
+import { RomanceIoChecksRepository } from './romance-io/romance-io-checks.repository';
 
 const user = { id: 3, isSuperuser: false, permissions: [] } as unknown as RequestUser;
 const updatedAt = new Date('2026-12-11T12:00:00Z');
@@ -31,6 +32,7 @@ describe('ExplicitContentService', () => {
   const books = { verifyBookAccess: vi.fn(), resolveSelectionToIds: vi.fn() };
   const folderFiles = { schedule: vi.fn() };
   const bookChanges = { notify: vi.fn() };
+  const romanceIoChecks = { find: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -44,6 +46,7 @@ describe('ExplicitContentService', () => {
         { provide: BookFolderFilesService, useValue: folderFiles },
         { provide: NotificationService, useValue: notifications },
         { provide: BookChangesService, useValue: bookChanges },
+        { provide: RomanceIoChecksRepository, useValue: romanceIoChecks },
       ],
     }).compile();
     service = moduleRef.get(ExplicitContentService);
@@ -51,13 +54,28 @@ describe('ExplicitContentService', () => {
 
   it('reports a book nothing has marked as not explicit, with no source', async () => {
     repository.find.mockResolvedValue(null);
-    await expect(service.info(5, user)).resolves.toEqual({ explicit: false, source: null, updatedAt: null });
+    await expect(service.info(5, user)).resolves.toEqual({ explicit: false, source: null, updatedAt: null, romanceIo: null });
     expect(books.verifyBookAccess).toHaveBeenCalledWith(5, user);
   });
 
   it('reports who marked the book', async () => {
     repository.find.mockResolvedValue({ bookId: 5, explicit: true, source: 'scene_skip', fileId: 8, updatedAt });
-    await expect(service.info(5, user)).resolves.toEqual({ explicit: true, source: 'scene_skip', updatedAt: '2026-12-11T12:00:00.000Z' });
+    await expect(service.info(5, user)).resolves.toEqual({
+      explicit: true,
+      source: 'scene_skip',
+      updatedAt: '2026-12-11T12:00:00.000Z',
+      romanceIo: null,
+    });
+    expect(romanceIoChecks.find).not.toHaveBeenCalled();
+  });
+
+  it("gives Romance.io's spice level as the reason for a flag it set", async () => {
+    repository.find.mockResolvedValue({ bookId: 5, explicit: true, source: 'romance_io', fileId: null, updatedAt });
+    romanceIoChecks.find.mockResolvedValue({ level: 4, label: 'Explicit open door' });
+    await expect(service.info(5, user)).resolves.toMatchObject({ source: 'romance_io', romanceIo: { level: 4, label: 'Explicit open door' } });
+
+    romanceIoChecks.find.mockResolvedValue(null);
+    await expect(service.info(5, user)).resolves.toMatchObject({ source: 'romance_io', romanceIo: null });
   });
 
   it("saves a person's choice for an editor of the book, and rewrites the folder's metadata.json", async () => {

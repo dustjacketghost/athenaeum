@@ -86,7 +86,8 @@ export class ExplicitContentRepository {
 
   /**
    * Marks books the scan found scenes in. A book that already has a decision keeps it, unless an
-   * earlier scan cleared it. Returns the books newly marked.
+   * earlier scan cleared it or it was only Romance.io's: scenes found in the text say more than a
+   * spice level. Returns the books newly marked.
    */
   async markScanned(files: readonly ScannedBookFile[]): Promise<number[]> {
     if (files.length === 0) return [];
@@ -100,8 +101,11 @@ export class ExplicitContentRepository {
         .values(values.slice(at, at + BATCH))
         .onConflictDoUpdate({
           target: bookExplicitFlags.bookId,
-          set: { explicit: true, fileId: sql`excluded.file_id`, updatedAt: sql`now()` },
-          setWhere: and(eq(bookExplicitFlags.source, 'scene_skip'), eq(bookExplicitFlags.explicit, false)),
+          set: { explicit: true, source: 'scene_skip', fileId: sql`excluded.file_id`, updatedAt: sql`now()` },
+          setWhere: or(
+            and(eq(bookExplicitFlags.source, 'scene_skip'), eq(bookExplicitFlags.explicit, false)),
+            eq(bookExplicitFlags.source, 'romance_io'),
+          ),
         })
         .returning({ bookId: bookExplicitFlags.bookId });
       for (const row of rows) marked.push(row.bookId);

@@ -1,0 +1,43 @@
+{
+  "id": "romance-io-explicit",
+  "name": "Explicit flag from Romance.io's spice level",
+  "kind": "feature",
+  "area": "Explicit books",
+  "what": "Romance.io's spice level marks books explicit from a level the admin picks, in the background, without overriding a person's choice or a Scene skip result.",
+  "prs": [],
+  "since": "2026-12-30",
+  "files": [
+    "client/src/features/settings/metadata-preferences/components/RomanceIoExplicitSetting.vue",
+    "client/src/features/settings/metadata-preferences/composables/useRomanceIoExplicit.ts",
+    "server/src/common/romance-io/spice-genre.ts",
+    "server/src/db/schema/romance-io-checks.ts",
+    "server/src/modules/explicit-content/romance-io/romance-io-checks.repository.ts",
+    "server/src/modules/explicit-content/romance-io/romance-io-explicit.controller.ts",
+    "server/src/modules/explicit-content/romance-io/romance-io-explicit.service.test.ts",
+    "server/src/modules/explicit-content/romance-io/romance-io-explicit.service.ts",
+    "server/src/modules/explicit-content/romance-io/romance-io-match.ts",
+    "server/test/romance-io-explicit.e2e-spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/settings/metadata-preferences/components/ExternalProviderSheet.vue",
+      "text": ["RomanceIoExplicitSetting"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/ExplicitReviewPanel.vue",
+      "text": ["romanceIoTitle"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/http/http-metadata-provider.ts",
+      "text": ["withoutSpiceGenres"]
+    },
+    {
+      "file": "server/src/modules/explicit-content/explicit-content.repository.ts",
+      "text": ["romance_io"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-merge-rules.ts",
+      "text": ["romance_io_checks.book_id"]
+    }
+  ]
+}

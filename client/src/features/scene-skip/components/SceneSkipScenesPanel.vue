@@ -22,6 +22,7 @@ const sourceLabel = computed(() => {
   const current = info.value
   if (!current?.explicit) return null
   if (current.source === 'scene_skip') return t('sceneSkip.jobs.scenes.bySceneSkip')
+  if (current.source === 'romance_io') return t('sceneSkip.jobs.scenes.byRomanceIo')
   if (current.source === 'file') return t('sceneSkip.jobs.scenes.byFile')
   return t('sceneSkip.jobs.scenes.byHand')
 })

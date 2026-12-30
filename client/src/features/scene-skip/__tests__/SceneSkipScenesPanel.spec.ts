@@ -24,7 +24,7 @@ const passages: SceneSkipPassages = {
 }
 
 function explicit(over: Partial<BookExplicitInfo> = {}): BookExplicitInfo {
-  return { explicit: true, source: 'manual', updatedAt: null, ...over }
+  return { explicit: true, source: 'manual', updatedAt: null, romanceIo: null, ...over }
 }
 
 function mountPanel(canEdit = true) {
@@ -109,5 +109,14 @@ describe('SceneSkipScenesPanel', () => {
     await wrapper.find('button').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('[data-testid="scene-passages"] li')).toHaveLength(2)
+  })
+
+  it('says a flag came from Romance.io and offers to keep it', async () => {
+    vi.mocked(api.fetchSceneSkipPassages).mockResolvedValue(passages)
+    vi.mocked(api.fetchBookExplicit).mockResolvedValue(explicit({ source: 'romance_io' }))
+    const wrapper = mountPanel()
+    await flushPromises()
+    expect(wrapper.text()).toContain('sceneSkip.jobs.scenes.byRomanceIo')
+    expect(wrapper.find('[data-testid="scene-skip-keep"]').exists()).toBe(true)
   })
 })

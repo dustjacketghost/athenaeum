@@ -1,13 +1,51 @@
 /** Fork: books marked as having explicit sexual content, and why. */
 
-/** Who last decided: a person, the scene skip scan, or the book folder's metadata.json. */
-export type ExplicitSource = "manual" | "scene_skip" | "file";
+/** Who last decided: a person, the scene skip scan, the book folder's metadata.json, or Romance.io's spice level. */
+export type ExplicitSource = "manual" | "scene_skip" | "file" | "romance_io";
+
+/** The key the Romance.io external provider registers under. */
+export const ROMANCE_IO_PROVIDER_KEY = "romanceio";
+
+/** Spice levels a book can be marked explicit from. 0 marks nothing. */
+export const ROMANCE_IO_EXPLICIT_LEVELS = [0, 3, 4, 5] as const;
+export type RomanceIoExplicitLevel = (typeof ROMANCE_IO_EXPLICIT_LEVELS)[number];
+export const DEFAULT_ROMANCE_IO_EXPLICIT_LEVEL: RomanceIoExplicitLevel = 4;
+export const ROMANCE_IO_EXPLICIT_LEVEL_KEY = "romance_io_explicit_from";
+
+/** How a lookup went: a level was read, the book has none, Romance.io does not have the book, or it did not answer. */
+export type RomanceIoCheckOutcome = "level" | "no_level" | "no_match" | "failed";
+
+/** What Romance.io says about the book it marked. */
+export interface RomanceIoSpice {
+  /** From 0 to 5. */
+  level: number;
+  /** Romance.io's own words for the level, such as "Explicit open door". */
+  label: string;
+}
+
+export interface RomanceIoExplicitStatus {
+  fromLevel: RomanceIoExplicitLevel;
+  /** Romance.io is switched on and usable, so books are being checked. */
+  active: boolean;
+  /** Romance.io stopped answering; checking goes on later by itself. */
+  waiting: boolean;
+  checked: number;
+  total: number;
+  /** Books marked by Romance.io that nobody has reviewed. */
+  marked: number;
+}
+
+export interface SetRomanceIoExplicitLevelRequest {
+  fromLevel: RomanceIoExplicitLevel;
+}
 
 export interface BookExplicitInfo {
   explicit: boolean;
   /** Null when nothing has marked the book either way. */
   source: ExplicitSource | null;
   updatedAt: string | null;
+  /** Why Romance.io marked the book; null when something else decided. */
+  romanceIo: RomanceIoSpice | null;
 }
 
 export interface SetBookExplicitRequest {
