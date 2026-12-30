@@ -145,6 +145,41 @@ describe('computeConfidenceBreakdown', () => {
     });
   });
 
+  describe('volume numbers the found details leave out', () => {
+    const inn = { title: 'The Wandering Inn', authors: ['pirateaba'], publishedYear: 2018, seriesIndex: null };
+    const name = 'Wandering Inn_ Volume 2, The - pirate aba.epub';
+    const own = { authors: ['pirate aba'], publishedYear: 2017, seriesIndex: null };
+
+    it.each([
+      ['in the title tag', { ...own, title: 'The Wandering Inn: Volume 2' }, name],
+      ['in the series tags', { ...own, title: 'The Wandering Inn', seriesName: 'Wandering Inn', seriesIndex: '2' }, 'book.epub'],
+      ['only in the file name', { ...own, title: 'The Wandering Inn' }, name],
+      ['in the name of a file without tags', { title: null }, name],
+    ])('keeps volume 2 under the filing line when its number is %s', (_where, file, fileName) => {
+      const breakdown = computeConfidenceBreakdown(file, inn, fileName);
+      expect(breakdown.kind === 'fields' && breakdown.parts.find((part) => part.field === 'volume')?.points).toBe(-20);
+      expect(breakdown.score).toBeLessThan(85);
+    });
+
+    it('still accepts the first volume, and the right one', () => {
+      expect(points({ ...own, title: 'The Wandering Inn: Volume 1' }, inn)).not.toHaveProperty('volume');
+      expect(points({ ...own, title: 'The Wandering Inn' }, { ...inn, title: 'The Wandering Inn: Volume 2' }, name)).not.toHaveProperty('volume');
+    });
+
+    it('does not call a found subtitle the file has too the first volume', () => {
+      const file = { ...own, title: 'The Wandering Inn: Fae and Fare', seriesName: 'The Wandering Inn', seriesIndex: '2' };
+      expect(points(file, { ...inn, title: 'The Wandering Inn: Fae and Fare' })).not.toHaveProperty('volume');
+      expect(points(file, { ...inn, subtitle: 'Fae and Fare' })).not.toHaveProperty('volume');
+      expect(points(file, { ...inn, subtitle: 'A LitRPG Epic' })).toHaveProperty('volume', -20);
+    });
+
+    it('ignores a missing number when the found title is the book itself', () => {
+      expect(
+        points({ ...own, title: 'Fae and Fare', seriesName: 'The Wandering Inn', seriesIndex: '2' }, { ...inn, title: 'Fae and Fare' }),
+      ).not.toHaveProperty('volume');
+    });
+  });
+
   describe('titles', () => {
     const rowling = ['J.K. Rowling'];
 
@@ -207,6 +242,11 @@ describe('computeConfidenceBreakdown', () => {
       ['several authors on one line', ['Aukes, Rachel, Chaney, J.N.'], ['Rachel Aukes', 'J.N. Chaney']],
     ])('sees past %s', (_label, own, found) => {
       expect(points({ title: 'X', authors: own }, { title: 'X', authors: found }).authors).toBe(35);
+    });
+
+    it('reads one name spaced two ways as the same author', () => {
+      expect(points({ authors: ['pirate aba'] }, { authors: ['pirateaba'] })).toHaveProperty('authors', 35);
+      expect(points({ authors: ['pirate abe'] }, { authors: ['pirateaba'] })).toHaveProperty('authors', 0);
     });
 
     it('treats a placeholder as no author', () => {

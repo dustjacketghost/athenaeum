@@ -9,7 +9,7 @@ import { isSubset, jaccard, matchTokens, normalizeVolume, readTitle, withoutAsid
  * Raise this in any change to what a file scores: every waiting file is then scored again once
  * after the update (`BookDockRescoreService`).
  */
-export const BOOK_DOCK_MATCH_RULES_VERSION = 1;
+export const BOOK_DOCK_MATCH_RULES_VERSION = 2;
 
 /** How much each field matters next to the others; the ones that count are scaled to add up to 100. */
 const WEIGHTS = { title: 55, authors: 30, year: 5, series: 5 };
@@ -23,6 +23,8 @@ const PLACEHOLDER_AUTHOR = /^(?:unknown(?: author)?|various(?: authors)?|n\/?a|n
 /** What the file says about itself: its tags, or its name where it has no title tag. */
 interface FileFacts {
   title: TitleReading | null;
+  /** Its name read the same way, whatever the tags say, since the volume number is often only there. */
+  name: TitleReading | null;
   authors: string[];
   years: number[];
   /** Everything a missing author could still be named in. */
@@ -65,7 +67,7 @@ export function computeConfidenceBreakdown(embedded: BookDockMetadata, fetched: 
     series: matchSeries([...fileSeries, ...(file.title?.notes ?? [])], foundSeries, fileSeries.length > 0),
   });
   if (isbn === 'different') parts.push({ field: 'isbn', points: -DIFFERENT_ISBN_PENALTY, max: 0, compared: true });
-  if (volumesDiffer(embedded, fetched, file.title, found, fileSeries, foundSeries)) {
+  if (volumesDiffer(embedded, fetched, file, found, fileSeries, foundSeries)) {
     parts.push({ field: 'volume', points: -DIFFERENT_VOLUME_PENALTY, max: 0, compared: true });
   }
 
@@ -110,16 +112,20 @@ function readFile(embedded: BookDockMetadata, fileName: string, fetchedAuthors: 
   const ownTitle = embedded.title?.trim();
   const taggedTitle = ownTitle === parseBookFilename(fileName).title ? '' : ownTitle;
   const authors = realAuthors(embedded.authors);
-  const authorNames = [...authors, ...fetchedAuthors].map(authorTokens);
+  const authorNames = [...authors, ...fetchedAuthors];
   const source = taggedTitle || stem;
   const isAuthor = (piece: string) => {
     const tokens = authorTokens(piece);
-    return authorNames.some((name) => tokens.size === name.size && isSubset(tokens, name));
+    return (
+      authorNames.map(authorTokens).some((name) => tokens.size === name.size && isSubset(tokens, name)) ||
+      authorNames.some((name) => sameLetters(piece, name))
+    );
   };
   const title = source ? readTitle(source, isAuthor) : null;
   const years = publishedYears(embedded);
   return {
     title,
+    name: stem ? readTitle(stem, isAuthor) : null,
     authors,
     years: years.length > 0 || taggedTitle ? years : (title?.years ?? []),
     text: `${taggedTitle ?? ''} ${stem}`,
@@ -178,6 +184,7 @@ function matchAuthors(file: FileFacts, fetchedAuthors: string[]): FieldMatch {
     const named = found.some((name) => isSubset(name, words) && [...name].join('').length > 3);
     return named ? { similarity: 1, compared: true } : NOT_COMPARED;
   }
+  if (file.authors.some((own) => fetchedAuthors.some((name) => sameLetters(own, name)))) return { similarity: 1, compared: true };
   const similarity = Math.max(...file.authors.map(authorTokens).flatMap((own) => found.map((name) => authorSimilarity(own, name))));
   return { similarity, compared: true };
 }
@@ -201,26 +208,39 @@ function matchSeries(file: string[], found: string[], fileNamesSeries: boolean):
 function volumesDiffer(
   embedded: BookDockMetadata,
   fetched: BookDockMetadata,
-  file: TitleReading | null,
+  file: FileFacts,
   found: TitleReading | null,
   fileSeries: string[],
   foundSeries: string[],
 ): boolean {
-  const fileVolumes = present([embedded.seriesIndex, ...(file?.volumes ?? [])])
-    .map(normalizeVolume)
-    .filter(isPlainVolume);
-  const foundVolumes = present([
+  const fileVolumes = plainVolumes([embedded.seriesIndex, ...(file.title?.volumes ?? []), ...(file.name?.volumes ?? [])]);
+  const ownSeries = [...fileSeries, ...(file.name?.series ?? [])];
+  let foundVolumes = plainVolumes([
     fetched.seriesIndex,
     fetched.comicMetadata?.issueNumber,
     ...(fetched.seriesMemberships ?? []).map((series) => series.seriesIndex),
     ...(found?.volumes ?? []),
-  ])
-    .map(normalizeVolume)
-    .filter(isPlainVolume);
+  ]);
+  if (foundVolumes.length === 0 && found && isNamedAfterSeries(found, fetched.subtitle, file, ownSeries)) foundVolumes = ['1'];
   if (fileVolumes.length === 0 || foundVolumes.length === 0) return false;
   // Two different series each count from one, so their numbers cannot be held against each other.
-  if (fileSeries.length > 0 && foundSeries.length > 0 && !sameSeries(fileSeries, foundSeries)) return false;
+  if (ownSeries.length > 0 && foundSeries.length > 0 && !sameSeries(ownSeries, foundSeries)) return false;
   return !fileVolumes.some((volume) => foundVolumes.includes(volume));
+}
+
+/**
+ * A found title that is only the file's series name, with no number, is the first book: "The Wandering
+ * Inn" for a file of volume 2. A subtitle the file has too may name the volume, so that proves nothing.
+ */
+function isNamedAfterSeries(found: TitleReading, subtitle: string | null | undefined, file: FileFacts, series: string[]): boolean {
+  const title = seriesTokens(found.title);
+  if (!series.map(seriesTokens).some((name) => name.size === title.size && isSubset(title, name))) return false;
+  const fileWords = matchTokens(file.text);
+  return !present([found.second, subtitle]).some((text) => isSubset(matchTokens(text), fileWords));
+}
+
+function plainVolumes(volumes: ReadonlyArray<string | null | undefined>): string[] {
+  return present(volumes).map(normalizeVolume).filter(isPlainVolume);
 }
 
 /** A range such as "1-3" covers several volumes, so it cannot disagree with one of them. */
@@ -247,6 +267,12 @@ function authorTokens(name: string): Set<string> {
     .filter(Boolean);
   const significant = words.filter((word) => word.length > 1);
   return new Set(significant.length > 0 ? significant : words);
+}
+
+/** "pirate aba" and "pirateaba" are one name spaced two ways. */
+function sameLetters(left: string, right: string): boolean {
+  const letters = (name: string) => foldTextForComparison(name).replace(/[^\p{L}\p{M}]+/gu, '');
+  return letters(left) !== '' && letters(left) === letters(right);
 }
 
 function realAuthors(authors: readonly string[] | null | undefined): string[] {
