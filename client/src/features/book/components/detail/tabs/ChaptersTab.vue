@@ -23,6 +23,7 @@ import { formatDateTime, formatNumber, formatPercent } from '@/i18n/formatters'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { useDeferredLoading } from '@/composables/useDeferredLoading'
 import { useBookChapters } from '@/features/book/composables/useBookChapters'
+import { useEarlierFileWrite } from '@/features/book/composables/useEarlierFileWrite'
 import { useChapterDraft } from '@/features/book/composables/useChapterDraft'
 import { useChapterPreview } from '@/features/book/composables/useChapterPreview'
 import { useChapterWaveform, WAVEFORM_NARROW_WINDOW_MS, WAVEFORM_WINDOW_MS } from '@/features/book/composables/useChapterWaveform'
@@ -307,8 +308,12 @@ async function saveDraft(options: { quiet?: boolean; baseRevision?: string } = {
 /** The library writes chapters into the audio files on every save, which the person already chose there. */
 const autoWrite = computed(() => state.value?.writeBack.available === true && state.value.writeBack.autoWrite === true)
 
+/** Whether the last save was also to write the files, so applying the draft after a conflict finishes the job. */
+let writeAfterSave = false
+
 async function handleSave() {
-  if (!autoWrite.value) {
+  writeAfterSave = autoWrite.value
+  if (!writeAfterSave) {
     await saveDraft()
     return
   }
@@ -345,7 +350,9 @@ async function handleApplyDraft() {
     await refreshSaveConflict()
     return
   }
-  await saveDraft({ baseRevision: conflict.revision })
+  const write = writeAfterSave
+  if (!(await saveDraft({ baseRevision: conflict.revision, quiet: write }))) return
+  if (write) await writeSavedChapters()
 }
 
 async function handleDiscardConflict() {
@@ -361,6 +368,9 @@ async function handleRetryConflict() {
 /** What the confirmation is for: saving first, or writing what is already saved. */
 const writeConfirm = ref<'saveAndWrite' | 'writeSaved' | null>(null)
 const writeFileCount = computed(() => state.value?.writeBack.fileCount ?? 0)
+
+const waitingToWrite = computed(() => busy.value === 'saving' || (busy.value === 'writing' && store.operation.value?.percent === undefined))
+const { earlierWrite } = useEarlierFileWrite(bookId, waitingToWrite)
 
 /** The save bar shows a write started here; anything else still running gets a line of its own. */
 const operationLine = computed(() => {
@@ -393,7 +403,10 @@ async function handleWriteConfirm() {
   const mode = writeConfirm.value
   writeConfirm.value = null
   if (!mode || saveConflict.value || busy.value) return
-  if (mode === 'saveAndWrite' && !(await saveDraft({ quiet: true }))) return
+  if (mode === 'saveAndWrite') {
+    writeAfterSave = true
+    if (!(await saveDraft({ quiet: true }))) return
+  }
   await writeSavedChapters()
 }
 
@@ -1213,6 +1226,7 @@ function handleKeydown(event: KeyboardEvent) {
         :write-back="state.writeBack"
         :writing="busy === 'writing'"
         :write-percent="store.operation.value?.percent ?? null"
+        :earlier-write="earlierWrite"
         @save="handleSave"
         @apply-draft="handleApplyDraft"
         @discard-conflict="handleDiscardConflict"

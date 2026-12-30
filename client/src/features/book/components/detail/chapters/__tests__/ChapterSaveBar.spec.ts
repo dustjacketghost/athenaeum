@@ -8,7 +8,16 @@ const AVAILABLE: BookChapterWriteBack = { available: true, reason: null, fileCou
 
 let wrapper: VueWrapper | null = null
 
-async function mountBar(props: { dirty?: boolean; writeBack?: BookChapterWriteBack | null; writing?: boolean; writePercent?: number | null } = {}) {
+async function mountBar(
+  props: {
+    dirty?: boolean
+    saving?: boolean
+    writeBack?: BookChapterWriteBack | null
+    writing?: boolean
+    writePercent?: number | null
+    earlierWrite?: { percent: number | null } | null
+  } = {},
+) {
   await setI18nLocale('en')
   wrapper = mount(ChapterSaveBar, {
     props: {
@@ -16,12 +25,13 @@ async function mountBar(props: { dirty?: boolean; writeBack?: BookChapterWriteBa
       dirty: props.dirty ?? false,
       errorCount: 0,
       warningCount: 0,
-      saving: false,
+      saving: props.saving ?? false,
       canUndo: false,
       canRedo: false,
       writeBack: props.writeBack === undefined ? AVAILABLE : props.writeBack,
       writing: props.writing ?? false,
       writePercent: props.writePercent,
+      earlierWrite: props.earlierWrite,
     },
     attachTo: document.body,
   })
@@ -94,6 +104,23 @@ describe('ChapterSaveBar write to files', () => {
     expect(progress.attributes('aria-valuetext')).toBe(text)
     expect(progress.attributes('aria-valuenow')).toBe(valueNow)
     expect(progress.get('.write-fill').attributes('style')).toContain(`${100 - (writePercent ?? 0)}%`)
+  })
+
+  it.each([
+    [null, 'Waiting'],
+    [42, 'Waiting 42%'],
+    [100, 'Waiting'],
+  ])('fills the save button while a save waits for an earlier rewrite: %s', async (percent, text) => {
+    await mountBar({ dirty: true, saving: true, earlierWrite: { percent } })
+
+    expect(wrapper!.get('[role="status"]').text()).toBe('Finishing an earlier file update')
+    expect(wrapper!.get('[role="progressbar"]').attributes('aria-valuetext')).toBe(text)
+  })
+
+  it('keeps the spinner for a save that waits for nothing', async () => {
+    await mountBar({ dirty: true, saving: true })
+
+    expect(wrapper!.find('[role="progressbar"]').exists()).toBe(false)
   })
 
   it('shows the ordinary save button when nothing is being written', async () => {

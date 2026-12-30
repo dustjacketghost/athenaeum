@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import type { AudiobookChapter, AudiobookChapterSource } from '@bookorbit/types';
 import { FileLockService, bookOperationLockKey } from '../../common/services/file-lock.service';
-import { computeAudiobookPositionsKey } from '../../common/utils/audiobook-chapters.utils';
+import { computeAudiobookPositionsKey, computeChapterEditorRevision } from '../../common/utils/audiobook-chapters.utils';
 import { AudiobookChaptersService } from './audiobook-chapters.service';
 
 const TRACKS = [
@@ -28,6 +28,77 @@ function setup(state: { chapters: AudiobookChapter[] | null; source: AudiobookCh
   const locks = new FileLockService();
   return { repo, locks, service: new AudiobookChaptersService(repo as never, locks) };
 }
+
+describe('Editor revisions across our own file changes', () => {
+  const FILES = [
+    { ...TRACKS[0]!, fileHash: 'a1' },
+    { ...TRACKS[0]!, id: 2, absolutePath: '/books/Part 2.mp3', sortOrder: 2, fileHash: 'b1' },
+  ];
+  const revisionOf = (rows: typeof FILES) => computeChapterEditorRevision(null, rows);
+  const withHashes = (first: string, second: string) => [
+    { ...FILES[0]!, fileHash: first },
+    { ...FILES[1]!, fileHash: second },
+  ];
+
+  it('keeps a draft valid while and after its files are rewritten, one by one', async () => {
+    const { service, repo } = setup();
+    repo.findTrackRows.mockResolvedValue(FILES);
+    const opened = revisionOf(FILES);
+
+    const rewritten = await service.trackFileRewrites(1);
+    rewritten(1, 'a2');
+    expect(service.isSameRevision(opened, revisionOf(withHashes('a2', 'b1')))).toBe(true);
+    rewritten(2, 'b2');
+    expect(service.isSameRevision(opened, revisionOf(withHashes('a2', 'b2')))).toBe(true);
+    expect(service.isSameRevision(revisionOf(withHashes('a2', 'b1')), revisionOf(withHashes('a2', 'b2')))).toBe(true);
+  });
+
+  it('still refuses a draft when something else changed too', async () => {
+    const { service, repo } = setup();
+    repo.findTrackRows.mockResolvedValue(FILES);
+    (await service.trackFileRewrites(1))(1, 'a2');
+
+    const replaced = withHashes('a2', 'b1').map((row) => ({ ...row, durationSeconds: 99 }));
+    expect(service.isSameRevision(revisionOf(FILES), revisionOf(replaced))).toBe(false);
+    expect(service.isSameRevision(revisionOf(FILES), revisionOf(withHashes('x', 'b1')))).toBe(false);
+  });
+
+  it('survives a file going back to an earlier hash', async () => {
+    const { service, repo } = setup();
+    repo.findTrackRows.mockResolvedValue(FILES);
+    const rewritten = await service.trackFileRewrites(1);
+    rewritten(1, 'a2');
+    rewritten(1, 'a1');
+
+    expect(service.isSameRevision(revisionOf(withHashes('a2', 'b1')), revisionOf(FILES))).toBe(true);
+    expect(service.isSameRevision(revisionOf(FILES), 'unknown')).toBe(false);
+  });
+
+  it('hands the save a check that accepts the rewritten files', async () => {
+    const { service, repo } = setup();
+    repo.findTrackRows.mockResolvedValue(FILES);
+    (await service.trackFileRewrites(1))(1, 'a2');
+
+    await service.saveEditedChapters(1, [{ title: 'New', startMs: 0 }], 7, { expectedRevision: revisionOf(FILES) });
+
+    const { isExpectedRevision } = repo.writeChaptersWithVersions.mock.calls[0]![3];
+    expect(isExpectedRevision(revisionOf(withHashes('a2', 'b1')))).toBe(true);
+    expect(isExpectedRevision('someone else')).toBe(false);
+  });
+
+  it('keeps a draft valid across a rename, but not when a rescan lands in between', async () => {
+    const { service, repo } = setup();
+    const renamed = FILES.map((row) => ({ ...row, absolutePath: row.absolutePath.replace('/books', '/books/Series') }));
+    repo.findTrackRows.mockResolvedValueOnce(FILES).mockResolvedValueOnce(renamed);
+    await expect(service.trackRename(1, () => Promise.resolve('done'))).resolves.toBe('done');
+    expect(service.isSameRevision(revisionOf(FILES), revisionOf(renamed))).toBe(true);
+
+    const rescanned = renamed.map((row) => ({ ...row, absolutePath: `${row.absolutePath}.new`, durationSeconds: 99 }));
+    repo.findTrackRows.mockResolvedValueOnce(renamed).mockResolvedValueOnce(rescanned);
+    await service.trackRename(1, () => Promise.resolve('done'));
+    expect(service.isSameRevision(revisionOf(renamed), revisionOf(rescanned))).toBe(false);
+  });
+});
 
 describe('Audiobook chapter mutation', () => {
   it.each<AudiobookChapterSource>(['provider', 'migration', 'manual'])('keeps a %s list when the file has none', async (source) => {
@@ -67,7 +138,7 @@ describe('Audiobook chapter mutation', () => {
       1,
       expect.objectContaining({ chapters, chaptersSource: 'manual', chaptersUpdatedBy: 7 }),
       [{ chapters, source: 'manual', createdBy: 7 }],
-      options,
+      { ...options, isExpectedRevision: expect.any(Function) },
     );
   });
   it('credits lookup versions without declaring provider chapters a manual edit', async () => {

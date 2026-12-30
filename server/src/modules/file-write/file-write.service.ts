@@ -9,6 +9,7 @@ import type {
   AudioCoverEmbedResult,
   AudiobookChapter,
   BookChapterWriteBack,
+  BookFileWriteActivity,
   BookFileWriteDisabledReason,
   BookFileWriteStatus,
   CoverMedium,
@@ -99,6 +100,8 @@ export const ALREADY_WRITTEN_REASON = 'already written by a later write';
 
 /** A file the run considered, with the result it was skipped with, or null when it is to be written. */
 type PlannedTarget = { file: FileWriteTarget; skip: WriteResult | null };
+/** Hears a file's new hash just before it is stored. */
+type FileRewritten = (fileId: number, fileHash: string) => void;
 type FileChapterSpanList = NonNullable<FormatWriteOptions['chapters']>;
 
 /** A chapter write that cannot start, with the reason the editor shows. */
@@ -126,6 +129,8 @@ export class FileWriteService implements OnModuleDestroy {
   private readonly lastWriteStart = new Map<number, number>();
   private readonly waitingWrites = new Map<number, number>();
   private readonly admissions = new FileLockService();
+  /** Fork: books whose files a metadata write is rewriting now, with the percent copied. */
+  private readonly metadataWrites = new Map<number, number | null>();
   private readonly supports: WriterSupport = (format) => this.registry.supports(format);
 
   constructor(
@@ -227,6 +232,11 @@ export class FileWriteService implements OnModuleDestroy {
         this.lastWriteStart.delete(bookId);
       }
     }
+  }
+
+  /** Fork: how far a metadata write of this book has got. It holds the book's lock, so a chapter save waits behind it. */
+  metadataWriteActivity(bookId: number): BookFileWriteActivity {
+    return { active: this.metadataWrites.has(bookId), percent: this.metadataWrites.get(bookId) ?? null };
   }
 
   /** For changes that reach no embedded field, such as saved chapters, but still belong in the book's folder files. */
@@ -338,11 +348,17 @@ export class FileWriteService implements OnModuleDestroy {
 
       await this.insertSkipLogsIfSync(bookId, skipped, triggeredBy, userId);
       if (!dryRun) await this.audiobookChapters.recordCurrentRevision(bookId, true);
+      const onRewritten = dryRun ? undefined : await this.audiobookChapters.trackFileRewrites(bookId);
       const targetResults: WriteResult[] = skipped.map((entry) => entry.skip!);
       const suppressPaths = dryRun ? [] : sizedTargets.map((target) => target.absolutePath);
+      const copied = copyPercentReporter(
+        writable.map((target) => target.sizeBytes ?? 0),
+        (percent) => this.metadataWrites.set(bookId, percent),
+      );
       this.selfWriteRegistry.begin(suppressPaths);
+      if (!dryRun) this.metadataWrites.set(bookId, null);
       try {
-        for (const target of writable) {
+        for (const [index, target] of writable.entries()) {
           const result = await this.writeTarget(
             bookId,
             target,
@@ -353,12 +369,15 @@ export class FileWriteService implements OnModuleDestroy {
               dryRun,
               suppressNotification,
               startedAt,
+              onRewritten,
+              ...(copied && !dryRun ? { onCopied: (fraction: number) => copied(index, fraction) } : {}),
             },
             audioTrackContexts.get(target.id),
           );
           targetResults.push(result);
         }
       } finally {
+        this.metadataWrites.delete(bookId);
         this.selfWriteRegistry.end(suppressPaths);
       }
 
@@ -638,15 +657,17 @@ export class FileWriteService implements OnModuleDestroy {
             targets.map((target, index) => ({ id: target.id, timelineStartMs: files[index]!.timelineStartMs, actualDurationMs: durations[index]! })),
           );
 
+          const onRewritten = await this.audiobookChapters.trackFileRewrites(bookId);
           let failed = false;
           let filesWritten = 0;
           const paths = targets.map((target) => target.absolutePath);
-          const copied = onPercent ? await copyPercentReporter(paths, onPercent) : undefined;
+          const copied = onPercent ? copyPercentReporter(await fileSizes(paths), onPercent) : undefined;
+          if (copied) onPercent?.(0);
           this.selfWriteRegistry.begin(paths);
           try {
             for (const [index, target] of targets.entries()) {
               const onCopied = copied && ((fraction: number) => copied(index, fraction));
-              const written = await this.writeChapterTarget(bookId, target, slices.get(target.id) ?? [], userId, onCopied);
+              const written = await this.writeChapterTarget(bookId, target, slices.get(target.id) ?? [], userId, onCopied, onRewritten);
               if (written.diskWritten) filesWritten += 1;
               try {
                 await onProgress?.(filesWritten, targets.length);
@@ -707,6 +728,7 @@ export class FileWriteService implements OnModuleDestroy {
     chapters: FileChapterSpanList,
     userId: number,
     onCopied?: (fraction: number) => void,
+    onRewritten?: FileRewritten,
   ): Promise<{ diskWritten: boolean; complete: boolean }> {
     let diskWritten = false;
     const format = normalizeWriteFormat(target.format);
@@ -740,7 +762,7 @@ export class FileWriteService implements OnModuleDestroy {
           continuation: chapters[0]?.continuation === true,
         });
       }
-      if (diskWritten && !(await this.updateTargetFileState(bookId, target))) {
+      if (diskWritten && !(await this.updateTargetFileState(bookId, target, onRewritten))) {
         result = { ...result, status: 'failed', reason: 'post-write file state refresh failed' };
       }
     } catch (error) {
@@ -830,10 +852,12 @@ export class FileWriteService implements OnModuleDestroy {
       dryRun: boolean;
       suppressNotification: boolean;
       startedAt: number;
+      onCopied?: (fraction: number) => void;
+      onRewritten?: FileRewritten;
     },
     audioTrackContext?: AudioTrackContext,
   ): Promise<WriteResult> {
-    const { triggeredBy, userId, dryRun, suppressNotification, startedAt } = options;
+    const { triggeredBy, userId, dryRun, suppressNotification, startedAt, onCopied, onRewritten } = options;
     const format = normalizeWriteFormat(file.format);
     const writer = this.registry.get(format)!;
 
@@ -845,7 +869,7 @@ export class FileWriteService implements OnModuleDestroy {
     try {
       const fieldMask = await this.resolveFieldMask(file, format, payload, dryRun);
       result = await this.lockService.withLock(file.absolutePath, () =>
-        writer.write(file.absolutePath, payload, { fieldMask, dryRun, ...audioTrackContext }),
+        writer.write(file.absolutePath, payload, { fieldMask, dryRun, ...audioTrackContext, ...(onCopied ? { onCopied } : {}) }),
       );
     } catch (error) {
       const reason = describeWriteFailure(error, file.absolutePath);
@@ -861,7 +885,7 @@ export class FileWriteService implements OnModuleDestroy {
     }
 
     if (result.status === 'success') {
-      const stateRefreshed = await this.updateTargetFileState(bookId, file);
+      const stateRefreshed = await this.updateTargetFileState(bookId, file, onRewritten);
       if (!stateRefreshed) {
         const reason = 'post-write file state refresh failed';
         result = {
@@ -955,13 +979,14 @@ export class FileWriteService implements OnModuleDestroy {
     }
   }
 
-  private async updateTargetFileState(bookId: number, file: FileWriteTarget): Promise<boolean> {
+  private async updateTargetFileState(bookId: number, file: FileWriteTarget, onRewritten?: FileRewritten): Promise<boolean> {
     const newHash = await computeFileHash(file.absolutePath).catch((err: unknown) => {
       this.logger.warn(
         `[file_write.hash_update] [fail] bookId=${bookId} bookFileId=${file.id} errorClass=${err instanceof Error ? err.constructor.name : 'Unknown'} error="${sanitizeErrorMessage(err instanceof Error ? err.message : String(err))}" - post-write hash recompute failed`,
       );
       return null;
     });
+    if (newHash) onRewritten?.(file.id, newHash);
 
     let lastError: unknown;
     for (let attempt = 1; attempt <= FILE_STATE_REFRESH_ATTEMPTS; attempt++) {
@@ -1179,11 +1204,7 @@ function countFileOutcomes(results: readonly WriteResult[]): WriteResultFileCoun
   return counts;
 }
 
-/** Weighs each file by its size, so the percent moves evenly across a book of long and short files. */
-async function copyPercentReporter(
-  paths: readonly string[],
-  onPercent: (percent: number) => void,
-): Promise<((index: number, fraction: number) => void) | undefined> {
+async function fileSizes(paths: readonly string[]): Promise<number[]> {
   const sizes: number[] = [];
   for (const path of paths) {
     sizes.push(
@@ -1193,11 +1214,18 @@ async function copyPercentReporter(
       ),
     );
   }
+  return sizes;
+}
+
+/** Weighs each file by its size, so the percent moves evenly across a book of long and short files. */
+function copyPercentReporter(
+  sizes: readonly number[],
+  onPercent: (percent: number) => void,
+): ((index: number, fraction: number) => void) | undefined {
   const total = sizes.reduce((sum, size) => sum + size, 0);
   if (total === 0) return undefined;
 
   let highest = 0;
-  onPercent(highest);
   return (index, fraction) => {
     const before = sizes.slice(0, index).reduce((sum, size) => sum + size, 0);
     const percent = Math.floor(((before + sizes[index]! * fraction) / total) * 100);

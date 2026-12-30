@@ -116,6 +116,36 @@ afterEach(() => {
 })
 
 describe('chapter save conflicts', () => {
+  it('writes the files too when the save it finishes was to write them', async () => {
+    const writeBack = { ...INITIAL.writeBack, autoWrite: true }
+    getChapters
+      .mockReset()
+      .mockResolvedValueOnce(Response.json({ ...INITIAL, writeBack }))
+      .mockResolvedValue(Response.json({ ...LATEST, writeBack }))
+    putChapters.mockImplementationOnce(async (request) => Response.json({ ...LATEST, writeBack, chapters: request.chapters }))
+    const respond = vi.mocked(api).getMockImplementation()!
+    const startWrite = vi.fn<() => Response>(() =>
+      Response.json({
+        id: 'job',
+        kind: 'write',
+        status: 'success',
+        filesWritten: 1,
+        filesTotal: 1,
+        result: { status: 'success', filesWritten: 1, filesTotal: 1 },
+      }),
+    )
+    vi.mocked(api).mockImplementation(async (url, init) => (url === `${CHAPTERS_URL}/jobs/write` ? startWrite() : respond(url, init)))
+    await editChapter()
+
+    await button('Save and write to files').trigger('click')
+    await flushPromises()
+    expect(startWrite).not.toHaveBeenCalled()
+
+    await button('Apply my draft').trigger('click')
+    await flushPromises()
+    expect(startWrite).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the draft and requires a new explicit apply after each conflict', async () => {
     const newer = { ...LATEST, revision: 'c'.repeat(64) }
     getChapters.mockResolvedValueOnce(Response.json(LATEST)).mockResolvedValueOnce(Response.json(newer))
