@@ -1,0 +1,22 @@
+{
+  "id": "kobo-no-score-resend",
+  "name": "Scores don't make a Kobo download everything again",
+  "kind": "feature",
+  "area": "Kobo",
+  "what": "A new metadata score or a refreshed recommendation fingerprint is not an edit, so a Kobo isn't sent the book's details again because of it.",
+  "prs": [326],
+  "since": "2026-12-30",
+  "contains": [
+    {
+      "file": "server/src/modules/metadata-score/metadata-score.repository.ts",
+      "text": [
+        ".set({ metadataScore: score, updatedAt: sql`${bookMetadata.updatedAt}` })"
+      ]
+    },
+    {
+      "file": "server/src/modules/embedding/book-embedder.repository.ts",
+      "text": [".set({ embedding, updatedAt: sql`${bookMetadata.updatedAt}` })"]
+    }
+  ],
+  "look": "Any new official code that writes book_metadata in the background should leave updated_at alone too, or every Kobo downloads the details again"
+}
