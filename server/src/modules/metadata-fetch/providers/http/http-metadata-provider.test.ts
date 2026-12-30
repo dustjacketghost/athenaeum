@@ -144,6 +144,22 @@ describe('HttpMetadataProvider', () => {
     expect(neither.tags).toBeUndefined();
   });
 
+  it("takes Romance.io's spice level out of genres and tags (fork)", async () => {
+    const { client, adapter: a } = adapter();
+    client.search.mockResolvedValue({
+      matches: [
+        { providerId: '1', title: 'Both', genres: ['Spice: 4/5 - Explicit open door', 'Romance'] },
+        { providerId: '2', title: 'Only spice', genres: ['Spice: 2/5 - Behind closed doors'] },
+      ],
+    });
+
+    const [both, only] = await a.search({ title: 'x' });
+
+    expect(both).toMatchObject({ genres: ['Romance'], tags: ['Romance'] });
+    expect(only.genres).toBeUndefined();
+    expect(only.tags).toBeUndefined();
+  });
+
   it("tells a record's medium, but only one its provider serves", async () => {
     const { client, adapter: a } = adapter(info({ mediaTypes: ['book', 'comic'] }));
     client.search.mockResolvedValue({

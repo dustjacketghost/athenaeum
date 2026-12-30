@@ -42,4 +42,12 @@ describe('useBookExplicit', () => {
     expect(explicit.passagesFailed.value).toBe(false)
     expect(explicit.passages.value).toEqual(passages)
   })
+
+  it('asks for a review of a Romance.io flag without loading scenes', async () => {
+    api.mockReturnValueOnce(reply(200, { ...flagged, source: 'romance_io', romanceIo: { level: 4, label: 'Explicit open door' } }))
+    const explicit = useBookExplicit(ref(1))
+    await flushPromises()
+    expect(explicit.needsReview.value).toBe(true)
+    expect(api).toHaveBeenCalledTimes(1)
+  })
 })

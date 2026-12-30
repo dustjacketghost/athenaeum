@@ -12,6 +12,7 @@ import type {
 import { markProviderDegraded } from '../../../../common/provider-cache/provider-call-context';
 import type { ProviderCacheSpec } from '../../../../common/provider-cache/provider-cache-spec';
 import { splitMetadataIsbn } from '../../../../common/text-match/isbn-normalize';
+import { withoutSpiceGenres } from '../../../../common/romance-io/spice-genre';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { HttpProviderClient, HttpProviderError } from '../../../metadata-http-provider/http-provider.client';
 import type { ActiveHttpProvider } from '../../../metadata-http-provider/metadata-http-provider.catalog';
@@ -22,8 +23,8 @@ import type { MetadataSearchParams } from '../metadata-search-params';
 import { providerCacheContext } from '../provider-cache';
 
 /** Bump when the spec-to-candidate mapping below changes, so cached answers mapped the old way expire. */
-// Fork: 5 is upstream's 4 (abridged) plus the fork's tags, so answers cached without either are asked again.
-const MAPPING_VERSION = 5;
+// Fork: upstream's 4 (abridged) plus the fork's tags (5) and the spice level taken out of genres (6).
+const MAPPING_VERSION = 6;
 const MAX_MATCHES = 50;
 const MAX_TITLE = 1_000;
 const MAX_DESCRIPTION = 50_000;
@@ -225,9 +226,9 @@ export class HttpMetadataProvider implements MetadataProvider {
       pageCount: integerIn(raw.pages, 1, 100_000),
       isbn13: text(raw.isbn13, 20) ?? isbn.isbn13,
       isbn10: text(raw.isbn10, 20) ?? isbn.isbn10,
-      genres: strings(raw.genres),
+      genres: withoutSpiceGenres(strings(raw.genres)),
       // Fork: the spec has no tags, so a provider's genres (Romance.io's topics) serve as its tags unless it sends its own.
-      tags: strings(raw.tags) ?? strings(raw.genres),
+      tags: withoutSpiceGenres(strings(raw.tags) ?? strings(raw.genres)),
       coverUrl: httpUrl(raw.cover) ?? undefined,
       coverWidth: integerIn(raw.coverWidth, 1, 20_000),
       coverHeight: integerIn(raw.coverHeight, 1, 20_000),

@@ -4,7 +4,8 @@ import { api } from '@/lib/api'
 
 /**
  * Fork: a book's explicit flag in Edit Metadata. The tick box saves with the form; the review buttons
- * save at once. When scene skip set the flag and nobody has checked it yet, the flagged passages load.
+ * save at once. When scene skip or Romance.io set the flag and nobody has checked it yet, it asks for
+ * a review; scene skip's flagged passages load with it.
  */
 export function useBookExplicit(bookId: Ref<number>) {
   const info = ref<BookExplicitInfo | null>(null)
@@ -16,7 +17,8 @@ export function useBookExplicit(bookId: Ref<number>) {
   const passagesFailed = ref(false)
 
   const dirty = computed(() => info.value !== null && draft.value !== info.value.explicit)
-  const needsReview = computed(() => info.value?.explicit === true && info.value.source === 'scene_skip')
+  const byRomanceIo = computed(() => info.value?.source === 'romance_io')
+  const needsReview = computed(() => info.value?.explicit === true && (byRomanceIo.value || info.value.source === 'scene_skip'))
 
   async function loadPassages(id: number) {
     passages.value = null
@@ -44,7 +46,7 @@ export function useBookExplicit(bookId: Ref<number>) {
       if (id !== bookId.value) return
       info.value = body
       draft.value = body.explicit
-      if (needsReview.value) await loadPassages(id)
+      if (needsReview.value && !byRomanceIo.value) await loadPassages(id)
     } catch {
       if (id === bookId.value) loadFailed.value = true
     }

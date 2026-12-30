@@ -6,6 +6,8 @@ import { METADATA_HTTP_PROVIDER_TIMEOUT_MS } from '@bookorbit/types'
 import type { CreateMetadataHttpProviderPayload, MetadataHttpProviderTestResult, MetadataHttpProviderView } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
+import RomanceIoExplicitSetting from './RomanceIoExplicitSetting.vue'
+import { useRomanceIoExplicit } from '../composables/useRomanceIoExplicit'
 import SettingsEditorSheet from '@/features/settings/components/SettingsEditorSheet.vue'
 import type { EditorMenuAction } from '@/features/settings/lib/editor-actions'
 import { formatNumber } from '@/i18n/formatters'
@@ -42,6 +44,16 @@ const clearAuthorization = ref(false)
 const allowPrivateAddress = ref(false)
 const timeoutSeconds = ref(METADATA_HTTP_PROVIDER_TIMEOUT_MS.default / 1000)
 
+const romanceIo = useRomanceIoExplicit(computed(() => (props.open ? (props.provider?.key ?? null) : null)))
+const {
+  shown: romanceIoShown,
+  status: romanceIoStatus,
+  draft: romanceIoLevel,
+  loadFailed: romanceIoLoadFailed,
+  saveFailed: romanceIoSaveFailed,
+  saving: romanceIoSaving,
+} = romanceIo
+
 const isEdit = computed(() => props.provider !== null)
 const name = computed(() => props.provider?.info?.name ?? props.provider?.key ?? '')
 const title = computed(() => (isEdit.value ? name.value : t('settings.metadata.externalProviders.sheet.createTitle')))
@@ -70,6 +82,7 @@ const dirty = computed(() => {
   if (!isEdit.value) return baseUrl.value.trim() !== (props.prefill?.baseUrl ?? '') || authorization.value.trim().length > 0
   const provider = props.provider!
   return (
+    romanceIo.dirty.value ||
     baseUrl.value.trim() !== provider.baseUrl ||
     authorization.value.trim().length > 0 ||
     clearAuthorization.value ||
@@ -81,7 +94,7 @@ const dirty = computed(() => {
 const timeoutValid = computed(
   () => Number.isInteger(timeoutSeconds.value) && timeoutSeconds.value >= minSeconds && timeoutSeconds.value <= maxSeconds,
 )
-const canSave = computed(() => baseUrl.value.trim().length > 0 && timeoutValid.value && !props.busy)
+const canSave = computed(() => baseUrl.value.trim().length > 0 && timeoutValid.value && !props.busy && !romanceIoSaving.value)
 
 const menuActions = computed<EditorMenuAction[]>(() =>
   isEdit.value
@@ -113,8 +126,8 @@ const testLine = computed(() => {
   }
 })
 
-function handleSave() {
-  if (!canSave.value) return
+async function handleSave() {
+  if (!canSave.value || !(await romanceIo.save())) return
   const payload: CreateMetadataHttpProviderPayload & { authorization?: string | null } = {
     baseUrl: baseUrl.value.trim(),
     allowPrivateAddress: allowPrivateAddress.value,
@@ -153,7 +166,7 @@ function handleClearAuthorization() {
     :title="title"
     :description="t('settings.metadata.externalProviders.sheet.description')"
     :dirty="dirty"
-    :busy="busy"
+    :busy="busy || romanceIoSaving"
     :removable="isEdit"
     :remove-label="t('settings.metadata.externalProviders.sheet.remove')"
     :remove-confirm="t('settings.metadata.externalProviders.sheet.removeConfirm', { name })"
@@ -174,6 +187,15 @@ function handleClearAuthorization() {
       <p v-if="error" role="alert" class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
         {{ error }}
       </p>
+
+      <RomanceIoExplicitSetting
+        v-if="romanceIoShown"
+        v-model="romanceIoLevel"
+        :status="romanceIoStatus"
+        :load-failed="romanceIoLoadFailed"
+        :save-failed="romanceIoSaveFailed"
+        :disabled="busy || romanceIoSaving"
+      />
 
       <label class="block space-y-1.5">
         <span class="settings-label">{{ t('settings.metadata.externalProviders.fields.baseUrl') }}</span>

@@ -1400,6 +1400,7 @@ provide(EDIT_METADATA_SHEET, {
       <ExplicitReviewPanel
         v-if="explicitNeedsReview"
         :book-id="book.id"
+        :info="explicitInfo"
         :passages="explicitPassages"
         :saving="explicitSaving"
         :failed="explicitPassagesFailed"

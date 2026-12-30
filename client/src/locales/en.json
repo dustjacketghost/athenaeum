@@ -3332,6 +3332,25 @@
           "notReady": "Run a successful test before enabling this provider.",
           "authorizationUnreadable": "The saved authorization header could not be decrypted. Enter it again before enabling this provider.",
           "generic": "The request to the provider failed."
+        },
+        "romanceIo": {
+          "title": "Mark books Explicit from spice level",
+          "levels": {
+            "off": "Off",
+            "from3": "3+",
+            "from4": "4+",
+            "only5": "5",
+            "openDoor": "Open door",
+            "explicitOpenDoor": "Explicit open door",
+            "explicitAndPlentiful": "Explicit and plentiful"
+          },
+          "progress": "{checked} of {total} books checked, {marked} marked Explicit.",
+          "inactive": "Enable Romance.io to check your library.",
+          "waiting": "Romance.io stopped answering. Checking carries on later.",
+          "removesFlags": "Saving removes the Explicit flags below this level that nobody has reviewed.",
+          "removesAllFlags": "Saving removes Romance.io's Explicit flags that nobody has reviewed.",
+          "loadFailed": "This setting could not be loaded.",
+          "saveFailed": "This setting could not be saved."
         }
       },
       "fieldRules": {
@@ -9353,7 +9372,10 @@
           "hint": "Either choice sticks, even if the book is scanned again.",
           "loading": "Loading the flagged scenes...",
           "loadFailed": "The flagged scenes could not be loaded.",
-          "retry": "Try again"
+          "retry": "Try again",
+          "romanceIoTitle": "Marked explicit by Romance.io",
+          "romanceIoSpice": "Spice {level}/5: {label}",
+          "romanceIoHint": "Either choice sticks, even if the book is checked again."
         },
         "providerIds": "Provider IDs",
         "externalProviderUnavailable": "{provider} is no longer registered, so this id is kept but not used",
@@ -25070,6 +25092,7 @@
         "none": "No scenes to show. The book may have changed since the scan.",
         "notExplicit": "Not marked explicit",
         "bySceneSkip": "Marked by Scene skip, not reviewed yet",
+        "byRomanceIo": "Marked by Romance.io's spice level, not reviewed yet",
         "byHand": "Marked by hand",
         "byFile": "From the book's metadata.json",
         "keep": "Keep",

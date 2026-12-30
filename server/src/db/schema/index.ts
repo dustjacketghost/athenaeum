@@ -71,3 +71,4 @@ export * from './recap-voices';
 export * from './storygraph-ratings';
 export * from './how-it-ends';
 export * from './book-originals';
+export * from './romance-io-checks';
