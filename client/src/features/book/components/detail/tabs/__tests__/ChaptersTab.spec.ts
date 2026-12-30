@@ -116,8 +116,8 @@ afterEach(() => {
 })
 
 describe('chapter save conflicts', () => {
-  it('writes the files too when the save it finishes was to write them', async () => {
-    const writeBack = { ...INITIAL.writeBack, autoWrite: true }
+  it.each([true, false])('writes the files too when the save it finishes was to write them (on every save: %s)', async (autoWrite) => {
+    const writeBack = { ...INITIAL.writeBack, autoWrite }
     getChapters
       .mockReset()
       .mockResolvedValueOnce(Response.json({ ...INITIAL, writeBack }))
@@ -137,9 +137,20 @@ describe('chapter save conflicts', () => {
     vi.mocked(api).mockImplementation(async (url, init) => (url === `${CHAPTERS_URL}/jobs/write` ? startWrite() : respond(url, init)))
     await editChapter()
 
-    await button('Save and write to files').trigger('click')
+    if (autoWrite) {
+      await button('Save and write to files').trigger('click')
+    } else {
+      await wrapper!.get('button[aria-label="More save options"]').trigger('keydown', { key: 'Enter' })
+      await flushPromises()
+      const click = (selector: string, label: string) =>
+        [...document.body.querySelectorAll<HTMLElement>(selector)].find((element) => element.textContent?.trim() === label)!.click()
+      click('[role="menuitem"]', 'Save and write to files')
+      await flushPromises()
+      click('button', 'Write to files')
+    }
     await flushPromises()
     expect(startWrite).not.toHaveBeenCalled()
+    await chapterTitle().trigger('keydown', { key: 's', ctrlKey: true })
 
     await button('Apply my draft').trigger('click')
     await flushPromises()

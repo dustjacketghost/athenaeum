@@ -86,6 +86,18 @@ describe('Editor revisions across our own file changes', () => {
     expect(isExpectedRevision('someone else')).toBe(false);
   });
 
+  it('refuses a draft when a rename changed the order the tracks play in', async () => {
+    const { service, repo } = setup();
+    const unsorted = FILES.map((row) => ({ ...row, sortOrder: null as never }));
+    const swapped = [
+      { ...unsorted[0]!, absolutePath: '/books/Title-Part02.mp3' },
+      { ...unsorted[1]!, absolutePath: '/books/Title-Part01.mp3' },
+    ];
+    repo.findTrackRows.mockResolvedValueOnce(unsorted).mockResolvedValueOnce(swapped);
+    await service.trackRename(1, () => Promise.resolve('done'));
+    expect(service.isSameRevision(revisionOf(unsorted), revisionOf(swapped))).toBe(false);
+  });
+
   it('keeps a draft valid across a rename, but not when a rescan lands in between', async () => {
     const { service, repo } = setup();
     const renamed = FILES.map((row) => ({ ...row, absolutePath: row.absolutePath.replace('/books', '/books/Series') }));

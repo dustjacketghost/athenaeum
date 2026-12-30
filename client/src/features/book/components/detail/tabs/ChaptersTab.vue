@@ -312,6 +312,7 @@ const autoWrite = computed(() => state.value?.writeBack.available === true && st
 let writeAfterSave = false
 
 async function handleSave() {
+  if (busy.value || saveConflict.value) return
   writeAfterSave = autoWrite.value
   if (!writeAfterSave) {
     await saveDraft()

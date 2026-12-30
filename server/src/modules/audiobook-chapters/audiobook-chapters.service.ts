@@ -99,7 +99,10 @@ export class AudiobookChaptersService {
     };
   }
 
-  /** Fork: the same for a rename, which moves the files but leaves the audio alone. Call under the book's lock. */
+  /**
+   * Fork: the same for a rename, which moves the files but leaves the audio alone. Tracks without a sort order
+   * play in path order, so a rename that changes what plays when is a real change. Call under the book's lock.
+   */
   async trackRename<T>(bookId: number, rename: () => Promise<T>): Promise<T> {
     const [state, before] = await Promise.all([this.repo.findChapterState(bookId), this.repo.findTrackRows(bookId)]);
     const result = await rename();
@@ -107,7 +110,12 @@ export class AudiobookChaptersService {
     const newPaths = new Map(after.map((row) => [row.id, row.absolutePath]));
     const moved = before.map((row) => ({ ...row, absolutePath: newPaths.get(row.id) ?? row.absolutePath }));
     const current = computeChapterEditorRevision(newState, after);
-    if (computeChapterEditorRevision(state, moved) === current) this.carryRevision(computeChapterEditorRevision(state, before), current);
+    const playback = (rows: typeof before) =>
+      audiobookLayout(rows)
+        .tracks.map((track) => track.id)
+        .join();
+    if (playback(before) === playback(after) && computeChapterEditorRevision(state, moved) === current)
+      this.carryRevision(computeChapterEditorRevision(state, before), current);
     return result;
   }
 
