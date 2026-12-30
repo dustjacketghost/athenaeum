@@ -101,7 +101,7 @@ function dismiss() {
           :display-mode="fit"
           :disable-spine="audio"
           class="block w-full overflow-hidden rounded-md"
-          :class="cover.aspect"
+          :class="[cover.aspect, fit !== 'fill-crop' && 'book-cover-surface--spine-fitted']"
         >
           <BookCoverArtwork
             :src="item.coverUrl"

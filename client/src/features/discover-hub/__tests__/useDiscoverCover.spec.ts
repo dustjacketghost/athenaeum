@@ -34,6 +34,7 @@ function covers() {
     square: tiles[index]!.classes().includes(shelfCover('square').tile),
     ratio: art.props('frameAspectRatio'),
     mode: art.props('mode'),
+    fittedSpine: tiles[index]!.find('.book-cover-surface--spine-fitted').exists(),
   }))
 }
 
@@ -45,16 +46,16 @@ describe('Discover covers follow the cover style', () => {
 
   it('keeps each book in its own shape on Automatic', () => {
     expect(covers()).toEqual([
-      { square: false, ratio: '2/3', mode: 'fill-crop' },
-      { square: true, ratio: '1/1', mode: 'fill-crop' },
+      { square: false, ratio: '2/3', mode: 'fill-crop', fittedSpine: false },
+      { square: true, ratio: '1/1', mode: 'fill-crop', fittedSpine: false },
     ])
   })
 
   it('draws every book square on Audiobook, a tall picture fitted rather than cropped', () => {
     coverStyle.value = 'audio'
     expect(covers()).toEqual([
-      { square: true, ratio: '1/1', mode: 'blurred-fit' },
-      { square: true, ratio: '1/1', mode: 'fill-crop' },
+      { square: true, ratio: '1/1', mode: 'blurred-fit', fittedSpine: true },
+      { square: true, ratio: '1/1', mode: 'fill-crop', fittedSpine: false },
     ])
   })
 
@@ -62,8 +63,8 @@ describe('Discover covers follow the cover style', () => {
     coverStyle.value = 'ebook'
     bookCoverDisplayMode.value = 'natural-bottom'
     expect(covers()).toEqual([
-      { square: false, ratio: '2/3', mode: 'fill-crop' },
-      { square: false, ratio: '2/3', mode: 'natural-bottom' },
+      { square: false, ratio: '2/3', mode: 'fill-crop', fittedSpine: false },
+      { square: false, ratio: '2/3', mode: 'natural-bottom', fittedSpine: true },
     ])
   })
 })
