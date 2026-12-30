@@ -1372,7 +1372,7 @@ describe('BookDockIngestService', () => {
     it.each([
       [{ isbn10: '0-306-40615-2' }, { isbn13: '9780306406157' }, 90],
       [{ isbn13: '978-0-306-40615-7' }, { isbn13: '9780306406157' }, 95],
-      [{ isbn10: '0306406152' }, { isbn13: '9780525512196' }, 10],
+      [{ isbn10: '0306406152' }, { isbn13: '9780525512196' }, 0],
     ])('compares dock ISBN editions across formats (%j, %j)', async (embedded, fetched, confidence) => {
       const { service, appSettings, repo, metadataFetchPipeline } = makeService();
       appSettings.isBookDockAutoFetchEnabled.mockResolvedValue(true);
@@ -1400,7 +1400,7 @@ describe('BookDockIngestService', () => {
       expect(repo.update).toHaveBeenLastCalledWith(10, { status: 'ready' });
     });
 
-    it('computes low confidence for conflicting ISBN values', async () => {
+    it('scores the other details when the ISBNs differ', async () => {
       const { service, appSettings, repo, metadataFetchPipeline } = makeService();
       appSettings.isBookDockAutoFetchEnabled.mockResolvedValue(true);
       repo.findById.mockResolvedValue({
@@ -1412,7 +1412,7 @@ describe('BookDockIngestService', () => {
       (metadataFetchPipeline as any).runWithSources = vi.fn().mockResolvedValue({
         resolved: {
           title: 'Dune',
-          isbn13: '9780312890173',
+          isbn13: '9780441013593',
           authors: ['Frank Herbert'],
         },
         sources: {},
@@ -1424,7 +1424,7 @@ describe('BookDockIngestService', () => {
         11,
         expect.objectContaining({
           status: 'ready',
-          confidence: 10,
+          confidence: 95,
         }),
       );
     });
@@ -1469,39 +1469,39 @@ describe('BookDockIngestService', () => {
         'an exact Cyrillic title and author',
         { title: 'Война и мир', authors: ['Лев Толстой'] },
         { title: 'Война и мир', authors: ['Лев Толстой'] },
-        85,
+        100,
       ],
-      ['a numbered Cyrillic title against its unnumbered form', { title: '01 Пример названия' }, { title: 'Пример названия' }, 37],
+      ['a numbered Cyrillic title against its unnumbered form', { title: '01 Пример названия' }, { title: 'Пример названия' }, 43],
       ['unrelated Cyrillic titles', { title: 'Первая книга' }, { title: 'Другая история' }, 0],
-      ['different Cyrillic authors', { title: 'Example', authors: ['Лев Толстой'] }, { title: 'Example', authors: ['Михаил Булгаков'] }, 55],
+      ['different Cyrillic authors', { title: 'Example', authors: ['Лев Толстой'] }, { title: 'Example', authors: ['Михаил Булгаков'] }, 65],
       ['an unrelated Japanese book', { title: 'ノルウェイの森', authors: ['村上春樹'] }, { title: '雪国', authors: ['川端康成'] }, 0],
       [
         'an exact Japanese title and author',
         { title: 'ノルウェイの森', authors: ['村上春樹'] },
         { title: 'ノルウェイの森', authors: ['村上春樹'] },
-        85,
+        100,
       ],
       ['titles differing only in kana voicing', { title: 'ガラス' }, { title: 'カラス' }, 0],
-      ['an exact Devanagari title', { title: 'हिन्दी साहित्य' }, { title: 'हिन्दी साहित्य' }, 55],
+      ['an exact Devanagari title', { title: 'हिन्दी साहित्य' }, { title: 'हिन्दी साहित्य' }, 65],
       ['different Devanagari titles', { title: 'गोदान' }, { title: 'निर्मला' }, 0],
-      ['an Arabic title with and without vowel pointing', { title: 'كِتَاب' }, { title: 'كتاب' }, 55],
+      ['an Arabic title with and without vowel pointing', { title: 'كِتَاب' }, { title: 'كتاب' }, 65],
       [
         'a Latin title with and without accents',
         { title: 'Les Misérables', authors: ['Émile Zola'] },
         { title: 'Les Miserables', authors: ['Emile Zola'] },
-        85,
+        100,
       ],
-      ['a decomposed accent against a precomposed one', { title: 'Cafe\u0301 Society' }, { title: 'Caf\u00e9 Society' }, 55],
+      ['a decomposed accent against a precomposed one', { title: 'Cafe\u0301 Society' }, { title: 'Caf\u00e9 Society' }, 65],
       ['punctuation-only titles', { title: '...' }, { title: '!!!' }, 0],
       ['two titles made only of stop words', { title: 'The' }, { title: 'It' }, 0],
       [
         'a title made only of a stop word, matched exactly',
         { title: 'It', authors: ['Stephen King'] },
         { title: 'It', authors: ['King, Stephen'] },
-        85,
+        100,
       ],
-      ['a single-letter title, matched exactly', { title: 'V.' }, { title: 'V' }, 55],
-      ['a Latin title and author', { title: 'Example', authors: ['Jane Smith'] }, { title: 'Example', authors: ['Jane Smith'] }, 85],
+      ['a single-letter title, matched exactly', { title: 'V.' }, { title: 'V' }, 65],
+      ['a Latin title and author', { title: 'Example', authors: ['Jane Smith'] }, { title: 'Example', authors: ['Jane Smith'] }, 100],
     ])('scores %s', async (_label, embedded, fetched, confidence) => {
       const { service, appSettings, repo, metadataFetchPipeline } = makeService();
       appSettings.isBookDockAutoFetchEnabled.mockResolvedValue(true);

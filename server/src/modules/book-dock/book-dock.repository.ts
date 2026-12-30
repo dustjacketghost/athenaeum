@@ -73,6 +73,13 @@ export type BookDockMatchCheckRow = Pick<
   'id' | 'dockId' | 'targetLibraryId' | 'embeddedMetadata' | 'fetchedMetadata' | 'selectedMetadata'
 >;
 
+export type BookDockRescoreRow = Pick<BookDockFileRow, 'id' | 'fileName' | 'confidence' | 'embeddedMetadata' | 'fetchedMetadata'> & {
+  /** Fingerprint of the details the score is worked out from. */
+  scoredFrom: string;
+};
+
+const SCORED_FROM = sql<string>`md5(concat(${bookDockFiles.embeddedMetadata}::text, '|', ${bookDockFiles.fetchedMetadata}::text))`;
+
 /** Matching reads titles, authors and ids; the long text would only make a page of rows heavy. */
 function withoutBulkyFields(
   column: typeof bookDockFiles.embeddedMetadata | typeof bookDockFiles.fetchedMetadata | typeof bookDockFiles.selectedMetadata,
@@ -417,6 +424,47 @@ export class BookDockRepository {
       )
       .orderBy(asc(bookDockFiles.id))
       .limit(limit);
+  }
+
+  /** Fork. Files whose stored match score may be out of date, oldest first, a page at a time. */
+  async findFilesToRescore(limit: number, afterId = 0): Promise<BookDockRescoreRow[]> {
+    return this.db
+      .select({
+        id: bookDockFiles.id,
+        fileName: bookDockFiles.fileName,
+        confidence: bookDockFiles.confidence,
+        embeddedMetadata: withoutBulkyFields(bookDockFiles.embeddedMetadata),
+        fetchedMetadata: withoutBulkyFields(bookDockFiles.fetchedMetadata),
+        scoredFrom: SCORED_FROM,
+      })
+      .from(bookDockFiles)
+      .where(
+        and(
+          eq(bookDockFiles.status, 'ready'),
+          isNotNull(bookDockFiles.confidence),
+          isNotNull(bookDockFiles.fetchedMetadata),
+          gt(bookDockFiles.id, afterId),
+        ),
+      )
+      .orderBy(asc(bookDockFiles.id))
+      .limit(limit);
+  }
+
+  /** Fork. Leaves a file alone when its details changed since they were read, and does not count as an edit of it. */
+  async replaceConfidence(row: Pick<BookDockRescoreRow, 'id' | 'confidence' | 'scoredFrom'>, confidence: number): Promise<boolean> {
+    const rows = await this.db
+      .update(bookDockFiles)
+      .set({ confidence, updatedAt: sql`${bookDockFiles.updatedAt}` })
+      .where(
+        and(
+          eq(bookDockFiles.id, row.id),
+          eq(bookDockFiles.status, 'ready'),
+          sql`${bookDockFiles.confidence} is not distinct from ${row.confidence}`,
+          eq(SCORED_FROM, row.scoredFrom),
+        ),
+      )
+      .returning({ id: bookDockFiles.id });
+    return rows.length > 0;
   }
 
   async findById(id: number): Promise<BookDockFileRow | undefined> {

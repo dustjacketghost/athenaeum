@@ -694,16 +694,18 @@ export type BookOrbitFolderMetadata = { formatVersion: 1 } & Pick<
 
 /** Fork. One field's share of a Book Dock match score. */
 export interface BookDockConfidencePart {
-  field: "title" | "authors" | "year" | "series";
+  /** `isbn` and `volume` appear only when they differ, and take points off. */
+  field: "title" | "authors" | "year" | "series" | "isbn" | "volume";
   points: number;
+  /** The fields that count add up to 100. Zero for one left out of the score. */
   max: number;
-  /** False when the file or the looked-up details had nothing for this field, so it could not count. */
+  /** False when the file or the looked-up details had nothing for this field. A `max` above zero means that cost points. */
   compared: boolean;
 }
 
 /**
- * Fork. Why a Book Dock file scored what it did: either an ISBN decided it outright, or the
- * points each field earned.
+ * Fork. Why a Book Dock file scored what it did: either the same ISBN decided it outright, or the
+ * points each field earned or lost.
  */
 export type BookDockConfidenceBreakdown =
-  { kind: "isbn"; match: "isbn13" | "isbn10" | "conflict"; score: number } | { kind: "fields"; parts: BookDockConfidencePart[]; score: number };
+  { kind: "isbn"; match: "isbn13" | "isbn10"; score: number } | { kind: "fields"; parts: BookDockConfidencePart[]; score: number };

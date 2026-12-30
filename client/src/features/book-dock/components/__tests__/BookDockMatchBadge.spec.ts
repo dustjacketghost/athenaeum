@@ -11,22 +11,22 @@ function mountBadge(props: InstanceType<typeof BookDockMatchBadge>['$props']) {
 describe('BookDockMatchBadge', () => {
   it('shows the points each field earned when hovered', async () => {
     const wrapper = mountBadge({
-      confidence: 85,
+      confidence: 65,
       badgeClass: '',
       breakdown: {
         kind: 'fields',
-        score: 85,
+        score: 65,
         parts: [
-          { field: 'title', points: 55, max: 55, compared: true },
-          { field: 'authors', points: 30, max: 30, compared: true },
-          { field: 'year', points: 0, max: 10, compared: false },
-          { field: 'series', points: 0, max: 5, compared: false },
+          { field: 'title', points: 65, max: 65, compared: true },
+          { field: 'authors', points: 0, max: 35, compared: false },
+          { field: 'year', points: 0, max: 0, compared: false },
+          { field: 'series', points: 0, max: 0, compared: false },
         ],
       },
     })
 
-    expect(wrapper.text()).toContain('85% match')
-    await wrapper.find('button').trigger('mouseenter')
+    expect(wrapper.text()).toContain('65% match')
+    await wrapper.find('button').trigger('pointerenter', { pointerType: 'mouse' })
     await nextTick()
 
     const card = await vi.waitFor(() => {
@@ -35,9 +35,35 @@ describe('BookDockMatchBadge', () => {
       return found
     })
     expect(card?.textContent).toContain('Title')
-    expect(card?.textContent).toContain('55 / 55')
+    expect(card?.textContent).toContain('65 / 65')
+    expect(card?.textContent).toContain('missing, 0 / 35')
     expect(card?.textContent).toContain('not compared')
     expect(document.body.textContent).toContain('Not compared means')
+    wrapper.unmount()
+  })
+
+  it('shows what a different ISBN and volume number took off', async () => {
+    const wrapper = mountBadge({
+      confidence: 75,
+      badgeClass: '',
+      breakdown: {
+        kind: 'fields',
+        score: 75,
+        parts: [
+          { field: 'title', points: 65, max: 65, compared: true },
+          { field: 'authors', points: 35, max: 35, compared: true },
+          { field: 'isbn', points: -5, max: 0, compared: true },
+          { field: 'volume', points: -20, max: 0, compared: true },
+        ],
+      },
+    })
+
+    await wrapper.find('button').trigger('click')
+    await nextTick()
+
+    const rows = [...document.body.querySelectorAll('[data-testid="match-breakdown-fields"] tr')].map((row) => row.textContent)
+    expect(rows).toContain('Different ISBN-5')
+    expect(rows).toContain('Different volume number-20')
     wrapper.unmount()
   })
 
@@ -48,6 +74,18 @@ describe('BookDockMatchBadge', () => {
     await nextTick()
 
     expect(document.body.querySelector('[data-testid="match-breakdown-isbn"]')?.textContent).toContain('ISBN-13')
+    wrapper.unmount()
+  })
+
+  it.each(['touch', 'pen'])('stays open after a %s tap, which enters the badge before it clicks', async (pointerType) => {
+    const wrapper = mountBadge({ confidence: 60, badgeClass: '', breakdown: null })
+    const button = wrapper.find('button')
+
+    await button.trigger('pointerenter', { pointerType })
+    await button.trigger('pointerleave', { pointerType })
+    await button.trigger('click')
+
+    expect(button.attributes('aria-expanded')).toBe('true')
     wrapper.unmount()
   })
 

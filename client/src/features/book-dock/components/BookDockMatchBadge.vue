@@ -17,7 +17,7 @@ const props = defineProps<{
   narrowHidden?: boolean
 }>()
 
-const { t } = useI18n()
+const { t, n } = useI18n()
 const open = ref(false)
 let closeTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -26,20 +26,23 @@ const isbnSentence = computed(() => {
   if (props.breakdown?.kind !== 'isbn') return null
   return t(`bookDock.layout.row.matchBreakdown.${props.breakdown.match}`)
 })
-const anyNotCompared = computed(() => parts.value.some((part) => !part.compared))
+const anyNotCompared = computed(() => parts.value.some((part) => !part.compared && part.max === 0))
 
 function cancelClose() {
   if (closeTimer) clearTimeout(closeTimer)
   closeTimer = null
 }
 
-function handleEnter() {
+/** A finger or pen tap also enters the badge first; opening there would leave the click after it to close the card. */
+function handleEnter(event: PointerEvent) {
+  if (event.pointerType !== 'mouse') return
   cancelClose()
   open.value = true
 }
 
 /** A short delay, so moving the pointer from the badge onto the card does not close it. */
-function handleLeave() {
+function handleLeave(event: PointerEvent) {
+  if (event.pointerType !== 'mouse') return
   cancelClose()
   closeTimer = setTimeout(() => {
     open.value = false
@@ -71,14 +74,14 @@ function fieldLabel(part: BookDockConfidencePart) {
         :data-narrow-hidden="narrowHidden ? '1' : undefined"
         :aria-expanded="open"
         :aria-label="t('bookDock.layout.row.matchBreakdown.show', { percent: confidence })"
-        @mouseenter="handleEnter"
-        @mouseleave="handleLeave"
+        @pointerenter="handleEnter"
+        @pointerleave="handleLeave"
         @click="handleClick"
       >
         {{ t('bookDock.layout.row.match', { percent: confidence }) }}
       </button>
     </PopoverAnchor>
-    <PopoverContent class="w-64 p-3 text-xs" side="top" align="start" @mouseenter="handleEnter" @mouseleave="handleLeave">
+    <PopoverContent class="w-64 p-3 text-xs" side="top" align="start" @pointerenter="handleEnter" @pointerleave="handleLeave">
       <p class="mb-2 font-semibold text-foreground">{{ t('bookDock.layout.row.matchBreakdown.title') }}</p>
 
       <p v-if="isbnSentence" class="text-muted-foreground" data-testid="match-breakdown-isbn">{{ isbnSentence }}</p>
@@ -89,7 +92,9 @@ function fieldLabel(part: BookDockConfidencePart) {
             <tr v-for="part in parts" :key="part.field">
               <td class="py-0.5 text-muted-foreground">{{ fieldLabel(part) }}</td>
               <td class="py-0.5 text-right text-foreground">
-                <span v-if="part.compared">{{ t('bookDock.layout.row.matchBreakdown.points', { points: part.points, max: part.max }) }}</span>
+                <span v-if="part.points < 0" data-testid="match-breakdown-penalty">{{ n(part.points) }}</span>
+                <span v-else-if="part.compared">{{ t('bookDock.layout.row.matchBreakdown.points', { points: part.points, max: part.max }) }}</span>
+                <span v-else-if="part.max > 0">{{ t('bookDock.layout.row.matchBreakdown.missing', { max: part.max }) }}</span>
                 <span v-else class="text-muted-foreground">{{ t('bookDock.layout.row.matchBreakdown.notCompared') }}</span>
               </td>
             </tr>
