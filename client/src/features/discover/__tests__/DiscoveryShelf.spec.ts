@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
+import { useDisplaySettings } from '@/composables/useDisplaySettings'
+import { shelfCover } from '@/features/dashboard/lib/shelf-tiles'
 import DiscoveryCard from '../components/DiscoveryCard.vue'
 import QuickRequestCard from '@/features/book-requests/components/QuickRequestCard.vue'
 import RequestSplitButton from '@/features/discover-hub/components/RequestSplitButton.vue'
@@ -192,6 +194,24 @@ describe('Beyond your library', () => {
     await flushPromises()
     expect(wrapper.get('button.group').text()).not.toContain('Requested')
     wrapper.unmount()
+  })
+
+  it('gives its covers and their placeholders the shape of the reader’s cover style', async () => {
+    const { coverStyle } = useDisplaySettings()
+    coverStyle.value = 'ebook'
+    try {
+      user.value.settings.discoveryAcknowledged = true
+      const pending = deferredResponse()
+      mocks.api.mockReturnValueOnce(pending.promise)
+      const wrapper = mount(DiscoveryShelf, { props: { path: 'books/9', book: true }, global })
+      await flushPromises()
+      expect(wrapper.get('div[aria-hidden=true].overflow-hidden .bg-muted').classes()).toContain(shelfCover('portrait').tile)
+      pending.resolve(response(page))
+      await flushPromises()
+      expect(wrapper.getComponent(DiscoveryCard).classes()).toContain(shelfCover('portrait').tile)
+    } finally {
+      coverStyle.value = 'auto'
+    }
   })
 
   it('hides a work immediately and undoes the change without another lookup', async () => {

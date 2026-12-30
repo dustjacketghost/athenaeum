@@ -22,24 +22,45 @@ import {
 
 export const FOLLOW_PAGE_SIZE = 50
 
-export type ReleaseView = 'covers' | 'calendar'
+const RELEASE_VIEWS = ['covers', 'list', 'calendar'] as const
+export type ReleaseView = (typeof RELEASE_VIEWS)[number]
 const VIEW_KEY = 'bookorbit.newReleases.view'
 
-/** The last view this browser used; per viewer, so it lives in the browser. */
-export function readReleaseView(): ReleaseView {
+const RELEASE_DAY_VIEWS = ['covers', 'list'] as const
+export type ReleaseDayView = (typeof RELEASE_DAY_VIEWS)[number]
+const DAY_VIEW_KEY = 'bookorbit.newReleases.dayView'
+
+function readView<View extends string>(key: string, views: readonly [View, ...View[]]): View {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'covers'
+    const saved = localStorage.getItem(key)
+    return views.find((view) => view === saved) ?? views[0]
   } catch {
-    return 'covers'
+    return views[0]
   }
 }
 
-export function saveReleaseView(view: ReleaseView): void {
+function saveView(key: string, view: string): void {
   try {
-    localStorage.setItem(VIEW_KEY, view)
+    localStorage.setItem(key, view)
   } catch {
     // A view that cannot be remembered still applies now.
   }
+}
+
+/** The last view this browser used; per viewer, so it lives in the browser. */
+export function readReleaseView(): ReleaseView {
+  return readView(VIEW_KEY, RELEASE_VIEWS)
+}
+export function saveReleaseView(view: ReleaseView): void {
+  saveView(VIEW_KEY, view)
+}
+
+/** How the calendar shows the books of the picked day. */
+export function readReleaseDayView(): ReleaseDayView {
+  return readView(DAY_VIEW_KEY, RELEASE_DAY_VIEWS)
+}
+export function saveReleaseDayView(view: ReleaseDayView): void {
+  saveView(DAY_VIEW_KEY, view)
 }
 
 /** Whether a release date has passed, by the local calendar. */

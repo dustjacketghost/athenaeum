@@ -186,15 +186,55 @@ describe('Coming soon', () => {
     expect(wrapper.find('[data-testid="sheet"] [role="status"]').exists()).toBe(false)
   })
 
-  it('remembers the calendar, whose entries open the same card', async () => {
+  it('lists every book by date with a date for each format, and says which are out', async () => {
+    const wrapper = await open()
+    await wrapper.get('[data-testid="coming-soon-list"]').trigger('click')
+    expect(localStorage.getItem('bookorbit.newReleases.view')).toBe('list')
+    expect(titles(wrapper)).toEqual(['out', 'next', 'twin'])
+    const dates = (key: string) =>
+      ['ebook', 'audiobook'].map((kind) => wrapper.get(`[data-work-key="${key}"] [data-testid="coming-soon-${kind}-date"]`).text())
+    expect(dates('out')).toEqual(['Ebook, Out now', ''])
+    expect(dates('next')).toEqual(['Ebook, Mar 9', 'Audiobook, Mar 16'])
+    const lines = (key: string) =>
+      wrapper
+        .findAll(`[data-work-key="${key}"] [data-testid="coming-soon-row-line"]`)
+        .map((line) => [line.text(), line.findAll('[role="img"]').map((icon) => icon.attributes('aria-label'))])
+    expect(lines('next')).toEqual([
+      ['Mar 9', ['Ebook']],
+      ['Mar 16', ['Audiobook']],
+    ])
+    expect(lines('twin')).toEqual([['Mar 9', ['Ebook', 'Audiobook']]])
+  })
+
+  it('opens, hides and requests from a row of the list', async () => {
+    localStorage.setItem('bookorbit.newReleases.view', 'list')
+    const wrapper = await open()
+    await wrapper.get('[data-work-key="next"] [data-testid="coming-soon-row-open"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="sheet"]').text()).toContain('The whole summary')
+    await wrapper.get('[data-work-key="out"] button[aria-label="Not interested in Out"]').trigger('click')
+    await flushPromises()
+    expect(mocks.setNewReleaseHidden).toHaveBeenCalledWith(1, true)
+    mocks.getNewReleases.mockResolvedValue(overview([twin]))
+    await wrapper.get('[data-work-key="next"] [data-testid="coming-soon-row-request"]').trigger('click')
+    await flushPromises()
+    expect(mocks.requestNewRelease).toHaveBeenCalledWith(2, undefined)
+    expect(titles(wrapper)).toEqual(['twin'])
+  })
+
+  it('shows the picked calendar day as covers or a list, and remembers which', async () => {
     const wrapper = await open()
     await wrapper.get('[data-testid="coming-soon-calendar"]').trigger('click')
     expect(localStorage.getItem('bookorbit.newReleases.view')).toBe('calendar')
+    expect(wrapper.find('[data-testid="calendar-day-list"]').exists()).toBe(false)
     await wrapper.get('[data-day="2027-03-16"]').trigger('click')
-    const entry = wrapper.get('[data-testid="calendar-release"]')
-    expect(entry.text()).toContain('The Saga #4')
-    expect(entry.text()).toContain('Audiobook')
-    await entry.trigger('click')
+    const chips = wrapper.findAll('[data-work-key="next"] [data-testid="discover-card-date"]')
+    expect(chips.map((chip) => chip.find('[aria-hidden="true"]:not(svg)').exists())).toEqual([true, false])
+    expect(chips[0]!.text()).toContain('Mar 9')
+    await wrapper.get('[data-testid="calendar-day-list"]').trigger('click')
+    expect(localStorage.getItem('bookorbit.newReleases.dayView')).toBe('list')
+    expect(localStorage.getItem('bookorbit.newReleases.view')).toBe('calendar')
+    await wrapper.get('[data-work-key="next"] [data-testid="coming-soon-row-open"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="sheet"]').text()).toContain('The whole summary')
   })

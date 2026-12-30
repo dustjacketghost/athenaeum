@@ -1,24 +1,32 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BookOpen, Headphones } from '@lucide/vue'
 import type { NewReleaseItem } from '@bookorbit/types'
 import { formatConjunctionList, formatDate } from '@/i18n/formatters'
 import { parseReleaseDate } from '@/features/new-releases/composables/useNewReleases'
 import { releaseDays } from '../lib/release-suggestion'
+import { SHELF_DAY_KEY } from '../lib/shelf-day'
 
 /**
- * Fork: which format comes out when. The shelf already names the first day beside the cover, so the
- * first chip holds icons alone; a format that follows later gets a chip with its own date.
+ * Fork: which format comes out when. The shelf already names its day beside the cover, so that day's
+ * chip holds icons alone; a format that comes out on another day gets a chip with its own date.
  */
 const props = defineProps<{ release: NewReleaseItem }>()
 const { t } = useI18n()
+const shelfDay = inject(SHELF_DAY_KEY, null)
 
 const chips = computed(() =>
   releaseDays(props.release).map(({ day, ebook, audiobook }, index) => {
     const date = formatDate(parseReleaseDate(day), { month: 'short', day: 'numeric' })
     const formats = [...(ebook ? [t('newReleases.request.ebook')] : []), ...(audiobook ? [t('newReleases.request.audiobook')] : [])]
-    return { day, ebook, audiobook, date: index === 0 ? '' : date, label: `${formatConjunctionList(formats)}, ${date}` }
+    return {
+      day,
+      ebook,
+      audiobook,
+      date: (shelfDay ? day === shelfDay.value : index === 0) ? '' : date,
+      label: `${formatConjunctionList(formats)}, ${date}`,
+    }
   }),
 )
 </script>

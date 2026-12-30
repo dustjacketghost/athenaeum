@@ -4,6 +4,7 @@ import type { DiscoverSuggestion } from '@bookorbit/types'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { SHELF_COVERS_ACROSS, shelfCover } from '@/features/dashboard/lib/shelf-tiles'
 import type { DiscoveryCardInfo } from '../lib/card-info'
+import { useDiscoverCover } from '@/features/discover-hub/composables/useDiscoverCover'
 import DiscoveryCard from './DiscoveryCard.vue'
 
 /**
@@ -18,6 +19,7 @@ const props = defineProps<{
   labelFor?: (item: DiscoverSuggestion) => string | undefined
 }>()
 const emit = defineEmits<{ select: [item: DiscoverSuggestion]; dismiss: [item: DiscoverSuggestion]; empty: [] }>()
+const { shapeOf } = useDiscoverCover()
 const list = useTemplateRef<HTMLElement>('list')
 const { cardInfoMode, gridCardPrimaryLabel, gridCardSecondaryLabel } = useDisplaySettings()
 const info = computed<DiscoveryCardInfo>(() => ({
@@ -53,7 +55,7 @@ async function dismiss(item: DiscoverSuggestion) {
       leave-active-class="hidden"
       move-class="motion-safe:transition-transform motion-safe:duration-200"
     >
-      <li v-for="item in items" :key="item.workKey" :data-work-key="item.workKey" :class="shelfCover(item.coverShape).tile">
+      <li v-for="item in items" :key="item.workKey" :data-work-key="item.workKey" :class="shelfCover(shapeOf(item.coverShape)).tile">
         <DiscoveryCard
           class="w-full"
           :item="item"

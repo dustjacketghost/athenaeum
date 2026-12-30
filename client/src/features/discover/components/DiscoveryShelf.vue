@@ -12,6 +12,7 @@ import { providerIconPath } from '@/features/book/lib/provider-icons'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { ROW_COVER_WIDTH, SHELF_COVERS_ACROSS, shelfCover, type RowCoverSize } from '@/features/dashboard/lib/shelf-tiles'
 import { MIN_SHELF_ROWS, chunkIntoBands, effectiveShelfRows } from '@/features/dashboard/lib/shelf-rows'
+import { useDiscoverCover } from '@/features/discover-hub/composables/useDiscoverCover'
 import DiscoveryCard from './DiscoveryCard.vue'
 import DiscoveryDetailsSheet from './DiscoveryDetailsSheet.vue'
 import { useCanRequestFromDiscovery, useDiscoveryRequests } from '../composables/useDiscoveryRequests'
@@ -32,6 +33,7 @@ const props = withDefaults(
   { size: 'md' },
 )
 const { t } = useI18n()
+const { shapeOf } = useDiscoverCover()
 const canRequest = useCanRequestFromDiscovery()
 const track = useTemplateRef<HTMLElement>('track')
 const status = useTemplateRef<HTMLElement>('status')
@@ -41,7 +43,7 @@ const { suggestions, dismiss, asking, loading, outcome, partial, cursor, cooling
 )
 const { requested, requestsFor, markRequested } = useDiscoveryRequests(suggestions, canRequest)
 const sources = useDiscoverySources()
-const placeholder = computed(() => discoveryCoverShape(sources.value))
+const placeholder = computed(() => shapeOf(discoveryCoverShape(sources.value)))
 const sourceNames = computed(() => formatConjunctionList(sources.value.map((source) => t(sourceLabelKey(source)))))
 const hasResults = computed(() => suggestions.value.length > 0)
 const initialLoading = computed(() => loading.value && !hasResults.value)
@@ -237,7 +239,7 @@ function closeDetails() {
             :item="item"
             :requested="requested.has(item.workKey)"
             :show-sources="sources.length > 1"
-            :class="shelfCover(item.coverShape).tile"
+            :class="shelfCover(shapeOf(item.coverShape)).tile"
             @select="showDetails"
             @dismiss="hideSuggestion"
           />
