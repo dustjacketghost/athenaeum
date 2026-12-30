@@ -7,6 +7,7 @@ import {
   type BookMetadataLockField,
 } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import { useFirstPublishedFill } from '@/features/book/composables/useFirstPublishedFill'
 import type { MetadataPatch } from '@/features/book/composables/useMetadataDiff'
 import { effectiveMetadata, isAwaitingMetadataExtraction } from '../lib/file-display'
 import { formFromMetadata, hasInvalidSeriesIndex, metadataFromForm, type BookDockEditorForm } from '../lib/dock-editor-form'
@@ -23,6 +24,7 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
   const detail = useBookDockDetail()
   const base = ref<BookDockMetadata>({})
   const form = reactive<BookDockEditorForm>(formFromMetadata({}))
+  const firstPublished = useFirstPublishedFill(form, () => isLocked('originalPublishedYear'))
   const awaitingExtraction = computed(() => isAwaitingMetadataExtraction(file.value))
   const seriesIndexInvalid = computed(() => hasInvalidSeriesIndex(form))
   const coverUploading = ref(false)
@@ -39,6 +41,9 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
     loading = true
     base.value = { ...metadata }
     Object.assign(form, formFromMetadata(metadata))
+    // Not saved for being shown: filing fills the same year, and a saved record would outrank fetched details.
+    firstPublished.start()
+    firstPublished.follow()
     // The form watcher runs after this tick; the flag stops it from saving what was only loaded.
     queueMicrotask(() => {
       loading = false
@@ -134,8 +139,9 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
   // ── Search results, the file's own details, covers and chapters ─────────
 
   /** A search or compare result. Locked fields keep their value, as on a book page. */
-  function applyPatch(patch: MetadataPatch, covers: { coverUrl?: string; otherCoverUrl?: string; ageGroupId?: number }) {
+  function applyPatch(patch: MetadataPatch, covers: { coverUrl?: string; otherCoverUrl?: string; ageGroupId?: number; firstPublishedYear?: number }) {
     const current = metadataFromForm(form, base.value)
+    if (firstPublished.filled.value && !isLocked('originalPublishedYear')) current.originalPublishedYear = undefined
     const incoming: Partial<BookDockMetadata> = { ...patch, customMetadata: undefined }
     for (const field of form.lockedFields) delete (incoming as Record<string, unknown>)[field]
     if (isLocked('seriesName')) {
@@ -153,6 +159,7 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
       next.otherFormatCoverPicked = true
     }
     if ('seriesName' in incoming && !('seriesMemberships' in incoming)) next.seriesMemberships = undefined
+    if (next.originalPublishedYear == null && !isLocked('originalPublishedYear')) next.originalPublishedYear = covers.firstPublishedYear
     if (covers.ageGroupId !== undefined) next.ageGroupId = covers.ageGroupId
     load(next)
     return saveNow()
@@ -225,6 +232,7 @@ export function useBookDockEditor(file: Ref<BookDockFile>, onUpdated: (file: Boo
     fileId: computed(() => file.value.id),
     form,
     base,
+    firstPublished,
     awaitingExtraction,
     seriesIndexInvalid,
     saved: detail.saved,

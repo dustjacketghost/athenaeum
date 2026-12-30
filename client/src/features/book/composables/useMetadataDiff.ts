@@ -210,6 +210,8 @@ export interface MetadataDiffApply {
   audioCoverUrl?: string
   /** Fork. An age group picked among the genre words, by name. */
   ageGroup?: string
+  /** Fork. The first year known to the result the published date came from, for a book left without one. */
+  firstPublishedYear?: number
 }
 
 export type GenreWriteMode = 'merge' | 'replace'
@@ -685,7 +687,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
 
   const hasCopied = computed(() => picks.size > 0 || ratingPicks.size > 0 || wordPicks.size > 0)
 
-  function buildPatch(): { formPatch: MetadataPatch; coverUrl?: string; ageGroup?: string } {
+  function buildPatch(): { formPatch: MetadataPatch; coverUrl?: string; ageGroup?: string; firstPublishedYear?: number } {
     const formPatch: MetadataPatch = {}
     let coverUrl: string | undefined
     const comicPatch: Partial<ComicMetadataFields> = {}
@@ -823,7 +825,8 @@ export function useMetadataDiff(input: MetadataDiffInput) {
       }
     }
 
-    return ageGroup ? { formPatch, coverUrl, ageGroup } : { formPatch, coverUrl }
+    const firstPublishedYear = isLocked('publishedDate') ? undefined : picks.get('publishedDate')?.originalPublishedYear
+    return { formPatch, coverUrl, ...(ageGroup ? { ageGroup } : {}), ...(firstPublishedYear ? { firstPublishedYear } : {}) }
   }
 
   /**
