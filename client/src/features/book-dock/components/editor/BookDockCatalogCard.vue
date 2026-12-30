@@ -19,7 +19,7 @@ const props = defineProps<{ isAudiobook: boolean }>()
 
 const { t } = useI18n()
 const editor = injectBookDockEditor()
-const { form, base, isLocked, toggleLock } = editor
+const { form, base, firstPublished, isLocked, toggleLock } = editor
 const { search: searchLanguage } = useLanguageSearch()
 
 const providers = ref<MetadataProviderInfo[] | null>(null)
@@ -69,11 +69,13 @@ function handlePublishedDateInput(event: Event) {
   const value = (event.target as HTMLInputElement).value
   form.publishedDate = value
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) form.publishedYear = Number(value.slice(0, 4))
+  firstPublished.follow()
 }
 
 function handlePublishedYearInput(event: Event) {
   form.publishedYear = readInt(event)
   form.publishedDate = ''
+  firstPublished.follow()
 }
 
 function handlePageCountInput(event: Event) {
@@ -81,6 +83,7 @@ function handlePageCountInput(event: Event) {
 }
 
 function handleFirstPublishedInput(event: Event) {
+  firstPublished.release()
   form.originalPublishedYear = readInt(event)
 }
 

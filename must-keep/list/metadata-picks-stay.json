@@ -1,0 +1,30 @@
+{
+  "id": "metadata-picks-stay",
+  "name": "Applying search results never loses a pick or a full date",
+  "kind": "feature",
+  "area": "Metadata search",
+  "what": "In metadata search (Library Dock and library), a picked value stays picked when Use is pressed again with a result open that has nothing for it. All fields keeps a full published date when the result only knows the year.",
+  "prs": [328],
+  "since": "2026-12-30",
+  "contains": [
+    {
+      "file": "client/src/features/book/components/metadata-match/MetadataMatchFieldRow.vue",
+      "text": [
+        "const from = value !== 'keep' && !actionable.value ? otherCandidate.value : null",
+        "emit('decide', props.field.key, value, from)"
+      ]
+    },
+    {
+      "file": "client/src/features/book/composables/useMetadataDiff.ts",
+      "text": [
+        "field.pickedCandidate !== null && !field.hasDiff",
+        "field.minorReason !== 'yearOnly'",
+        "if (!isTakenWithAll(field)) continue"
+      ]
+    },
+    {
+      "file": "client/src/features/book/components/metadata-match/MetadataMatchWorkspace.spec.ts",
+      "text": ["a description picked from another result (fork)"]
+    }
+  ]
+}

@@ -32,6 +32,7 @@ import {
   type BookChapterEditor,
   type BookChaptersErrorCode,
   type BookChaptersState,
+  type BookFileWriteActivity,
   type BookChaptersProtection,
   type BookChapterTrack,
   type BookChapterVersion,
@@ -150,6 +151,12 @@ export class ChapterEditorService {
       this.logFailure(event, bookId, startedAt, error);
       throw error;
     }
+  }
+
+  /** Fork: the metadata write a chapter save may be waiting behind, so the editor can show how long is left. */
+  async fileWriteActivity(bookId: number, user: RequestUser): Promise<BookFileWriteActivity> {
+    await this.bookService.verifyBookAccess(bookId, user, 'editor');
+    return this.fileWriteService.metadataWriteActivity(bookId);
   }
 
   /** Fork: the Protected badge. Protects or unprotects the list as it stands, so a list that needs no edit can still be kept. */
@@ -642,7 +649,7 @@ export class ChapterEditorService {
   }
 
   private assertCurrent(context: EditorContext, baseRevision: string): void {
-    if (context.revision !== baseRevision) {
+    if (!this.audiobookChapters.isSameRevision(baseRevision, context.revision)) {
       throw this.coded(ConflictException, BOOK_CHAPTERS_ERROR_CODES.stale, 'Chapters changed since they were loaded');
     }
   }

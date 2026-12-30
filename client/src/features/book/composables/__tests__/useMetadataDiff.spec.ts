@@ -175,6 +175,23 @@ describe('useMetadataDiff', () => {
     expect(diff.stagedByCandidate.value.get('google:g2')).toBe(1)
   })
 
+  it("hands over the first year known to the picked date's result, apart from the picked fields", () => {
+    const hardcover: MetadataCandidate = {
+      provider: 'hardcover',
+      providerId: 'dune',
+      originalPublishedYear: 1965,
+      publishedDate: '2019-10-01',
+      publishedYear: 2019,
+    }
+    const diff = setup(hardcover, { current: { ...mockCurrent, originalPublishedYear: null, publishedDate: null, publishedYear: null } })
+    expect(diff.buildPatch()).not.toHaveProperty('firstPublishedYear')
+    diff.setField('publishedDate', 'use')
+
+    const patch = diff.buildPatch()
+    expect(patch.firstPublishedYear).toBe(1965)
+    expect(patch.formPatch).not.toHaveProperty('originalPublishedYear')
+  })
+
   it('offers the first published year as its own row and applies it as a number, leaving the published year alone', () => {
     const hardcover: MetadataCandidate = { provider: 'hardcover', providerId: 'dune', originalPublishedYear: 1965, publishedYear: 2019 }
     const diff = setup(hardcover, { current: { ...mockCurrent, originalPublishedYear: null } })
@@ -408,6 +425,23 @@ describe('useMetadataDiff', () => {
     diff.toggleField('publishedDate')
 
     expect(diff.buildPatch().formPatch).toMatchObject({ publishedDate: '1965-08-01', publishedYear: 1965 })
+  })
+
+  it('keeps a full date when all fields are taken from a result that only knows the year', () => {
+    const diff = setup(
+      { provider: 'google', providerId: 'g1', title: 'Google Title', publishedYear: 2024 },
+      { current: { ...mockCurrent, publishedDate: '2024-03-05', publishedYear: 2024 } },
+    )
+    const count = diff.takeAllCount.value
+    diff.takeAll()
+    const { formPatch } = diff.buildPatch()
+    expect(formPatch.title).toBe('Google Title')
+    expect(formPatch).not.toHaveProperty('publishedDate')
+    expect(formPatch).not.toHaveProperty('publishedYear')
+
+    diff.setField('publishedDate', 'use')
+    expect(diff.buildPatch().formPatch).toMatchObject({ publishedDate: null, publishedYear: 2024 })
+    expect(diff.staged.value).toHaveLength(count + 1)
   })
 
   it('uses the publishedYear lock for publishedDate picks', () => {

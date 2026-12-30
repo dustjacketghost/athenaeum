@@ -116,6 +116,7 @@ function makeService(
     saveLookedUpChapters: vi.fn().mockResolvedValue(undefined),
     restoreFileChapters: vi.fn().mockResolvedValue(undefined),
     setChaptersLocked: vi.fn().mockResolvedValue(undefined),
+    isSameRevision: vi.fn().mockImplementation((expected: string, current: string) => expected === current),
   };
   const metadataService = { readEmbeddedChapters: vi.fn().mockResolvedValue([]) };
   const lockedFields = options.lockedFields ?? [];

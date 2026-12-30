@@ -948,6 +948,26 @@ describe('EditMetadataTab edition fields', () => {
     expect(body.metadata).toEqual({ issueDate: { date: '1927-03-12', precision: 'day', endDate: null } })
   })
 
+  it('fills a blank first published year from the published year, until it is typed', async () => {
+    const wrapper = mountTab(makeBook({ publishedDate: null, publishedYear: null, originalPublishedYear: null }))
+    await flushPromises()
+    const year = wrapper.get<HTMLInputElement>('[data-field="publishedYear"] input[type="number"]')
+    const first = wrapper.get<HTMLInputElement>('[data-field="originalPublishedYear"] input')
+
+    await year.setValue('2023')
+    expect(first.element.value).toBe('2023')
+    await first.setValue('2015')
+    await year.setValue('2024')
+    expect(first.element.value).toBe('2015')
+  })
+
+  it('leaves a first published year the book already has when the published year changes', async () => {
+    const wrapper = mountTab(makeBook({ publishedDate: null, publishedYear: 2015, originalPublishedYear: 2015 }))
+    await flushPromises()
+    await wrapper.get('[data-field="publishedYear"] input[type="number"]').setValue('2023')
+    expect(wrapper.get<HTMLInputElement>('[data-field="originalPublishedYear"] input').element.value).toBe('2015')
+  })
+
   it('clears the first published year when the box is emptied', async () => {
     const wrapper = mountTab(makeBook({ originalPublishedYear: 1965 }))
     await flushPromises()

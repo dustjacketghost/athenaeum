@@ -114,6 +114,7 @@ describe('FileWriteService', () => {
     const notificationService = {
       notify: vi.fn().mockResolvedValue(undefined),
     };
+    const onRewritten = vi.fn();
     const selfWriteRegistry = new SelfWriteRegistry();
     const service = new FileWriteService(
       { beginFileWrites: vi.fn().mockResolvedValue(null) } as never,
@@ -126,11 +127,12 @@ describe('FileWriteService', () => {
       coverStore as never,
       {
         recordCurrentRevision: vi.fn(),
+        trackFileRewrites: vi.fn().mockResolvedValue(onRewritten),
         withWriteSnapshot: vi.fn((_id, work) => work(() => fileWriteRepo.setLastWrittenAt(_id, new Date()))),
       } as never,
     );
 
-    return { service, fileWriteRepo, registry, writer, lockService, notificationService, selfWriteRegistry, coverStore };
+    return { service, fileWriteRepo, registry, writer, lockService, notificationService, selfWriteRegistry, coverStore, onRewritten };
   }
 
   beforeEach(() => {
@@ -504,6 +506,33 @@ describe('FileWriteService', () => {
       expect(epub.fileWriteRepo.findFieldsEverWritten).not.toHaveBeenCalled();
       expect(dryRun.fileWriteRepo.findFieldsEverWritten).not.toHaveBeenCalled();
     });
+  });
+
+  it('says how far a metadata write has copied, and passes on the new hash before storing it', async () => {
+    const { service, fileWriteRepo, writer, onRewritten } = makeService();
+    const file = { id: 1, absolutePath: '/books/lib/book.m4b', format: 'm4b', sizeBytes: 57, fileHash: 'old', libraryId: 2, role: 'content' };
+    fileWriteRepo.findPrimaryFileForBook.mockResolvedValue(file);
+    fileWriteRepo.findFilesForBook.mockResolvedValue([file]);
+    fileWriteRepo.loadPayload.mockResolvedValue({ title: 'Dune', authors: [] });
+    computeFileHashMock.mockReset().mockResolvedValue('new');
+    const seen: unknown[] = [];
+    writer.write.mockImplementation((_path: string, _payload: unknown, options: { onCopied: (fraction: number) => void }) => {
+      seen.push(service.metadataWriteActivity(5));
+      options.onCopied(0.42);
+      seen.push(service.metadataWriteActivity(5), service.metadataWriteActivity(6));
+      return Promise.resolve({ status: 'success', fieldsWritten: ['title'], durationMs: 1 });
+    });
+
+    await service.writeToFile(5, 'auto');
+
+    expect(seen).toEqual([
+      { active: true, percent: null },
+      { active: true, percent: 42 },
+      { active: false, percent: null },
+    ]);
+    expect(service.metadataWriteActivity(5)).toEqual({ active: false, percent: null });
+    expect(onRewritten).toHaveBeenCalledWith(1, 'new');
+    expect(onRewritten.mock.invocationCallOrder[0]).toBeLessThan(fileWriteRepo.updateFileStateAfterMetadataWrite.mock.invocationCallOrder[0]!);
   });
 
   it('updates file hash and scanner identity fields after successful write', async () => {
@@ -1482,7 +1511,7 @@ describe('FileWriteService', () => {
         notificationService as never,
         new SelfWriteRegistry(),
         { resolve: vi.fn().mockResolvedValue(null) } as never,
-        { recordCurrentRevision: vi.fn() } as never,
+        { recordCurrentRevision: vi.fn(), trackFileRewrites: vi.fn() } as never,
       );
 
       fileWriteRepo.findPrimaryFileForBook.mockResolvedValue({
@@ -1513,7 +1542,7 @@ describe('FileWriteService', () => {
         notificationService as never,
         new SelfWriteRegistry(),
         { resolve: vi.fn().mockResolvedValue(null) } as never,
-        { recordCurrentRevision: vi.fn() } as never,
+        { recordCurrentRevision: vi.fn(), trackFileRewrites: vi.fn() } as never,
       );
 
       fileWriteRepo.findPrimaryFileForBook.mockResolvedValue({

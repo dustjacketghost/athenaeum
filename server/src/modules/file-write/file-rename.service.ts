@@ -1,6 +1,6 @@
 import { PathService } from '../path/path.service';
 import { libraryFilePolicy, READ_ONLY_LIBRARY_MESSAGE } from '../../common/services/library-file-policy';
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { access, mkdir, rename as fsRename } from 'fs/promises';
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, sep } from 'path';
@@ -13,6 +13,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { pathsReferToSameEntry } from '../../common/utils/path-identity.utils';
 import { resolveSingleFileBookPath } from '../../common/utils/book-path.utils';
 import { AppSettingsService } from '../app-settings/app-settings.service';
+import { AudiobookChaptersService } from '../audiobook-chapters/audiobook-chapters.service';
 import { NotificationService } from '../notification/notification.service';
 import type { BookFilePathUpdate, BookRenameData } from './file-rename.repository';
 import { FileRenameRepository } from './file-rename.repository';
@@ -52,6 +53,7 @@ export class FileRenameService implements OnModuleDestroy {
     private readonly notificationService: NotificationService,
     private readonly config: ConfigService,
     private readonly selfWriteRegistry: SelfWriteRegistry,
+    @Optional() private readonly audiobookChapters?: AudiobookChaptersService,
   ) {
     this.debounceMs = resolvePositiveInteger(this.config.get('fileWrite.debounceMs'), DEFAULT_RENAME_DEBOUNCE_MS);
   }
@@ -97,7 +99,7 @@ export class FileRenameService implements OnModuleDestroy {
   }
 
   async performRename(bookId: number, userId: number, force = false, suppressNotification = false): Promise<FileRenameResult> {
-    return this.lockService.withLock(bookOperationLockKey(bookId), () => this.performRenameLocked(bookId, userId, force, suppressNotification));
+    return this.renameLocked(bookId, () => this.performRenameLocked(bookId, userId, force, suppressNotification));
   }
 
   /** For a caller that suppressed this service's notifications and has no other way to report a skip. */
@@ -111,7 +113,11 @@ export class FileRenameService implements OnModuleDestroy {
    * asks for that to be put right; with neither on, nothing is renamed.
    */
   async renameAfterFilesJoined(bookId: number, userId: number): Promise<FileRenameResult> {
-    return this.lockService.withLock(bookOperationLockKey(bookId), () => this.performRenameLocked(bookId, userId, false, true, true));
+    return this.renameLocked(bookId, () => this.performRenameLocked(bookId, userId, false, true, true));
+  }
+
+  private renameLocked(bookId: number, rename: () => Promise<FileRenameResult>): Promise<FileRenameResult> {
+    return this.lockService.withLock(bookOperationLockKey(bookId), () => this.audiobookChapters?.trackRename(bookId, rename) ?? rename());
   }
 
   private async performRenameLocked(

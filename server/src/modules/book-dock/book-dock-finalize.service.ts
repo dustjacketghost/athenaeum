@@ -71,6 +71,7 @@ import { isInsideRoot } from '../../common/utils/file-move.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { resolveExistingPathSpelling } from '../../common/utils/path-identity.utils';
 import { resolveSingleFileBookPath } from '../../common/utils/book-path.utils';
+import { firstPublishedYearOf } from '../../common/utils/first-published.utils';
 import { normalizePublishedDate, publishedYearFromDateKey } from '../../common/utils/published-date.utils';
 import { buildPatternTokens, patternReferencesPrimaryVolume, patternReferencesToken } from '../../common/utils/pattern-tokens.utils';
 import { DB } from '../../db';
@@ -2223,7 +2224,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       metadata: {
         ...meta,
         ...volume,
-        originalPublishedYear: normalizePublishedYear(meta.originalPublishedYear),
+        originalPublishedYear: firstPublishedYearOf(meta),
         seriesMemberships: finalizeSeriesMemberships(meta.seriesMemberships, meta.seriesName ?? null, meta.seriesIndex ?? null),
       },
       authors: meta.authors,
@@ -2764,7 +2765,7 @@ function normalizeFinalizeMetadata(meta: BookDockMetadata | null | undefined): N
     publishedDate,
     publishedYear: publishedDate ? publishedYearFromDateKey(publishedDate) : normalizePublishedYear(normalizedMeta?.publishedYear),
     editionName: normalizeText(normalizedMeta?.editionName, 500),
-    originalPublishedYear: normalizePublishedYear(normalizedMeta?.originalPublishedYear),
+    originalPublishedYear: normalizedMeta ? firstPublishedYearOf(normalizedMeta) : null,
     language: normalizeLanguage(normalizedMeta?.language),
     pageCount: normalizeInteger(normalizedMeta?.pageCount),
     seriesName,

@@ -82,7 +82,10 @@ function uniqueProviders(entry: OtherValue): MetadataCandidate[] {
 
 function choose(value: FieldDecision) {
   if (props.field.isLocked) return
-  emit('decide', props.field.key, value)
+  // Fork: with nothing to use in the open result, the value picked from another result stays picked.
+  const from = value !== 'keep' && !actionable.value ? otherCandidate.value : null
+  if (from) emit('decide', props.field.key, value, from)
+  else emit('decide', props.field.key, value)
 }
 
 function optionEnabled(value: string): boolean {

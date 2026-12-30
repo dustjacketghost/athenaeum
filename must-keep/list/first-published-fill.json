@@ -1,0 +1,55 @@
+{
+  "id": "first-published-fill",
+  "name": "First Published fills itself in",
+  "kind": "feature",
+  "area": "Metadata",
+  "what": "A blank First Published takes the Published Date's year in the Library Dock, in Edit Metadata and when filing. Books already in the library were filled once. A typed, sourced, saved or locked year is never changed.",
+  "prs": [329],
+  "since": "2026-12-30",
+  "files": [
+    "client/src/features/book/composables/__tests__/useFirstPublishedFill.spec.ts",
+    "client/src/features/book/composables/useFirstPublishedFill.ts",
+    "server/src/common/utils/first-published.utils.ts",
+    "server/src/modules/first-published/first-published-backfill.service.test.ts",
+    "server/src/modules/first-published/first-published-backfill.service.ts",
+    "server/src/modules/first-published/first-published.module.ts",
+    "server/src/modules/first-published/first-published.repository.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/components/editor/BookDockCatalogCard.vue",
+      "text": ["firstPublished.follow()", "firstPublished.release()"]
+    },
+    {
+      "file": "client/src/features/book-dock/composables/useBookDockEditor.ts",
+      "text": ["useFirstPublishedFill(form"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": [
+        "useFirstPublishedFill(form",
+        "firstPublished.start()",
+        "fillFirstPublished(formPatch"
+      ]
+    },
+    {
+      "file": "client/src/features/book/components/metadata-match/MetadataMatchWorkspace.vue",
+      "text": ["firstPublishedYear"]
+    },
+    {
+      "file": "client/src/features/book/composables/useMetadataDiff.ts",
+      "text": ["picks.get('publishedDate')?.originalPublishedYear"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["FirstPublishedModule"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": [
+        "originalPublishedYear: firstPublishedYearOf(meta)",
+        "firstPublishedYearOf(normalizedMeta)"
+      ]
+    }
+  ]
+}

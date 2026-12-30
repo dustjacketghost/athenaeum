@@ -52,7 +52,7 @@ function emitUpdated(updated: BookDockFile) {
 const editor = useBookDockEditor(toRef(props, 'file'), emitUpdated)
 const { idOf: ageGroupIdOf } = useAgeGroups()
 provideBookDockEditor(editor)
-const { form, base, awaitingExtraction, saved, saveError } = editor
+const { form, base, firstPublished, awaitingExtraction, saved, saveError } = editor
 
 const destination = useBookDestination({ defaultToFirstLibrary: true })
 const { libraryId: targetLibraryId, folderId: targetFolderId, hasDestination, fetchLibraries } = destination
@@ -225,7 +225,7 @@ const currentSource = computed<MetadataSource>(() => {
     publisher: m.publisher ?? null,
     publishedDate: m.publishedDate ?? null,
     publishedYear: m.publishedYear ?? null,
-    originalPublishedYear: m.originalPublishedYear ?? null,
+    originalPublishedYear: firstPublished.filled.value ? null : (m.originalPublishedYear ?? null),
     language: m.language ?? null,
     pageCount: m.pageCount ?? null,
     seriesName: m.seriesName ?? null,
@@ -331,6 +331,7 @@ async function handleApply(patch: MetadataDiffApply) {
     coverUrl,
     otherCoverUrl: otherCoverMedium.value ? other : undefined,
     ...(ageGroupId !== null ? { ageGroupId } : {}),
+    firstPublishedYear: patch.firstPublishedYear,
   })
   backToEditor()
 }

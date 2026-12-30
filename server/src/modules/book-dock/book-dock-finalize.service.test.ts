@@ -2928,6 +2928,21 @@ describe('BookDockFinalizeService', () => {
     expect(updateChain.set).toHaveBeenCalledWith(expect.objectContaining({ editionName: 'Full Cast', originalPublishedYear: 1999 }));
   });
 
+  it.each([
+    ['takes the published year when blank', { publishedDate: '2023-03-14' }, 2023],
+    ['keeps its own year', { publishedYear: 2023, originalPublishedYear: 2015 }, 2015],
+    ['stays blank when locked', { publishedYear: 2023, lockedFields: ['originalPublishedYear'] }, undefined],
+  ])('applyMetadata: first published %s', async (_case, metadata, expected) => {
+    const { service, db } = makeService();
+    const updateChain = { set: vi.fn(), where: vi.fn().mockResolvedValue(undefined) };
+    updateChain.set.mockReturnValue(updateChain);
+    db.update.mockReturnValue(updateChain);
+
+    await (service as any).applyMetadata(19, makeRow({ embeddedMetadata: metadata as BookDockMetadata, selectedMetadata: null, coverPath: null }));
+
+    expect(updateChain.set).toHaveBeenCalledWith(expect.objectContaining({ originalPublishedYear: expected }));
+  });
+
   it('applyMetadata preserves legacy fetched duration and strips rating timestamps during finalization', async () => {
     const { service, db, bookReadService } = makeService();
     const updateChain = {

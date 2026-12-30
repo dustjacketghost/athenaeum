@@ -80,6 +80,7 @@ import MetadataReminderSheet from '@/features/metadata-reminders/components/Meta
 import MetadataSourceCard from './MetadataSourceCard.vue'
 import CustomMetadataValueInput from '../../CustomMetadataValueInput.vue'
 import ExplicitReviewPanel from './ExplicitReviewPanel.vue'
+import { useFirstPublishedFill } from '@/features/book/composables/useFirstPublishedFill'
 import { useBookExplicit } from '@/features/book/composables/useBookExplicit'
 import AgeGroupPicker from '@/features/age-groups/components/AgeGroupPicker.vue'
 import { useBookAgeGroup } from '@/features/age-groups/composables/useBookAgeGroup'
@@ -317,11 +318,13 @@ async function loadAvailableMetadataProviders(bookId: number) {
 }
 
 function handleOriginalPublishedYearInput(e: Event) {
+  firstPublished.release()
   setIntField('originalPublishedYear', e)
 }
 
 function handlePublishedYearInput(e: Event) {
   setIntField('publishedYear', e)
+  firstPublished.follow()
 }
 
 function handlePageCountInput(e: Event) {
@@ -362,15 +365,17 @@ function setPublishedDateField(e: Event) {
   form.publishedDate = value || null
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     form.publishedYear = Number(value.slice(0, 4))
+    firstPublished.follow()
   }
 }
 
+const firstPublished = useFirstPublishedFill(form, () => isIssue.value || isLocked('originalPublishedYear'))
 let watchedBookId: number | null = null
 watch(
   () => props.book,
   (book) => {
     const switchedBook = watchedBookId !== book.id
-    syncFromBook(book)
+    if (syncFromBook(book)) firstPublished.start()
     if (switchedBook || (!saving.value && !locksDirty.value)) loadLocks(book)
     watchedBookId = book.id
   },
@@ -548,6 +553,7 @@ function handleReset() {
   explicit.resetDraft()
   ageGroup.reset()
   reset()
+  firstPublished.start()
   resetLocks()
   coverPanel.value?.reset()
   startIssueDateOver()
@@ -732,6 +738,12 @@ function applyPublishedPatch(formPatch: MetadataPatch, skippedFields: BookMetada
   return 1
 }
 
+/** Fork: a year from the source is its own; one the source left out comes from the published date. */
+function fillFirstPublished(formPatch: MetadataPatch, known?: number) {
+  if (formPatch.originalPublishedYear != null) firstPublished.release()
+  else if (formPatch.publishedDate !== undefined || formPatch.publishedYear !== undefined) firstPublished.follow(known)
+}
+
 function applyComicPatch(formPatch: MetadataPatch, skippedFields: BookMetadataLockField[]): number {
   if (!formPatch.comicMetadata) return 0
   let updated = 0
@@ -812,7 +824,11 @@ function applyExternalProviderIdsPatch(formPatch: MetadataPatch): number {
 
 type FetchedCovers = Partial<Record<CoverMedium, string>>
 
-function applyPatchToForm(formPatch: MetadataPatch, covers: FetchedCovers): { skippedFields: BookMetadataLockField[]; updatedCount: number } {
+function applyPatchToForm(
+  formPatch: MetadataPatch,
+  covers: FetchedCovers,
+  firstPublishedYear?: number,
+): { skippedFields: BookMetadataLockField[]; updatedCount: number } {
   const skippedFields: BookMetadataLockField[] = []
   let updatedCount = 0
   const hasSeriesMembershipPatch = formPatch.seriesMemberships !== undefined
@@ -823,6 +839,7 @@ function applyPatchToForm(formPatch: MetadataPatch, covers: FetchedCovers): { sk
     if (hasSeriesMembershipPatch && (field === 'seriesName' || field === 'seriesIndex')) continue
     if (applyDirectPatchField(field, formPatch[field], skippedFields)) updatedCount++
   }
+  fillFirstPublished(formPatch, firstPublishedYear)
   updatedCount += applyComicPatch(formPatch, skippedFields)
   updatedCount += applyAudioPatch(formPatch, skippedFields)
   updatedCount += applyCustomMetadataPatch(formPatch)
@@ -850,9 +867,9 @@ function showApplyResult(skippedFields: BookMetadataLockField[], updatedCount: n
   toast.info(t('book.detail.editMetadata.applyResult', { skipped: skippedPart, updated: updatedPart }))
 }
 
-function handleApply({ formPatch, coverUrl, audioCoverUrl, ageGroup: pickedAgeGroup }: MetadataDiffApply) {
+function handleApply({ formPatch, coverUrl, audioCoverUrl, ageGroup: pickedAgeGroup, firstPublishedYear }: MetadataDiffApply) {
   if (formDisabled.value) return
-  const { skippedFields, updatedCount } = applyPatchToForm(formPatch, { ebook: coverUrl, audio: audioCoverUrl })
+  const { skippedFields, updatedCount } = applyPatchToForm(formPatch, { ebook: coverUrl, audio: audioCoverUrl }, firstPublishedYear)
   const ageGroupId = pickedAgeGroup ? ageGroupIdOf(pickedAgeGroup) : null
   if (ageGroupId !== null) ageGroupDraft.value = ageGroupId
   showApplyResult(skippedFields, updatedCount)

@@ -29,6 +29,8 @@ const props = defineProps<{
   writing: boolean
   /** How much of the audio files is copied, 0 to 100; null while the write waits its turn. */
   writePercent?: number | null
+  /** An earlier rewrite of the same files that the save or write is waiting for. */
+  earlierWrite?: { percent: number | null } | null
 }>()
 
 const lock = defineModel<boolean>('lock', { required: true })
@@ -96,6 +98,7 @@ watch(
   },
 )
 
+const showProgress = computed(() => props.writing || Boolean(props.saving && props.earlierWrite))
 const canSave = computed(() => props.dirty && !props.saving && !props.writing && props.errorCount === 0)
 const canWrite = computed(() => Boolean(props.writeBack?.available) && !props.saving && !props.writing)
 /** This library writes chapters into the audio files on every save, so Save says so. */
@@ -173,8 +176,10 @@ function handleLock(value: boolean) {
       </template>
     </div>
 
-    <p v-if="writing" class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground" :class="{ 'flex-1': compact }" role="status">
-      <span class="truncate">{{ t('book.detail.chapters.writeFiles.writing') }}</span>
+    <p v-if="showProgress" class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground" :class="{ 'flex-1': compact }" role="status">
+      <span class="truncate">{{
+        earlierWrite ? t('book.detail.chapters.writeFiles.earlierWrite') : t('book.detail.chapters.writeFiles.writing')
+      }}</span>
     </p>
     <p
       v-else-if="dirty && errorCount > 0"
@@ -228,12 +233,18 @@ function handleLock(value: boolean) {
         {{ t('book.detail.chapters.save.discard') }}
       </Button>
       <div v-if="!conflict" class="relative flex items-center">
-        <ChapterWriteProgress v-if="writing" class="absolute inset-0" :percent="writePercent ?? null" :compact="compact" />
+        <ChapterWriteProgress
+          v-if="showProgress"
+          class="absolute inset-0"
+          :percent="(earlierWrite ? earlierWrite.percent : writePercent) ?? null"
+          :waiting="Boolean(earlierWrite)"
+          :compact="compact"
+        />
         <Button
           size="sm"
           type="button"
           class="rounded-e-none"
-          :class="{ invisible: writing }"
+          :class="{ invisible: showProgress }"
           :disabled="!canSave"
           :title="autoWrite ? t('book.detail.chapters.save.autoWriteHint') : undefined"
           @click="handleSave"
@@ -249,7 +260,7 @@ function handleLock(value: boolean) {
               size="sm"
               type="button"
               class="rounded-s-none border-s border-primary-foreground/25 px-2"
-              :class="{ invisible: writing }"
+              :class="{ invisible: showProgress }"
               :disabled="saving || writing"
               :aria-label="t('book.detail.chapters.writeFiles.more')"
             >

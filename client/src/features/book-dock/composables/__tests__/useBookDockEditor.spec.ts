@@ -30,11 +30,11 @@ const FILE = {
   selectedMetadata: { title: 'Dune', chapters: [{ title: 'One', startMs: 0 }] },
 } as unknown as BookDockFile
 
-function setup() {
+function setup(file = FILE) {
   let editor!: BookDockEditor
   const Host = defineComponent({
     setup() {
-      editor = useBookDockEditor(ref(FILE), () => undefined)
+      editor = useBookDockEditor(ref(file), () => undefined)
       return () => h('div')
     },
   })
@@ -111,5 +111,60 @@ describe('useBookDockEditor saves', () => {
     expect(pending.at(-1)!.record).toMatchObject({ genres: ['Romance'], ageGroupId: 4 })
     for (const entry of pending) entry.resolve({ ...FILE })
     wrapper.unmount()
+  })
+
+  describe('First published', () => {
+    const dated = (extra: BookDockMetadata = {}) => ({ ...FILE, selectedMetadata: { title: 'Dune', publishedYear: 2023, ...extra } }) as BookDockFile
+
+    async function applied(file: BookDockFile, ...args: Parameters<BookDockEditor['applyPatch']>) {
+      pending.length = 0
+      const { editor, wrapper } = setup(file)
+      await flushPromises()
+      void editor.applyPatch(...args)
+      await flushPromises()
+      const { record } = pending.at(-1)!
+      for (const entry of pending) entry.resolve({ ...file })
+      wrapper.unmount()
+      return record
+    }
+
+    it("shows a blank one as the published year without saving the file for it, unless it's locked", async () => {
+      pending.length = 0
+      const open = setup(dated())
+      const locked = setup(dated({ lockedFields: ['originalPublishedYear'] }))
+      await flushPromises()
+      expect(open.editor.form.originalPublishedYear).toBe(2023)
+      expect(locked.editor.form.originalPublishedYear).toBeNull()
+      open.wrapper.unmount()
+      locked.wrapper.unmount()
+      await flushPromises()
+      expect(pending).toHaveLength(0)
+    })
+
+    it('moves a filled year with a picked date, and leaves a saved one', async () => {
+      const patch = { publishedDate: '2024-05-01', publishedYear: 2024 }
+      expect((await applied(dated(), patch, {})).originalPublishedYear).toBe(2024)
+      expect((await applied(dated({ originalPublishedYear: 2015 }), patch, {})).originalPublishedYear).toBe(2015)
+    })
+
+    it("takes the picked date's own first year over a filled one, not over a saved or locked one", async () => {
+      const patch = { publishedDate: '2024-05-01', publishedYear: 2024 }
+      const known = { firstPublishedYear: 1965 }
+      expect((await applied(dated(), patch, known)).originalPublishedYear).toBe(1965)
+      expect((await applied(dated({ originalPublishedYear: 2015 }), patch, known)).originalPublishedYear).toBe(2015)
+      expect((await applied(dated({ lockedFields: ['originalPublishedYear'] }), patch, known)).originalPublishedYear).toBeUndefined()
+    })
+
+    it('keeps a filled year that was then locked', async () => {
+      pending.length = 0
+      const { editor, wrapper } = setup(dated())
+      await flushPromises()
+      editor.toggleLock('originalPublishedYear')
+      void editor.applyPatch({ publishedYear: 2024 }, { firstPublishedYear: 1965 })
+      await flushPromises()
+      expect(pending.at(-1)!.record.originalPublishedYear).toBe(2023)
+      for (const entry of pending) entry.resolve({ ...FILE })
+      wrapper.unmount()
+    })
   })
 })
