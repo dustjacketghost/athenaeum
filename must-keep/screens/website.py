@@ -260,7 +260,7 @@ def main():
                     (out / "ids.json").write_text(json.dumps(fill(books, data, database, name)))
                 say(f"{name}: running")
                 if args.serve:
-                    print(f"http://127.0.0.1:{PORT}  {USER['username']} / {USER['password']}  (stop it with Ctrl+C)", flush=True)
+                    print(f"http://127.0.0.1:{PORT}  (the sign-in is USER in website.py, Ctrl+C stops it)", flush=True)
                     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
                     try:
                         signal.pause()
