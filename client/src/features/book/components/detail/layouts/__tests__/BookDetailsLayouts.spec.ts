@@ -189,6 +189,14 @@ describe('Book details layouts', () => {
     expect(wrapper.find('[data-cawpile-panel]').exists()).toBe(false)
   })
 
+  it.each(['spread', 'cinematic'] as const)('shows sync from saved timings, with no read-aloud EPUB, in the %s layout', (layout) => {
+    bookDetailsLayout.value = layout
+    const readAloudSync = { ...makeBook().readAloudSync, state: 'enabled' as const, unavailableReason: null, source: 'alignment' as const }
+    const wrapper = mount(DetailsTab, { props: { book: makeBook({ readAloudSync }) }, global: globalStubs })
+
+    expect(wrapper.get('[data-test="read-aloud-sync-trigger"]').text()).toBe('Synced')
+  })
+
   it('averages the rated sites and moves sites with no rating to the more menu', async () => {
     bookDetailsLayout.value = 'spread'
     const wrapper = mount(DetailsTab, {

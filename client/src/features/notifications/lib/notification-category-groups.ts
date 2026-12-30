@@ -1,5 +1,6 @@
 import {
   AudioLines,
+  BellRing,
   BookPlus,
   FileCog,
   Flame,
@@ -21,7 +22,7 @@ import type { NotificationCategory } from '@bookorbit/types'
 export const NOTIFICATION_CATEGORY_GROUPS = [
   { id: 'library', categories: ['scanning', 'metadata', 'authorEnrichment', 'bulkActions'] },
   { id: 'files', categories: ['fileWriteBack', 'fileRename', 'bulkRename', 'readAloud', 'storyGuides', 'migration'] },
-  { id: 'integrations', categories: ['bookDock', 'bookRequests', 'email'] },
+  { id: 'integrations', categories: ['bookDock', 'bookRequests', 'email', 'channels'] },
   { id: 'personal', categories: ['achievements'] },
   { id: 'admin', categories: ['aiAllowance', 'explicitContent'] },
 ] as const satisfies ReadonlyArray<{ id: string; categories: readonly NotificationCategory[] }>
@@ -41,6 +42,7 @@ export const NOTIFICATION_CATEGORY_ICONS: Record<NotificationCategory, LucideIco
   readAloud: AudioLines,
   storyGuides: Sparkles,
   achievements: Trophy,
+  channels: BellRing,
   aiAllowance: Wallet,
   explicitContent: Flame,
 }

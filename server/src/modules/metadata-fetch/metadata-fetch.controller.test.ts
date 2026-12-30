@@ -14,6 +14,7 @@ import { MetadataSearchDto } from './dto/metadata-search.dto';
 import { MetadataFetchController } from './metadata-fetch.controller';
 import { MetadataFetchPipeline } from './metadata-fetch-pipeline';
 import { MetadataFetchService, MetadataSearchEvent } from './metadata-fetch.service';
+import { NameRuleSet } from '../name-rules/name-rule-set';
 import { ProviderRegistry } from './provider-registry';
 import { ProviderConfigService } from '../metadata-preferences/provider-config.service';
 import { MetadataPreferencesService } from '../metadata-preferences/metadata-preferences.service';
@@ -278,7 +279,7 @@ describe('MetadataFetchController', () => {
     const sort = vi
       .fn()
       .mockReturnValue({ genres: ['Fantasy'], tags: ['Enemies to Lovers'], waiting: [{ word: 'Spicy', choices: null }], ageGroupId: null });
-    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, {
+    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, undefined, {
       sorter: vi.fn().mockResolvedValue(sort),
     } as never);
     service.search.mockReturnValue(
@@ -304,7 +305,7 @@ describe('MetadataFetchController', () => {
         ? { genres: [], tags: [], waiting: [], ageGroupId: 2 }
         : { genres: ['Fantasy'], tags: [], waiting: [], ageGroupId: 2 },
     );
-    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, {
+    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, undefined, {
       sorter: vi.fn().mockResolvedValue(sort),
     } as never);
     service.search.mockReturnValue(
@@ -325,7 +326,7 @@ describe('MetadataFetchController', () => {
         ? { genres: [], tags: [], waiting: [], ageGroupId: 2 }
         : { genres: ['Fantasy', 'Romance'], tags: [], waiting: [], ageGroupId: 2 },
     );
-    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, {
+    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, undefined, {
       sorter: vi.fn().mockResolvedValue(sort),
     } as never);
     service.search.mockReturnValue(
@@ -353,7 +354,7 @@ describe('MetadataFetchController', () => {
     preferences.options = { ...preferences.options, genres: { blocklist: ['Horror'], maxCount: 1 } } as never;
     metadataPreferences.getGlobal.mockResolvedValue(preferences);
     const sort = vi.fn().mockReturnValue({ genres: ['Horror', 'Fantasy', 'Romance'], tags: ['Fae'], waiting: [], ageGroupId: null });
-    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, {
+    const listed = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, undefined, {
       sorter: vi.fn().mockResolvedValue(sort),
     } as never);
     service.search.mockReturnValue(
@@ -862,6 +863,29 @@ describe('MetadataFetchController', () => {
 
     expect(service.lookupById).toHaveBeenCalledWith(MetadataProviderKey.AMAZON, 'B123', DEFAULT_SEARCH_OPTIONS);
     expect(result).toEqual({ provider: MetadataProviderKey.AMAZON, providerId: 'B123', title: 'Amazon Title', genres: ['Mystery'] });
+  });
+
+  it('shows searched and looked up candidates under the remembered names', async () => {
+    const rules = new NameRuleSet([{ kind: 'author', fromKey: 'steve king', toNames: ['Stephen King'] }], new Set(['ebooks']));
+    const withRules = new MetadataFetchController(service, pipeline, registry, providerConfig, throttleTracker, metadataPreferences, {
+      current: vi.fn().mockResolvedValue(rules),
+    } as never);
+    const found: MetadataCandidate = {
+      provider: MetadataProviderKey.GOOGLE,
+      providerId: 'vol-1',
+      title: 'Carrie',
+      authors: ['Steve King'],
+      genres: ['Ebooks', 'Horror'],
+    };
+    service.search.mockReturnValue(of(candidateEvent(found)));
+    service.lookupById.mockResolvedValue({ candidate: found });
+    const expected = { ...found, authors: ['Stephen King'], genres: ['Horror'] };
+
+    const events = await firstValueFrom((await withRules.stream({ title: 'Carrie' }, user)).pipe(toArray()));
+    const looked = await withRules.lookup({ provider: MetadataProviderKey.GOOGLE, id: 'vol-1' });
+
+    expect(events).toEqual([{ data: expected }]);
+    expect(looked).toEqual(expected);
   });
 
   it('returns null for lookup requests when the provider is disabled', async () => {

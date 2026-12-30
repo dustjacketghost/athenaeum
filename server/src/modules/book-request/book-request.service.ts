@@ -381,6 +381,9 @@ export class BookRequestService {
     this.afterCreate(row, plan);
     this.gateway.emitChanged();
 
+    if (plan.settledOnCreate && !plan.availableOnCreate) {
+      await this.notifier.announceAutoApproved(row.id, { requesterId: subject.id, bothFormats: false });
+    }
     // Fork: approved-on-arrival requests are announced too, so auto-approval is not silent.
     if (!plan.availableOnCreate) {
       await this.notifier.announceNewRequest({
@@ -733,22 +736,29 @@ export class BookRequestService {
    * one ask is the queue counting the same person twice.
    */
   private async announcePair(subject: RequestUser, plans: CreatePlan[], rows: BookRequestRow[]): Promise<void> {
+    const rowsOf = (matches: (plan: CreatePlan) => boolean) =>
+      rows.filter((row) => plans.some((plan) => plan.insert.mediaKind === row.mediaKind && matches(plan)));
+    const leadOf = (asked: BookRequestRow[]) => asked.find((row) => row.mediaKind === 'ebook') ?? asked[0]!;
+
+    const settled = rowsOf((plan) => plan.settledOnCreate && !plan.availableOnCreate);
+    if (settled.length > 0) {
+      await this.notifier.announceAutoApproved(leadOf(settled).id, { requesterId: subject.id, bothFormats: settled.length > 1 });
+    }
+
     // Fork: approved-on-arrival halves are announced too; the pair reads as approved only when
     // no half is left waiting on a person.
-    const planFor = (row: BookRequestRow) => plans.find((plan) => plan.insert.mediaKind === row.mediaKind);
-    const announced = rows.filter((row) => {
-      const plan = planFor(row);
-      return plan !== undefined && !plan.availableOnCreate;
-    });
+    const announced = rowsOf((plan) => !plan.availableOnCreate);
     if (announced.length === 0) return;
 
-    const lead = announced.find((row) => row.mediaKind === 'ebook') ?? announced[0]!;
+    const waiting = rowsOf((plan) => !plan.settledOnCreate);
+    const lead = leadOf(waiting.length > 0 ? waiting : announced);
     await this.notifier.announceNewRequest({
       requester: subject,
       bookTitle: lead.title,
       mediaKinds: announced.map((row) => row.mediaKind),
-      approved: announced.every((row) => planFor(row)!.settledOnCreate),
+      approved: waiting.length === 0,
       requestId: lead.id,
+      waitingKinds: waiting.map((row) => row.mediaKind),
     });
   }
 
@@ -812,6 +822,7 @@ export class BookRequestService {
       title: 'Book request approved',
       message: `"${existing.title}" was approved: ${user.name} is fetching it`,
       actionUrl: '/requests',
+      causedByUserId: user.id,
       meta: { requestId: existing.id, bookTitle: existing.title, fetcherName: user.name },
     });
 
@@ -1410,6 +1421,7 @@ export class BookRequestService {
       title: 'Book request approved',
       message: `"${joined.request.title}" was approved`,
       actionUrl: '/requests',
+      causedByUserId: user.id,
       meta: { requestId: id, bookTitle: joined.request.title },
     });
 
@@ -1609,6 +1621,7 @@ export class BookRequestService {
       title: 'Book request rejected',
       message: dto.decisionNote?.trim() ? `"${joined.request.title}": ${dto.decisionNote.trim()}` : `"${joined.request.title}" was rejected`,
       actionUrl: `/requests/${id}?tab=mine`,
+      causedByUserId: user.id,
       meta: { requestId: id, bookTitle: joined.request.title, note: dto.decisionNote?.trim() || null },
     });
 

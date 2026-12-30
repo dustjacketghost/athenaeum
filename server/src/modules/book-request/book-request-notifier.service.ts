@@ -1,32 +1,38 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { NotificationType, Permission } from '@bookorbit/types';
+import { ChannelOnlyEvent, NotificationType, Permission, type ChannelFacts } from '@bookorbit/types';
 import type { StoredBookRequestMediaKind } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { LibraryService } from '../library/library.service';
 import type { RequestUser } from '../../common/types/request-user';
-import { NotificationService } from '../notification/notification.service';
+import { NewBooksAnnouncer } from '../notification/channels/new-books-announcer.service';
+import { NotificationService, type NotifyPayload } from '../notification/notification.service';
 import { ContentFilterRepository } from '../user/content-filter.repository';
 import { BookRequestAlertService } from './book-request-alerts.service';
-import { BookRequestRepository } from './book-request.repository';
+import { BookRequestRepository, type AnnouncedBookRequest } from './book-request.repository';
 
 export interface RequestNotification {
   title: string;
   message: string;
   actionUrl?: string;
-  meta?: Record<string, unknown>;
+  /** Whose own doing this is, when somebody did it just now. */
+  causedByUserId?: number;
+  meta: { requestId: number } & Record<string, unknown>;
+}
+
+/** Opens one request, over the list it sits in for whoever is being told about it. */
+export function requestLink(requestId: number, selfServe: boolean): string {
+  return `/requests/${requestId}?tab=${selfServe ? 'mine' : 'all'}`;
 }
 
 /**
  * One place for the two audiences this feature notifies, so the grab pipeline and the approval
  * flow cannot drift on who hears about what. A failed notification never fails the operation that
  * triggered it: a book that landed has landed whether or not the mail went out.
+ *
+ * One thing that happened is one `notify()` call, however many people hear of it: a notification
+ * channel shared by all of them would otherwise repeat itself.
  */
-/** Opens one request, over the list it sits in for whoever is being told about it. */
-export function requestLink(requestId: number, selfServe: boolean): string {
-  return `/requests/${requestId}?tab=${selfServe ? 'mine' : 'all'}`;
-}
-
 @Injectable()
 export class BookRequestNotifier {
   private readonly logger = new Logger(BookRequestNotifier.name);
@@ -36,6 +42,7 @@ export class BookRequestNotifier {
     private readonly repo: BookRequestRepository,
     private readonly libraries: LibraryService,
     private readonly contentFilters: ContentFilterRepository,
+    private readonly newBooks: NewBooksAnnouncer,
     @Optional() private readonly alerts?: BookRequestAlertService,
   ) {}
 
@@ -50,19 +57,30 @@ export class BookRequestNotifier {
     mediaKinds: StoredBookRequestMediaKind[];
     approved: boolean;
     requestId: number;
+    /** The halves of a pair that still wait on somebody, which is all a channel is told of as waiting. */
+    waitingKinds?: StoredBookRequestMediaKind[];
   }): Promise<void> {
-    const { requester, bookTitle, mediaKinds, approved, requestId } = input;
+    const { requester, bookTitle, mediaKinds, approved, requestId, waitingKinds = mediaKinds } = input;
     this.alerts?.announce({ requester, title: bookTitle, mediaKinds, approved });
 
     const both = mediaKinds.length > 1 ? ' as an ebook and an audiobook' : '';
     const askers = await this.askersWhoManageRequests(requestId);
-    await this.dispatch(NotificationType.BookRequestSubmitted, {
-      title: approved ? 'New book request (approved automatically)' : 'New book request',
-      message: `${requester.name} requested "${bookTitle}"${both}`,
-      actionUrl: '/requests?tab=all',
-      meta: { requestId, bookTitle, requesterName: requester.name, bothFormats: mediaKinds.length > 1, approved },
-      scope: { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds: [...new Set([requester.id, ...askers])] },
-    });
+    const meta = { requestId, bookTitle, requesterName: requester.name, bothFormats: mediaKinds.length > 1, approved };
+    await this.dispatch(
+      NotificationType.BookRequestSubmitted,
+      {
+        title: approved ? 'New book request (approved automatically)' : 'New book request',
+        message: `${requester.name} requested "${bookTitle}"${both}`,
+        actionUrl: requestLink(requestId, false),
+        causedByUserId: requester.id,
+        meta,
+        scope: { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds: [...new Set([requester.id, ...askers])] },
+        // A channel says this one waits for approval; one that does not is told by announceAutoApproved.
+        ...(approved ? { channels: 'none' as const } : {}),
+      },
+      null,
+      { ...meta, bothFormats: waitingKinds.length > 1 },
+    );
   }
 
   /**
@@ -72,6 +90,21 @@ export class BookRequestNotifier {
   async notifyApprovers(requestId: number, type: NotificationType, payload: RequestNotification): Promise<void> {
     const excludeUserIds = await this.askersWhoManageRequests(requestId);
     await this.dispatch(type, { ...payload, scope: { kind: 'permission', permission: Permission.ManageBookRequests, excludeUserIds } });
+  }
+
+  /**
+   * A request nobody has to decide on. Whoever manages requests can hear of it in a channel, and the
+   * bell stays quiet: nothing about it waits for anybody.
+   */
+  async announceAutoApproved(requestId: number, { requesterId, bothFormats }: { requesterId: number; bothFormats: boolean }): Promise<void> {
+    const event = ChannelOnlyEvent.BookRequestAutoApproved;
+    const announced = await this.repo.findAnnounced(requestId).catch(this.warn(event, 'request details not read'));
+    this.notifications.tellChannels(event, {
+      scope: { kind: 'permission', permission: Permission.ManageBookRequests },
+      actionUrl: requestLink(requestId, false),
+      causedByUserId: requesterId,
+      ...(announced ? { facts: requestFacts(announced, { requestId, bothFormats }, null) } : {}),
+    });
   }
 
   /**
@@ -89,9 +122,8 @@ export class BookRequestNotifier {
   /** The requester plus every subscriber: everyone who put their name against this book. */
   async notifyInterested(requestId: number, type: NotificationType, payload: RequestNotification): Promise<void> {
     const userIds = await this.findAudience(requestId);
-    for (const userId of userIds) {
-      await this.dispatch(type, { ...payload, scope: { kind: 'user', userId } });
-    }
+    if (userIds.length === 0) return;
+    await this.dispatch(type, { ...payload, sharedActionUrl: requestLink(requestId, false), scope: { kind: 'users', userIds } });
   }
 
   /**
@@ -112,17 +144,27 @@ export class BookRequestNotifier {
    */
   async notifyBookAvailable(requestId: number, bookId: number | null, payload: Omit<RequestNotification, 'actionUrl'>): Promise<void> {
     const userIds = await this.findAudience(requestId);
+    if (userIds.length === 0) return;
+    if (bookId !== null) this.newBooks.requestArrived(bookId, userIds);
     const libraryId = bookId === null ? null : await this.repo.findBookLibraryId(bookId);
     const reachers = libraryId === null ? new Set<number>() : await this.libraries.findUserIdsWithAccess(libraryId, userIds);
 
     const restricted = await this.contentFilters.hasAnyContentFilters([...reachers]);
     const exempt = restricted.size > 0 ? await this.contentFilters.findExemptUserIds([...restricted]) : new Set<number>();
 
-    for (const userId of userIds) {
-      const canOpen = reachers.has(userId) && (!restricted.has(userId) || exempt.has(userId));
-      const actionUrl = bookId !== null && canOpen ? `/book/${bookId}` : '/requests';
-      await this.dispatch(NotificationType.BookRequestAvailable, { ...payload, actionUrl, scope: { kind: 'user', userId } });
-    }
+    const canOpen = (userId: number) => reachers.has(userId) && (!restricted.has(userId) || exempt.has(userId));
+    const bookLink = bookId === null ? null : `/book/${bookId}`;
+    await this.dispatch(
+      NotificationType.BookRequestAvailable,
+      {
+        ...payload,
+        actionUrl: '/requests',
+        ...(bookLink === null ? {} : { actionUrlFor: new Map(userIds.filter(canOpen).map((userId) => [userId, bookLink])) }),
+        sharedActionUrl: bookLink ?? requestLink(requestId, false),
+        scope: { kind: 'users', userIds },
+      },
+      bookId,
+    );
   }
 
   /**
@@ -152,11 +194,33 @@ export class BookRequestNotifier {
 
   private async dispatch(
     type: NotificationType,
-    payload: RequestNotification & { scope: Parameters<NotificationService['notify']>[0]['scope'] },
+    payload: Omit<NotifyPayload, 'type'> & RequestNotification,
+    bookId: number | null = null,
+    factsMeta: RequestNotification['meta'] = payload.meta,
   ): Promise<void> {
-    await this.notifications.notify({ type, ...payload }).catch((err: unknown) => {
-      const message = sanitizeLogValue(err instanceof Error ? err.message : String(err));
-      this.logger.warn(`[book_request.notify] [fail] type=${type} error="${message}" - notification dispatch failed`);
-    });
+    // Facts only make a channel's message better, so the announcement goes out without them too.
+    const announced = await this.repo.findAnnounced(payload.meta.requestId).catch(this.warn(type, 'request details not read'));
+    await this.notifications
+      .notify({ type, ...payload, ...(announced ? { facts: requestFacts(announced, factsMeta, bookId) } : {}) })
+      .catch(this.warn(type, 'notification dispatch failed'));
   }
+
+  private warn(type: string, outcome: string): (err: unknown) => void {
+    return (err) => {
+      const message = sanitizeLogValue(err instanceof Error ? err.message : String(err));
+      this.logger.warn(`[book_request.notify] [fail] type=${type} error="${message}" - ${outcome}`);
+    };
+  }
+}
+
+function requestFacts(request: AnnouncedBookRequest, meta: RequestNotification['meta'], bookId: number | null): ChannelFacts {
+  const reason = meta.reviewCode ?? meta.code ?? (meta.discarded ? 'discarded' : undefined);
+  return {
+    request: { id: request.id, status: request.status, formats: meta.bothFormats ? ['ebook', 'audiobook'] : [request.mediaKind] },
+    book: { title: request.title, author: request.authors.join(', ') || null },
+    requestedBy: request.requesterName,
+    ...(typeof meta.note === 'string' ? { note: meta.note } : {}),
+    ...(typeof reason === 'string' ? { reason } : {}),
+    cover: { ...(bookId === null ? {} : { bookId }), ...(request.coverUrl ? { url: request.coverUrl } : {}) },
+  };
 }

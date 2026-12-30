@@ -71,4 +71,19 @@ describe('BulkRenameDetail', () => {
 
     expect(wrapper.text()).not.toContain('The main file already matches the naming pattern')
   })
+
+  it('says another copy uses the folder and links it', () => {
+    const wrapper = mountDetail({ ...heldBackItem, newPath: 'A/Author/New/file.m4b', copyBookId: 1 })
+
+    expect(wrapper.text()).toContain('Another copy of this book uses that folder.')
+    expect(wrapper.text()).not.toContain('Another file already claims this destination.')
+    expect(wrapper.get('a[href="/book/1"]').text()).toBe('Open the other book')
+  })
+
+  it('keeps the destination conflict message for any other conflict', () => {
+    const wrapper = mountDetail({ ...heldBackItem, newPath: 'A/Author/New/file.m4b' })
+
+    expect(wrapper.text()).toContain('Another file already claims this destination.')
+    expect(wrapper.text()).not.toContain('Another copy of this book uses that folder.')
+  })
 })

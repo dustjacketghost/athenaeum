@@ -5,12 +5,12 @@ import type { MigrationMeta } from 'drizzle-orm/migrator';
  * one-series-per-name index (book_series_normalized_name_uidx): upstream with one series per name and
  * kind, the fork with one per name and variant. Neither file may change, because the database tracks
  * migrations by their content, so the statements that would collide are adjusted here as they run,
- * and the fork's 0227_series_names_by_kind then settles on one series per name, kind and variant.
+ * and the fork's 0231_series_names_by_kind then settles on one series per name, kind and variant.
  *
  * - Whichever of the two runs second finds the old index gone, so its drop must tolerate that.
  * - A database that already has the fork's same-name series gets upstream's migration through
  *   applySkippedMigrations. There, upstream's one-series-per-name-and-kind index would refuse two
- *   series of one name, so it is built with the variant as well (0218 replaces it either way).
+ *   series of one name, so it is built with the variant as well (series_names_by_kind replaces it either way).
  *
  * Each patch names the migration by its journal `when` and the statement by its exact text, so a
  * statement that is not there exactly as written is left alone.

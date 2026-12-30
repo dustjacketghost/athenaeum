@@ -39,7 +39,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     manage: [],
   },
   {
-    id: 'bookRequests',
+    id: 'bookRadar',
     use: [Permission.BookRequestAccess, Permission.BookRequestAutoApprove, Permission.BookRequestSelfFulfill, Permission.NewReleasesAccess],
     manage: [Permission.ManageBookRequests],
   },

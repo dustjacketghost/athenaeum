@@ -28,6 +28,7 @@ import BookDockDetailsPanel from './BookDockDetailsPanel.vue'
 import BookDockChaptersPanel from './BookDockChaptersPanel.vue'
 import { provideBookDockEditor, useBookDockEditor } from '../../composables/useBookDockEditor'
 import { metadataFromForm } from '../../lib/dock-editor-form'
+import { fileErrorText } from '../../lib/file-error'
 
 /**
  * Fork: the Book Dock's editor, laid out like the library's metadata editor with every one of its
@@ -68,6 +69,7 @@ const fetchedCandidate = ref<MetadataCandidate | null>(null)
 const fileMediaKind = computed(() => getBookMediaKind(props.file.format))
 const isAudiobook = computed(() => fileMediaKind.value === 'audiobook')
 const fileCoverMedium = computed<CoverMedium>(() => (isAudiobook.value ? 'audio' : 'ebook'))
+const errorText = computed(() => fileErrorText(props.file, t))
 const chapterCount = computed(() => editor.chapters.value.length)
 
 watch(
@@ -464,7 +466,7 @@ onMounted(() => {
         <div v-else class="shrink-0 border-b border-border" />
 
         <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
-          <p v-if="file.errorMessage" class="rounded-lg bg-red-500/10 p-2 text-xs text-red-500">{{ file.errorMessage }}</p>
+          <p v-if="errorText" class="rounded-lg bg-red-500/10 p-2 text-xs text-red-500">{{ errorText }}</p>
           <div v-if="saveError" class="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/5 p-2.5" role="alert">
             <AlertCircle class="size-3.5 shrink-0 text-red-500" />
             <p class="flex-1 text-xs text-red-600 dark:text-red-400">{{ saveError }}</p>
