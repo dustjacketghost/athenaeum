@@ -9,8 +9,8 @@ import type { BrowseEntityItem, BrowseEntitySortBy, BrowseEntitySortOrder } from
 
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/i18n/formatters'
-import RenameModal from '@/features/tools/entity-manager/components/RenameModal.vue'
-import BrowseMergeModal from '@/features/tools/entity-manager/components/BrowseMergeModal.vue'
+import RenameModal from '../components/RenameModal.vue'
+import BrowseMergeModal from '../components/BrowseMergeModal.vue'
 import { PUBLISHER_PAGE_SIZE, usePublishers } from '../composables/usePublishers'
 
 type SortChoice = `${BrowseEntitySortBy}:${BrowseEntitySortOrder}`

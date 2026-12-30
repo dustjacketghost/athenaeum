@@ -3,7 +3,7 @@ import { computed, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { BookPlus, Info, SearchX, TriangleAlert, X } from '@lucide/vue'
+import { Info, Radar, SearchX, TriangleAlert, X } from '@lucide/vue'
 import { Permission } from '@bookorbit/types'
 import type { BookRequestBulkResult, BookRequestItem, BookRequestSortField, BookRequestTrackingChoice } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
@@ -864,19 +864,7 @@ const emptyMessage = computed(() => {
 
 <template>
   <div class="mx-auto flex w-full max-w-420 flex-col pt-2 pb-4">
-    <PageTitleRow class="mb-4" :icon="BookPlus">
-      <template #title>
-        <span class="flex min-w-0 items-center gap-2">
-          <span class="block truncate text-[19px] leading-[25px] font-bold tracking-[-0.015em] text-foreground sm:text-[22px] sm:leading-[27px]">
-            {{ t('bookRequests.pageTitle') }}
-          </span>
-          <span
-            class="inline-flex h-5 shrink-0 items-center rounded-full border border-primary/35 bg-primary/10 px-2 text-[11px] font-semibold tracking-wide text-primary uppercase"
-          >
-            {{ t('bookRequests.betaTag') }}
-          </span>
-        </span>
-      </template>
+    <PageTitleRow class="mb-4" :title="t('bookRequests.featureName')" :icon="Radar">
       <template #facts>
         <span class="truncate max-md:hidden">{{ t('bookRequests.tagline') }}</span>
       </template>
@@ -890,7 +878,7 @@ const emptyMessage = computed(() => {
     <NoRequestSourcesNotice v-if="noSourcesEnabled" :nothing-configured="noSourcesConfigured" class="mb-4" />
 
     <!-- Underline tabs with a roving tabindex, matching the only other tablist in the app. -->
-    <div role="tablist" :aria-label="t('bookRequests.pageTitle')" class="mb-4 flex gap-1 border-b border-border">
+    <div role="tablist" :aria-label="t('bookRequests.featureName')" class="mb-4 flex gap-1 border-b border-border">
       <button
         v-for="tab in availableTabs"
         :id="`requests-tab-${tab}`"
@@ -974,7 +962,7 @@ const emptyMessage = computed(() => {
       </div>
 
       <div v-else-if="activeItems.length === 0" class="rounded-lg border border-border bg-card">
-        <RequestEmptyState :icon="hasNarrowing ? SearchX : BookPlus" :title="emptyTitle" :message="emptyMessage">
+        <RequestEmptyState :icon="hasNarrowing ? SearchX : Radar" :title="emptyTitle" :message="emptyMessage">
           <Button v-if="hasNarrowing" size="sm" variant="outline" @click="clearNarrowing">{{ t('bookRequests.list.clearFilters') }}</Button>
           <Button v-else-if="activeTab === 'mine' && listState.view === 'all'" size="sm" @click="selectSearchTab">{{
             t('bookRequests.tabs.search')

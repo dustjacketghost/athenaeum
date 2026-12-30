@@ -11,6 +11,7 @@ import { LibraryModule } from '../library/library.module';
 import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
 import { MetadataModule } from '../metadata/metadata.module';
 import { MetadataScoreModule } from '../metadata-score/metadata-score.module';
+import { NameRulesModule } from '../name-rules/name-rules.module';
 import { NotificationModule } from '../notification/notification.module';
 import { ScannerModule } from '../scanner/scanner.module';
 import { UploadModule } from '../upload/upload.module';
@@ -62,6 +63,7 @@ import { LibraryDockRepository } from './library-dock.repository';
     MetadataFetchModule,
     MetadataModule,
     MetadataScoreModule,
+    NameRulesModule,
     forwardRef(() => NotificationModule),
     AppSettingsModule,
     UserModule,

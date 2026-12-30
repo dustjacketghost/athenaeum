@@ -1,6 +1,6 @@
 {
-  "id": "d1bbce42-d2b2-45ce-b6c2-b0fa5c1ec282",
-  "prevId": "05bdc54d-1149-48e0-831c-95f67ba35e13",
+  "id": "92eb5982-97fe-4f8f-ac4c-a60ded26254f",
+  "prevId": "88d6447c-2ce3-420b-b861-951593c185f2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -18800,26 +18800,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "release_checked_at": {
-          "name": "release_checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "release_check_failed": {
-          "name": "release_check_failed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "release_check_sites": {
-          "name": "release_check_sites",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "title": {
           "name": "title",
           "type": "varchar(500)",
@@ -18847,7 +18827,7 @@
         },
         "series_index": {
           "name": "series_index",
-          "type": "real",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -32578,99 +32558,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.discover_requests": {
-      "name": "discover_requests",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "discover_requests_user_created_idx": {
-          "name": "discover_requests_user_created_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "discover_requests_request_id_idx": {
-          "name": "discover_requests_request_id_idx",
-          "columns": [
-            {
-              "expression": "request_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "discover_requests_user_id_users_id_fk": {
-          "name": "discover_requests_user_id_users_id_fk",
-          "tableFrom": "discover_requests",
-          "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "discover_requests_request_id_book_requests_id_fk": {
-          "name": "discover_requests_request_id_book_requests_id_fk",
-          "tableFrom": "discover_requests",
-          "tableTo": "book_requests",
-          "columnsFrom": ["request_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "discover_requests_user_id_request_id_pk": {
-          "name": "discover_requests_user_id_request_id_pk",
-          "columns": ["user_id", "request_id"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.release_checks": {
       "name": "release_checks",
       "schema": "",
@@ -33221,12 +33108,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "details": {
-          "name": "details",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "owned_book_id": {
           "name": "owned_book_id",
@@ -33795,66 +33676,6 @@
           "tableFrom": "book_file_originals",
           "tableTo": "book_files",
           "columnsFrom": ["book_file_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.romance_io_checks": {
-      "name": "romance_io_checks",
-      "schema": "",
-      "columns": {
-        "book_id": {
-          "name": "book_id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "romance_io_id": {
-          "name": "romance_io_id",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "level": {
-          "name": "level",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "label": {
-          "name": "label",
-          "type": "varchar(100)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "romance_io_checks_book_id_books_id_fk": {
-          "name": "romance_io_checks_book_id_books_id_fk",
-          "tableFrom": "romance_io_checks",
-          "tableTo": "books",
-          "columnsFrom": ["book_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"

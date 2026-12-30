@@ -127,7 +127,7 @@ import { splitMetadataIsbn } from '../../common/text-match/isbn-normalize';
 import type { MetadataSearchParams } from '../metadata-fetch/providers/metadata-search-params';
 import { isExternalProviderIdKey, ProviderIdStore } from '../metadata-fetch/provider-ids/provider-id.store';
 import { ProviderRegistry } from '../metadata-fetch/provider-registry';
-import { FileRenameService } from '../file-write/file-rename.service';
+import { FileRenameService, RENAME_RELEVANT_FIELDS } from '../file-write/file-rename.service';
 import { FileWriteService } from '../file-write/file-write.service';
 import { NarratorService } from '../narrator/narrator.service';
 import { UserBookNoteService } from '../user-book-note/user-book-note.service';
@@ -343,6 +343,7 @@ type MetadataSaveResult = {
   book: BookDetailDto;
   write: WriteResult | null;
   libraryAutoWriteEnabled: boolean;
+  rename?: FileRenameResult;
 };
 
 type LibraryWriteSettings = {
@@ -2401,14 +2402,14 @@ export class BookService {
     try {
       await this.verifyBookAccess(id, user, 'editor');
       await this.bookMetadataLockService.assertManualUpdateAllowed(id, dto);
-      const { detail, scalarFieldCount, write, libraryAutoWriteEnabled } = await this.persistMetadataUpdate(id, dto, user, {
+      const { detail, scalarFieldCount, write, libraryAutoWriteEnabled, rename } = await this.persistMetadataUpdate(id, dto, user, {
         postSaveMode: options.postSaveMode ?? 'schedule',
         chaptersSource: options.chaptersSource,
       });
       this.logger.log(
         `[${event}] [end] bookId=${id} durationMs=${Date.now() - startedAt} scalarFields=${scalarFieldCount} authorsUpdated=${dto.authors !== undefined} narratorsUpdated=${dto.audioMetadata?.narrators !== undefined} genresUpdated=${dto.genres !== undefined} tagsUpdated=${dto.tags !== undefined} audioMetadataUpdated=${dto.audioMetadata !== undefined} comicMetadataUpdated=${dto.comicMetadata !== undefined} customMetadataUpdated=${dto.customMetadata !== undefined} - metadata update completed`,
       );
-      return { book: detail, write, libraryAutoWriteEnabled };
+      return { book: detail, write, libraryAutoWriteEnabled, ...(rename && { rename }) };
     } catch (err) {
       const errorClass = err instanceof Error ? err.name : 'Error';
       const errorMessage = sanitizeLogValue(err instanceof Error ? err.message : String(err));
@@ -2446,7 +2447,7 @@ export class BookService {
       // request, so a field carried in the payload is always an intentional edit (the editor disables
       // locked inputs). Guarding on the final lock state would reject the legitimate unlock -> edit ->
       // re-lock flow (issue #328). Automated writes are filtered separately via filterAutomatedBookUpdate.
-      const { detail, scalarFieldCount, normalizedLockedFields, write, libraryAutoWriteEnabled } = await this.persistMetadataUpdate(
+      const { detail, scalarFieldCount, normalizedLockedFields, write, libraryAutoWriteEnabled, rename } = await this.persistMetadataUpdate(
         id,
         metadata,
         user,
@@ -2458,7 +2459,7 @@ export class BookService {
       this.logger.log(
         `[${event}] [end] bookId=${id} durationMs=${Date.now() - startedAt} scalarFields=${scalarFieldCount} customMetadataUpdated=${metadata.customMetadata !== undefined} lockFields=${normalizedLockedFields?.length ?? 0} - metadata and lock update completed`,
       );
-      return { book: detail, write, libraryAutoWriteEnabled };
+      return { book: detail, write, libraryAutoWriteEnabled, ...(rename && { rename }) };
     } catch (err) {
       const errorClass = err instanceof Error ? err.name : 'Error';
       const errorMessage = sanitizeLogValue(err instanceof Error ? err.message : String(err));
@@ -2480,6 +2481,7 @@ export class BookService {
     normalizedLockedFields?: BookMetadataLockField[];
     write: WriteResult | null;
     libraryAutoWriteEnabled: boolean;
+    rename?: FileRenameResult;
   }> {
     const externalIds = this.externalIdsToWrite(dto);
     const scalarFields: Parameters<BookRepository['updateMetadataFields']>[1] = {};
@@ -2557,6 +2559,7 @@ export class BookService {
     let write: WriteResult | null = null;
     let libraryAutoWriteEnabled = false;
     const seriesTotalsAppearedOrCleared = new Set<number>();
+    let rename: FileRenameResult | undefined;
 
     await this.bookRepo.withTransaction(async (tx) => {
       if (scalarFieldCount > 0) {
@@ -2664,6 +2667,9 @@ export class BookService {
     if (hasFileMetadataUpdate) {
       this.achievementEvents?.emit(BOOK_EVENT_METADATA_CHANGED, { userId: user.id, bookIds: [id] });
       this.embedder?.embedBook(id).catch((err: Error) => this.logger.warn(`Embedding failed for book ${id}: ${err.message}`));
+      const hasRenameRelevantField =
+        dto.seriesMemberships !== undefined ||
+        Array.from(RENAME_RELEVANT_FIELDS).some((field) => (dto as Record<string, unknown>)[field] !== undefined);
       const postSaveMode = options.postSaveMode ?? 'schedule';
       if (postSaveMode === 'sync') {
         const settingsResult = await this.findLibraryWriteSettingsAfterSave(id);
@@ -2682,7 +2688,7 @@ export class BookService {
         // Fork. Every save checks the names, not only one that changed a named field: a file that joined
         // the book under another name is otherwise never put right. A book already in line is skipped.
         if (!settings?.readOnly && settings?.fileRenameEnabled && !syncWriteFailed) {
-          await this.renameFileAfterSave(id, user);
+          rename = await this.renameFileAfterSave(id, user, hasRenameRelevantField);
         }
       } else {
         this.fileWriteService?.scheduleWrite(id, 'auto', user.id);
@@ -2694,7 +2700,7 @@ export class BookService {
     }
 
     const detail = await this.getEditedDetail(id, user);
-    return { detail, scalarFieldCount, normalizedLockedFields, write, libraryAutoWriteEnabled };
+    return { detail, scalarFieldCount, normalizedLockedFields, write, libraryAutoWriteEnabled, rename };
   }
 
   private async findLibraryWriteSettingsAfterSave(bookId: number): Promise<LibraryWriteSettingsLookupResult> {
@@ -2742,10 +2748,15 @@ export class BookService {
     }
   }
 
-  private async renameFileAfterSave(bookId: number, user: RequestUser): Promise<void> {
+  private async renameFileAfterSave(bookId: number, user: RequestUser, tellOfCopy: boolean): Promise<FileRenameResult | undefined> {
     const startedAt = Date.now();
     try {
-      await this.fileRenameService?.performRename(bookId, user.id, false, true);
+      const rename = await this.fileRenameService?.performRename(bookId, user.id, false, true);
+      // The save answers without a rename outcome on screen in most clients, and this one needs the user to act.
+      // Fork: every save checks the names, so a held-back copy is only brought up by one that changed a name.
+      if (rename?.code !== 'target_folder_has_copy' || !tellOfCopy) return undefined;
+      await this.fileRenameService.notifyRenameSkipped(user.id, bookId, rename.reason!);
+      return rename;
     } catch (err) {
       const errorClass = err instanceof Error ? err.name : 'Error';
       const errorMessage = sanitizeLogValue(err instanceof Error ? err.message : String(err));
@@ -4348,7 +4359,7 @@ export class BookService {
     const readAloudSyncDeferred = options?.deferReadAloudSync === true && overlayFile != null && hasAudioFiles && readAloudSyncMode !== 'disabled';
     const readAloudSync = readAloudSyncDeferred
       ? this.buildReadAloudProgressSync(fileRows, overlayFile, null, readAloudSyncMode)
-      : await this.resolveReadAloudProgressSync(id, fileRows, overlayFile, readAloudSyncMode);
+      : await this.resolveReadAloudProgressSync(id, fileRows, overlayFile, readAloudSyncMode, book.books.primaryFileId);
 
     return {
       id: book.books.id,
@@ -4468,7 +4479,7 @@ export class BookService {
     if (!book) throw new NotFoundException(`Book ${bookId} not found`);
     const capabilities = await this.resolveMediaOverlayCapabilities(book.files);
     const overlayFile = this.selectReadAloudOverlay(book.files, capabilities, book.primaryFileId);
-    return this.resolveReadAloudProgressSync(bookId, book.files, overlayFile, mode);
+    return this.resolveReadAloudProgressSync(bookId, book.files, overlayFile, mode, book.primaryFileId);
   }
 
   /** Other books shown as this one, only those this user may see. Empty when it is not linked. */
@@ -4532,15 +4543,42 @@ export class BookService {
     fileRows: AudioSyncFile[],
     overlayFile: AudioSyncFile | null,
     mode: ReadAloudProgressSyncMode,
+    primaryFileId: number | null,
   ): Promise<ReadAloudProgressSync> {
     const hasAudio = fileRows.some((file) => file.format && isAudioFormat(file.format));
-    if (!overlayFile || !hasAudio || mode === 'disabled') return this.buildReadAloudProgressSync(fileRows, overlayFile, null, mode);
+    if (!hasAudio) return this.buildReadAloudProgressSync(fileRows, overlayFile, null, mode);
 
-    const [timelineSeconds, generatedSync] = await Promise.all([
-      this.measureReadAloudTimeline(overlayFile),
-      this.audiobookEbookProgressSync?.supportsGeneratedSync(bookId, overlayFile, fileRows).catch(() => false),
-    ]);
-    return this.buildReadAloudProgressSync(fileRows, overlayFile, timelineSeconds, mode, generatedSync);
+    const [timelineSeconds, generatedSync] =
+      overlayFile && mode !== 'disabled'
+        ? await Promise.all([
+            this.measureReadAloudTimeline(overlayFile),
+            this.audiobookEbookProgressSync?.supportsGeneratedSync(bookId, overlayFile, fileRows).catch(() => false),
+          ])
+        : [null, undefined];
+    const readAlong = this.buildReadAloudProgressSync(fileRows, overlayFile, timelineSeconds, mode, generatedSync);
+    if (readAlong.state === 'enabled' || (overlayFile && mode === 'disabled')) return readAlong;
+
+    // Timings saved on their own take over where a read-along is missing or cannot place the audio.
+    const alignment = await this.findAlignmentStatus(bookId, fileRows, primaryFileId);
+    if (!alignment || (overlayFile && !alignment.current)) return readAlong;
+    const base = { ...readAlong, source: 'alignment' as const };
+    if (mode === 'disabled') return base;
+    return alignment.current
+      ? { ...base, state: 'enabled', unavailableReason: null }
+      : { ...base, state: 'unavailable', unavailableReason: 'source_changed' };
+  }
+
+  /** The book page still opens when this cannot be told; it then says no more than the read-along alone would. */
+  private async findAlignmentStatus(bookId: number, fileRows: AudioSyncFile[], primaryFileId: number | null) {
+    try {
+      return (await this.audiobookEbookProgressSync?.alignmentStatus(bookId, fileRows, primaryFileId)) ?? null;
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.logger.warn(
+        `[book.read_aloud_alignment] [fail] bookId=${bookId} errorClass=${error.constructor.name} error="${sanitizeLogValue(error.message)}" - saved alignment could not be checked`,
+      );
+      return null;
+    }
   }
 
   /**
@@ -4592,6 +4630,7 @@ export class BookService {
       durationDifferenceSeconds,
       durationDifferenceRatio,
       koreaderDownloadAvailable: overlayFile != null,
+      source: overlayFile ? 'read_along' : null,
     };
 
     if (mode === 'disabled') {
@@ -4604,7 +4643,9 @@ export class BookService {
       return { ...base, state: 'unavailable', unavailableReason: 'no_audio_files' };
     }
     if (generatedSync === true) return { ...base, state: 'enabled', unavailableReason: null };
-    if (generatedSync === false) return { ...base, state: 'unavailable', unavailableReason: null };
+    if (generatedSync === false) {
+      return { ...base, state: 'unavailable', unavailableReason: audioDurationSeconds == null ? 'missing_duration' : 'source_changed' };
+    }
 
     if (audioDurationSeconds == null || overlayDurationSeconds == null || overlayDurationSeconds <= 0) {
       return { ...base, state: 'unavailable', unavailableReason: 'missing_duration' };
@@ -4953,12 +4994,6 @@ export class BookService {
 
   private logPdfFileMetadataWarning(warning: PdfParseWarning): void {
     const pathValue = sanitizeLogValue(warning.absolutePath);
-    if (warning.code === 'buffered-large-pdf') {
-      this.logger.warn(
-        `[book.file_metadata_pdf] [end] path="${pathValue}" code=${warning.code} sizeBytes=${warning.sizeBytes ?? 0} thresholdBytes=${warning.thresholdBytes ?? 0} - large pdf buffered in memory`,
-      );
-      return;
-    }
     const errorMessage = sanitizeLogValue(warning.errorMessage);
     this.logger.warn(
       `[book.file_metadata_pdf] [fail] path="${pathValue}" code=${warning.code} errorClass=${warning.errorClass} error="${errorMessage}" - pdf file metadata warning emitted`,

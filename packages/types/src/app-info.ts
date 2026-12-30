@@ -254,6 +254,11 @@ export const SERVER_FEATURES = [
    */
   "book-request-narrator",
   /**
+   * `GET /books/:id/narration-timings` and `/narration-timings/:sectionIndex` say which stretch of a
+   * plain EPUB is spoken when in the book's audiobook, for highlighting the text while it plays.
+   */
+  "narration-timings",
+  /**
    * Fork: `seriesIndex` on `POST /book-requests` and `POST /book-requests/pairs` accepts a decimal
    * (6.5). A server without it refuses the request with a 400.
    */

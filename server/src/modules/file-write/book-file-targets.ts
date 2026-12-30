@@ -141,21 +141,24 @@ export interface WorkIdentity {
 }
 
 /**
- * Whether two books are the same work, so one may be folded into the other's folder.
+ * Whether two books are copies of one work, going by title and primary author.
  *
- * In folder-as-book mode a folder is a book, and a rename that lands in another book's folder
- * either merges the two or has to be refused. Merging is right for an ebook landing beside its own
- * audiobook. It is wrong for a pattern that files a whole series under one folder: that would fold
- * every later volume into the first and delete each one's reading history with its book row. The
- * folder path cannot tell those apart, so the books' own title, primary author and edition decide.
- * Fork: linked editions (U.S., U.K., Full Cast) share a title and author but are kept as separate
- * books on purpose, so a pattern whose folder leaves out the edition must not fold them together.
+ * In folder-as-book mode a folder is a book, so a rename never lands in another book's folder. A
+ * copy that wants the same folder is told to merge with the merge tools instead, which a rename
+ * cannot do for it: the folder path cannot tell a second format from a series filed under one folder.
+ *
+ * Fork: linked editions (U.S., U.K., Full Cast) share a title and author but are separate books on
+ * purpose, so the edition counts too and nobody is told to merge them.
  */
 export function isSameWork(a: WorkIdentity, b: WorkIdentity): boolean {
-  const title = normalizeIdentity(a.title);
-  if (!title || title !== normalizeIdentity(b.title)) return false;
-  if (normalizeIdentity(a.editionName ?? null) !== normalizeIdentity(b.editionName ?? null)) return false;
-  return normalizeIdentity(a.primaryAuthor) === normalizeIdentity(b.primaryAuthor);
+  const key = workKey(a);
+  return key !== null && key === workKey(b);
+}
+
+/** Groups books the way `isSameWork` compares them. A book with no title matches nothing. */
+export function workKey(identity: WorkIdentity): string | null {
+  const title = normalizeIdentity(identity.title);
+  return title ? JSON.stringify([title, normalizeIdentity(identity.primaryAuthor), normalizeIdentity(identity.editionName ?? null)]) : null;
 }
 
 function normalizeIdentity(value: string | null): string {

@@ -51,19 +51,20 @@ const { retryReadAloudSync, handleCreateReadAloud, handleToggleReadAloudSync } =
           <span class="text-[11px] text-muted-foreground">{{ ctx.readAloudSyncStatus }}</span>
         </div>
         <p class="mt-1 text-xs text-muted-foreground">
-          {{ ctx.offersReadAloudInSync ? t('book.detail.details.readAloudSync.noneYet') : ctx.readAloudSyncDescription }}
+          {{ ctx.readAloudSyncDescription }}
         </p>
         <p v-if="ctx.readAloudSyncAudiobookNote" class="mt-1 text-xs text-muted-foreground">{{ ctx.readAloudSyncAudiobookNote }}</p>
         <p v-if="ctx.readAloudSyncError" class="mt-1 text-xs text-destructive" role="status" aria-live="polite">{{ ctx.readAloudSyncError }}</p>
         <div class="mt-3 flex justify-end">
           <button
-            v-if="ctx.offersReadAloudInSync"
+            v-if="ctx.offersReadAloudInSync || ctx.offersSyncRebuild"
             type="button"
+            data-test="read-aloud-sync-create"
             class="inline-flex items-center gap-1.5 rounded-md border border-primary/60 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             @click="handleCreateReadAloud"
           >
             <ReadAloudSparkles class="size-3.5 text-primary" />
-            {{ t('book.detail.files.readAloud.action') }}
+            {{ ctx.readAloudSyncOfferLabel }}
           </button>
           <button
             v-else

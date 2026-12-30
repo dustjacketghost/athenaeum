@@ -139,9 +139,14 @@ export class RecapAudioService {
     try {
       const parts: Buffer[] = [];
       for (const chunk of chunks) {
-        parts.push(
-          await this.tts.synthesize({ text: chunk, providerId: voice.providerId, voiceId: voice.voiceId, speed: RECORDED_SPEED, format: 'mp3' }),
-        );
+        const { buffer } = await this.tts.synthesize({
+          text: chunk,
+          providerId: voice.providerId,
+          voiceId: voice.voiceId,
+          speed: RECORDED_SPEED,
+          format: 'mp3',
+        });
+        parts.push(buffer);
       }
       const audio = Buffer.concat(parts);
       if (audio.length === 0) throw new BadGatewayException('The text-to-speech provider returned no audio');

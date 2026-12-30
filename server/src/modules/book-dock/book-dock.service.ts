@@ -34,6 +34,7 @@ import { BookDockGateway } from './book-dock.gateway';
 import { normalizeBookDockMetadata, normalizeBookDockMetadataSources } from './book-dock-metadata.utils';
 import { withRatingOwner } from './book-dock-extras.utils';
 import { BookDockProcessingStateService } from './book-dock-processing-state.service';
+import { keepsStoppingServer } from './book-dock-unfinished-reads';
 import { BookDockWatcherService } from './book-dock-watcher.service';
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
 import type { BookDockFileRow, BookDockUnitFileRow } from '../../db/schema';
@@ -849,6 +850,7 @@ function toDto(
     confidenceBreakdown: confidenceBreakdownFor(row),
     fetchedMetadataSources: normalizeBookDockMetadataSources(row.fetchedMetadataSources),
     errorMessage: row.errorMessage,
+    errorCode: row.status === 'error' && keepsStoppingServer(row) ? 'stops_server' : null,
     metadataEditedAt: row.metadataEditedAt?.toISOString() ?? null,
     dockId: row.dockId,
     holdReason: isBookDockHoldReason(row.holdReason) ? row.holdReason : null,

@@ -1,4 +1,4 @@
-import { NotificationType } from '@bookorbit/types'
+import { NotificationType, channelErrorKeys } from '@bookorbit/types'
 
 import { formatConjunctionList } from '@/i18n/formatters'
 import { unavailableBookRefs } from './unavailable-books'
@@ -109,6 +109,14 @@ export function systemNotificationCopy(
     case NotificationType.BookDockFinalized:
     case NotificationType.BookDockFinalizedWithErrors:
       return dockFinalized(meta, t)
+    case NotificationType.NotificationChannelPaused: {
+      const name = text(meta, 'channelName')
+      const reasonKey = channelErrorKeys(text(meta, 'service') ?? '', text(meta, 'code') ?? '').find((key) => te(key))
+      return {
+        title: name ? t(`${KEY}.channels.pausedTitle`, { name }) : t(`${KEY}.channels.pausedTitleUnknown`),
+        message: reasonKey ? t(reasonKey) : t(`${KEY}.channels.pausedMessage`),
+      }
+    }
     // Fork: the AI allowance keeps the server's message, which names the limit and the day it resets.
     case NotificationType.AiAllowanceUsedUp: {
       const username = text(meta, 'username')

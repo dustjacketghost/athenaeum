@@ -1,13 +1,14 @@
 import { ref } from 'vue'
 import type { BrowseEntityItem, BrowseEntitySortBy, BrowseEntitySortOrder } from '@bookorbit/types'
 
-import { browseEntities, mergeEntities, renameEntity } from '@/features/tools/api/entity-manager'
+import { mergeEntities, renameEntity } from '@/features/tools/api/entity-manager'
+import { browsePublishers } from '../api/browse-publishers'
 
 export const PUBLISHER_PAGE_SIZE = 50
 
 /**
  * Publishers are plain text on each book, not records of their own, so a publisher is identified
- * by its name. Listing, renaming and merging go through the Entity Manager's endpoints, which
+ * by its name. Listing, renaming and merging go through the entity-manager endpoints, which
  * already handle that and write to the book files when asked.
  */
 export function usePublishers() {
@@ -26,7 +27,7 @@ export function usePublishers() {
     const current = ++generation
     loading.value = true
     try {
-      const response = await browseEntities('publisher', {
+      const response = await browsePublishers({
         search: search.value.trim() || undefined,
         page: page.value,
         pageSize: PUBLISHER_PAGE_SIZE,

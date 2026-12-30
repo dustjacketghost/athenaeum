@@ -97,6 +97,7 @@ function makeRepo(overrides: Record<string, unknown> = {}) {
       organizationMode: 'book_per_folder',
     }),
     findLibraryAccessibleUserIds: vi.fn().mockResolvedValue([]),
+    findLibraryName: vi.fn().mockResolvedValue('Fiction'),
     createScanJob: vi.fn().mockResolvedValue({ id: 100 }),
     completeScanJob: vi.fn().mockResolvedValue(undefined),
     failScanJob: vi.fn().mockResolvedValue(undefined),
@@ -184,6 +185,7 @@ function makeService(
   autoFetchOrchestrator?: { scheduleImportedBooksIfEligible: (...args: unknown[]) => Promise<number> },
   coverStore: { enrichCardFaces: (cards: unknown[]) => Promise<void> } = { enrichCardFaces: vi.fn().mockResolvedValue(undefined) },
   coverReconciler?: { enqueue: (...args: unknown[]) => Promise<void>; enqueueExpiredDormant?: (libraryId: number) => Promise<void> },
+  newBooks = { record: vi.fn(), scanStarted: vi.fn(), scanEnded: vi.fn() },
 ) {
   const jobStore = new ScanJobStore();
   const notificationService = { notify: vi.fn().mockResolvedValue(undefined) };
@@ -206,8 +208,9 @@ function makeService(
     autoFetchOrchestrator as any,
     achievementEvents as any,
     coverReconciler as any,
+    newBooks as any,
   );
-  return { service, jobStore, notificationService, achievementEvents, selfWriteRegistry, regexMetadata, libraryGate, jobChanges };
+  return { service, newBooks, jobStore, notificationService, achievementEvents, selfWriteRegistry, regexMetadata, libraryGate, jobChanges };
 }
 
 /**
@@ -955,6 +958,7 @@ describe('books unavailable notifications', () => {
   it('names the books, and lists them for the notification to open', async () => {
     const repo = makeRepo({
       findStillMissingBooks: missingBooks('Dune', null, 'Emma'),
+      findLibraryName: vi.fn().mockResolvedValue('Fiction'),
       findLibraryNoticeAudience: vi.fn().mockResolvedValue([{ userId: 5, restricted: false }]),
     });
     const { service, notificationService } = makeService(repo);
@@ -981,6 +985,7 @@ describe('books unavailable notifications', () => {
           { id: 3, title: 'Emma' },
         ],
       },
+      facts: { library: { id: 9, name: 'Fiction' }, count: 3 },
     });
   });
 
@@ -1023,7 +1028,7 @@ describe('books unavailable notifications', () => {
     expect(notificationService.notify).not.toHaveBeenCalled();
   });
 
-  it('buffers and deduplicates restored book notifications', () => {
+  it('buffers and deduplicates restored book notifications', async () => {
     const repo = makeRepo();
     const { service, notificationService } = makeService(repo);
 
@@ -1031,6 +1036,7 @@ describe('books unavailable notifications', () => {
     service.bufferBooksRestoredNotification(9, [3]);
     (service as any).flushBooksRestoredNotification(9);
 
+    await vi.waitFor(() => expect(notificationService.notify).toHaveBeenCalled());
     expect(notificationService.notify).toHaveBeenCalledWith({
       type: NotificationType.BooksRestored,
       title: 'Books restored',
@@ -1038,10 +1044,11 @@ describe('books unavailable notifications', () => {
       actionUrl: '/library/9',
       scope: { kind: 'library', libraryId: 9 },
       meta: { libraryId: 9, count: 3 },
+      facts: { library: { id: 9, name: 'Fiction' }, count: 3 },
     });
   });
 
-  it('cancels pending unavailable notifications when the same books are restored', () => {
+  it('cancels pending unavailable notifications when the same books are restored', async () => {
     const repo = makeRepo();
     const { service, notificationService } = makeService(repo);
 
@@ -1052,12 +1059,24 @@ describe('books unavailable notifications', () => {
     expect(notificationService.notify).toHaveBeenCalledTimes(0);
 
     (service as any).flushBooksRestoredNotification(9);
+    await vi.waitFor(() => expect(notificationService.notify).toHaveBeenCalled());
     expect(notificationService.notify).toHaveBeenCalledWith(
       expect.objectContaining({
         type: NotificationType.BooksRestored,
         meta: { libraryId: 9, count: 1 },
       }),
     );
+  });
+
+  it('leaves only the name out for channels when it cannot be read', async () => {
+    const repo = makeRepo({ findStillMissingBooks: missingBooks('Dune'), findLibraryName: vi.fn().mockRejectedValue(new Error('database away')) });
+    const { service, notificationService } = makeService(repo);
+
+    service.bufferBooksUnavailableNotification(4, [12]);
+    (service as any).flushBooksUnavailableNotification(4);
+
+    await vi.waitFor(() => expect(notificationService.notify).toHaveBeenCalled());
+    expect(notificationService.notify.mock.calls[0][0].facts).toEqual({ library: { id: 4, name: null }, count: 1 });
   });
 
   it('buffers missing websocket events and emits only books still missing in that library', async () => {
@@ -1091,13 +1110,14 @@ describe('books unavailable notifications', () => {
     expect(repo.findBooksByIds).not.toHaveBeenCalled();
   });
 
-  it('uses singular copy for one restored book', () => {
+  it('uses singular copy for one restored book', async () => {
     const repo = makeRepo();
     const { service, notificationService } = makeService(repo);
 
     service.bufferBooksRestoredNotification(4, [12]);
     (service as any).flushBooksRestoredNotification(4);
 
+    await vi.waitFor(() => expect(notificationService.notify).toHaveBeenCalled());
     expect(notificationService.notify).toHaveBeenCalledWith(
       expect.objectContaining({
         type: NotificationType.BooksRestored,
@@ -1210,9 +1230,10 @@ describe('scan completed notification significance', () => {
     await done;
     await settle(jobStore);
 
-    const calls = scanCompletedCalls(notificationService);
-    expect(calls).toHaveLength(1);
-    expect(calls[0][0].meta).toMatchObject({ triggeredBy: 'manual' });
+    await vi.waitFor(() => expect(scanCompletedCalls(notificationService)).toHaveLength(1));
+    const [[sent]] = scanCompletedCalls(notificationService);
+    expect(sent.meta).toMatchObject({ triggeredBy: 'manual' });
+    expect(sent.facts).toEqual({ library: { id: 1, name: 'Fiction' }, added: 0, updated: 0, missing: 0 });
   });
 
   it('notifies a scheduled scan that actually found books', async () => {
@@ -1230,9 +1251,8 @@ describe('scan completed notification significance', () => {
     await done;
     await settle(jobStore);
 
-    const calls = scanCompletedCalls(notificationService);
-    expect(calls).toHaveLength(1);
-    expect(calls[0][0].meta).toMatchObject({ triggeredBy: 'schedule' });
+    await vi.waitFor(() => expect(scanCompletedCalls(notificationService)).toHaveLength(1));
+    expect(scanCompletedCalls(notificationService)[0][0].meta).toMatchObject({ triggeredBy: 'schedule' });
   });
 });
 
@@ -1799,6 +1819,35 @@ describe('file identity resolution', () => {
 
     expect(repo.updateBookFile).toHaveBeenCalledWith(1, expect.objectContaining({ mtime: newMtime }));
     expect(repo.createBookFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { stored: 'hash-abc', reads: 0, outcome: 'does not read the file again when only its modification time changed' },
+    { stored: 'hash-old', reads: 1, outcome: 'reads the file again when the same size holds other contents' },
+    { stored: null, reads: 1, outcome: 'reads the file again when no fingerprint was recorded to compare' },
+  ])('$outcome', async ({ stored, reads }) => {
+    const newMtime = new Date('2024-06-01');
+    const fileStat = makeFileStat({ mtime: newMtime });
+    const repo = makeRepo({
+      findBookFilesByLibraryFolder: vi.fn().mockResolvedValue([makeBookFile({ fileHash: stored, mediaOverlayCheckedAt: newMtime })]),
+      findBooksByLibraryFolder: vi
+        .fn()
+        .mockResolvedValue([{ id: 1, libraryId: 1, libraryFolderId: 1, folderPath: '/library/Author/Book', status: 'present', primaryFileId: 1 }]),
+    });
+    mockFindCandidates.mockResolvedValue({
+      candidates: [makeCandidate('/library/Author/Book', [fileStat])],
+      skippedDirs: new Set(),
+      unchangedDirs: new Set(),
+      dirMtimes: new Map(),
+    });
+
+    const done = awaitScan(repo);
+    const { service } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+
+    expect(repo.updateBookFile).toHaveBeenCalledWith(1, expect.objectContaining({ mtime: newMtime, fileHash: 'hash-abc' }));
+    expect(mockMetadata.extractAndSave).toHaveBeenCalledTimes(reads);
   });
 
   it('does not update when path matches and file is unchanged', async () => {
@@ -4736,6 +4785,27 @@ describe('targeted book scan', () => {
     expect(mockMetadata.extractAndSave).toHaveBeenCalledWith(expect.any(Number), fileStat.absolutePath, 'epub');
   });
 
+  it.each([
+    ['a folder', '/library/Author/Book/book.epub'],
+    ['the root', '/library/book.epub'],
+  ])('announces a book the folder watch finds in %s only while it is new, and not when its file is written again', async (_where, path) => {
+    const fileStat = makeFileStat({ absolutePath: path, relPath: path.slice('/library/'.length) });
+    mockBuildSingleCandidate.mockResolvedValue(makeCandidate('/library/Author/Book', [fileStat]));
+    mockStat.mockResolvedValue({ isFile: () => true, ino: 9001n, size: 2048, mtime: new Date('2024-01-01') } as any);
+    const repo = makeRepo({
+      findLibraryFolders: vi.fn().mockResolvedValue([{ id: 1, path: '/library', libraryId: 1 }]),
+      promoteProcessingBookToPresent: vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false),
+    });
+    const { service, newBooks } = makeService(repo);
+
+    await (service as any).scanBookFolder(path, 1);
+    expect(newBooks.record).toHaveBeenCalledExactlyOnceWith(1, [expect.any(Number)]);
+
+    await (service as any).scanBookFolder(path, 1);
+    expect(repo.promoteProcessingBookToPresent).toHaveBeenCalledTimes(2);
+    expect(newBooks.record).toHaveBeenCalledTimes(1);
+  });
+
   it('uses buildSingleBookCandidate (not findBookCandidates) for targeted scans', async () => {
     mockBuildSingleCandidate.mockResolvedValue(null);
     const repo = makeRepo({
@@ -6395,6 +6465,47 @@ describe('scan cost on large libraries', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('reports what a full scan adds as new books, between the start and the end of the scan', async () => {
+    scanOf(newBookFolders(45));
+    const repo = repoForNewBooks();
+    const done = awaitScan(repo);
+    const { service, newBooks } = makeService(repo);
+
+    await service.startScan(1, 'manual');
+    await done;
+    await settle();
+
+    expect(newBooks.record.mock.calls.flatMap(([libraryId, ids]) => (libraryId === 1 ? ids : []))).toHaveLength(45);
+    expect(newBooks.scanStarted).toHaveBeenCalledExactlyOnceWith(1);
+    expect(newBooks.scanEnded).toHaveBeenCalledExactlyOnceWith(1);
+    expect(newBooks.scanStarted.mock.invocationCallOrder[0]).toBeLessThan(newBooks.record.mock.invocationCallOrder[0]);
+    expect(newBooks.scanEnded.mock.invocationCallOrder[0]).toBeGreaterThan(newBooks.record.mock.invocationCallOrder.at(-1)!);
+  });
+
+  it('also ends the scan for the announcer when it fails', async () => {
+    const repo = makeRepo({ findAllLibraryRoots: vi.fn().mockRejectedValue(new Error('roots unavailable')) });
+    const done = awaitScan(repo);
+    const { service, newBooks } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+    await vi.waitFor(() => expect(newBooks.scanEnded).toHaveBeenCalledExactlyOnceWith(1));
+  });
+
+  it('reports no book that is only updated, or that another path had made visible', async () => {
+    scanOf(newBookFolders(3));
+    const repo = repoForNewBooks();
+    repo.promoteProcessingBookToPresent = vi.fn().mockResolvedValue(false);
+    repo.createBook = vi
+      .fn()
+      .mockResolvedValue({ id: 1, status: 'processing', libraryFolderId: 1, folderPath: '/library/Author/Book', libraryId: 1 });
+    const done = awaitScan(repo);
+    const { service, newBooks } = makeService(repo);
+    await service.startScan(1, 'manual');
+    await done;
+    await settle();
+    expect(newBooks.record).not.toHaveBeenCalled();
   });
 
   it('builds no book cards while nobody has the library open', async () => {

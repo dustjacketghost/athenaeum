@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), api: mocks.api }))
 vi.mock('@/features/tools/api/entity-manager', () => ({
-  browseEntities: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   mergeEntities: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   renameEntity: mocks.renameEntity,
 }))

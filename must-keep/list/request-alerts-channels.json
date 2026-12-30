@@ -1,0 +1,23 @@
+{
+  "id": "request-alerts-channels",
+  "name": "Request alerts use the official channels",
+  "kind": "decision",
+  "area": "Book requests",
+  "what": "Discord and email alerts for book requests go through BookOrbit's notification channels. The saved setup from the fork's own alerts is moved there once.",
+  "prs": [130, 325],
+  "since": "2026-12-30",
+  "files": [
+    "server/src/modules/book-request/request-alerts-move.service.ts",
+    "server/src/modules/notification/channels/fork-channel-import.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/modules/book-request/book-request.module.ts",
+      "text": ["RequestAlertsMoveService"]
+    }
+  ],
+  "look": "Settings > Notification channels lists \"Request alerts\" when alerts were set up before.",
+  "history": [
+    "2026-12-30: Hads chose the official channels over the fork's own alerts (project thread), so the files of the old alerts are gone (#325): client/src/features/book-requests/composables/useRequestAlerts.ts, client/src/features/settings/RequestAlertsPanel.vue, client/src/features/settings/__tests__/RequestAlertsPanel.spec.ts, packages/types/src/book-request-alerts.ts, server/src/modules/book-request/book-request-alerts.controller.test.ts, server/src/modules/book-request/book-request-alerts.controller.ts, server/src/modules/book-request/book-request-alerts.service.test.ts, server/src/modules/book-request/book-request-alerts.service.ts, server/src/modules/book-request/dto/book-request-alerts.dto.ts"
+  ]
+}
