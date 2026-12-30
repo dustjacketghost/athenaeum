@@ -16,5 +16,8 @@
       "text": ["RequestAlertsMoveService"]
     }
   ],
-  "look": "Settings > Notification channels lists \"Request alerts\" when alerts were set up before."
+  "look": "Settings > Notification channels lists \"Request alerts\" when alerts were set up before.",
+  "history": [
+    "2026-12-30: Hads chose the official channels over the fork's own alerts (project thread), so the files of the old alerts are gone (#325): client/src/features/book-requests/composables/useRequestAlerts.ts, client/src/features/settings/RequestAlertsPanel.vue, client/src/features/settings/__tests__/RequestAlertsPanel.spec.ts, packages/types/src/book-request-alerts.ts, server/src/modules/book-request/book-request-alerts.controller.test.ts, server/src/modules/book-request/book-request-alerts.controller.ts, server/src/modules/book-request/book-request-alerts.service.test.ts, server/src/modules/book-request/book-request-alerts.service.ts, server/src/modules/book-request/dto/book-request-alerts.dto.ts"
+  ]
 }
