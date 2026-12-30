@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { followedRequests, type FollowedRequest } from '@/features/book-requests/followedRequest'
 import { useBookRequestVisibility } from '@/features/book-requests/composables/useBookRequestVisibility'
+import { onDiscoverRequestChange } from '@/features/discover-hub/composables/useDiscoverRequest'
 import { api } from '@/lib/api'
 
 /** Whether a Discover suggestion may be handed to Book Requests: the permission, and the reader not hiding Requests. */
@@ -32,6 +33,9 @@ export function useDiscoveryRequests(suggestions: Ref<DiscoverSuggestion[]>, can
   const requested = shallowRef(new Set<string>())
   const followed = shallowRef(new Map<string, FollowedRequest[]>())
   const checked = new Set<string>()
+  /** Fork: the newest question asked about each book, so a slower, older answer cannot undo a newer one. */
+  const asked = new Map<string, number>()
+  let questions = 0
   /** Counts returns to a kept page, where a request may have been made or settled in the meantime. */
   const returns = ref(0)
   onActivated(() => {
@@ -57,8 +61,16 @@ export function useDiscoveryRequests(suggestions: Ref<DiscoverSuggestion[]>, can
     { immediate: true },
   )
 
+  // Fork: a one-click request, or its Undo, shows as soon as the server has it.
+  onDiscoverRequestChange((workKey) => {
+    const book = suggestions.value.find((entry) => entry.workKey === workKey)
+    if (book && canRequest.value && user.value) void look([book], new AbortController().signal)
+  })
+
   /** Request badges are optional, so a failed lookup leaves the shelf usable and is asked again later. */
   async function look(books: DiscoverSuggestion[], signal: AbortSignal): Promise<boolean> {
+    const question = ++questions
+    for (const { workKey } of books) asked.set(workKey, question)
     const items: BookRequestAvailabilityQuery[] = books.flatMap((book) =>
       BOOK_REQUEST_MEDIA_KINDS.map((mediaKind) => ({
         title: book.title.slice(0, 500),
@@ -81,6 +93,7 @@ export function useDiscoveryRequests(suggestions: Ref<DiscoverSuggestion[]>, can
       const next = new Set(requested.value)
       const mine = new Map(followed.value)
       books.forEach((book, index) => {
+        if (asked.get(book.workKey) !== question) return
         const answers = matches.slice(index * BOOK_REQUEST_MEDIA_KINDS.length)
         const own = BOOK_REQUEST_MEDIA_KINDS.flatMap((mediaKind, offset) => {
           const { existingRequestId: id, existingRequestStatus: status, alreadySubscribed, ownedBookId } = answers[offset]!
@@ -112,6 +125,7 @@ export function useDiscoveryRequests(suggestions: Ref<DiscoverSuggestion[]>, can
     const added = followedRequests(made)
     const kept = requestsFor(book).filter((request) => !added.some((other) => other.mediaKind === request.mediaKind))
     checked.add(book.workKey)
+    asked.set(book.workKey, ++questions)
     requested.value = new Set(requested.value).add(book.workKey)
     followed.value = new Map(followed.value).set(book.workKey, [...kept, ...added])
   }

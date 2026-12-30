@@ -1674,6 +1674,13 @@
       "when": 1798576081819,
       "tag": "0238_request_series_decimal",
       "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1798582162282,
+      "tag": "0239_discover_hub",
+      "breakpoints": true
     }
   ]
 }

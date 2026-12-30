@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
@@ -19,7 +19,15 @@ import {
   Star,
   UserX,
 } from '@lucide/vue'
-import type { BookRequestItem, DiscoverReason, DiscoverSiteRating, DiscoverSuggestion, DiscoverySource } from '@bookorbit/types'
+import type {
+  BookRequestItem,
+  DiscoverReason,
+  DiscoverSiteRating,
+  DiscoverSuggestion,
+  DiscoverySource,
+  NewReleaseMatchedFollow,
+  NewReleaseRequestFormat,
+} from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useAuth } from '@/features/auth/composables/useAuth'
@@ -31,8 +39,15 @@ import type { FollowedRequest } from '@/features/book-requests/followedRequest'
 import type { RequestWork } from '@/features/book-requests/quickRequest'
 import type { RequestChoice } from '@/features/book-requests/requestSetup'
 import { formatCompactNumber, formatDate, formatList, formatNumber } from '@/i18n/formatters'
+import BookSummary from '@/features/discover-hub/components/BookSummary.vue'
+import ReleaseFacts from '@/features/discover-hub/components/ReleaseFacts.vue'
+import ReleaseFollows from '@/features/discover-hub/components/ReleaseFollows.vue'
+import ReleaseSiteLinks from '@/features/discover-hub/components/ReleaseSiteLinks.vue'
+import RequestSplitButton from '@/features/discover-hub/components/RequestSplitButton.vue'
+import SheetSeriesLine from '@/features/discover-hub/components/SheetSeriesLine.vue'
+import { useDiscoverRequest } from '@/features/discover-hub/composables/useDiscoverRequest'
+import { releaseOf, type ReleaseSuggestion } from '@/features/discover-hub/lib/release-suggestion'
 import { useDiscoveryMarks } from '../composables/useDiscoveryMarks'
-import { splitBlurb } from '../lib/blurb'
 import { suggestedLibraryId, suggestedMedium } from '../lib/request'
 import { seedQuery } from '../lib/seeds'
 import { providerIconPath } from '@/features/book/lib/provider-icons'
@@ -45,10 +60,18 @@ const props = withDefaults(
     canRequest: boolean
     /** The reader's own requests for this book, at most one per format. */
     requests?: FollowedRequest[]
+    /** Fork: off for a reader without the Saved tab. */
+    canSave?: boolean
   }>(),
-  { requests: () => [] },
+  { requests: () => [], canSave: true },
 )
-const emit = defineEmits<{ close: []; requested: [item: DiscoverSuggestion, made: BookRequestItem[]] }>()
+const emit = defineEmits<{
+  close: []
+  requested: [item: DiscoverSuggestion, made: BookRequestItem[]]
+  /** Fork: from a Coming soon card, whose page keeps those lists. */
+  dismiss: [item: DiscoverSuggestion]
+  unfollow: [item: DiscoverSuggestion, follow: NewReleaseMatchedFollow]
+}>()
 const { t } = useI18n()
 const router = useRouter()
 const { user } = useAuth()
@@ -56,6 +79,8 @@ const { hide, mute, isSaved, toggleSaved, setAsideSeed } = useDiscoveryMarks()
 
 const notForYouOpen = ref(false)
 const requesting = ref(false)
+/** Fork: the formats picked before the form turned out to be needed. */
+const pickedFormats = shallowRef<NewReleaseRequestFormat[] | undefined>()
 const justSent = ref(false)
 const actions = useTemplateRef<HTMLElement>('actions')
 watch(
@@ -67,18 +92,33 @@ watch(
   },
 )
 
+/** Fork: a book from Coming soon has dates and follows in place of ratings and reasons. */
+const release = computed(() => props.item && releaseOf(props.item))
+const loadingSummary = computed(() => (props.item as ReleaseSuggestion | null)?.loadingDetails === true)
+const showSave = computed(() => !release.value || (props.canSave && links.value.length > 0))
+const { choosing, takeChoice, recordSent } = useDiscoverRequest()
+watch(
+  [() => props.item?.workKey, choosing],
+  ([workKey]) => {
+    const picked = workKey && props.canRequest ? takeChoice(workKey) : null
+    if (!picked) return
+    startRequest()
+    pickedFormats.value = picked.formats
+  },
+  { immediate: true },
+)
+
 const links = computed(() => (props.item ? knownLinks(props.item.links) : []))
 const siteRatings = computed(() => (props.item ? discoverySiteRatings(props.item) : []))
-const factColumns = computed(() => ({ gridTemplateColumns: `repeat(${siteRatings.value.length + 1}, minmax(0, 1fr))` }))
+const factCount = computed(() =>
+  release.value
+    ? Number(!!release.value.ebookDate) + Number(!!release.value.audiobookDate) + Number(!!listening.value)
+    : siteRatings.value.length + 1,
+)
+const factColumns = computed(() => ({ gridTemplateColumns: `repeat(${factCount.value}, minmax(0, 1fr))` }))
 const saved = computed(() => !!props.item && isSaved(props.item))
 const portrait = computed(() => props.item?.coverShape === 'portrait')
 const author = computed(() => props.item?.authors[0])
-const series = computed(() => {
-  const item = props.item
-  if (!item?.seriesName) return ''
-  return item.seriesIndex ? t('discover.seriesBook', { series: item.seriesName, index: item.seriesIndex }) : item.seriesName
-})
-const blurb = computed(() => (props.item?.description ? splitBlurb(props.item.description) : null))
 const listening = computed(() => {
   const seconds = props.item?.durationSeconds
   if (!seconds) return null
@@ -87,7 +127,7 @@ const listening = computed(() => {
     ? t('discover.sheet.minutes', { minutes })
     : t('discover.sheet.hoursMinutes', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
 })
-const release = computed(() => {
+const releasedOn = computed(() => {
   const [year, month, day] = (props.item?.releaseDate ?? '').split('-').map(Number)
   if (!year || !month || !day) return null
   const date = new Date(year, month - 1, day)
@@ -120,16 +160,18 @@ function reasonKey(reason: DiscoverReason) {
 
 /** One format asked for leaves the other to ask for; both leaves nothing. */
 const canRequestMore = computed(() => props.canRequest && !justSent.value && props.requests.length < 2)
+const askedFormat = computed(() => props.requests[0]?.mediaKind)
 const work = computed<RequestWork | null>(() => {
   const item = props.item
   if (!item) return null
   const asked = props.requests[0]?.mediaKind
+  const picked = pickedFormats.value?.length ? (pickedFormats.value.length > 1 ? 'pair' : pickedFormats.value[0]!) : undefined
   return {
     title: item.title,
     authors: item.authors,
     libraryId: suggestedLibraryId(item),
-    choice: asked ? (asked === 'ebook' ? 'audiobook' : 'ebook') : suggestedMedium(item),
-    choiceGiven: asked !== undefined,
+    choice: asked ? (asked === 'ebook' ? 'audiobook' : 'ebook') : (picked ?? suggestedMedium(item)),
+    choiceGiven: asked !== undefined || picked !== undefined,
   }
 })
 
@@ -141,6 +183,7 @@ async function settleFocus() {
 
 function startRequest() {
   if (!props.canRequest) return
+  pickedFormats.value = undefined
   requesting.value = true
   void settleFocus()
 }
@@ -151,7 +194,10 @@ function cancelRequest() {
 }
 
 function handleSent(made: BookRequestItem[]) {
-  if (props.item) emit('requested', props.item, made)
+  if (props.item) {
+    emit('requested', props.item, made)
+    void recordSent(props.item, made)
+  }
   requesting.value = false
   justSent.value = true
   void settleFocus()
@@ -208,6 +254,17 @@ function toggleNotForYou() {
   notForYouOpen.value = !notForYouOpen.value
 }
 
+function hideRelease() {
+  if (!props.item) return
+  emit('dismiss', props.item)
+  emit('close')
+}
+function unfollow(follow: NewReleaseMatchedFollow) {
+  if (!props.item) return
+  emit('unfollow', props.item, follow)
+  emit('close')
+}
+
 function markRead() {
   if (!props.item) return
   emit('close')
@@ -247,8 +304,8 @@ function muteSeries() {
             />
             <div class="flex flex-col gap-1">
               <SheetTitle class="text-[22px] leading-tight font-semibold">{{ item.title }}</SheetTitle>
+              <SheetSeriesLine :item="item" />
               <SheetDescription>{{ formatList(item.authors) }}</SheetDescription>
-              <p v-if="series" class="text-sm text-muted-foreground" data-testid="discover-sheet-series">{{ series }}</p>
             </div>
           </SheetHeader>
 
@@ -273,7 +330,8 @@ function muteSeries() {
               </span>
               <span class="sr-only">{{ ratingLabel(entry) }}</span>
             </li>
-            <li class="flex min-w-0 flex-col items-center gap-0.5 px-1 py-2.5">
+            <ReleaseFacts v-if="release" :release="release" />
+            <li v-if="!release || listening" class="flex min-w-0 flex-col items-center gap-0.5 px-1 py-2.5">
               <span class="flex items-center gap-1.5 text-base font-semibold">
                 <Clock v-if="listening" class="size-4 text-muted-foreground" aria-hidden="true" />
                 <BookOpen v-else class="size-4 text-muted-foreground" aria-hidden="true" />{{ listening ?? t('discover.sheet.book') }}
@@ -294,28 +352,24 @@ function muteSeries() {
             />
             <template v-else>
               <RequestedCard v-if="requests.length" :requests="requests" @view="viewRequest" @open-book="openBook" />
-              <Button
-                v-if="canRequestMore"
-                :variant="requests.length ? 'outline' : 'default'"
-                class="w-full"
-                :class="requests.length ? 'h-10' : 'h-11 text-[15px]'"
-                @click="startRequest"
-              >
-                {{ t(requests.length ? 'bookRequests.quick.requestOther' : 'bookRequests.search.request') }}
-              </Button>
+              <RequestSplitButton v-if="canRequestMore" :item="item" :asked="askedFormat" @options="startRequest" />
             </template>
-            <div class="grid gap-2" :class="links.length ? 'grid-cols-2' : 'grid-cols-1'">
-              <Button variant="outline" class="h-10" :aria-pressed="saved" @click="toggleSave">
+            <div class="grid gap-2" :class="showSave && (release || links.length) ? 'grid-cols-2' : 'grid-cols-1'">
+              <Button v-if="showSave" variant="outline" class="h-10" :aria-pressed="saved" @click="toggleSave">
                 <BookmarkCheck v-if="saved" class="size-4 text-primary" aria-hidden="true" /><Bookmark v-else class="size-4" aria-hidden="true" />{{
                   saved ? t('discover.saved') : t('discover.save')
                 }}
               </Button>
-              <Button v-if="links.length" variant="outline" class="h-10" @click="moreLikeThis">
+              <Button v-if="release" variant="outline" class="h-10" data-testid="hide-release" @click="hideRelease">
+                <EyeOff class="size-4" aria-hidden="true" />{{ t('discover.notInterested') }}
+              </Button>
+              <Button v-else-if="links.length" variant="outline" class="h-10" @click="moreLikeThis">
                 <Sparkles class="size-4" aria-hidden="true" />{{ t('discover.moreLikeThis') }}
               </Button>
             </div>
           </div>
 
+          <ReleaseFollows v-if="release?.matchedFollows.length" :release="release" @unfollow="unfollow" />
           <ul v-if="item.reasons.length" class="flex flex-col gap-2" :aria-label="t('discover.why')">
             <li
               v-for="reason in item.reasons"
@@ -339,26 +393,9 @@ function muteSeries() {
             </li>
           </ul>
 
-          <div v-if="blurb" class="flex flex-col gap-1.5">
-            <p
-              v-if="blurb.tagline"
-              class="text-[11px] leading-normal font-semibold tracking-wide text-muted-foreground"
-              data-testid="discover-sheet-tagline"
-            >
-              {{ blurb.tagline }}
-            </p>
-            <p class="leading-relaxed break-words whitespace-pre-line">{{ blurb.body }}</p>
-            <a
-              v-if="links[0]"
-              :href="links[0].url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="mt-0.5 inline-flex w-fit items-center gap-1 rounded-sm text-[13px] text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >{{ t('discover.sheet.readMoreOn', { source: siteName(links[0].source) }) }}<ExternalLink class="size-3.5" aria-hidden="true"
-            /></a>
-          </div>
+          <BookSummary :text="item.description" :loading="loadingSummary" />
 
-          <div v-if="item.narrators.length || release" class="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
+          <div v-if="item.narrators.length || (releasedOn && !release)" class="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
             <p v-if="item.narrators.length" class="flex gap-2">
               <Mic class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <i18n-t keypath="discover.narrators" tag="span" scope="global">
@@ -367,17 +404,18 @@ function muteSeries() {
                 </template>
               </i18n-t>
             </p>
-            <p v-if="release" class="flex items-center gap-2" data-testid="discover-sheet-release">
+            <p v-if="releasedOn && !release" class="flex items-center gap-2" data-testid="discover-sheet-release">
               <Calendar class="size-3.5 shrink-0" aria-hidden="true" />
-              <i18n-t :keypath="release.upcoming ? 'discover.sheet.comingOut' : 'discover.sheet.released'" tag="span" scope="global">
+              <i18n-t :keypath="releasedOn.upcoming ? 'discover.sheet.comingOut' : 'discover.sheet.released'" tag="span" scope="global">
                 <template #date>
-                  <span class="text-foreground">{{ release.date }}</span>
+                  <span class="text-foreground">{{ releasedOn.date }}</span>
                 </template>
               </i18n-t>
             </p>
           </div>
 
-          <div v-if="links.length" class="flex flex-wrap gap-2">
+          <ReleaseSiteLinks v-if="release" :release="release" />
+          <div v-else-if="links.length" class="flex flex-wrap gap-2">
             <Button v-for="link in links" :key="link.source" variant="outline" size="sm" as-child>
               <a :href="link.url" target="_blank" rel="noopener noreferrer" :aria-label="t('discover.viewOn', { source: siteName(link.source) })"
                 ><img :src="providerIconPath(link.source)" class="size-4" alt="" />{{ siteName(link.source)
@@ -386,7 +424,7 @@ function muteSeries() {
             </Button>
           </div>
 
-          <section class="border-t border-border pt-4">
+          <section v-if="!release" class="border-t border-border pt-4">
             <button
               type="button"
               class="flex w-full items-center gap-2 rounded-md text-[13px] text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"

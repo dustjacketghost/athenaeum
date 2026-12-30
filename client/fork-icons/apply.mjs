@@ -63,7 +63,8 @@ export const IMPORT_EDITS = [
   ['features/book/lib/filter-fields.ts', 'User', AUTHOR],
   ['features/book/lib/sort-fields.ts', 'User', AUTHOR],
   ['features/book-requests/components/RequestSearchPanel.vue', 'User', AUTHOR],
-  ['features/new-releases/views/NewReleasesView.vue', 'UserRound', AUTHOR],
+  ['features/discover-hub/components/FollowingSettings.vue', 'UserRound', AUTHOR],
+  ['features/discover-hub/components/ReleaseFollows.vue', 'UserRound', AUTHOR],
   ['features/author/components/AuthorPenNameChooser.vue', 'UserRound', AUTHOR],
 
   ['composables/useSidebarNav.ts', 'Users', AUTHORS],

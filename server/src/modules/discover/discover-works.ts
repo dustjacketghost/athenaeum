@@ -1,6 +1,6 @@
 import { DISCOVERY_SOURCES, type DiscoveryConfig, type DiscoverySource, type DiscoveryWork } from '@bookorbit/types';
 import type { StoredDiscoveryWork } from '../../db/schema';
-import { coverSourceUrl } from './discover-covers';
+import { coverPath, coverSourceUrl } from './discover-covers';
 import { storefront } from './discover-ranking';
 
 const IDS: Record<DiscoverySource, RegExp> = { audible: /^[A-Z0-9]{10}$/, goodreads: /^\d{1,12}$/ };
@@ -21,6 +21,12 @@ function proxiedCover(path: string | null): string | null {
   }
 }
 
+/** Fork: the site's own address of a proxied cover, for a request, which keeps covers by address. */
+export function coverOrigin(path: string | null): string | null {
+  const match = path && proxiedCover(path) ? COVER.exec(path) : null;
+  return match && knownSource(match[1]) ? coverSourceUrl(match[1], decodeURIComponent(match[2])) : null;
+}
+
 /** What a reader's Saved and Hidden lists keep of a suggestion the client sent back. Null when it names no site. */
 export function storeWork(work: DiscoveryWork): StoredDiscoveryWork | null {
   const links = work.links.flatMap((link) =>
@@ -31,7 +37,8 @@ export function storeWork(work: DiscoveryWork): StoredDiscoveryWork | null {
     workKey: work.workKey,
     title: work.title,
     authors: work.authors,
-    coverUrl: proxiedCover(work.coverUrl),
+    // Fork: a Coming soon book arrives with the site's own address for its cover.
+    coverUrl: proxiedCover(work.coverUrl) ?? coverPath('audible', work.coverUrl ?? undefined),
     coverShape: work.coverShape,
     links,
     ...(work.seriesName ? { seriesName: work.seriesName } : {}),

@@ -642,12 +642,8 @@ export const routes: RouteRecordRaw[] = [
           },
         ],
       },
-      {
-        path: '/new-releases',
-        name: 'new-releases',
-        component: () => import('@/features/new-releases/views/NewReleasesView.vue'),
-        meta: { titleRow: true, requiredPermission: Permission.NewReleasesAccess, title: () => t('titles.newReleases') },
-      },
+      // Fork: New Releases lives in Discover now; old links and bookmarks still open it.
+      { path: '/new-releases', name: 'new-releases', redirect: { name: 'discover', query: { tab: 'soon' } } },
       {
         path: '/whats-new',
         name: 'whats-new',
@@ -824,7 +820,9 @@ export const routes: RouteRecordRaw[] = [
         path: '/discover',
         name: 'discover',
         component: () => import('@/features/discover/views/DiscoverView.vue'),
-        meta: { titleRow: true, title: () => t('titles.discover'), requiredPermission: Permission.DiscoverExternal },
+        // Fork: Hidden was a tab of its own before Discover's settings held it.
+        beforeEnter: (to) => (to.query.tab === 'hidden' ? { name: 'discover', query: { tab: 'settings', section: 'hidden' } } : true),
+        meta: { titleRow: true, title: () => t('titles.discover'), requiredPermission: [Permission.DiscoverExternal, Permission.NewReleasesAccess] },
       },
       {
         path: '/jobs',

@@ -84,6 +84,10 @@ export interface NewReleaseItem {
   /** Fork: ids for the book's pages on the sites that reported it, for link badges. */
   providerIds: NewReleaseProviderIds;
   isbn13: string | null;
+  /** Audible's covers are square. Absent from older servers, as is `workKey`. */
+  coverShape?: "square" | "portrait";
+  /** The key Discover's lists know the book by. */
+  workKey?: string;
 }
 
 /** Fork: Hardcover's slug, the Audible and Amazon ASINs, and the Google Books id. */
@@ -140,12 +144,23 @@ export type NewReleaseRequestFormat = (typeof NEW_RELEASE_REQUEST_FORMATS)[numbe
 
 /** Which formats to request a listed book in. */
 export interface NewReleaseRequestPayload {
-  formats: NewReleaseRequestFormat[];
+  /** Left out for the server's default formats. */
+  formats?: NewReleaseRequestFormat[];
 }
 
 export interface NewReleaseRequestResult {
   /** The formats a request now exists for, new or one the user joined. */
   requested: NewReleaseRequestFormat[];
+  /** Those requests, to follow or cancel. Absent from older servers. */
+  requestIds?: number[];
+}
+
+/** What a listed book's card adds once it is opened, looked up then rather than for every book listed. */
+export interface NewReleaseDetails {
+  /** Basic HTML: paragraphs, bold, italics, lists and links. */
+  description: string | null;
+  narrators: string[];
+  durationSeconds: number | null;
 }
 
 /** A user's own settings; a field left out is unchanged, and a null delivery follows the server default. */

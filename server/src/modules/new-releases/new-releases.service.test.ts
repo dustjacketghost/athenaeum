@@ -13,6 +13,8 @@ import { NewReleasesService } from './new-releases.service';
 
 const TODAY = '2026-11-13';
 const user = { id: 3 } as RequestUser;
+const FILED = { request: { id: 51 } } as never;
+const FILED_PAIR = { ebook: { request: { id: 51 } }, audiobook: { request: { id: 52 } } } as never;
 const target: ReleaseTarget = { kind: 'author', name: 'Jane Writer', nameKey: 'janewriter', authorHint: null };
 
 function report(overrides: Partial<SourceRelease> = {}): SourceRelease {
@@ -44,6 +46,11 @@ describe('NewReleasesService', () => {
     findReleaseById: ReturnType<typeof vi.fn<NewReleasesRepository['findReleaseById']>>;
     findPendingAutoRequests: ReturnType<typeof vi.fn<NewReleasesRepository['findPendingAutoRequests']>>;
     setRequested: ReturnType<typeof vi.fn<NewReleasesRepository['setRequested']>>;
+    findDismissedWorks: ReturnType<typeof vi.fn<NewReleasesRepository['findDismissedWorks']>>;
+    setUserState: ReturnType<typeof vi.fn<NewReleasesRepository['setUserState']>>;
+    findDismissedReleases: ReturnType<typeof vi.fn<NewReleasesRepository['findDismissedReleases']>>;
+    recordDiscoverRequests: ReturnType<typeof vi.fn<NewReleasesRepository['recordDiscoverRequests']>>;
+    saveDetails: ReturnType<typeof vi.fn<NewReleasesRepository['saveDetails']>>;
     findUserSettings: ReturnType<typeof vi.fn<NewReleasesRepository['findUserSettings']>>;
     findSeriesAudibleAsins: ReturnType<typeof vi.fn<NewReleasesRepository['findSeriesAudibleAsins']>>;
     findSeriesHardcoverIds: ReturnType<typeof vi.fn<NewReleasesRepository['findSeriesHardcoverIds']>>;
@@ -61,6 +68,10 @@ describe('NewReleasesService', () => {
     findUnfollowedKeys: ReturnType<typeof vi.fn<NewReleasesRepository['findUnfollowedKeys']>>;
   };
   let lookup: ReturnType<typeof vi.fn<ReleaseSourcesService['lookup']>>;
+  let details: ReturnType<typeof vi.fn<ReleaseSourcesService['details']>>;
+  let destinations: { ebook: { libraryId: number | null }; audiobook: { libraryId: number | null } };
+  let formatPolicy: { defaultFormat: 'ebook' | 'audiobook' | 'pair' | null; locked: boolean };
+  let libraryIds: number[];
   let submit: ReturnType<typeof vi.fn<BookRequestService['submit']>>;
   let submitPair: ReturnType<typeof vi.fn<BookRequestService['submitPair']>>;
   let findActingUser: ReturnType<typeof vi.fn<AuthService['findActingUser']>>;
@@ -80,6 +91,11 @@ describe('NewReleasesService', () => {
       findReleaseById: vi.fn<NewReleasesRepository['findReleaseById']>(),
       findPendingAutoRequests: vi.fn<NewReleasesRepository['findPendingAutoRequests']>().mockResolvedValue([]),
       setRequested: vi.fn<NewReleasesRepository['setRequested']>().mockResolvedValue(undefined),
+      findDismissedWorks: vi.fn<NewReleasesRepository['findDismissedWorks']>().mockResolvedValue(new Set()),
+      setUserState: vi.fn<NewReleasesRepository['setUserState']>().mockResolvedValue(undefined),
+      findDismissedReleases: vi.fn<NewReleasesRepository['findDismissedReleases']>().mockResolvedValue([]),
+      recordDiscoverRequests: vi.fn<NewReleasesRepository['recordDiscoverRequests']>().mockResolvedValue(undefined),
+      saveDetails: vi.fn<NewReleasesRepository['saveDetails']>().mockResolvedValue(undefined),
       findUserSettings: vi.fn<NewReleasesRepository['findUserSettings']>().mockResolvedValue({ userId: 3, delivery: 'request', retentionDays: 60 }),
       findSeriesAudibleAsins: vi.fn<NewReleasesRepository['findSeriesAudibleAsins']>().mockResolvedValue([]),
       findSeriesHardcoverIds: vi.fn<NewReleasesRepository['findSeriesHardcoverIds']>().mockResolvedValue([]),
@@ -97,16 +113,27 @@ describe('NewReleasesService', () => {
       findUnfollowedKeys: vi.fn<NewReleasesRepository['findUnfollowedKeys']>().mockResolvedValue(new Set()),
     };
     lookup = vi.fn<ReleaseSourcesService['lookup']>();
-    submit = vi.fn<BookRequestService['submit']>().mockResolvedValue({} as never);
-    submitPair = vi.fn<BookRequestService['submitPair']>().mockResolvedValue({} as never);
+    submit = vi.fn<BookRequestService['submit']>().mockResolvedValue(FILED);
+    submitPair = vi.fn<BookRequestService['submitPair']>().mockResolvedValue(FILED_PAIR);
+    details = vi.fn<ReleaseSourcesService['details']>();
+    destinations = { ebook: { libraryId: 5 }, audiobook: { libraryId: 6 } };
+    libraryIds = [1, 2];
+    formatPolicy = { defaultFormat: null, locked: false };
     findActingUser = vi.fn<AuthService['findActingUser']>();
     appValues = new Map([['new_releases_default_delivery', 'request']]);
     service = new NewReleasesService(
       repository as unknown as NewReleasesRepository,
-      { lookup } as unknown as ReleaseSourcesService,
+      { lookup, details } as unknown as ReleaseSourcesService,
       { getValues: vi.fn<AppSettingsService['getValues']>(() => Promise.resolve(appValues)) } as unknown as AppSettingsService,
-      { findAccessibleLibraryIds: vi.fn<LibraryService['findAccessibleLibraryIds']>().mockResolvedValue([1, 2]) } as unknown as LibraryService,
-      { submit, submitPair } as unknown as BookRequestService,
+      {
+        findAccessibleLibraryIds: vi.fn<LibraryService['findAccessibleLibraryIds']>(() => Promise.resolve(libraryIds)),
+      } as unknown as LibraryService,
+      {
+        submit,
+        submitPair,
+        getDefaultDestinations: () => Promise.resolve(destinations),
+        getFormatPolicy: () => Promise.resolve(formatPolicy),
+      } as unknown as BookRequestService,
       { findActingUser } as unknown as AuthService,
     );
   });
@@ -265,16 +292,26 @@ describe('NewReleasesService', () => {
   it('requests a listed book in the formats with a date and marks it requested', async () => {
     repository.findReleaseById.mockResolvedValue(listed);
 
-    await expect(service.requestRelease(user, 8, ['ebook'])).resolves.toEqual({ requested: ['ebook'] });
+    await expect(service.requestRelease(user, 8, ['ebook'])).resolves.toEqual({ requested: ['ebook'], requestIds: [51] });
 
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ mediaKind: 'ebook', title: 'Next', publishedDate: '2027-03-09' }), user);
     expect(repository.setRequested).toHaveBeenCalledWith(3, 8);
   });
 
+  it('asks for the default formats when none are named', async () => {
+    repository.findReleaseById.mockResolvedValue(listed);
+    const { requested } = await service.requestRelease(user, 8);
+    expect(requested).toEqual(await service.defaultRequestFormats());
+  });
+
   it('requests both formats as one paired request, each with its own date', async () => {
     repository.findReleaseById.mockResolvedValue(listed);
 
-    await expect(service.requestRelease(user, 8, ['ebook', 'audiobook'])).resolves.toEqual({ requested: ['ebook', 'audiobook'] });
+    await expect(service.requestRelease(user, 8, ['ebook', 'audiobook'])).resolves.toEqual({
+      requested: ['ebook', 'audiobook'],
+      requestIds: [51, 52],
+    });
+    expect(repository.recordDiscoverRequests).toHaveBeenCalledWith(3, [51, 52]);
 
     expect(submit).not.toHaveBeenCalled();
     expect(submitPair).toHaveBeenCalledTimes(1);
@@ -288,11 +325,87 @@ describe('NewReleasesService', () => {
     expect(repository.setRequested).toHaveBeenCalledWith(3, 8);
   });
 
+  it('asks for the language the server lists, and names the only library when no default is set', async () => {
+    repository.findReleaseById.mockResolvedValue(listed);
+    destinations = { ebook: { libraryId: null }, audiobook: { libraryId: 6 } };
+    libraryIds = [4];
+
+    await service.requestRelease(user, 8, ['ebook', 'audiobook']);
+    expect(submitPair.mock.calls[0]![0]).toMatchObject({ language: 'en', ebook: { targetLibraryId: 4 } });
+    expect(submitPair.mock.calls[0]![0]).not.toHaveProperty('audiobook');
+    await expect(service.hasDestination(user, ['ebook'])).resolves.toBe(true);
+
+    libraryIds = [4, 5];
+    appValues.set('new_releases_language', 'any');
+    await service.requestRelease(user, 8, ['ebook']);
+    expect(submit.mock.calls[0]![0]).not.toHaveProperty('targetLibraryId');
+    expect(submit.mock.calls[0]![0]).not.toHaveProperty('language');
+    await expect(service.hasDestination(user, ['ebook'])).resolves.toBe(false);
+    await expect(service.hasDestination(user, ['audiobook'])).resolves.toBe(true);
+  });
+
+  it('starts one-click requests on the default request format, then on the New Releases one', async () => {
+    appValues.set('new_releases_default_format', 'ebook');
+    await expect(service.defaultRequestFormats()).resolves.toEqual(['ebook']);
+    formatPolicy = { defaultFormat: 'audiobook', locked: false };
+    await expect(service.defaultRequestFormats()).resolves.toEqual(['audiobook']);
+    formatPolicy = { defaultFormat: 'pair', locked: false };
+    await expect(service.defaultRequestFormats()).resolves.toEqual(['ebook', 'audiobook']);
+  });
+
+  it('never requests for somebody a book they hid on the other Discover shelf', async () => {
+    repository.findPendingAutoRequests.mockResolvedValue([{ userId: 3, releaseId: 8 }]);
+    repository.findReleaseById.mockResolvedValue(listed);
+    findActingUser.mockResolvedValue({ ...user, isSuperuser: true } as never);
+    repository.findDismissedWorks.mockImplementation((_, hashes) => Promise.resolve(new Set(hashes)));
+
+    await expect(service.autoRequest()).resolves.toEqual({ filed: 0, failed: 0 });
+    expect(submit).not.toHaveBeenCalled();
+    expect(submitPair).not.toHaveBeenCalled();
+  });
+
+  it('shows a work again by every release hidden under its hash', async () => {
+    const { title, authors } = listed as unknown as { title: string; authors: string[] };
+    repository.findDismissedReleases.mockResolvedValue([
+      { id: 8, title, authors },
+      { id: 9, title: 'Another Book', authors },
+    ]);
+    const [{ workHash }] = await service.dismissedReleases(7);
+    await service.showWork(7, workHash);
+    expect(repository.setUserState).toHaveBeenCalledExactlyOnceWith(7, 8, null, workHash);
+  });
+
+  it('looks details up once, keeps them, and never lets a failed look replace them', async () => {
+    const found = { description: '<p>Long</p>', narrators: ['A Reader'], durationSeconds: 3600 };
+    const now = Date.parse('2026-11-13T12:00:00Z');
+    repository.findReleaseById.mockResolvedValue(listed);
+    details.mockResolvedValue({ details: found, failed: false });
+    await expect(service.details(8, now)).resolves.toEqual(found);
+    expect(repository.saveDetails).toHaveBeenCalledWith(8, { ...found, checkedAt: '2026-11-13T12:00:00.000Z' });
+
+    repository.findReleaseById.mockResolvedValue({ ...(listed as object), details: { ...found, checkedAt: '2026-11-12T12:00:00.000Z' } } as never);
+    await expect(service.details(8, now)).resolves.toEqual(found);
+    expect(details).toHaveBeenCalledTimes(1);
+
+    details.mockResolvedValue({ details: { description: null, narrators: [], durationSeconds: null }, failed: true });
+    await expect(service.details(8, now + 30 * 86_400_000)).resolves.toEqual(found);
+    expect(repository.saveDetails).toHaveBeenCalledTimes(1);
+
+    details.mockResolvedValue({ details: { description: '<p>Other site</p>', narrators: [], durationSeconds: null }, failed: true });
+    const merged = { ...found, description: '<p>Other site</p>' };
+    await expect(service.details(8, now + 30 * 86_400_000)).resolves.toEqual(merged);
+    const retryable = new Date(now + 24 * 86_400_000).toISOString();
+    expect(repository.saveDetails).toHaveBeenLastCalledWith(8, { ...merged, checkedAt: retryable });
+
+    repository.findReleaseById.mockResolvedValue(null);
+    await expect(service.details(9)).rejects.toThrow('Release not found');
+  });
+
   it('files each format on its own when the paired request is refused', async () => {
     repository.findReleaseById.mockResolvedValue(listed);
     submitPair.mockRejectedValueOnce(new Error('pairs not allowed'));
 
-    await expect(service.requestRelease(user, 8, ['ebook', 'audiobook'])).resolves.toEqual({ requested: ['ebook', 'audiobook'] });
+    await expect(service.requestRelease(user, 8, ['ebook', 'audiobook'])).resolves.toMatchObject({ requested: ['ebook', 'audiobook'] });
 
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ mediaKind: 'audiobook', title: 'Next' }), user);
     expect(submit).not.toHaveBeenCalledWith(expect.objectContaining({ mediaKind: 'audiobook', publishedDate: expect.anything() }), user);
@@ -319,7 +432,7 @@ describe('NewReleasesService', () => {
     findActingUser.mockImplementation((id) =>
       Promise.resolve({ id, isSuperuser: false, permissions: ['new_releases_access', 'book_request_access'] } as never),
     );
-    submit.mockResolvedValueOnce({} as never).mockRejectedValueOnce(new Error('format locked'));
+    submit.mockResolvedValueOnce(FILED).mockRejectedValueOnce(new Error('format locked'));
 
     await expect(service.autoRequest(1_000)).resolves.toEqual({ filed: 1, failed: 1 });
     expect(repository.findPendingAutoRequests).toHaveBeenCalledWith('request', 100, { language: 'en', strict: false }, 0);
@@ -343,7 +456,7 @@ describe('NewReleasesService', () => {
     await expect(service.autoRequest(1_000)).resolves.toEqual({ filed: 0, failed: 100 });
 
     submit.mockReset();
-    submit.mockResolvedValue({} as never);
+    submit.mockResolvedValue(FILED);
     await expect(service.autoRequest(2_000)).resolves.toEqual({ filed: 1, failed: 0 });
     expect(repository.findReleaseById).toHaveBeenLastCalledWith(500);
   });
@@ -359,7 +472,7 @@ describe('NewReleasesService', () => {
     submit.mockRejectedValue(new Error('format locked'));
     await service.autoRequest(1_000);
     submit.mockReset();
-    submit.mockResolvedValue({} as never);
+    submit.mockResolvedValue(FILED);
     repository.findPendingAutoRequests.mockImplementation((_delivery, _limit, _language, offset) =>
       Promise.resolve(
         offset === 0 ? [...firstPage.slice(0, 99), { userId: 3, releaseId: 700 }] : offset === 100 ? [{ userId: 3, releaseId: 700 }] : [],
@@ -457,7 +570,8 @@ describe('NewReleasesService lists, follows and states (fork)', () => {
     const repository = {
       findFollow: vi.fn().mockResolvedValue(followRow),
       listFollows: vi.fn().mockResolvedValue({ items: [followRow], total: 1 }),
-      releaseExists: vi.fn().mockResolvedValue(true),
+      findReleaseById: vi.fn().mockResolvedValue({ id: 9, title: 'Leviathan Falls', authors: ['Jane Writer'] }),
+      findDismissedWorks: vi.fn().mockResolvedValue(new Set()),
       setUserState: vi.fn().mockResolvedValue(undefined),
       findLinkedAuthorNames: vi.fn().mockResolvedValue([]),
       findUserSettings: vi.fn().mockResolvedValue({ userId: 3, delivery: null, retentionDays: 30 }),
@@ -524,9 +638,16 @@ describe('NewReleasesService lists, follows and states (fork)', () => {
   it('refuses to set the state of a release that does not exist', async () => {
     const { service, repository } = setup();
     await service.setState(user, 9, 'dismissed');
-    expect(repository.setUserState).toHaveBeenCalledWith(3, 9, 'dismissed');
-    repository.releaseExists.mockResolvedValueOnce(false);
+    expect(repository.setUserState).toHaveBeenCalledWith(3, 9, 'dismissed', expect.stringMatching(/^[a-f0-9]{64}$/));
+    repository.findReleaseById.mockResolvedValueOnce(null);
     await expect(service.setState(user, 10, null)).rejects.toThrow('Release not found');
+  });
+
+  it('leaves out a book hidden on the For you shelf, or lists it as hidden when asked', async () => {
+    const { service, repository } = setup();
+    repository.findDismissedWorks.mockImplementation((_: number, hashes: string[]) => Promise.resolve(new Set(hashes)));
+    await expect(service.overview(user)).resolves.toMatchObject({ items: [] });
+    await expect(service.overview(user, { includeHidden: true })).resolves.toMatchObject({ items: [{ id: 9, state: 'dismissed' }] });
   });
 
   it('links listed authors and series to the library and gathers each book site id', async () => {

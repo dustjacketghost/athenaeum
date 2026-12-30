@@ -233,6 +233,12 @@ export function useDiscoveryMarks() {
     if (ok) setAside.delete(bookId)
     return ok
   }
+  /** Fork: a book hidden or shown again on Coming soon, which the server keeps on the same list. */
+  function noteHidden(workKey: string, isHidden: boolean) {
+    reader()
+    if (isHidden) hidden.add(workKey)
+    else hidden.delete(workKey)
+  }
   /** After "Restore all": nothing this session hid stays hidden. */
   function forgetHidden() {
     hidden.clear()
@@ -250,6 +256,7 @@ export function useDiscoveryMarks() {
     restoreBook,
     unmute,
     allowSeed,
+    noteHidden,
     forgetHidden,
   }
 }

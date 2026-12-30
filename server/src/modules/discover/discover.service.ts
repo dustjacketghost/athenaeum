@@ -18,6 +18,7 @@ import {
   type DiscoveryStatus,
 } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
+import { discoveryWorkHash as workHash } from '../../common/text-match/discovery-work-hash';
 import { discoveryWorkKey } from '../../common/text-match/discovery-work';
 import { normalizeTitleText } from '../../common/text-match/title-match';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
@@ -29,7 +30,9 @@ import { AudibleDiscoveryService } from '../metadata-fetch/audible-discovery.ser
 import type { DiscoveryLookup, DiscoverySourceService } from '../metadata-fetch/discovery-source';
 import { GoodreadsDiscoveryService } from '../metadata-fetch/goodreads-discovery.service';
 import { AppSettingsService } from '../app-settings/app-settings.service';
+import { languageFilterOf, NewReleasesService } from '../new-releases/new-releases.service';
 import { SmartScopeService } from '../smart-scope/smart-scope.service';
+import { inLanguage } from './discover-language';
 import { coverSourceUrl } from './discover-covers';
 import { DiscoverRepository } from './discover.repository';
 import { restoreWork, storeWork } from './discover-works';
@@ -46,10 +49,6 @@ import {
   type Seed,
 } from './discover-ranking';
 import { ownedKey, type DiscoveryBook } from './discover.repository';
-
-function workHash(key: string) {
-  return createHash('sha256').update(key).digest('hex');
-}
 
 const PAGE = 50;
 /** Saved books checked against the library at a time when only their number is wanted. */
@@ -98,6 +97,7 @@ export class DiscoverService {
     private readonly dashboard: DashboardService,
     private readonly collections: CollectionService,
     private readonly scopes: SmartScopeService,
+    private readonly newReleases: NewReleasesService,
   ) {}
 
   /** Enabled sites in `DISCOVERY_SOURCES` order. */
@@ -344,9 +344,11 @@ export class DiscoverService {
     );
     const key = [config.audible.domain, sources.map((source) => source.source), seeds, [...libraryIds].sort()];
     const gathered = await this.gather(tasks, key, { single: seeds[0]?.kind === 'book', cursor, cachedOnly });
-    const candidates = gathered.answers.flatMap((answer) => answer.candidates);
+    // Fork: the New Releases language setting covers all of Discover.
+    const answers = inLanguage(gathered.answers, languageFilterOf(await this.newReleases.serverSettings()));
+    const candidates = answers.flatMap((answer) => answer.candidates);
     const owned = await this.repo.owned({ libraryIds }, candidates);
-    return this.finish(userId, rankSuggestions(gathered.answers, owned, config), gathered, candidates.length);
+    return this.finish(userId, rankSuggestions(answers, owned, config), gathered, candidates.length);
   }
 
   /**

@@ -17,7 +17,10 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
+import type { NewReleaseDetails } from '@bookorbit/types';
+
 import { users } from './auth';
+import { bookRequests } from './book-requests';
 import { books } from './books';
 import { authors } from './metadata';
 import { bookSeries } from './series';
@@ -97,6 +100,9 @@ export const releaseChecks = pgTable(
   (t) => [primaryKey({ columns: [t.kind, t.nameKey] }), index('release_checks_checked_at_idx').on(t.checkedAt)],
 );
 
+/** What a release's card shows beyond the list, and when it was looked up. */
+export type StoredReleaseDetails = NewReleaseDetails & { checkedAt: string };
+
 /**
  * Fork only. A book that is not out yet, found for some follow. Shared by every user: who sees it
  * is worked out from their follows. Dates are confirmed full dates or null; `sources` keeps what
@@ -127,6 +133,8 @@ export const upcomingReleases = pgTable(
     sources: jsonb('sources')
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** Summary, narrators and length, looked up when somebody opens the book's card. */
+    details: jsonb('details').$type<StoredReleaseDetails>(),
     ownedBookId: integer('owned_book_id').references(() => books.id, { onDelete: 'set null' }),
     firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).defaultNow().notNull(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).defaultNow().notNull(),
@@ -169,5 +177,24 @@ export const releaseUserSettings = pgTable(
   (t) => [
     check('release_user_settings_delivery_chk', sql`${t.delivery} IS NULL OR ${t.delivery} IN ('suggest', 'request', 'series')`),
     check('release_user_settings_retention_chk', sql`${t.retentionDays} IN (15, 30, 60, 90)`),
+  ],
+);
+
+/** Fork only. Requests a user made from Discover, so its settings can list the recent ones. */
+export const discoverRequests = pgTable(
+  'discover_requests',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    requestId: integer('request_id')
+      .notNull()
+      .references(() => bookRequests.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.requestId] }),
+    index('discover_requests_user_created_idx').on(t.userId, t.createdAt),
+    index('discover_requests_request_id_idx').on(t.requestId),
   ],
 );

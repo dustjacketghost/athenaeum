@@ -1,5 +1,5 @@
 {
-  "totalRoutes": 989,
+  "totalRoutes": 997,
   "byPermission": {
     "(none)": 345,
     "Permission.ManageMetadataConfig": 74,
@@ -25,17 +25,17 @@
     "Permission.HardcoverSync": 1,
     "Permission.ReadwiseSync": 1,
     "Permission.StorygraphSync": 11,
-    "Permission.BookRequestAccess": 46,
+    "Permission.BookRequestAccess": 50,
     "Permission.ManageBookRequests": 33,
     "Permission.BookRequestSelfFulfill": 19,
     "Permission.LibraryGenerateReadAloud": 16,
     "Permission.LibraryMergeBooks": 15,
     "Permission.ApiKeys": 2,
     "Permission.LibraryGenerateStoryGuide": 18,
-    "Permission.DiscoverExternal": 19,
+    "Permission.DiscoverExternal": 23,
     "Permission.VisionScanAccess": 1,
     "Permission.ReadingHelpAccess": 2,
-    "Permission.NewReleasesAccess": 12,
+    "Permission.NewReleasesAccess": 16,
     "Permission.SceneSkipAccess": 4
   },
   "byLibraryAccess": {

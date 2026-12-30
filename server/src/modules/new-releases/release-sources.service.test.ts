@@ -299,3 +299,67 @@ describe('ReleaseSourcesService Hardcover series lookup', () => {
     expect(sentWhere(1).book_series).toEqual({ series: { name: { _eq: 'The Saga' } }, compilation: { _eq: false } });
   });
 });
+
+describe('ReleaseSourcesService details', () => {
+  const fetchMock = vi.mocked(fetchWithThrottle);
+
+  afterEach(() => fetchMock.mockReset());
+
+  function service(overrides: object = {}): ReleaseSourcesService {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    return new ReleaseSourcesService({
+      getConfig: () =>
+        Promise.resolve({
+          hardcover: { enabled: true, apiKey: 'key' },
+          audible: { enabled: true },
+          google: { enabled: true, apiKey: 'key' },
+          ...overrides,
+        }),
+    } as unknown as ProviderConfigService);
+  }
+
+  function json(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  it('takes the full summary, narrators and length from Audible and asks no other site', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        product: {
+          asin: 'B0',
+          title: 'Next',
+          publisher_summary: '<p>All of <b>it</b>.</p>',
+          merchandising_summary: 'All...',
+          narrators: [{ name: 'Nia Reader' }],
+          runtime_length_min: 90,
+        },
+      }),
+    );
+    const { details, failed } = await service().details({ audible: 'B0', hardcover: 'next' });
+    expect(failed).toBe(false);
+    expect(details).toMatchObject({ narrators: ['Nia Reader'], durationSeconds: 5400 });
+    expect(details.description).toContain('All of');
+    expect(details.description).not.toContain('...');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves on to the next site when one fails, and says so', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({}, 503))
+      .mockResolvedValueOnce(json({ data: { books: [{ description: '<p>From Hardcover<script>x()</script></p>' }] } }));
+    const { details, failed } = await service().details({ audible: 'B0', hardcover: 'next', google: 'g1' });
+    expect(failed).toBe(true);
+    expect(details.description).toContain('From Hardcover');
+    expect(details.description).not.toContain('script');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks nobody about a book no enabled site knows', async () => {
+    const off = service({ audible: { enabled: false }, google: { enabled: true, apiKey: '' } });
+    await expect(off.details({ audible: 'B0', google: 'g1' })).resolves.toEqual({
+      details: { description: null, narrators: [], durationSeconds: null },
+      failed: false,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

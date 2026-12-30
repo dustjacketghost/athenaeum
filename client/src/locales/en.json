@@ -14765,7 +14765,6 @@
         "alwaysShown": "{name} is always shown",
         "returnsWithWork": "Shows when work is waiting"
       },
-      "newReleases": "New Releases",
       "yearReview": "Year in Review",
       "magazines": "Magazines"
     },
@@ -21958,7 +21957,6 @@
     "recycleBin": "Recycle Bin",
     "readingHistory": "Reading History",
     "readingTimeline": "Timeline",
-    "newReleases": "New Releases",
     "aiActivity": "AI activity",
     "aiStoryGuides": "Story guides",
     "sceneSkip": "Scene skip",
@@ -22538,16 +22536,9 @@
     }
   },
   "newReleases": {
-    "title": "New Releases",
-    "description": "Books that aren't out yet from the authors and series you follow.",
-    "tabs": {
-      "upcoming": "Upcoming",
-      "following": "Following"
-    },
-    "followSummary": "Following {authors} authors and {series} series",
     "pending": "{count, plural, one {Looking up # followed name. New books appear as they are found.} other {Looking up # followed names. New books appear as they are found.}}",
     "lastChecked": "Last checked {when}",
-    "noSources": "No book sites are turned on for New Releases. An admin can turn on Hardcover, Audible or Google Books in Settings > Metadata.",
+    "noSources": "No book sites are turned on for Coming soon. An admin can turn on Hardcover, Audible or Google Books in Settings > Metadata.",
     "followAll": {
       "author": "Follow all authors",
       "series": "Follow all series",
@@ -22565,27 +22556,12 @@
     },
     "empty": {
       "noFollowsTitle": "You're not following anyone yet",
-      "noFollowsHint": "Use Follow on an author or series page, or follow everything in your library above.",
-      "nothingTitle": "Nothing coming up yet",
-      "nothingHint": "Books with a confirmed release date show up here once a book site lists them. Checks run in the background every week, and released books drop off after the period you choose."
+      "nothingTitle": "Nothing coming up yet"
     },
     "item": {
       "seriesNumber": "{series} #{number}",
-      "authorsFollowed": "{count, plural, one {Author you follow: {names}} other {Authors you follow: {names}}}",
-      "seriesFollowed": "Series you follow: {names}",
-      "ebookOn": "Ebook {date}",
-      "audiobookOn": "Audiobook {date}",
-      "requested": "Requested",
-      "hide": "Hide",
-      "hideNamed": "Hide {title}",
       "hidden": "Hid {title}",
-      "undo": "Undo",
       "released": "Out now",
-      "hiddenBadge": "Hidden",
-      "unhide": "Show again",
-      "unhideNamed": "Show {title} again",
-      "linksLabel": "Pages for {title}",
-      "unfollow": "Unfollow {name}",
       "unfollowAuthorNamed": "Unfollow author: {name}",
       "unfollowSeriesNamed": "Unfollow series: {name}"
     },
@@ -22612,7 +22588,7 @@
       "unfollowed": "Stopped following {name}"
     },
     "errors": {
-      "load": "Could not load New Releases.",
+      "load": "Could not load Coming soon.",
       "loadFollows": "Could not load what you follow.",
       "follow": "Could not follow.",
       "unfollow": "Could not unfollow.",
@@ -22620,10 +22596,9 @@
       "hide": "Could not change that book.",
       "saveSettings": "Could not save that setting.",
       "request": "Could not request that book.",
-      "loadServerSettings": "Could not load the New Releases defaults."
+      "loadServerSettings": "Could not load the Coming soon defaults."
     },
     "view": {
-      "list": "List",
       "calendar": "Calendar"
     },
     "retention": {
@@ -22659,7 +22634,6 @@
       "audiobook": "Audiobook",
       "done": "{count, plural, one {Requested {title}} other {Requested {title} in both formats}}",
       "default": {
-        "both": "Request both",
         "ebook": "Request ebook",
         "audiobook": "Request audiobook"
       },
@@ -22667,8 +22641,8 @@
       "noDate": "no date yet"
     },
     "server": {
-      "title": "New Releases",
-      "hint": "What happens when New Releases finds a book from someone's follows. Each person can choose for themselves on their New Releases page; this is what applies until they do.",
+      "title": "Coming soon",
+      "hint": "What happens when a new book is found from someone's follows. Each person can choose for themselves in Discover's settings; this is what applies until they do.",
       "format": "Format to request",
       "formatHint": "Only formats with a confirmed release date are requested.",
       "formats": {
@@ -22678,19 +22652,18 @@
       },
       "delivery": "New books",
       "deliveryHint": "Suggest lists them to request by hand. Request files the request as soon as a date is confirmed, following each person's usual approval rules. The series choice does that only for books in a series the person follows and suggests the rest.",
-      "saved": "New Releases defaults saved",
+      "saved": "Coming soon defaults saved",
       "language": "Language",
       "languageHint": "Only list books in this language. A book the sources list only in other languages is left off. Books already found are re-checked on the next weekly check.",
       "languageStrict": "Hide books with no stated language",
       "languageStrictHint": "Also leave off books no source says are in this language. This may hide a few real books with thin details.",
       "anyLanguage": "Any language"
     },
-    "showHidden": "Show hidden",
     "autoRequest": {
       "label": "Auto-request new books",
       "short": "Auto-request",
       "named": "Auto-request new books in {name}",
-      "allSeries": "Your New Releases setting already requests new books in every series you follow",
+      "allSeries": "Your Coming soon setting already requests new books in every series you follow",
       "on": "New books in {name} will be requested for you",
       "off": "New books in {name} will no longer be requested for you",
       "failed": "Could not change auto-request. Try again in a moment."
@@ -22702,7 +22675,7 @@
       "loading": "Looking up the series...",
       "loadFailed": "Could not look up this series. Try again in a moment.",
       "empty": "The book sites did not list any books for this series.",
-      "noSources": "No book sites are turned on for New Releases, so the series cannot be looked up. An admin can turn on Hardcover or Audible in the metadata settings.",
+      "noSources": "No book sites are turned on for Coming soon, so the series cannot be looked up. An admin can turn on Hardcover or Audible in the metadata settings.",
       "partial": "Some book sites did not answer, so this list may be missing books.",
       "formats": "Requests are for: {formats}",
       "formatEbook": "E-book",
@@ -22726,6 +22699,29 @@
       "close": "Close",
       "promptTitle": "More books in {name}",
       "promptSubtitle": "This book is part of a series. Want the others too?"
+    }
+  },
+  "discoverHub": {
+    "settings": "Discover settings",
+    "sections": {
+      "soon": "Coming soon",
+      "following": "Following",
+      "hidden": "Requested and hidden"
+    },
+    "view": "View",
+    "covers": "Covers",
+    "chooseFollows": "Choose who to follow",
+    "youFollow": "You follow {name}",
+    "moreOptions": "More options…",
+    "followSummary": "{authors} authors, {series} series",
+    "requested": {
+      "title": "Requested books",
+      "days": "Last {days} days",
+      "all": "All requests",
+      "empty": "No requests in the last 30 days.",
+      "cancelNamed": "Cancel the request for {title}",
+      "cancelled": "Cancelled the request for {title}",
+      "cancelFailed": "Could not cancel that request."
     }
   },
   "setupOverview": {

@@ -74,7 +74,7 @@ export class GoodreadsDiscoveryService implements OnModuleInit, DiscoverySourceS
   ) {}
 
   private readonly spec: ProviderCacheSpec<MetadataSearchParams> = {
-    version: 2,
+    version: 3,
     trustEmpty: false,
     context: async () => contextFor(await this.settings.getDiscoveryConfig()),
     describeSearch: (params) => ({ inputs: { title: params.title, author: params.author } }),

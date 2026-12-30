@@ -34,7 +34,8 @@ function isPodcast(product: CatalogProduct) {
 }
 const ASIN = /^[A-Z0-9]{10}$/;
 const CACHE_ONLY: CacheDirective = { policy: 'only-if-cached', allowFallback: true };
-const RESPONSE = { response_groups: 'product_desc,contributors,media,product_attrs,rating,series', image_sizes: '500' };
+/** Fork: `product_extended_attrs` brings the full summary; without it Audible sends a one-line one. */
+const RESPONSE = { response_groups: 'product_desc,product_extended_attrs,contributors,media,product_attrs,rating,series', image_sizes: '500' };
 const PARAMETERS = { num_results: '25', similarity_type: 'RawSimilarities', ...RESPONSE };
 /** An author's catalog, newest first, so the titles still to come lead. */
 const RELEASES = { num_results: '50', products_sort_by: '-ReleaseDate', ...RESPONSE };
@@ -57,7 +58,7 @@ export class AudibleDiscoveryService implements OnModuleInit, DiscoverySourceSer
   ) {}
 
   private readonly spec: ProviderCacheSpec<MetadataSearchParams> = {
-    version: 3,
+    version: 4,
     trustEmpty: false,
     context: async () => contextFor(await this.settings.getDiscoveryConfig()),
     describeSearch: (params) => ({ inputs: { title: params.title, author: params.author, catalogVersion: this.audible.cache.version } }),

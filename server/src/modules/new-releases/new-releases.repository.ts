@@ -6,6 +6,7 @@ import { ACTIVE_BOOK_REQUEST_STATUSES, SERIES_SITE_IDS_LIMIT, type ReleaseFollow
 import { DB } from '../../db';
 import { normalizePersonNameKeySql } from '../../common/utils/person-name.utils';
 import * as schema from '../../db/schema';
+import type { StoredReleaseDetails } from '../../db/schema';
 import { nameKey, type MergedRelease, type SourceRelease } from './release-merge';
 import type { ReleaseTarget } from './release-sources.service';
 
@@ -626,6 +627,7 @@ export class NewReleasesRepository {
       audiobookDate: row.audiobook_date as string | null,
       releaseDate: row.release_date as string | null,
       sources: row.sources,
+      details: row.details as StoredReleaseDetails | null,
       ownedBookId: row.owned_book_id as number | null,
       firstSeenAt: row.first_seen_at as Date,
       lastSeenAt: row.last_seen_at as Date,
@@ -690,29 +692,65 @@ export class NewReleasesRepository {
     return { authors, series };
   }
 
-  async releaseExists(id: number): Promise<boolean> {
-    const [row] = await this.db
-      .select({ id: schema.upcomingReleases.id })
-      .from(schema.upcomingReleases)
-      .where(eq(schema.upcomingReleases.id, id))
-      .limit(1);
-    return !!row;
+  /** `workHash` hides the same book on Discover's For you shelf, or shows it there again. */
+  async setUserState(userId: number, releaseId: number, state: 'dismissed' | null, workHash: string): Promise<void> {
+    const dismissals = schema.discoveryDismissals;
+    await this.db.transaction(async (tx) => {
+      if (state === null) {
+        await tx
+          .delete(schema.releaseUserStates)
+          .where(and(eq(schema.releaseUserStates.userId, userId), eq(schema.releaseUserStates.releaseId, releaseId)));
+        await tx.delete(dismissals).where(and(eq(dismissals.userId, userId), eq(dismissals.workHash, workHash)));
+        return;
+      }
+      await tx
+        .insert(schema.releaseUserStates)
+        .values({ userId, releaseId, state })
+        .onConflictDoUpdate({
+          target: [schema.releaseUserStates.userId, schema.releaseUserStates.releaseId],
+          set: { state, updatedAt: new Date() },
+        });
+      // Without the work, Discover hides the book but does not list it a second time.
+      await tx.insert(dismissals).values({ userId, workHash }).onConflictDoNothing();
+      const saved = schema.discoverySaved;
+      await tx.delete(saved).where(and(eq(saved.userId, userId), eq(saved.workHash, workHash)));
+    });
   }
 
-  async setUserState(userId: number, releaseId: number, state: 'dismissed' | null): Promise<void> {
-    if (state === null) {
-      await this.db
-        .delete(schema.releaseUserStates)
-        .where(and(eq(schema.releaseUserStates.userId, userId), eq(schema.releaseUserStates.releaseId, releaseId)));
-      return;
-    }
+  /** The books the user hid on Coming soon, by what names them. */
+  async findDismissedReleases(userId: number): Promise<{ id: number; title: string; authors: string[] }[]> {
+    const states = schema.releaseUserStates;
+    const releases = schema.upcomingReleases;
+    return this.db
+      .select({ id: releases.id, title: releases.title, authors: releases.authors })
+      .from(states)
+      .innerJoin(releases, eq(releases.id, states.releaseId))
+      .where(and(eq(states.userId, userId), eq(states.state, 'dismissed')));
+  }
+
+  /** Which of these works the user hid on either of Discover's shelves. */
+  async findDismissedWorks(userId: number, workHashes: string[]): Promise<Set<string>> {
+    if (workHashes.length === 0) return new Set();
+    const dismissals = schema.discoveryDismissals;
+    const rows = await this.db
+      .select({ hash: dismissals.workHash })
+      .from(dismissals)
+      .where(and(eq(dismissals.userId, userId), inArray(dismissals.workHash, workHashes)));
+    return new Set(rows.map((row) => row.hash));
+  }
+
+  async saveDetails(releaseId: number, details: StoredReleaseDetails): Promise<void> {
+    await this.db.update(schema.upcomingReleases).set({ details }).where(eq(schema.upcomingReleases.id, releaseId));
+  }
+
+  /** Asking again for a request already listed moves it to the top. */
+  async recordDiscoverRequests(userId: number, requestIds: number[]): Promise<void> {
+    if (requestIds.length === 0) return;
+    const t = schema.discoverRequests;
     await this.db
-      .insert(schema.releaseUserStates)
-      .values({ userId, releaseId, state })
-      .onConflictDoUpdate({
-        target: [schema.releaseUserStates.userId, schema.releaseUserStates.releaseId],
-        set: { state, updatedAt: new Date() },
-      });
+      .insert(t)
+      .values(requestIds.map((requestId) => ({ userId, requestId })))
+      .onConflictDoUpdate({ target: [t.userId, t.requestId], set: { createdAt: sql`now()` } });
   }
 
   /** Saves the fields given; one left undefined keeps its stored value. */

@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import DiscoveryCard from '../components/DiscoveryCard.vue'
 import QuickRequestCard from '@/features/book-requests/components/QuickRequestCard.vue'
+import RequestSplitButton from '@/features/discover-hub/components/RequestSplitButton.vue'
 import { Permission, type DiscoverSuggestion } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import DiscoveryShelf from '../components/DiscoveryShelf.vue'
@@ -239,7 +240,7 @@ describe('Beyond your library', () => {
     }
 
     await open('Placed')
-    expect(wrapper.get('[data-testid="discover-sheet-series"]').text()).toBe('The Long Road, book 2')
+    expect(wrapper.get('[data-testid="discover-sheet-series"]').text()).toBe('The Long Road #2')
     await press('Not for you?')
     await press('Hide this series')
     expect(cards()).toEqual([expect.stringContaining('Other')])
@@ -285,8 +286,9 @@ describe('Beyond your library', () => {
     await wrapper.get('button.group').trigger('click')
     expect(wrapper.find('ul[aria-label="Why this book?"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Because you rated First highly')
-    const request = wrapper.findAll('button').find((button) => button.text() === 'Request')!
-    await request.trigger('click')
+    expect(wrapper.get('[data-testid="discover-request"]').text()).toBe('Request')
+    wrapper.getComponent(RequestSplitButton).vm.$emit('options')
+    await flushPromises()
     const card = wrapper.getComponent(QuickRequestCard)
     expect(card.props('work')).toEqual({ title: 'Other', authors: ['Robin Lake'], libraryId: null, choice: 'audiobook', choiceGiven: false })
     expect(mocks.push).not.toHaveBeenCalled()
