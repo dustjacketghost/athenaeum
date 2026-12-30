@@ -4,6 +4,9 @@ This fork adds its own database migrations next to upstream's. Both sides number
 so a merge usually conflicts in `server/src/db/migrations/meta/_journal.json`, and sometimes in the
 `meta/*_snapshot.json` files. This page is how to settle those conflicts safely.
 
+Hads' own features and decisions are on the list in `must-keep/`. After the merge, follow "After
+merging an official update" in `must-keep/README.md`: everything on the list must still be there.
+
 ## The quick way
 
 During the merge (before committing it), run:

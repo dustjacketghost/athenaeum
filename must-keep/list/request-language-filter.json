@@ -1,0 +1,19 @@
+{
+  "id": "request-language-filter",
+  "name": "Search hides books in other languages",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Request search hides editions in other languages, with a way to show them.",
+  "prs": [227],
+  "since": "2026-12-14",
+  "contains": [
+    {
+      "file": "client/src/features/book-requests/components/RequestSearchPanel.vue",
+      "text": ["otherLanguagesNotice", "showOtherLanguages"]
+    },
+    {
+      "file": "client/src/features/book-requests/composables/useCandidateGroups.ts",
+      "text": ["candidateLanguageAgrees", "CandidateLanguageMatch"]
+    }
+  ]
+}

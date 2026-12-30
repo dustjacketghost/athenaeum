@@ -1,0 +1,70 @@
+{
+  "id": "primary-format",
+  "name": "Choose and lock a book's main format",
+  "kind": "feature",
+  "area": "Library",
+  "what": "A button on the book changes which file is the main one, and a lock keeps it.",
+  "prs": [107],
+  "since": "2026-11-20",
+  "files": [
+    "client/src/features/book/components/detail/files/__tests__/FileDetailCard.primary.spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/files/FileDetailCard.vue",
+      "text": ["primaryBusy", "makePrimary"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/FilesTab.vue",
+      "text": ["changePrimary", "primaryBusy"]
+    },
+    {
+      "file": "packages/types/src/book.ts",
+      "text": ["pinnedPrimaryFileId"]
+    },
+    {
+      "file": "server/src/common/utils/primary-file-selection.utils.ts",
+      "text": ["pinnedPrimaryFileId"]
+    },
+    {
+      "file": "server/src/db/schema/books.ts",
+      "text": ["pinned_primary_file_id"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-consolidation.repository.ts",
+      "text": ["pinned_primary_file_id"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-file-retire-rules.ts",
+      "text": ["pinned_primary_file_id"]
+    },
+    {
+      "file": "server/src/modules/book-move/book-move.repository.ts",
+      "text": ["pinnedPrimaryFileId"]
+    },
+    {
+      "file": "server/src/modules/book/book.controller.ts",
+      "text": ["unpinPrimaryFile"]
+    },
+    {
+      "file": "server/src/modules/book/book.repository.ts",
+      "text": ["pinnedPrimaryFileId"]
+    },
+    {
+      "file": "server/src/modules/book/book.service.ts",
+      "text": ["pinnedPrimaryFileId", "pinPrimaryFile"]
+    },
+    {
+      "file": "server/src/modules/book/dto/book-detail.dto.ts",
+      "text": ["pinnedPrimaryFileId"]
+    },
+    {
+      "file": "server/src/modules/scanner/file-event-processor.service.ts",
+      "text": ["pinnedId"]
+    },
+    {
+      "file": "server/src/modules/scanner/scanner.repository.ts",
+      "text": ["findPinnedPrimaryFileId"]
+    }
+  ]
+}

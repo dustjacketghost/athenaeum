@@ -1,0 +1,61 @@
+{
+  "id": "new-releases",
+  "name": "Following authors and series for upcoming books",
+  "kind": "feature",
+  "area": "New Releases",
+  "what": "Followed authors and series fill a list of upcoming books from several sites, with links, site badges, hidden books, a language filter and unfollowing.",
+  "prs": [40, 41, 42, 71, 75, 105, 133, 136, 138, 302],
+  "since": "2026-11-13",
+  "files": [
+    "client/src/features/new-releases/__tests__/FollowReleasesButton.spec.ts",
+    "client/src/features/new-releases/__tests__/useReleaseCalendar.spec.ts",
+    "client/src/features/new-releases/api/new-releases.ts",
+    "client/src/features/new-releases/components/NewReleasesCalendar.vue",
+    "client/src/features/new-releases/composables/useNewReleases.ts",
+    "server/src/db/schema/new-releases.ts",
+    "server/src/modules/new-releases/new-releases.repository.ts",
+    "server/src/modules/new-releases/new-releases.service.test.ts",
+    "server/src/modules/new-releases/new-releases.service.ts",
+    "server/src/modules/new-releases/release-merge.test.ts",
+    "server/src/modules/new-releases/release-merge.ts",
+    "server/src/modules/new-releases/release-sources.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/composables/useSidebarNav.ts",
+      "text": ["Building2"]
+    },
+    {
+      "file": "client/src/features/admin/lib/permission-presets.ts",
+      "text": ["NewReleasesAccess"]
+    },
+    {
+      "file": "client/src/features/author/components/AuthorHeader.vue",
+      "text": ["FollowReleasesButton"]
+    },
+    {
+      "file": "client/src/features/series/views/SeriesDetailView.vue",
+      "text": ["FollowReleasesButton"]
+    },
+    {
+      "file": "client/src/features/settings/RequestsSettings.vue",
+      "text": ["NewReleasesServerSettings"]
+    },
+    {
+      "file": "packages/types/src/index.ts",
+      "text": ["new-releases"]
+    },
+    {
+      "file": "packages/types/src/permissions.ts",
+      "text": ["NewReleasesAccess"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["NewReleasesModule"]
+    },
+    {
+      "file": "server/src/db/schema/index.ts",
+      "text": ["new-releases"]
+    }
+  ]
+}

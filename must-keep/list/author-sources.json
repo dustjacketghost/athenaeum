@@ -1,0 +1,77 @@
+{
+  "id": "author-sources",
+  "name": "Wikidata and Hardcover for author details",
+  "kind": "feature",
+  "area": "Authors",
+  "what": "Two more author sources, with a pause when Goodreads asks for a bot check.",
+  "prs": [204, 258, 259],
+  "since": "2026-12-12",
+  "files": [
+    "client/src/features/author/components/AuthorAliasesCard.vue",
+    "client/src/features/author/components/__tests__/AuthorAliasesCard.spec.ts",
+    "server/src/modules/authors/metadata/providers/hardcover/hardcover.provider.test.ts",
+    "server/src/modules/authors/metadata/providers/hardcover/hardcover.provider.ts",
+    "server/src/modules/authors/metadata/providers/hardcover/hardcover.types.ts",
+    "server/src/modules/authors/metadata/providers/wikidata/wikidata.provider.test.ts",
+    "server/src/modules/authors/metadata/providers/wikidata/wikidata.provider.ts",
+    "server/src/modules/authors/metadata/providers/wikidata/wikidata.types.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/author/lib/author-metadata-match.ts",
+      "text": ["WIKIDATA", "HARDCOVER"]
+    },
+    {
+      "file": "client/src/features/author/views/AuthorDetailView.vue",
+      "text": ["AuthorMetadataProviderKey"]
+    },
+    {
+      "file": "client/src/features/settings/components/AuthorMetadataPreferences.vue",
+      "text": ["BIO_AND_PHOTO"]
+    },
+    {
+      "file": "packages/types/src/author.ts",
+      "text": ["penNames", "HARDCOVER"]
+    },
+    {
+      "file": "server/src/db/schema/metadata.ts",
+      "text": ["pen_name_suggestions"]
+    },
+    {
+      "file": "server/src/modules/authors/author-enrichment-executor.service.ts",
+      "text": ["penNames", "deferred"]
+    },
+    {
+      "file": "server/src/modules/authors/author-metadata-preferences.service.ts",
+      "text": ["StoredAuthorMetadataPreferences"]
+    },
+    {
+      "file": "server/src/modules/authors/authors.module.ts",
+      "text": ["wikidata", "HardcoverAuthorMetadataProvider"]
+    },
+    {
+      "file": "server/src/modules/authors/authors.repository.ts",
+      "text": ["penNameSuggestions"]
+    },
+    {
+      "file": "server/src/modules/authors/authors.service.ts",
+      "text": ["penNameSuggestions"]
+    },
+    {
+      "file": "server/src/modules/authors/metadata/author-cache-codecs.ts",
+      "text": ["penNames"]
+    },
+    {
+      "file": "server/src/modules/authors/metadata/author-metadata-fetch.service.ts",
+      "text": ["scoreAuthorNameMatch", "deferred"]
+    },
+    {
+      "file": "server/src/modules/authors/metadata/author-metadata-preference-resolver.ts",
+      "text": ["StoredAuthorMetadataPreferences", "GOODREADS_THEN_WIKIDATA"]
+    },
+    {
+      "file": "server/src/modules/authors/metadata/providers/author-metadata-provider.ts",
+      "text": ["autoMatchNeedsUniqueName", "deferred"]
+    }
+  ]
+}

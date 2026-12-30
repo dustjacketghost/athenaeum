@@ -1,0 +1,30 @@
+{
+  "id": "request-bulk",
+  "name": "Act on many requests at once",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Any request can be ticked, then tracking set, cancelled or deleted together.",
+  "prs": [10],
+  "since": "2026-11-10",
+  "files": [
+    "client/src/features/book-requests/__tests__/RequestListTableColumns.spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-requests/composables/useBookRequests.ts",
+      "text": ["setTrackingStatusMany"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.controller.ts",
+      "text": ["BulkTrackingStatusDto"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.service.ts",
+      "text": ["BulkTrackingStatusDto"]
+    },
+    {
+      "file": "server/src/modules/book-request/dto/bulk-book-requests.dto.ts",
+      "text": ["ValidateIf"]
+    }
+  ]
+}

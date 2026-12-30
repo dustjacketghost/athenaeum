@@ -1,0 +1,50 @@
+{
+  "id": "import-reading-history",
+  "name": "Import history from StoryGraph and Audiobookshelf",
+  "kind": "feature",
+  "area": "Reading status",
+  "what": "Reading history can be brought in from both.",
+  "prs": [142],
+  "since": "2026-11-29",
+  "files": [
+    "client/src/features/reading-history/__tests__/ImportHistoryDialog.spec.ts",
+    "client/src/features/reading-history/components/ImportHistoryDialog.vue",
+    "server/src/modules/read-history-import/audiobookshelf-history.source.ts",
+    "server/src/modules/read-history-import/read-history-import.planner.ts",
+    "server/src/modules/read-history-import/read-history-import.repository.ts",
+    "server/src/modules/read-history-import/read-history-import.service.test.ts",
+    "server/src/modules/read-history-import/read-history-import.service.ts",
+    "server/src/modules/read-history-import/storygraph-csv.parser.ts",
+    "server/test/read-history-import.e2e-spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/reading-history/views/ReadingHistoryView.vue",
+      "text": ["ImportHistoryDialog", "usePermissions"]
+    },
+    {
+      "file": "packages/types/src/index.ts",
+      "text": ["read-history-import"]
+    },
+    {
+      "file": "scripts/e2e/suite-registry.mjs",
+      "text": ["read-history-import"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["ReadHistoryImportModule"]
+    },
+    {
+      "file": "server/src/modules/audiobook/audiobook.module.ts",
+      "text": ["exports: [AudiobookService],"]
+    },
+    {
+      "file": "server/src/modules/audiobook/audiobook.service.ts",
+      "text": ["absoluteMs", "elapsedMs"]
+    },
+    {
+      "file": "server/src/modules/user-book-status/reading-attempt.service.ts",
+      "text": ["audiobookshelf"]
+    }
+  ]
+}

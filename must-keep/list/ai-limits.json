@@ -1,0 +1,85 @@
+{
+  "id": "ai-limits",
+  "name": "AI switches and monthly limits per person",
+  "kind": "feature",
+  "area": "AI",
+  "what": "Each person has AI switches and a monthly dollar limit.",
+  "prs": [193, 201],
+  "since": "2026-12-10",
+  "files": [
+    "client/src/features/admin/components/UserAiAllowanceCard.vue",
+    "client/src/features/admin/components/__tests__/UserAiAllowanceCard.spec.ts",
+    "client/src/features/admin/composables/useUserAiAllowance.ts",
+    "packages/types/src/ai-allowance.ts",
+    "server/src/modules/ai/ai-user-allowance.controller.ts",
+    "server/src/modules/ai/ai-user-allowance.repository.ts",
+    "server/src/modules/ai/ai-user-allowance.service.test.ts",
+    "server/src/modules/ai/ai-user-allowance.service.ts",
+    "server/src/modules/backup/lib/backup-archive.test.ts",
+    "server/src/modules/backup/lib/backup-archive.ts",
+    "server/src/modules/reading-help-app/reading-help-app.controller.test.ts",
+    "server/src/modules/reading-help-app/reading-help-app.controller.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/admin/UserFormDrawer.vue",
+      "text": ["UserAiAllowanceCard"]
+    },
+    {
+      "file": "client/src/features/admin/lib/permission-presets.ts",
+      "text": ["aiFeatures", "AI_FEATURE_PERMISSIONS"]
+    },
+    {
+      "file": "client/src/features/notifications/components/NotificationPreferences.vue",
+      "text": ["showAiAllowance"]
+    },
+    {
+      "file": "client/src/features/notifications/lib/notification-category-groups.ts",
+      "text": ["aiAllowance"]
+    },
+    {
+      "file": "packages/types/src/notification.ts",
+      "text": ["AiAllowanceUsedUp"]
+    },
+    {
+      "file": "packages/types/src/permissions.ts",
+      "text": ["ReadingHelpAccess"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-job-pauses.service.ts",
+      "text": ["requestedBy"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-job-runner.service.ts",
+      "text": ["requestedBy"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-jobs.ports.ts",
+      "text": [
+        "reserve(input: { jobId: string; feature: string; amount: number | null; payer?: number | null }): Promise<AiReservation>;"
+      ]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-jobs.service.ts",
+      "text": [
+        "const blocker = await this.pauses.blocker({ ...job, requestedBy: actor.id }, feature, true);"
+      ]
+    },
+    {
+      "file": "server/src/modules/ai/ai-client.service.ts",
+      "text": ["billedUserId"]
+    },
+    {
+      "file": "server/src/modules/ai/ai.module.ts",
+      "text": ["AiUserAllowanceService", "AiAllowanceGuard"]
+    },
+    {
+      "file": "server/src/modules/book-generation/book-generation.controller.ts",
+      "text": ["AiAllowanceGuard"]
+    },
+    {
+      "file": "server/src/modules/book-generation/book-generation.module.ts",
+      "text": ["AiModule"]
+    }
+  ]
+}

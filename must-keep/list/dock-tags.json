@@ -1,0 +1,15 @@
+{
+  "id": "dock-tags",
+  "name": "Tags in Book Dock",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "Book Dock files can have tags, suggested from the library's own.",
+  "prs": [8],
+  "since": "2026-11-10",
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/components/editor/BookDockIdentityCard.vue",
+      "text": ["useTagSearch", "tagsRestricted"]
+    }
+  ]
+}

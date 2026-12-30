@@ -1,0 +1,83 @@
+{
+  "id": "scan-report",
+  "name": "What each scan changed",
+  "kind": "feature",
+  "area": "Library",
+  "what": "Every scan records what it changed per book, and never drops files that are still on disk or repeats missing reports.",
+  "prs": [110, 118, 226, 293],
+  "since": "2026-11-23",
+  "files": [
+    "client/src/features/notifications/api/unavailable-books.ts",
+    "client/src/features/notifications/components/UnavailableBooksDialog.spec.ts",
+    "client/src/features/notifications/components/UnavailableBooksDialog.vue",
+    "client/src/features/notifications/composables/useUnavailableBooksRequest.ts",
+    "client/src/features/settings/libraries/__tests__/LibraryScanChangesDialog.spec.ts",
+    "client/src/features/settings/libraries/components/LibraryScanChangesDialog.vue",
+    "client/src/features/settings/libraries/composables/useScanChanges.ts",
+    "client/src/features/settings/libraries/composables/useScanChangesViewer.ts",
+    "server/src/modules/authors/metadata/providers/wikidata/wikidata.provider.test.ts",
+    "server/src/modules/authors/metadata/providers/wikidata/wikidata.provider.ts",
+    "server/src/modules/scanner/scan-change-collector.test.ts",
+    "server/src/modules/scanner/scan-change-collector.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/settings/LibrariesSettings.vue",
+      "text": ["LibraryScanChangesDialog", "useScanChangesViewer"]
+    },
+    {
+      "file": "client/src/features/settings/libraries/components/LibraryDetailPanel.vue",
+      "text": ["library-name"]
+    },
+    {
+      "file": "client/src/features/settings/libraries/components/LibraryScanHistory.vue",
+      "text": ["useScanChangesViewer", "libraryName"]
+    },
+    {
+      "file": "client/src/features/settings/libraries/components/LibraryScanHistoryPopover.vue",
+      "text": ["library-name"]
+    },
+    {
+      "file": "packages/types/src/scanner.ts",
+      "text": ["LibraryScanFieldChange", "LibraryScanChangeType"]
+    },
+    {
+      "file": "server/src/db/schema/scanner.ts",
+      "text": ["scanJobChanges", "changeType"]
+    },
+    {
+      "file": "server/src/modules/authors/metadata/author-provider-run.ts",
+      "text": [
+        ": new AuthorMetadataProviderError(`${this.provider.label} gave no answer`, { transient: true }),"
+      ]
+    },
+    {
+      "file": "server/src/modules/authors/metadata/providers/audnexus/audnexus.provider.ts",
+      "text": ["describeProviderFetchError"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-consolidation.repository.ts",
+      "text": ["scan_job_changes"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-merge-rules.ts",
+      "text": ["scan_job_changes"]
+    },
+    {
+      "file": "server/src/modules/scanner/file-event-processor.service.ts",
+      "text": ["pathMayStillExist"]
+    },
+    {
+      "file": "server/src/modules/scanner/scanner.controller.ts",
+      "text": ["LibraryScanChangeType", "BadRequestException"]
+    },
+    {
+      "file": "server/src/modules/scanner/scanner.repository.ts",
+      "text": ["LibraryScanChangeType", "changesTruncated"]
+    },
+    {
+      "file": "server/src/modules/scanner/scanner.service.ts",
+      "text": ["LibraryScanFieldChange", "LibraryScanChangeType"]
+    }
+  ]
+}

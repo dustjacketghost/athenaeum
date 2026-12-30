@@ -1,0 +1,96 @@
+{
+  "id": "discover-coming-soon",
+  "name": "New Releases inside Discover",
+  "kind": "feature",
+  "area": "New Releases",
+  "what": "Discover's Coming soon tab is Hads' New Releases, by release day, with a calendar and a list view, one-click requests, hiding, and its own settings tab.",
+  "prs": [323, 324],
+  "since": "2026-12-29",
+  "files": [
+    "client/src/features/discover-hub/__tests__/ComingSoon.spec.ts",
+    "client/src/features/discover-hub/__tests__/settings.spec.ts",
+    "client/src/features/discover-hub/__tests__/useDiscoverCover.spec.ts",
+    "client/src/features/discover-hub/components/CalendarDayBooks.vue",
+    "client/src/features/discover-hub/components/ComingSoon.vue",
+    "client/src/features/discover-hub/components/FollowingSettings.vue",
+    "client/src/features/discover-hub/components/ReleaseList.vue",
+    "client/src/features/discover-hub/composables/useDiscoverRequest.ts",
+    "server/src/modules/discover/discover-hub.repository.ts",
+    "server/src/modules/discover/discover-hub.service.test.ts",
+    "server/src/modules/discover/discover-hub.service.ts",
+    "server/src/modules/new-releases/new-releases.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/composables/useSidebarNav.ts",
+      "text": ["NewReleasesAccess"]
+    },
+    {
+      "file": "client/src/features/discover/components/DiscoveryCard.vue",
+      "text": ["CoverRequestButton", "CoverDateChips"]
+    },
+    {
+      "file": "client/src/features/discover/components/DiscoveryDetailsSheet.vue",
+      "text": ["NewReleaseMatchedFollow", "RequestSplitButton"]
+    },
+    {
+      "file": "client/src/features/discover/components/page/DiscoverHidden.vue",
+      "text": ["SeriesName", "useHubList"]
+    },
+    {
+      "file": "client/src/features/discover/composables/useDiscoveryMarks.ts",
+      "text": ["noteHidden"]
+    },
+    {
+      "file": "client/src/features/discover/views/DiscoverView.vue",
+      "text": ["DiscoverSettings", "usePermissions"]
+    },
+    {
+      "file": "server/src/modules/discover/discover-ranking.ts",
+      "text": ["MAX_DESCRIPTION"]
+    },
+    {
+      "file": "server/src/modules/discover/discover-works.ts",
+      "text": ["coverPath"]
+    },
+    {
+      "file": "server/src/modules/discover/discover.controller.ts",
+      "text": ["export class DiscoveryWorkDto implements DiscoveryWork {"]
+    },
+    {
+      "file": "server/src/modules/discover/discover.module.ts",
+      "text": ["discover-hub", "DiscoverHubController"]
+    },
+    {
+      "file": "server/src/modules/discover/discover.service.ts",
+      "text": ["NewReleasesService"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/audible-discovery.service.ts",
+      "text": ["product_extended_attrs"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/goodreads-discovery.service.ts",
+      "text": ["version: 3,"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/goodreads/goodreads-similar.parser.ts",
+      "text": ["sanitizeDescriptionHtml"]
+    },
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["redirect: { name: 'discover', query: { tab: 'soon' } }"]
+    }
+  ],
+  "watch": [
+    {
+      "file": "client/src/features/discover/components/DiscoveryCard.vue",
+      "why": "Coming soon has its own cards built like this one"
+    },
+    {
+      "file": "client/src/features/discover/components/DiscoveryDetailsSheet.vue",
+      "why": "Hads' request and follow buttons sit in it"
+    }
+  ],
+  "look": "Discover: Coming soon by day and as a list, For you, and Settings."
+}

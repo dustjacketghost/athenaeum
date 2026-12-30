@@ -1,0 +1,24 @@
+{
+  "id": "constellations",
+  "name": "Constellations",
+  "kind": "feature",
+  "area": "AI",
+  "what": "The Story tab's map of characters.",
+  "prs": [171],
+  "since": "2026-12-06",
+  "files": [
+    "client/src/features/book/components/detail/tabs/StoryTab.vue",
+    "client/src/features/story-guide/components/StoryConstellations.test.ts",
+    "client/src/features/story-guide/components/StoryConstellations.vue",
+    "client/src/features/story-guide/composables/useStoryProgress.ts",
+    "client/src/features/story-guide/lib/constellation-copy.ts",
+    "client/src/features/story-guide/lib/constellations.test.ts",
+    "client/src/features/story-guide/lib/constellations.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/lib/book-detail-tabs.ts",
+      "text": ["linkedBooks"]
+    }
+  ]
+}

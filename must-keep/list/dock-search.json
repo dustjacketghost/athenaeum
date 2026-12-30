@@ -1,0 +1,55 @@
+{
+  "id": "dock-search",
+  "name": "Search inside Book Dock and from Command+K",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "Search finds titles, authors, series and file names, and the command palette has its own tab of Book Dock matches.",
+  "prs": [12, 16, 24, 36, 124, 141],
+  "since": "2026-11-10",
+  "files": [
+    "server/src/modules/book-dock/book-dock-paths.service.test.ts",
+    "server/src/modules/book-dock/book-dock-paths.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/components/BookDockFilterBar.vue",
+      "text": ["searchValue", "book-dock-search"]
+    },
+    {
+      "file": "client/src/features/command-palette/components/CommandPalette.vue",
+      "text": ["BookDockFile", "showDockPaging"]
+    },
+    {
+      "file": "client/src/features/command-palette/composables/useCommandPaletteResults.ts",
+      "text": ["dockGeneration", "dockLoading"]
+    },
+    {
+      "file": "client/src/views/BookDockView.vue",
+      "text": ["applyRouteQuery", "isInteger"]
+    },
+    {
+      "file": "server/src/common/utils/file-move.utils.ts",
+      "text": ["SYSTEM_JUNK_DIRECTORIES"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["removeLeftoverFolders"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.module.ts",
+      "text": ["BookDockPathsService"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.repository.ts",
+      "text": ["jsonb_path_query_array", "dockSearchCondition"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.service.ts",
+      "text": ["Optional", "removeLeftoverFolders"]
+    },
+    {
+      "file": "server/src/modules/file-write/file-rename.service.ts",
+      "text": ["removeEmptyDirs"]
+    }
+  ]
+}

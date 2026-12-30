@@ -1,0 +1,37 @@
+{
+  "id": "auto-refresh-scopes",
+  "name": "Smart shelves that refresh themselves, and one Books list",
+  "kind": "feature",
+  "area": "Library",
+  "what": "Series pages open on one Books list, and smart shelves keep themselves current.",
+  "prs": [32],
+  "since": "2026-11-13",
+  "contains": [
+    {
+      "file": "client/src/features/book/composables/useBookEvents.ts",
+      "text": ["BookMetadataChangedCallback"]
+    },
+    {
+      "file": "client/src/features/series/views/SeriesDetailView.vue",
+      "text": [
+        "return localStorage.getItem(GROUP_BY_MEDIA_STORAGE_KEY) === 'true'"
+      ]
+    },
+    {
+      "file": "packages/types/src/scanner.ts",
+      "text": ["BookMetadataChangedEvent"]
+    },
+    {
+      "file": "server/src/modules/achievement/achievement-events.service.ts",
+      "text": ["BOOK_EVENT_METADATA_CHANGED"]
+    },
+    {
+      "file": "server/src/modules/book/book.service.ts",
+      "text": ["BOOK_EVENT_METADATA_CHANGED"]
+    },
+    {
+      "file": "server/src/modules/scanner/scan.gateway.ts",
+      "text": ["BOOK_EVENT_METADATA_CHANGED"]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "chapter-protect",
+  "name": "Protect chapters that need no edit",
+  "kind": "feature",
+  "area": "Audiobooks",
+  "what": "The Protected badge protects a book's chapters, with a lock on the Chapters tab.",
+  "prs": [248, 295],
+  "since": "2026-12-16",
+  "files": [
+    "client/src/features/book/components/detail/__tests__/BookDetailTabs.spec.ts",
+    "server/src/modules/chapter-editor/dto/set-book-chapters-protection.dto.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/BookDetailHeader.vue",
+      "text": ["chaptersProtected"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/BookDetailLayout.vue",
+      "text": ["chaptersProtected"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/BookDetailTabs.vue",
+      "text": ["chaptersProtected"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/chapters/ChaptersHeroBar.vue",
+      "text": ["protectionHint"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/ChaptersTab.vue",
+      "text": ["handleToggleProtected"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookChapters.ts",
+      "text": ["protectionLocked", "protectionStamp"]
+    },
+    {
+      "file": "client/src/features/book/lib/book-detail-tabs.ts",
+      "text": ["lockedFields"]
+    },
+    {
+      "file": "client/src/views/BookDetailView.vue",
+      "text": ["hasProtectedChapters"]
+    },
+    {
+      "file": "packages/types/src/audiobook.ts",
+      "text": ["SetBookChaptersProtectionRequest"]
+    },
+    {
+      "file": "server/src/modules/audiobook-chapters/audiobook-chapters.repository.ts",
+      "text": ["setChaptersLocked"]
+    },
+    {
+      "file": "server/src/modules/audiobook-chapters/audiobook-chapters.service.ts",
+      "text": ["setChaptersLocked"]
+    },
+    {
+      "file": "server/src/modules/chapter-editor/chapter-editor.controller.ts",
+      "text": ["SetBookChaptersProtectionDto"]
+    },
+    {
+      "file": "server/src/modules/chapter-editor/chapter-editor.service.ts",
+      "text": ["SetBookChaptersProtectionDto", "BookChaptersProtection"]
+    }
+  ]
+}
