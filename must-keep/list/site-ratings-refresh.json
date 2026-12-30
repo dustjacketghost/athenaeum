@@ -1,0 +1,45 @@
+{
+  "id": "site-ratings-refresh",
+  "name": "Site ratings kept up to date",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "Tools has a job that refreshes books' community ratings.",
+  "prs": [33],
+  "since": "2026-11-13",
+  "files": [
+    "client/src/features/tools/api/community-ratings.ts",
+    "client/src/features/tools/community-ratings/views/CommunityRatingsView.spec.ts",
+    "client/src/features/tools/community-ratings/views/CommunityRatingsView.vue",
+    "packages/types/src/community-ratings-refresh.ts",
+    "server/src/modules/community-ratings-refresh/community-ratings-refresh.controller.ts",
+    "server/src/modules/community-ratings-refresh/community-ratings-refresh.repository.ts",
+    "server/src/modules/community-ratings-refresh/community-ratings-refresh.service.test.ts",
+    "server/src/modules/community-ratings-refresh/community-ratings-refresh.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/tools/components/ToolsHeader.vue",
+      "text": ["manage_metadata_config"]
+    },
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["community-ratings"]
+    },
+    {
+      "file": "packages/types/src/index.ts",
+      "text": ["community-ratings-refresh"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["CommunityRatingsRefreshModule"]
+    },
+    {
+      "file": "server/src/modules/book/book.repository.ts",
+      "text": ["excluded", "upsertCommunityRatings"]
+    },
+    {
+      "file": "server/src/modules/book/book.service.ts",
+      "text": ["outboundRequests"]
+    }
+  ]
+}

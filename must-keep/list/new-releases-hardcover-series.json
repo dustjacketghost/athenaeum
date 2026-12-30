@@ -1,0 +1,18 @@
+{
+  "id": "new-releases-hardcover-series",
+  "name": "Followed series found on Hardcover by id",
+  "kind": "feature",
+  "area": "New Releases",
+  "what": "A followed series is matched on Hardcover by its id, not just its name.",
+  "prs": [165],
+  "since": "2026-12-04",
+  "files": [
+    "server/src/modules/new-releases/new-releases.repository.test.ts",
+    "server/src/modules/new-releases/new-releases.repository.ts",
+    "server/src/modules/new-releases/new-releases.service.test.ts",
+    "server/src/modules/new-releases/new-releases.service.ts",
+    "server/src/modules/new-releases/release-sources.service.test.ts",
+    "server/src/modules/new-releases/release-sources.service.ts",
+    "server/src/modules/new-releases/series-books.service.ts"
+  ]
+}

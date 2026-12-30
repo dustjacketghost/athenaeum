@@ -1,0 +1,79 @@
+{
+  "id": "age-groups",
+  "name": "Age groups",
+  "kind": "feature",
+  "area": "Genres, tags and age groups",
+  "what": "Every book can have an age group, with badges, a filter, bulk edit and per-person hiding.",
+  "prs": [228, 263],
+  "since": "2026-12-14",
+  "files": [
+    "client/scripts/age-group-colors.mjs",
+    "client/src/assets/theme/age-group-colors.css",
+    "client/src/features/age-groups/AgeGroupsSettings.vue",
+    "client/src/features/age-groups/__tests__/AgeGroupsSettings.spec.ts",
+    "client/src/features/age-groups/components/AgeGroupPicker.vue",
+    "client/src/features/age-groups/components/AgeGroupRow.vue",
+    "server/src/modules/age-groups/age-groups.repository.test.ts",
+    "server/src/modules/age-groups/age-groups.repository.ts",
+    "server/src/modules/age-groups/age-groups.service.test.ts",
+    "server/src/modules/age-groups/age-groups.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/assets/main.css",
+      "text": ["age-group-colors"]
+    },
+    {
+      "file": "client/src/components/SelectionActionBar.vue",
+      "text": ["AgeGroupFieldIcon", "bulkAgeGroups"]
+    },
+    {
+      "file": "client/src/features/admin/UserFormDrawer.vue",
+      "text": ["UserAgeGroupLimitCard"]
+    },
+    {
+      "file": "client/src/features/book/components/BookCoverCard.vue",
+      "text": ["AgeGroupCoverBadge"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["useAgeGroupDisplay"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["useBookAgeGroup", "AgeGroupPicker"]
+    },
+    {
+      "file": "client/src/features/book/components/list-page/BookListDialogs.vue",
+      "text": ["handleBulkSetAgeGroup"]
+    },
+    {
+      "file": "client/src/features/book/components/sort-filter/FilterListValues.vue",
+      "text": ["useAgeGroups"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookBulkActions.ts",
+      "text": ["ageGroupId", "ageGroups"]
+    },
+    {
+      "file": "client/src/features/book/lib/filter-fields.ts",
+      "text": ["AgeGroupFieldIcon"]
+    },
+    {
+      "file": "client/src/features/book/lib/filter-labels.ts",
+      "text": ["useAgeGroups"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceBookCoverSettings.vue",
+      "text": ["AppearanceAgeGroupSettings"]
+    },
+    {
+      "file": "client/src/features/settings/lib/metadata-tabs.ts",
+      "text": ["age-groups"]
+    },
+    {
+      "file": "client/src/features/settings/lib/settings-nav.ts",
+      "text": ["AgeGroupFieldIcon"]
+    }
+  ]
+}

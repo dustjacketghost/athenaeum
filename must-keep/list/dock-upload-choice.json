@@ -1,0 +1,47 @@
+{
+  "id": "dock-upload-choice",
+  "name": "Choose which dock an upload goes to",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "On All docks the Upload button asks which one.",
+  "prs": [117],
+  "since": "2026-11-25",
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/api/book-dock.api.ts",
+      "text": ["defaultLibraryId"]
+    },
+    {
+      "file": "client/src/features/book-dock/composables/useLibraryDocks.ts",
+      "text": ["defaultUploadLibraryId"]
+    },
+    {
+      "file": "client/src/features/settings/BookDockSettings.vue",
+      "text": ["uploadDefaultLibraryId", "onUploadDefaultChange"]
+    },
+    {
+      "file": "client/src/views/BookDockView.vue",
+      "text": ["defaultUploadTarget"]
+    },
+    {
+      "file": "packages/types/src/book-dock.ts",
+      "text": ["uploadDefaultLibraryId"]
+    },
+    {
+      "file": "server/src/common/constants/app-settings.constants.ts",
+      "text": ["BOOK_DOCK_UPLOAD_DEFAULT_LIBRARY_ID"]
+    },
+    {
+      "file": "server/src/modules/app-settings/app-settings.service.ts",
+      "text": ["BOOK_DOCK_UPLOAD_DEFAULT_LIBRARY_ID"]
+    },
+    {
+      "file": "server/src/modules/book-dock/dto/update-book-dock-settings.dto.ts",
+      "text": ["uploadDefaultLibraryId"]
+    },
+    {
+      "file": "server/src/modules/book-dock/library-dock.service.ts",
+      "text": ["uploadDefaultLibraryId"]
+    }
+  ]
+}

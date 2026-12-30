@@ -1,0 +1,61 @@
+{
+  "id": "backups",
+  "name": "Scheduled backups and restore",
+  "kind": "feature",
+  "area": "Backups and upkeep",
+  "what": "Backups on a schedule and before updates, with download, upload and restore that can be undone.",
+  "prs": [20, 28, 37, 73],
+  "since": "2026-11-12",
+  "files": [
+    "client/src/features/settings/BackupsSettings.vue",
+    "client/src/features/settings/__tests__/BackupsSettings.spec.ts",
+    "client/src/features/settings/backups/useBackups.ts",
+    "server/src/modules/backup/backup.controller.ts",
+    "server/src/modules/backup/backup.service.test.ts",
+    "server/src/modules/backup/backup.service.ts",
+    "server/src/modules/backup/lib/backup-archive.ts",
+    "server/src/modules/backup/lib/backup-policy.test.ts",
+    "server/src/modules/backup/lib/backup-policy.ts",
+    "server/src/modules/backup/lib/backup-restore.ts",
+    "server/src/modules/backup/lib/backup-startup.ts",
+    "server/test/backup-restore.e2e-spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/settings/lib/settings-nav.ts",
+      "text": ["DatabaseBackup"]
+    },
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["BackupsSettings"]
+    },
+    {
+      "file": "packages/types/src/index.ts",
+      "text": ["export * from \"./backup\";"]
+    },
+    {
+      "file": "server/entrypoint.sh",
+      "text": ["$backup_path"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["BackupModule"]
+    },
+    {
+      "file": "server/src/scripts/migrate.ts",
+      "text": ["runBackupStartup"]
+    },
+    {
+      "file": "server/src/scripts/migrate.ts",
+      "text": ["await runBackupStartup("]
+    },
+    {
+      "file": "Dockerfile",
+      "text": ["postgresql18-client"]
+    },
+    {
+      "file": "server/entrypoint.sh",
+      "text": ["backup_path"]
+    }
+  ]
+}

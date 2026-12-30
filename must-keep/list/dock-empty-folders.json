@@ -1,0 +1,39 @@
+{
+  "id": "dock-empty-folders",
+  "name": "Leftover folders and files are cleaned up",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "Empty folders, covers and metadata files left behind after filing or renaming are removed.",
+  "prs": [24, 156, 161, 162],
+  "since": "2026-11-12",
+  "files": [
+    "server/src/modules/book-dock/book-dock-paths.service.test.ts",
+    "server/src/modules/book-dock/book-dock-paths.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/common/utils/file-move.utils.ts",
+      "text": ["SYSTEM_JUNK_DIRECTORIES", "isSystemJunk"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["removeLeftoverFolders", "placeQuietly"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.module.ts",
+      "text": ["BookDockPathsService", "SelfWriteRegistryModule"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.repository.ts",
+      "text": ["jsonb_path_query_array", "dockSearchCondition"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.service.ts",
+      "text": ["removeLeftoverFolders"]
+    },
+    {
+      "file": "server/src/modules/file-write/file-rename.service.ts",
+      "text": ["removeEmptyDirs"]
+    }
+  ]
+}

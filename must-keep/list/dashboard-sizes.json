@@ -1,0 +1,87 @@
+{
+  "id": "dashboard-sizes",
+  "name": "Dashboard cards in different sizes",
+  "kind": "feature",
+  "area": "Dashboard and stats",
+  "what": "Each card has its own sizes on a grid, picked from a gallery with previews, and long text stays inside its card.",
+  "prs": [271, 309],
+  "since": "2026-12-21",
+  "files": [
+    "client/src/features/dashboard/components/arrange/BlockSize.vue",
+    "client/src/features/dashboard/components/arrange/SizeGallery.vue",
+    "client/src/features/dashboard/components/widgets/UpcomingReleasesWidget.vue",
+    "client/src/features/dashboard/composables/useDashboardCardSizes.ts",
+    "client/src/features/dashboard/lib/bento.test.ts",
+    "client/src/features/dashboard/lib/bento.ts",
+    "client/src/features/dashboard/lib/widget-sizes.test.ts",
+    "client/src/features/dashboard/lib/widget-sizes.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/dashboard/components/DashboardBoard.vue",
+      "text": ["SizeGallery", "WidgetSized"]
+    },
+    {
+      "file": "client/src/features/dashboard/components/WidgetCard.vue",
+      "text": ["useWidgetSize"]
+    },
+    {
+      "file": "client/src/features/dashboard/components/arrange/WaitingCard.vue",
+      "text": ["useWidgetSize"]
+    },
+    {
+      "file": "client/src/features/dashboard/components/widgets/CurrentlyReadingWidget.vue",
+      "text": ["useWidgetSize", "formatNumber"]
+    },
+    {
+      "file": "client/src/features/dashboard/components/widgets/HighlightOfTheDayWidget.vue",
+      "text": [
+        "class=\"group/source flex min-w-0 flex-1 items-center gap-4 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none\""
+      ]
+    },
+    {
+      "file": "client/src/features/dashboard/components/widgets/PickForMeWidget.vue",
+      "text": ["WIDGET_ICON_ACTION", "PICKS_SIDE_BY_SIDE"]
+    },
+    {
+      "file": "client/src/features/dashboard/components/widgets/ReadingGoalWidget.vue",
+      "text": ["useWidgetSize", "WidgetBar"]
+    },
+    {
+      "file": "client/src/features/dashboard/components/widgets/ReadingStreakWidget.vue",
+      "text": ["useWidgetSize", "calendarEl"]
+    },
+    {
+      "file": "client/src/features/dashboard/components/widgets/YourSeriesWidget.vue",
+      "text": ["useWidgetSize"]
+    },
+    {
+      "file": "client/src/features/dashboard/composables/useDashboardDraft.ts",
+      "text": ["useDashboardCardSizes", "DashboardCardSize"]
+    },
+    {
+      "file": "client/src/features/dashboard/composables/useDashboardLayout.ts",
+      "text": ["useDashboardCardSizes"]
+    },
+    {
+      "file": "client/src/features/dashboard/lib/board-order.ts",
+      "text": ["BlockArea"]
+    },
+    {
+      "file": "packages/types/src/auth.ts",
+      "text": ["dashboardCardSizes"]
+    },
+    {
+      "file": "packages/types/src/dashboard.ts",
+      "text": ["DASHBOARD_CARD_SIZES"]
+    },
+    {
+      "file": "client/src/features/dashboard/components/DashboardBoard.vue",
+      "text": [
+        "const SIZED_ROW = 'grid-rows-[minmax(0,1fr)]'",
+        "block.size ? SIZED_ROW : ''"
+      ]
+    }
+  ],
+  "look": "The dashboard, with a large card and a long Highlight of the Day."
+}

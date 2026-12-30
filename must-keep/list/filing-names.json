@@ -1,0 +1,57 @@
+{
+  "id": "filing-names",
+  "name": "Extra pieces for file names",
+  "kind": "feature",
+  "area": "File names",
+  "what": "First-name initial, plain letters for accents, an edition name, no double spaces, and no series number without a series.",
+  "prs": [14, 25, 27, 50, 253, 257],
+  "since": "2026-11-10",
+  "contains": [
+    {
+      "file": "client/src/features/settings/file-naming/lib/pattern-examples.ts",
+      "text": ["editionName"]
+    },
+    {
+      "file": "client/src/features/settings/file-naming/lib/pattern-highlight.ts",
+      "text": ["firstInitial"]
+    },
+    {
+      "file": "client/src/features/settings/file-naming/lib/pattern-tokens.ts",
+      "text": ["modFirstInitial", "tokenEditionName"]
+    },
+    {
+      "file": "client/src/features/settings/file-naming/lib/preview-books.ts",
+      "text": ["editionName"]
+    },
+    {
+      "file": "packages/types/src/pattern-resolver.ts",
+      "text": [
+        "return { text: text.trim(), usedFallback, droppedOptional };",
+        "firstInitial"
+      ]
+    },
+    {
+      "file": "server/src/common/utils/pattern-tokens.utils.ts",
+      "text": [
+        "editionName",
+        "const primary = seriesName ? { ...metadata, seriesName } : memberships[0];"
+      ]
+    },
+    {
+      "file": "server/src/modules/book-move/book-move.repository.ts",
+      "text": ["editionName"]
+    },
+    {
+      "file": "server/src/modules/file-write/bulk-rename.repository.ts",
+      "text": ["editionName"]
+    },
+    {
+      "file": "server/src/modules/file-write/file-rename.repository.ts",
+      "text": ["editionName"]
+    },
+    {
+      "file": "server/src/modules/opds/opds-book.service.ts",
+      "text": ["editionName"]
+    }
+  ]
+}

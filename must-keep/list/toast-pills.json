@@ -1,0 +1,39 @@
+{
+  "id": "toast-pills",
+  "name": "Messages are themed pills at the bottom",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "Pop-up messages sit at the bottom centre as pills, can be swiped away, and their buttons work over open panels.",
+  "prs": [95, 250, 292],
+  "since": "2026-11-17",
+  "files": [
+    "client/fork-icons/apply.mjs",
+    "client/src/components/ui/__tests__/Sonner.spec.ts",
+    "client/src/features/book-metadata-fetch/components/FetchRunCard.vue",
+    "client/src/features/book-metadata-fetch/components/FetchRunPill.vue",
+    "client/src/features/book-metadata-fetch/composables/useFetchRunPill.ts",
+    "client/src/features/tts/components/TtsResumePrompt.test.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/App.vue",
+      "text": ["TOASTER_SWIPE_DIRECTIONS"]
+    },
+    {
+      "file": "client/src/components/ui/sonner/Sonner.vue",
+      "text": ["stopPropagation", "data-sonner-toast"]
+    },
+    {
+      "file": "client/src/features/book-metadata-fetch/components/BookMetadataFetchWidget.vue",
+      "text": ["showBookReport", "FetchRunPill"]
+    },
+    {
+      "file": "client/src/features/tts/components/TtsResumePrompt.vue",
+      "text": ["TooltipContent", "TooltipTrigger"]
+    },
+    {
+      "file": "client/src/App.vue",
+      "text": ["position=\"bottom-center\""]
+    }
+  ]
+}

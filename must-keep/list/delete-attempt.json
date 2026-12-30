@@ -1,0 +1,47 @@
+{
+  "id": "delete-attempt",
+  "name": "Delete a reading attempt with its sessions",
+  "kind": "feature",
+  "area": "Reading status",
+  "what": "A reading attempt can be deleted from the reading log, together with its sessions and dates.",
+  "prs": [312],
+  "since": "2026-12-29",
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/reading-log/ReadingLogAttempts.vue",
+      "text": ["deletingHasSessions", "deleteSessions"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/ReadingLogTab.vue",
+      "text": ["withSessions"]
+    },
+    {
+      "file": "client/src/features/book/composables/useReadingAttempts.ts",
+      "text": ["withSessions"]
+    },
+    {
+      "file": "packages/types/src/book.ts",
+      "text": ["readIn?: \"app\" | \"web\" | null;"]
+    },
+    {
+      "file": "server/src/common/guards/public-demo.guard.ts",
+      "text": ["with-sessions"]
+    },
+    {
+      "file": "server/src/modules/reading-session/book-reading-session.controller.ts",
+      "text": ["attemptId"]
+    },
+    {
+      "file": "server/src/modules/reading-session/reading-session.service.ts",
+      "text": ["attemptId"]
+    },
+    {
+      "file": "server/src/modules/user-book-status/reading-attempt.repository.ts",
+      "text": ["CLIENT_READING_SESSION_SOURCES"]
+    },
+    {
+      "file": "server/src/modules/user-book-status/reading-attempt.service.ts",
+      "text": ["sessionIds", "deleteSessions"]
+    }
+  ]
+}

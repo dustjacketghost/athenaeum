@@ -1,0 +1,31 @@
+{
+  "id": "dock-abs-metadata",
+  "name": "Reads Audiobookshelf's metadata.json",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "A docked folder with a metadata.json uses its details.",
+  "prs": [22],
+  "since": "2026-11-12",
+  "files": [
+    "server/src/modules/book-dock/abs-metadata-import.test.ts",
+    "server/src/modules/book-dock/abs-metadata-import.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["isAbsMetadataFile"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-ingest.service.ts",
+      "text": ["fromAudiobookshelf"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-metadata.service.ts",
+      "text": ["fromAudiobookshelf", "metadataFile"]
+    },
+    {
+      "file": "server/src/modules/metadata/metadata.service.ts",
+      "text": ["skipGenrePolicy"]
+    }
+  ]
+}

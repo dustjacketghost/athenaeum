@@ -1,0 +1,51 @@
+{
+  "id": "audiobookdb",
+  "name": "AudiobookDB as a source",
+  "kind": "feature",
+  "area": "Metadata",
+  "what": "A built-in source that can be switched on.",
+  "prs": [205],
+  "since": "2026-12-12",
+  "files": [
+    "server/src/modules/metadata-fetch/providers/audiobookdb/audiobookdb.client.ts",
+    "server/src/modules/metadata-fetch/providers/audiobookdb/audiobookdb.mapper.test.ts",
+    "server/src/modules/metadata-fetch/providers/audiobookdb/audiobookdb.mapper.ts",
+    "server/src/modules/metadata-fetch/providers/audiobookdb/audiobookdb.provider.test.ts",
+    "server/src/modules/metadata-fetch/providers/audiobookdb/audiobookdb.provider.ts",
+    "server/src/modules/metadata-fetch/providers/audiobookdb/audiobookdb.types.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/settings/metadata-preferences/components/ProviderConfigPanel.vue",
+      "text": ["AUDIOBOOKDB_PROVIDER_KEY"]
+    },
+    {
+      "file": "client/src/features/settings/metadata-preferences/composables/useProviderRows.ts",
+      "text": ["audiobookdb"]
+    },
+    {
+      "file": "client/src/lib/provider-colors.ts",
+      "text": ["audiobookdb"]
+    },
+    {
+      "file": "packages/types/src/metadata-preferences.ts",
+      "text": ["AudiobookDbProviderConfig"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/metadata-fetch.module.ts",
+      "text": ["audiobookdb"]
+    },
+    {
+      "file": "server/src/modules/metadata-preferences/dto/update-provider-config.dto.ts",
+      "text": ["AudiobookDbProviderConfigDto"]
+    },
+    {
+      "file": "server/src/modules/metadata-preferences/provider-config.controller.ts",
+      "text": ["AUDIOBOOKDB_PROVIDER_KEY"]
+    },
+    {
+      "file": "server/src/modules/metadata-preferences/provider-config.service.ts",
+      "text": ["DEFAULT_AUDIOBOOKDB_CONFIG", "AUDIOBOOKDB_PROVIDER_KEY"]
+    }
+  ]
+}

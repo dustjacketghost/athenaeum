@@ -1,0 +1,37 @@
+{
+  "id": "image-publish",
+  "name": "The NAS image and weekly releases",
+  "kind": "feature",
+  "area": "Backups and upkeep",
+  "what": "GitHub builds the image after every merge once tests pass, and publishes a weekly Athenaeum release.",
+  "prs": [29, 238, 252, 254],
+  "since": "2026-11-13",
+  "files": [
+    ".github/workflows/fork-publish-latest.yml",
+    ".github/workflows/fork-publish-latest.yml",
+    ".github/workflows/fork-weekly-release.yml",
+    ".github/workflows/fork-weekly-release.yml",
+    ".trivyignore.yaml",
+    "scripts/fork-release/weekly-release.sh",
+    "server/src/scripts/migration-journal.test.ts",
+    "server/test/skipped-migration-compatibility.e2e-spec.ts"
+  ],
+  "contains": [
+    {
+      "file": ".github/workflows/ci.yml",
+      "text": ["TRIVY_IGNOREFILE"]
+    },
+    {
+      "file": ".github/workflows/container-image.yml",
+      "text": ["TRIVY_IGNOREFILE"]
+    },
+    {
+      "file": ".github/workflows/container-image.yml",
+      "text": ["name: Container Image", "TRIVY_IGNOREFILE: .trivyignore.yaml"]
+    },
+    {
+      "file": ".github/workflows/ci.yml",
+      "text": ["TRIVY_IGNOREFILE: .trivyignore.yaml"]
+    }
+  ]
+}

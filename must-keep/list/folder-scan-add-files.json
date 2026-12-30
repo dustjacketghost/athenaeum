@@ -1,0 +1,60 @@
+{
+  "id": "folder-scan-add-files",
+  "name": "Scan one book's folder and add files",
+  "kind": "feature",
+  "area": "Library",
+  "what": "A book's folder can be scanned by itself, paths can be copied, and uploads are renamed.",
+  "prs": [119, 45],
+  "since": "2026-11-13",
+  "files": [
+    "client/src/features/book/components/detail/files/__tests__/FileDetailCard.copyPath.spec.ts",
+    "client/src/features/book/components/detail/files/__tests__/FileRoleBadge.spec.ts",
+    "client/src/features/book/components/detail/tabs/__tests__/AddBookFileModal.renameLock.spec.ts",
+    "client/src/features/book/composables/useBookFileScan.ts",
+    "server/src/modules/upload/book-file-scan.repository.ts",
+    "server/src/modules/upload/book-file-scan.service.test.ts",
+    "server/src/modules/upload/book-file-scan.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/files/FileDetailCard.vue",
+      "text": ["pathCopied"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/files/FileListCard.vue",
+      "text": ["hasAudio"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/files/FileRoleBadge.vue",
+      "text": ["COVER_CLASS"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/files/FilesHeroBar.vue",
+      "text": ["scanning", "FolderSearch"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/AddBookFileModal.vue",
+      "text": ["wantsRename"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/FilesTab.vue",
+      "text": ["useBookFileScan", "scanning"]
+    },
+    {
+      "file": "packages/types/src/upload.ts",
+      "text": ["BookFileScanResult"]
+    },
+    {
+      "file": "server/src/modules/scanner/scanner.service.ts",
+      "text": ["earlierWaiters", "library-scan-running"]
+    },
+    {
+      "file": "server/src/modules/upload/book-file-upload.controller.ts",
+      "text": ["BookFileScanService"]
+    },
+    {
+      "file": "server/src/modules/upload/upload.module.ts",
+      "text": ["BookFileScanRepository"]
+    }
+  ]
+}

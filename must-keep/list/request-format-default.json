@@ -1,0 +1,50 @@
+{
+  "id": "request-format-default",
+  "name": "Server-wide request format, which can be locked",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "An admin sets the format requests start with and can lock it.",
+  "prs": [4],
+  "since": "2026-11-10",
+  "files": [
+    "client/src/features/book-requests/composables/useRequestFormatPolicy.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-requests/components/BookMissingFormatRequest.vue",
+      "text": ["useRequestFormatPolicy"]
+    },
+    {
+      "file": "client/src/features/book-requests/components/RequestSearchPanel.vue",
+      "text": ["formatLocked"]
+    },
+    {
+      "file": "client/src/features/settings/RequestAutomationPanel.vue",
+      "text": ["BookRequestFormatChoice", "defaultFormat"]
+    },
+    {
+      "file": "packages/types/src/book-request-automation.ts",
+      "text": ["BookRequestFormatChoice"]
+    },
+    {
+      "file": "packages/types/src/book-request.ts",
+      "text": ["SUBMIT_FORMAT_LOCKED"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.controller.ts",
+      "text": ["getFormatPolicy"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.service.ts",
+      "text": ["assertFormatAllowed"]
+    },
+    {
+      "file": "server/src/modules/book-request/dto/automation-settings.dto.ts",
+      "text": ["BOOK_REQUEST_FORMAT_CHOICES"]
+    },
+    {
+      "file": "server/src/modules/book-request/fulfillment/request-automation-settings.service.ts",
+      "text": ["BOOK_REQUEST_FORMAT_CHOICES", "BookRequestFormatChoice"]
+    }
+  ]
+}

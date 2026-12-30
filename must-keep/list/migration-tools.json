@@ -1,0 +1,24 @@
+{
+  "id": "migration-tools",
+  "name": "Database updates that keep Hads' own changes",
+  "kind": "feature",
+  "area": "Backups and upkeep",
+  "what": "Scripts that place BookOrbit's database updates before the fork's without redoing any.",
+  "prs": [17, 114],
+  "since": "2026-11-11",
+  "files": [
+    "docs/FORK_UPSTREAM_MERGES.md",
+    "server/src/db/fork-migrations.ts",
+    "server/src/scripts/fork-migration-plan.test.ts",
+    "server/src/scripts/fork-migration-plan.ts",
+    "server/src/scripts/renumber-fork-migrations.ts",
+    "server/src/scripts/renumber-fork-migrations.ts",
+    "server/src/scripts/skipped-migration-compatibility.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/scripts/migrate.ts",
+      "text": ["applySkippedMigrations("]
+    }
+  ]
+}

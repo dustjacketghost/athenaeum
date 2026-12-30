@@ -1,0 +1,20 @@
+{
+  "id": "app-reading-help",
+  "name": "The app may use reading help",
+  "kind": "feature",
+  "area": "AI",
+  "what": "Reading help is open to Hads' own Android app.",
+  "prs": [182],
+  "since": "2026-12-08",
+  "files": [
+    "server/src/modules/reading-help-app/reading-help-app.controller.test.ts",
+    "server/src/modules/reading-help-app/reading-help-app.controller.ts",
+    "server/src/modules/reading-help-app/reading-help-app.module.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["ReadingHelpAppModule"]
+    }
+  ]
+}

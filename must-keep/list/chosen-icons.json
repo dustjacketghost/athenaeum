@@ -1,0 +1,26 @@
+{
+  "id": "chosen-icons",
+  "name": "The icons Hads chose",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "The site is drawn with the icons picked on the Icon picks page, with the icon families' licenses included.",
+  "prs": [207, 208, 223],
+  "since": "2026-12-12",
+  "files": [
+    "client/fork-icons/NOTICES.txt",
+    "client/fork-icons/apply.mjs",
+    "client/fork-icons/apply.spec.mjs",
+    "client/fork-icons/make-icons.mjs"
+  ],
+  "contains": [
+    {
+      "file": "Dockerfile",
+      "text": ["fork-icons"]
+    },
+    {
+      "file": "Dockerfile",
+      "text": ["RUN node client/fork-icons/apply.mjs client"]
+    }
+  ],
+  "look": "Sidebar and toolbar icons are the chosen ones, not the plain Lucide set."
+}

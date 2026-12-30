@@ -1,0 +1,29 @@
+{
+  "id": "scene-skip-jobs",
+  "name": "Scene skip results on the Jobs page",
+  "kind": "feature",
+  "area": "Explicit books",
+  "what": "Jobs shows each scan's scenes, time and explicit buttons in resizable columns, and a clean scan clears the explicit flag.",
+  "prs": [274, 277, 279],
+  "since": "2026-12-21",
+  "files": [
+    "client/src/features/book/components/detail/tabs/ExplicitReviewPanel.vue",
+    "client/src/features/scene-skip/__tests__/SceneSkipJobsView.spec.ts",
+    "client/src/features/scene-skip/__tests__/SceneSkipScenesPanel.spec.ts",
+    "client/src/features/scene-skip/api/scene-skip.api.ts",
+    "client/src/features/scene-skip/components/ScenePassageList.vue",
+    "client/src/features/scene-skip/components/SceneSkipScenesPanel.vue",
+    "client/src/features/scene-skip/composables/useSceneSkipScenes.ts",
+    "client/src/features/scene-skip/views/SceneSkipJobsView.vue",
+    "server/src/db/schema/explicit-content.ts",
+    "server/src/db/schema/scene-skip.ts",
+    "server/src/modules/explicit-content/explicit-content.repository.test.ts",
+    "server/src/modules/explicit-content/explicit-content.service.test.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/locales/en.json",
+      "text": ["notExplicit", "bySceneSkip"]
+    }
+  ]
+}

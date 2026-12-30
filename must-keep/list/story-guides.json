@@ -1,0 +1,79 @@
+{
+  "id": "story-guides",
+  "name": "Story guides",
+  "kind": "feature",
+  "area": "AI",
+  "what": "AI story guides with step progress, build reports, a cost brake, retries, and sharing with BookOrbit Guides.",
+  "prs": [169, 173, 175, 176, 181, 183, 194, 195],
+  "since": "2026-12-06",
+  "files": [
+    "client/src/features/story-guide/components/StoryGuideReportDialog.vue",
+    "client/src/features/story-guide/composables/useStoryGuideReport.ts",
+    "packages/types/src/story-guide-report.ts",
+    "server/src/modules/story-guide-report/story-guide-report.controller.test.ts",
+    "server/src/modules/story-guide-report/story-guide-report.controller.ts",
+    "server/src/modules/story-guide-report/story-guide-report.repository.ts",
+    "server/src/modules/story-guide-report/story-guide-report.service.test.ts",
+    "server/src/modules/story-guide-report/story-guide-report.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/ai/components/AiFeatureRow.vue",
+      "text": ["OVER_ESTIMATE_CHOICES", "overEstimateFactor"]
+    },
+    {
+      "file": "client/src/features/jobs/lib/job-copy.ts",
+      "text": ["cut-short", "lowCoverageReasonText"]
+    },
+    {
+      "file": "client/src/features/story-guide/lib/story-guide-copy.ts",
+      "text": ["cutShort", "lowCoverageSentence"]
+    },
+    {
+      "file": "client/src/features/story-guide/lib/story-guide-presentation.ts",
+      "text": ["cutShort", "AI_JOB_SKIP_REASONS"]
+    },
+    {
+      "file": "docs/AI_PROVIDERS.md",
+      "text": [
+        "- A build reserves its estimate when it starts, so one that does not fit in what is left waits instead of stopping halfway. A build that has spent three times its estimate pauses until someone continues or cancels it. Fork: the story guides feature has a setting for this pause (3, 5 or 10 times the estimate, or never)."
+      ]
+    },
+    {
+      "file": "packages/types/src/ai-jobs.ts",
+      "text": ["cut-short"]
+    },
+    {
+      "file": "packages/types/src/ai.ts",
+      "text": ["overEstimateFactor"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-job-runner.service.ts",
+      "text": ["overEstimateFactorOf", "overEstimateFactor"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-job.repository.ts",
+      "text": ["pickModels"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-jobs.ports.ts",
+      "text": ["overEstimateFactor", "cutShort"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-jobs.service.ts",
+      "text": ["PICK_MODELS_ON_RETRY", "AiJobSkipReason"]
+    },
+    {
+      "file": "server/src/modules/ai/ai-client.service.ts",
+      "text": ["cutShort", "REPLY_EXCERPT_CHARS"]
+    },
+    {
+      "file": "server/src/modules/ai/dto/ai-admin.dto.ts",
+      "text": ["overEstimateFactor"]
+    },
+    {
+      "file": "server/src/modules/story-guides/ai-jobs-connection.ts",
+      "text": ["overEstimateFactor"]
+    }
+  ]
+}

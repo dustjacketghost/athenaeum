@@ -1,0 +1,81 @@
+{
+  "id": "storygraph-ratings",
+  "name": "StoryGraph ratings and tools",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "StoryGraph community ratings through the saved sign-in, refused links kept and tried again, and its tools in the book page's More menu.",
+  "prs": [280, 283, 286, 311, 313],
+  "since": "2026-12-22",
+  "files": [
+    "client/src/features/book/components/detail/layouts/BookDetailsAltLayout.vue",
+    "client/src/features/book/components/detail/layouts/__tests__/LayoutStorygraphRating.spec.ts",
+    "client/src/features/book/components/detail/layouts/parts/LayoutActions.vue",
+    "client/src/features/storygraph/components/StorygraphRatingGridItem.vue",
+    "client/src/features/storygraph/components/StorygraphRatingsCard.vue",
+    "client/src/features/storygraph/composables/__tests__/useStorygraphBookRating.test.ts",
+    "client/src/features/storygraph/composables/__tests__/useStorygraphRatings.test.ts",
+    "client/src/features/storygraph/composables/useStorygraphBookRating.ts",
+    "client/src/features/storygraph/composables/useStorygraphRatings.ts",
+    "server/src/modules/storygraph/storygraph-ratings.repository.ts",
+    "server/src/modules/storygraph/storygraph-ratings.service.test.ts",
+    "server/src/modules/storygraph/storygraph-ratings.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["handleStorygraphRatingChanged"]
+    },
+    {
+      "file": "client/src/features/book/components/sort-filter/FilterNumberValue.vue",
+      "text": ["STORYGRAPH_RATING_PROVIDER"]
+    },
+    {
+      "file": "client/src/features/book/lib/provider-icons.ts",
+      "text": ["storygraph"]
+    },
+    {
+      "file": "client/src/features/storygraph/api/storygraph.api.ts",
+      "text": ["StorygraphRematchResult", "cancelStorygraphPendingLink"]
+    },
+    {
+      "file": "client/src/features/storygraph/components/StorygraphLinkedBooks.vue",
+      "text": ["FAILURE_MESSAGES", "refreshRating"]
+    },
+    {
+      "file": "client/src/features/storygraph/components/StorygraphSettings.vue",
+      "text": ["StorygraphRatingsCard", "useTemplateRef"]
+    },
+    {
+      "file": "client/src/lib/provider-colors.ts",
+      "text": ["storygraph"]
+    },
+    {
+      "file": "packages/types/src/metadata-fetch.ts",
+      "text": ["storygraph", "STORYGRAPH_RATING_PROVIDER"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-merge-rules.ts",
+      "text": ["storygraph_rating_checks", "storygraph_pending_links"]
+    },
+    {
+      "file": "server/src/modules/book/book.repository.ts",
+      "text": ["STORYGRAPH_RATING_PROVIDER", "keepStorygraph"]
+    },
+    {
+      "file": "server/src/modules/book/book.service.ts",
+      "text": ["STORYGRAPH_RATING_PROVIDER", "isCommunityRatingProviderSyntax"]
+    },
+    {
+      "file": "server/src/modules/storygraph/storygraph-book-match.service.ts",
+      "text": ["StorygraphSearchFailure", "onFailure"]
+    },
+    {
+      "file": "server/src/modules/storygraph/storygraph.module.ts",
+      "text": ["storygraph-ratings", "StorygraphPendingLinksService"]
+    },
+    {
+      "file": "server/src/modules/storygraph/storygraph.repository.ts",
+      "text": ["findBookSyncDataBatch"]
+    }
+  ]
+}

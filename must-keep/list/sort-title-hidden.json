@@ -1,0 +1,24 @@
+{
+  "id": "sort-title-hidden",
+  "name": "No Sort Title box",
+  "kind": "decision",
+  "area": "Metadata",
+  "what": "Sort Title isn't shown in any Edit Metadata layout. Sorting itself is unchanged.",
+  "prs": [272],
+  "since": "2026-12-20",
+  "absent": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["v-if=\"supportsSortTitle\"", "titleSorting.bookLabel"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/sheet/EditMetadataSheet.vue",
+      "text": ["v-if=\"supportsSortTitle\"", "titleSorting.bookLabel"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/layouts/editing/EditMoreDetails.vue",
+      "text": ["v-if=\"supportsSortTitle\"", "titleSorting.bookLabel"]
+    }
+  ],
+  "look": "Edit Metadata in every layout."
+}
