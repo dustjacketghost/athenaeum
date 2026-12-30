@@ -3,8 +3,8 @@
   "name": "Matches scored on every detail",
   "kind": "feature",
   "area": "Book Dock",
-  "what": "A match is scored on all its details, not just title and author.",
-  "prs": [322],
+  "what": "A match is scored on all its details, not just title and author. A different volume number in the file name takes 20 off, and author names that differ only in spacing are the same.",
+  "prs": [322, 330],
   "since": "2026-12-29",
   "files": [
     "client/src/features/book-dock/components/BookDockMatchBadge.vue",
@@ -27,6 +27,14 @@
     {
       "file": "server/src/modules/book-dock/book-dock-ingest.service.ts",
       "text": ["computeConfidenceBreakdown"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-match-score.ts",
+      "text": [
+        "file.name?.volumes",
+        "sameLetters(own, name)",
+        "isNamedAfterSeries(found"
+      ]
     },
     {
       "file": "server/src/modules/book-dock/book-dock.module.ts",
