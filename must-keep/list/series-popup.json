@@ -1,0 +1,65 @@
+{
+  "id": "series-popup",
+  "name": "Series pop-up to see and request the other books",
+  "kind": "feature",
+  "area": "New Releases",
+  "what": "Every book of a series in one pop-up, showing which are owned or requested, with earlier books offered when a series is followed.",
+  "prs": [137, 168, 303, 316, 294],
+  "since": "2026-11-28",
+  "files": [
+    "client/src/features/new-releases/__tests__/SeriesBooksDialog.spec.ts",
+    "client/src/features/new-releases/__tests__/seriesOffer.spec.ts",
+    "client/src/features/new-releases/components/FollowToggleButton.vue",
+    "client/src/features/new-releases/components/SeriesBooksDialog.vue",
+    "client/src/features/new-releases/components/SeriesFollowControls.vue",
+    "client/src/features/new-releases/composables/useSeriesBooks.ts",
+    "packages/types/src/new-releases.ts",
+    "server/src/modules/new-releases/release-sources.service.ts",
+    "server/src/modules/new-releases/series-books.service.test.ts",
+    "server/src/modules/new-releases/series-books.service.ts",
+    "server/src/modules/new-releases/series-books.test.ts",
+    "server/src/modules/new-releases/series-books.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/components/AppLayout.vue",
+      "text": ["SeriesBooksDialog"]
+    },
+    {
+      "file": "client/src/features/book-requests/components/RequestDetailPanel.vue",
+      "text": ["useSeriesBooks", "handleSeriesClick"]
+    },
+    {
+      "file": "client/src/features/book-requests/components/RequestSearchPanel.vue",
+      "text": ["useSeriesBooks", "seriesTargetOf"]
+    },
+    {
+      "file": "client/src/features/book-requests/composables/useQuickRequest.ts",
+      "text": ["useSeriesBooks"]
+    },
+    {
+      "file": "client/src/features/book-requests/composables/useRequestSender.ts",
+      "text": ["onRequested"]
+    },
+    {
+      "file": "client/src/features/series/lib/series-summary.ts",
+      "text": ["inBetweenCount"]
+    },
+    {
+      "file": "client/src/features/series/views/SeriesDetailView.vue",
+      "text": ["ownedTowardTotal"]
+    },
+    {
+      "file": "packages/types/src/series.ts",
+      "text": ["inBetweenCount"]
+    },
+    {
+      "file": "server/src/modules/series/series.service.ts",
+      "text": ["countInBetweenVolumes"]
+    },
+    {
+      "file": "server/src/modules/series/utils/series-ladder.utils.ts",
+      "text": ["IN_BETWEEN_INDEX"]
+    }
+  ]
+}

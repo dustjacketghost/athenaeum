@@ -1,0 +1,45 @@
+{
+  "id": "request-saved-views",
+  "name": "Saved filter views for requests",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Filters on the requests table can be saved and picked again.",
+  "prs": [106],
+  "since": "2026-11-20",
+  "files": [
+    "client/src/features/book-requests/__tests__/RequestSavedViews.spec.ts",
+    "client/src/features/book-requests/__tests__/savedViews.spec.ts",
+    "client/src/features/book-requests/components/RequestSavedViews.vue",
+    "client/src/features/book-requests/composables/useRequestSavedViews.ts",
+    "server/src/modules/book-request/book-request-saved-view.controller.ts",
+    "server/src/modules/book-request/book-request-saved-view.repository.ts",
+    "server/src/modules/book-request/book-request-saved-view.service.test.ts",
+    "server/src/modules/book-request/book-request-saved-view.service.ts",
+    "server/src/modules/book-request/dto/save-book-request-view.dto.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-requests/components/RequestListToolbar.vue",
+      "text": ["RequestSavedViews"]
+    },
+    {
+      "file": "client/src/features/book-requests/requestListQuery.ts",
+      "text": ["BookRequestSavedViewFilters", "tracking"]
+    },
+    {
+      "file": "packages/types/src/book-request.ts",
+      "text": [
+        "BookRequestSavedViewFilters",
+        "BOOK_REQUEST_SAVED_VIEW_NAME_MAX_LENGTH"
+      ]
+    },
+    {
+      "file": "server/src/db/schema/book-requests.ts",
+      "text": ["book_request_saved_views_user_name_uidx"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.module.ts",
+      "text": ["book-request-saved-view"]
+    }
+  ]
+}

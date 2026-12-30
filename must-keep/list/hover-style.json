@@ -1,0 +1,50 @@
+{
+  "id": "hover-style",
+  "name": "Classic card hover and the round button",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "A choice of hover style on covers, with the Simple format badge.",
+  "prs": [145, 152],
+  "since": "2026-11-29",
+  "files": [
+    "client/src/features/book/components/BookCardClassicHoverPanel.vue",
+    "client/src/features/book/composables/useCardHoverStyle.ts",
+    "client/src/features/book/lib/card-hover-style.ts",
+    "client/src/features/settings/components/CardHoverStyleSetting.vue",
+    "client/src/features/settings/components/__tests__/CardHoverStyleSetting.spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/App.vue",
+      "text": ["syncCardHoverStyle"]
+    },
+    {
+      "file": "client/src/features/book/components/BookCardFormatBadges.vue",
+      "text": ["card-format-icons"]
+    },
+    {
+      "file": "client/src/features/book/components/BookCoverCard.vue",
+      "text": ["BookCardClassicHoverPanel", "keepFormatBadgeOnHover"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceBookCoverSettings.vue",
+      "text": [
+        "label: t('settings.appearance.bookCovers.formatBadgeStyle.options.icons.label'),"
+      ]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceLayoutSettings.vue",
+      "text": ["CardHoverStyleSetting"]
+    },
+    {
+      "file": "packages/types/src/auth.ts",
+      "text": ["CardHoverStyle"]
+    },
+    {
+      "file": "packages/types/src/display-preferences.ts",
+      "text": [
+        "export const FORMAT_BADGE_STYLES = [\"primary\", \"bubble\", \"underline\", \"pips\", \"seal\", \"dots\", \"kinds\", \"icons\"] as const;"
+      ]
+    }
+  ]
+}

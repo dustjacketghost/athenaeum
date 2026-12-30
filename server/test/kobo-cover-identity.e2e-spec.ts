@@ -242,8 +242,8 @@ describe('Kobo cover image identity (e2e)', { timeout: 180_000 }, () => {
       .from(schema.bookMetadata)
       .where(eq(schema.bookMetadata.bookId, bookId));
 
-    // The shape of BookEmbedderRepository.saveEmbedding and updateMetadataScore: one derived
-    // column, no mention of updatedAt, which $onUpdateFn bumps anyway.
+    // One derived column, no mention of updatedAt, which $onUpdateFn bumps anyway. saveEmbedding and
+    // updateMetadataScore no longer write like this, but FileWriteRepository's lastWrittenAt does.
     await ctx.db.update(schema.bookMetadata).set({ metadataScore: 42 }).where(eq(schema.bookMetadata.bookId, bookId));
 
     const [after] = await ctx.db

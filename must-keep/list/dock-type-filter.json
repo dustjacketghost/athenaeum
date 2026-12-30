@@ -1,0 +1,55 @@
+{
+  "id": "dock-type-filter",
+  "name": "Filter Book Dock by file type",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "Book Dock can show only ebooks or only audiobooks and other file types.",
+  "prs": [290],
+  "since": "2026-12-26",
+  "files": [
+    "client/src/features/book-dock/components/BookDockFormatFilter.vue",
+    "client/src/features/book-dock/components/__tests__/BookDockFormatFilter.spec.ts",
+    "client/src/features/book-dock/composables/__tests__/useBookDockStatistics.spec.ts",
+    "server/src/modules/book-dock/dto/book-dock-statistics-query.dto.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/composables/useBookDockFiles.ts",
+      "text": ["toggleFormat"]
+    },
+    {
+      "file": "client/src/features/book-dock/composables/useBookDockStatistics.ts",
+      "text": ["BookDockKey", "requestSeq"]
+    },
+    {
+      "file": "client/src/views/BookDockView.vue",
+      "text": ["BookDockFormatFilter", "refreshStatistics"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.controller.ts",
+      "text": ["BookDockStatisticsQueryDto"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.repository.ts",
+      "text": ["dockCondition", "mergedIntoId"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.service.ts",
+      "text": [
+        "async getStatistics(userId?: number, canManageAll?: boolean, filter?: BookDockFilter) {"
+      ]
+    },
+    {
+      "file": "server/src/modules/book-dock/dto/book-dock-filter.ts",
+      "text": ["FORMATS_FILTER_PATTERN"]
+    },
+    {
+      "file": "server/src/modules/book-dock/dto/index.ts",
+      "text": ["IsBookDockFormatsFilter"]
+    },
+    {
+      "file": "server/src/modules/book-dock/dto/list-book-dock-files.dto.ts",
+      "text": ["IsBookDockFormatsFilter"]
+    }
+  ]
+}

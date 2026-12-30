@@ -1,0 +1,75 @@
+{
+  "id": "boxes-and-fonts",
+  "name": "Box depth, outlines, fonts and text size",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "Appearance has box depth, box outlines, more interface fonts and text size.",
+  "prs": [52, 62, 160],
+  "since": "2026-11-13",
+  "files": [
+    "client/build/vite-plugin-ui-text-scale.ts",
+    "client/src/assets/theme/interface-tweaks.css",
+    "client/src/components/InterfaceTweakPicker.vue",
+    "client/src/components/__tests__/InterfaceTweakPicker.spec.ts",
+    "client/src/lib/__tests__/ui-text-scale.spec.ts",
+    "client/src/lib/ui-text-scale.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/assets/main.css",
+      "text": ["atkinson-hyperlegible-next", "fontsource"]
+    },
+    {
+      "file": "client/src/components/sidebar/SidebarAppearanceMenu.vue",
+      "text": ["InterfaceTweakPicker"]
+    },
+    {
+      "file": "client/src/components/ui/sidebar/SidebarProvider.vue",
+      "text": ["scaledPx"]
+    },
+    {
+      "file": "client/src/components/ui/sidebar/SidebarRail.vue",
+      "text": ["dragScale"]
+    },
+    {
+      "file": "client/src/composables/useThemeSync.ts",
+      "text": ["InterfaceTextSize", "interfaceTextSize"]
+    },
+    {
+      "file": "client/src/features/book/components/VirtualBookGrid.vue",
+      "text": ["useUiTextScale"]
+    },
+    {
+      "file": "client/src/features/book/components/VirtualBookTable.vue",
+      "text": ["scaledPx", "useUiTextScale"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/chapters/ChapterListCard.vue",
+      "text": ["useUiTextScale"]
+    },
+    {
+      "file": "client/src/features/book/components/table/BookTableHeader.vue",
+      "text": ["scaledPx"]
+    },
+    {
+      "file": "client/src/features/book/composables/useTableResize.ts",
+      "text": ["uiTextScale"]
+    },
+    {
+      "file": "client/src/features/reading-history/components/HistoryList.vue",
+      "text": ["useUiTextScale"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceThemeSettings.vue",
+      "text": ["InterfaceTweakPicker"]
+    },
+    {
+      "file": "client/src/features/tools/bulk-rename/components/BulkRenameRail.vue",
+      "text": ["useUiTextScale"]
+    },
+    {
+      "file": "client/src/stores/theme.ts",
+      "text": ["DEFAULT_INTERFACE_TEXT_SIZE", "appliedInterfaceTextSize"]
+    }
+  ]
+}

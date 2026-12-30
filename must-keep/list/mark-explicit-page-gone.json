@@ -1,0 +1,21 @@
+{
+  "id": "mark-explicit-page-gone",
+  "name": "No Mark Explicit page",
+  "kind": "decision",
+  "area": "Explicit books",
+  "what": "The separate Mark Explicit tool is gone. Marking happens from the book and the selection bar.",
+  "prs": [229],
+  "since": "2026-12-14",
+  "contains": [
+    {
+      "file": "client/src/components/SelectionActionBar.vue",
+      "text": ["action-bulk-mark-explicit"]
+    }
+  ],
+  "absent": [
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["mark-explicit", "tools-explicit"]
+    }
+  ]
+}

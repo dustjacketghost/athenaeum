@@ -1,0 +1,35 @@
+{
+  "id": "abandoned-stays",
+  "name": "Abandoned books stay abandoned",
+  "kind": "feature",
+  "area": "Reading status",
+  "what": "A stray sync no longer flips an abandoned book back to Reading, and the abandon date is the last reading session.",
+  "prs": [219],
+  "since": "2026-12-14",
+  "files": [
+    "server/src/modules/user-book-status/abandoned-reopen-repair.service.test.ts",
+    "server/src/modules/user-book-status/abandoned-reopen-repair.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/modules/reading-session/reading-session.service.ts",
+      "text": ["sessionStartedAt"]
+    },
+    {
+      "file": "server/src/modules/user-book-status/reading-attempt.repository.ts",
+      "text": ["abandoned_id", "abandonedId"]
+    },
+    {
+      "file": "server/src/modules/user-book-status/reading-attempt.service.ts",
+      "text": ["impliedEndedOn", "lastReadOn"]
+    },
+    {
+      "file": "server/src/modules/user-book-status/user-book-status.module.ts",
+      "text": ["AbandonedReopenRepairService"]
+    },
+    {
+      "file": "server/src/modules/user-book-status/user-book-status.service.ts",
+      "text": ["sessionStartedAt"]
+    }
+  ]
+}

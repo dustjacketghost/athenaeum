@@ -1,0 +1,79 @@
+{
+  "id": "color-themes",
+  "name": "Solid and Ombre color themes",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "13 solid and 20 ombre themes that color the whole site, with filled pills.",
+  "prs": [39, 43, 49, 53, 122],
+  "since": "2026-11-13",
+  "files": [
+    "client/src/assets/theme/color-themes.css",
+    "client/src/assets/theme/interface-tweaks.css",
+    "client/src/components/ColorThemePicker.vue",
+    "client/src/components/__tests__/ColorThemePicker.spec.ts",
+    "client/src/features/book-dock/components/BookDockCombineDialog.vue",
+    "client/src/features/book-dock/components/__tests__/BookDockCombineDialog.spec.ts",
+    "client/src/features/book/components/detail/tabs/__tests__/AddBookFileModal.renameLock.spec.ts",
+    "server/src/modules/new-releases/new-releases.service.test.ts",
+    "server/src/modules/new-releases/new-releases.service.ts",
+    "server/src/modules/new-releases/release-request.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/public/theme-init.js",
+      "text": ["colorTheme", "themeStyle"]
+    },
+    {
+      "file": "client/src/assets/main.css",
+      "text": ["color-themes"]
+    },
+    {
+      "file": "client/src/components/sidebar/SidebarAppearanceMenu.vue",
+      "text": ["showSurfacePalette", "colorThemeGroup"]
+    },
+    {
+      "file": "client/src/composables/useThemeSync.ts",
+      "text": ["colorTheme"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/AddBookFileModal.vue",
+      "text": ["renameLocked"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/FilesTab.vue",
+      "text": ["useLibraries"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceThemeSettings.vue",
+      "text": ["ColorThemePicker", "colorThemeGroup"]
+    },
+    {
+      "file": "client/src/features/settings/LibrariesSettings.vue",
+      "text": ["renameOnAddFile"]
+    },
+    {
+      "file": "client/src/features/settings/libraries/components/LibraryAutomationList.vue",
+      "text": ["renameOnAddFile"]
+    },
+    {
+      "file": "client/src/stores/theme.ts",
+      "text": ["appliedColorTheme", "reconcileStyleAndColorTheme"]
+    },
+    {
+      "file": "packages/types/src/library.ts",
+      "text": ["renameOnAddFile"]
+    },
+    {
+      "file": "packages/types/src/theme.ts",
+      "text": ["ColorTheme", "COLOR_THEME_IDS"]
+    },
+    {
+      "file": "server/src/db/schema/libraries.ts",
+      "text": ["rename_on_add_file"]
+    },
+    {
+      "file": "server/src/modules/user-preferences/user-preferences.service.ts",
+      "text": ["COLOR_THEME_IDS", "BOOK_DETAILS_BUTTON_ACTIONS"]
+    }
+  ]
+}

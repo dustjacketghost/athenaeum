@@ -1,0 +1,15 @@
+{
+  "id": "continue-reading-clean",
+  "name": "Continue Reading leaves out Want to Read books",
+  "kind": "feature",
+  "area": "Dashboard and stats",
+  "what": "A book marked Want to Read doesn't show as being read.",
+  "prs": [60],
+  "since": "2026-11-14",
+  "contains": [
+    {
+      "file": "server/src/modules/dashboard/dashboard.repository.ts",
+      "text": ["'want_to_read',"]
+    }
+  ]
+}

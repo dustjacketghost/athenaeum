@@ -1,0 +1,81 @@
+{
+  "id": "explicit-flag",
+  "name": "Explicit flag with per-person hiding",
+  "kind": "feature",
+  "area": "Explicit books",
+  "what": "Books can be marked explicit, one or many at once, with a badge beside the title, and hidden from people who may not see them.",
+  "prs": [199, 225, 232],
+  "since": "2026-12-11",
+  "files": [
+    "client/src/features/admin/components/UserExplicitContentCard.vue",
+    "client/src/features/book/components/detail/tabs/ExplicitReviewPanel.vue",
+    "client/src/features/book/composables/useBookExplicit.ts",
+    "packages/types/src/explicit-content.ts",
+    "server/src/modules/explicit-content/dto/bulk-set-explicit.dto.ts",
+    "server/src/modules/explicit-content/explicit-content-bulk.controller.test.ts",
+    "server/src/modules/explicit-content/explicit-content.repository.test.ts",
+    "server/src/modules/explicit-content/explicit-content.repository.ts",
+    "server/src/modules/explicit-content/explicit-content.service.test.ts",
+    "server/src/modules/explicit-content/explicit-content.service.ts",
+    "server/src/modules/scene-skip/scene-skip.service.test.ts",
+    "server/src/modules/scene-skip/scene-skip.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/admin/UserFormDrawer.vue",
+      "text": ["UserExplicitContentCard"]
+    },
+    {
+      "file": "client/src/features/admin/composables/useUserForm.ts",
+      "text": ["DemoRestricted"]
+    },
+    {
+      "file": "client/src/features/admin/lib/permission-presets.ts",
+      "text": ["ExplicitContentBlocked"]
+    },
+    {
+      "file": "client/src/features/book/components/BookCoverCard.vue",
+      "text": ["ExplicitCoverBadge", "explicitBesideTitle"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["ExplicitChip"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["ExplicitReviewPanel", "handleExplicitRetry"]
+    },
+    {
+      "file": "client/src/features/book/lib/filter-fields.ts",
+      "text": ["explicit"]
+    },
+    {
+      "file": "client/src/features/notifications/components/NotificationPreferences.vue",
+      "text": ["showExplicitContent"]
+    },
+    {
+      "file": "client/src/features/notifications/lib/notification-category-groups.ts",
+      "text": ["explicitContent"]
+    },
+    {
+      "file": "packages/types/src/book.ts",
+      "text": ["explicit"]
+    },
+    {
+      "file": "packages/types/src/content-filter.ts",
+      "text": ["hideExplicit"]
+    },
+    {
+      "file": "packages/types/src/notification.ts",
+      "text": ["ExplicitNeedsReview"]
+    },
+    {
+      "file": "packages/types/src/permissions.ts",
+      "text": ["ExplicitContentBlocked"]
+    },
+    {
+      "file": "packages/types/src/query.ts",
+      "text": ["explicit"]
+    }
+  ]
+}

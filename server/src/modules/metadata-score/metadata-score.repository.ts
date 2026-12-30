@@ -179,7 +179,11 @@ export class MetadataScoreRepository {
     return rows.map((row) => row.bookId);
   }
 
+  /** Fork. `updatedAt` stays put: a new score is not an edit, and Kobo sync sends a book again whenever it moves. */
   async updateMetadataScore(bookId: number, score: number): Promise<void> {
-    await this.db.update(bookMetadata).set({ metadataScore: score }).where(eq(bookMetadata.bookId, bookId));
+    await this.db
+      .update(bookMetadata)
+      .set({ metadataScore: score, updatedAt: sql`${bookMetadata.updatedAt}` })
+      .where(eq(bookMetadata.bookId, bookId));
   }
 }

@@ -1,3 +1,6 @@
+import { sql } from 'drizzle-orm';
+
+import { bookMetadata } from '../../db/schema';
 import { BookEmbedderRepository } from './book-embedder.repository';
 
 type SelectStep = {
@@ -110,7 +113,8 @@ describe('BookEmbedderRepository', () => {
     await repository.saveEmbedding(11, embedding);
 
     expect(update).toHaveBeenCalledTimes(1);
-    expect(updateSet).toHaveBeenCalledWith({ embedding });
+    // Set to itself, so saving an embedding does not read as an edit.
+    expect(updateSet).toHaveBeenCalledWith({ embedding, updatedAt: sql`${bookMetadata.updatedAt}` });
     expect(updateWhere).toHaveBeenCalledTimes(1);
   });
 });

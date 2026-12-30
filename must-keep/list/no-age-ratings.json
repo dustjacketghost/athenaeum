@@ -1,0 +1,25 @@
+{
+  "id": "no-age-ratings",
+  "name": "Age ratings stay removed",
+  "kind": "decision",
+  "area": "Ratings",
+  "what": "Age ratings (as on films) were taken out. Age groups replaced them.",
+  "prs": [47],
+  "since": "2026-11-13",
+  "contains": [
+    {
+      "file": "server/src/db/fork-migrations.ts",
+      "text": ["_remove_age_ratings"]
+    }
+  ],
+  "absent": [
+    {
+      "file": "packages/types/src/content-filter.ts",
+      "text": ["ageRating"]
+    },
+    {
+      "file": "server/src/db/schema/metadata.ts",
+      "text": ["age_rating"]
+    }
+  ]
+}
