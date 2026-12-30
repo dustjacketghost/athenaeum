@@ -41,5 +41,11 @@
   ],
   "history": [
     "2026-12-30: BookOrbit replaced the Entity Manager with Name Cleanup, so the check moved to its sort headers, which show arrows too (#325)"
+  ],
+  "absent": [
+    {
+      "file": "client/fork-icons/solid-icons.css",
+      "text": [".lucide-bell-ring"]
+    }
   ]
 }
