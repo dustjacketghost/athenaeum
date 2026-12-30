@@ -1,9 +1,9 @@
 {
   "id": "marcellus",
-  "name": "Titles in Marcellus",
+  "name": "Marcellus titles, and Marcellus as an interface font",
   "kind": "feature",
   "area": "Appearance",
-  "what": "Page titles and the Athenaeum name use the Marcellus font.",
+  "what": "Page titles and the Athenaeum name use the Marcellus font, and it can be picked as the font of the whole site.",
   "prs": [306],
   "since": "2026-12-28",
   "files": [
@@ -15,6 +15,10 @@
     "client/src/features/settings/__tests__/AppearancePreferenceStorage.spec.ts"
   ],
   "contains": [
+    {
+      "file": "client/src/assets/theme/interface-tweaks.css",
+      "text": ["data-ui-font='marcellus'"]
+    },
     {
       "file": "client/src/assets/main.css",
       "text": ["heading-font"]
@@ -41,7 +45,7 @@
     },
     {
       "file": "packages/types/src/theme.ts",
-      "text": ["HeadingFont"]
+      "text": ["HeadingFont", "\"marcellus\",\n  \"montserrat\""]
     },
     {
       "file": "server/src/modules/user-preferences/user-preferences.service.ts",

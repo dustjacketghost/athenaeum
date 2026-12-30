@@ -165,6 +165,9 @@ html[data-ui-font='google-sans'] {
 html[data-ui-font='manrope'] {
   --app-font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
 }
+html[data-ui-font='marcellus'] {
+  --app-font-sans: 'Marcellus Interface', ui-serif, Georgia, serif;
+}
 html[data-ui-font='montserrat'] {
   --app-font-sans: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
 }

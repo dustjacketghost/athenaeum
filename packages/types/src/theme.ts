@@ -243,6 +243,7 @@ export const INTERFACE_FONT_IDS = [
   "google-sans",
   "lexend",
   "manrope",
+  "marcellus",
   "montserrat",
   "nunito",
   "quicksand",
