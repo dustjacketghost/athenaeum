@@ -1,0 +1,39 @@
+{
+  "id": "dock-stuck-files",
+  "name": "Unfinished files are picked up again",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "After a restart unfinished files continue, stuck ones are shown, and missing sizes are filled in.",
+  "prs": [88, 112],
+  "since": "2026-11-16",
+  "files": [
+    "client/src/features/book-dock/components/__tests__/BookDockStatusBadge.spec.ts",
+    "client/src/features/book-dock/lib/processing-time.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/components/BookDockFileRow.vue",
+      "text": ["retryLabel"]
+    },
+    {
+      "file": "client/src/features/book-dock/components/BookDockStatusBadge.vue",
+      "text": ["BookDockProcessing"]
+    },
+    {
+      "file": "packages/types/src/book-dock.ts",
+      "text": ["BookDockProcessing"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-ingest.service.ts",
+      "text": ["BookDockJobTimeoutError", "processingStateOf"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-work-queue.ts",
+      "text": ["BookDockJobTimeoutError", "timeoutMs"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.service.ts",
+      "text": ["BookDockProcessing", "MISSING_SIZE_BATCH"]
+    }
+  ]
+}

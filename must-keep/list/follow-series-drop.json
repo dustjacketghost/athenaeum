@@ -1,0 +1,61 @@
+{
+  "id": "follow-series-drop",
+  "name": "Dropping the rest of a series",
+  "kind": "feature",
+  "area": "New Releases",
+  "what": "Marking a book abandoned or not interested offers the same for the rest of the series.",
+  "prs": [308],
+  "since": "2026-12-28",
+  "files": [
+    "client/src/features/book/composables/__tests__/useSeriesDrop.spec.ts",
+    "client/src/features/book/composables/useSeriesDrop.ts",
+    "server/src/db/schema/series-drops.ts",
+    "server/src/modules/new-releases/new-releases.repository.ts",
+    "server/src/modules/series-drop/series-drop.repository.ts",
+    "server/src/modules/series-drop/series-drop.service.test.ts",
+    "server/src/modules/series-drop/series-drop.service.ts",
+    "server/test/series-drop.e2e-spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/DiscoverRow.vue",
+      "text": ["useSeriesDropSync"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookBulkActions.ts",
+      "text": ["useSeriesDropSync"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookStatus.ts",
+      "text": ["dropRestOfSeries"]
+    },
+    {
+      "file": "client/src/features/book/composables/useTableCellEditor.ts",
+      "text": ["dropRestOfSeries"]
+    },
+    {
+      "file": "packages/types/src/index.ts",
+      "text": ["series-drop"]
+    },
+    {
+      "file": "scripts/e2e/suite-registry.mjs",
+      "text": ["series-drop"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["SeriesDropModule"]
+    },
+    {
+      "file": "server/src/db/schema/index.ts",
+      "text": ["series-drops"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-consolidation.repository.ts",
+      "text": ["series_drop_books", "was_unfollowed"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-merge-rules.ts",
+      "text": ["series_drop_books"]
+    }
+  ]
+}

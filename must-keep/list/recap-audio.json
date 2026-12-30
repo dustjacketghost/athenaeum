@@ -1,0 +1,30 @@
+{
+  "id": "recap-audio",
+  "name": "Recaps read aloud",
+  "kind": "feature",
+  "area": "AI",
+  "what": "The server voice reads recaps and answers, and each reader picks a voice.",
+  "prs": [212, 218],
+  "since": "2026-12-13",
+  "files": [
+    "packages/types/src/story-recap.ts",
+    "server/src/db/schema/recap-voices.ts",
+    "server/src/modules/recap-audio/dto/recap-voice.dto.ts",
+    "server/src/modules/recap-audio/dto/speak.dto.ts",
+    "server/src/modules/recap-audio/recap-audio.controller.ts",
+    "server/src/modules/recap-audio/recap-audio.module.ts",
+    "server/src/modules/recap-audio/recap-audio.service.test.ts",
+    "server/src/modules/recap-audio/recap-audio.service.ts",
+    "server/src/modules/recap-audio/recap-voice.repository.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/db/schema/index.ts",
+      "text": ["recap-voices"]
+    },
+    {
+      "file": "server/src/modules/tts/tts.service.ts",
+      "text": ["offersVoice"]
+    }
+  ]
+}

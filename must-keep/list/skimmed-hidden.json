@@ -1,0 +1,57 @@
+{
+  "id": "skimmed-hidden",
+  "name": "Skimmed is hidden",
+  "kind": "decision",
+  "area": "Reading status",
+  "what": "Skimmed isn't offered in any picker or filter. Books that already have it keep it.",
+  "prs": [203],
+  "since": "2026-12-12",
+  "files": [
+    "client/src/features/book/lib/read-status-options.spec.ts",
+    "client/src/features/book/lib/read-status-options.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/BookCoverCard.vue",
+      "text": ["readStatusOptions"]
+    },
+    {
+      "file": "client/src/features/book/components/BulkReadingStateDialog.vue",
+      "text": ["pickableReadStatuses"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/reading-log/ReadingLogAttempts.vue",
+      "text": [
+        "READING_ATTEMPT_OUTCOMES.filter((outcome) => outcome !== 'skimmed' || draft.value.outcome === 'skimmed').map((outcome) => ({"
+      ]
+    },
+    {
+      "file": "client/src/features/book/components/detail/reading-log/ReadingLogVitals.vue",
+      "text": ["pickableReadStatuses"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["readStatusOptions"]
+    },
+    {
+      "file": "client/src/features/book/components/sort-filter/FilterListValues.vue",
+      "text": ["pickableReadStatuses"]
+    },
+    {
+      "file": "client/src/features/book/components/table/BookTableReadStatusCell.vue",
+      "text": ["pickableReadStatuses"]
+    },
+    {
+      "file": "client/src/features/reading-history/components/HistoryToolbar.vue",
+      "text": ["visibleOutcomes"]
+    },
+    {
+      "file": "client/src/features/reading-history/views/ReadingHistoryView.vue",
+      "text": ["summaryLoading"]
+    },
+    {
+      "file": "client/src/features/book/lib/read-status-options.ts",
+      "text": ["HIDDEN_READ_STATUSES: readonly ReadStatus[] = ['skimmed']"]
+    }
+  ]
+}

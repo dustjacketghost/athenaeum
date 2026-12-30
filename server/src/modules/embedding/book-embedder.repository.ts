@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
@@ -59,8 +59,12 @@ export class BookEmbedderRepository {
     };
   }
 
+  /** Fork. `updatedAt` stays put, as for the metadata score: Kobo sync sends a book again whenever it moves. */
   async saveEmbedding(bookId: number, embedding: number[]): Promise<void> {
-    await this.db.update(bookMetadata).set({ embedding }).where(eq(bookMetadata.bookId, bookId));
+    await this.db
+      .update(bookMetadata)
+      .set({ embedding, updatedAt: sql`${bookMetadata.updatedAt}` })
+      .where(eq(bookMetadata.bookId, bookId));
   }
 
   private async fetchRelationNames(queryPromise: Promise<NameRow[]>): Promise<string[]> {

@@ -1,0 +1,81 @@
+{
+  "id": "cawpile",
+  "name": "CAWPILE rating as a score card",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "The seven CAWPILE categories with explanations and theme colors, folded into a card on the book page, with the exact score in library lists.",
+  "prs": [211, 213, 314, 318],
+  "since": "2026-12-13",
+  "files": [
+    "client/fork-icons/apply.mjs",
+    "client/src/features/book/components/cawpile/CawpileBookRating.vue",
+    "client/src/features/book/components/cawpile/CawpileScoreStar.vue",
+    "client/src/features/book/components/cawpile/CawpileSlotInfo.vue",
+    "client/src/features/book/components/cawpile/__tests__/CawpileBookRating.spec.ts",
+    "client/src/features/book/components/cawpile/__tests__/CawpileScoreStar.spec.ts",
+    "client/src/features/book/components/cawpile/__tests__/CawpileSlotInfo.spec.ts",
+    "client/src/features/book/components/detail/layouts/BookDetailsCinematicLayout.vue",
+    "client/src/features/book/components/detail/layouts/__tests__/BookDetailsLayouts.spec.ts",
+    "client/src/features/book/components/detail/layouts/parts/LayoutRatingRow.vue",
+    "client/src/features/book/composables/useRatingScale.ts",
+    "client/src/features/book/lib/cawpile-slot-icons.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/BookCoverCard.vue",
+      "text": ["cawpileScore"]
+    },
+    {
+      "file": "client/src/features/book/components/BookListRow.vue",
+      "text": ["CawpileScoreStar"]
+    },
+    {
+      "file": "client/src/features/book/components/BookQuickView.vue",
+      "text": ["CawpileScoreStar"]
+    },
+    {
+      "file": "client/src/features/book/components/cawpile/CawpileChip.vue",
+      "text": ["CAWPILE_SLOT_ICONS", "cellClass"]
+    },
+    {
+      "file": "client/src/features/book/components/cawpile/CawpileEditor.vue",
+      "text": ["CawpileSlotInfo", "getRatingFilledClass"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["compactScoresTarget", "CawpileBookRating"]
+    },
+    {
+      "file": "client/src/features/book/components/table/BookTableCellDispatcher.vue",
+      "text": ["cawpileScore"]
+    },
+    {
+      "file": "client/src/features/book/components/table/BookTableRatingCell.vue",
+      "text": ["CawpileScoreStar"]
+    },
+    {
+      "file": "client/src/features/book/lib/book-card-mapper.ts",
+      "text": ["cawpileScore"]
+    },
+    {
+      "file": "client/src/features/book/lib/cawpile.ts",
+      "text": ["CAWPILE_SCORE_MIN", "cawpileScoreChangedByHand"]
+    },
+    {
+      "file": "client/src/features/reading-history/components/HistoryReadRow.vue",
+      "text": ["_14rem_15rem"]
+    },
+    {
+      "file": "packages/types/src/book.ts",
+      "text": ["cawpileScore"]
+    },
+    {
+      "file": "server/src/modules/book/book.repository.ts",
+      "text": ["cawpileScoreTenths"]
+    },
+    {
+      "file": "server/src/modules/book/utils/assemble-book-cards.ts",
+      "text": ["cawpileScoreTenths"]
+    }
+  ]
+}

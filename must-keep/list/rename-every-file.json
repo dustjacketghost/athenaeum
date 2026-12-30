@@ -1,0 +1,76 @@
+{
+  "id": "rename-every-file",
+  "name": "Renaming covers every file of a book",
+  "kind": "feature",
+  "area": "File names",
+  "what": "Bulk Rename handles all formats and linked editions, and blank imports are recovered instead of renamed.",
+  "prs": [186, 221, 255, 215, 216, 224],
+  "since": "2026-12-08",
+  "files": [
+    "client/src/features/tools/bulk-rename/components/__tests__/BulkRenameDetail.spec.ts",
+    "server/src/modules/file-write/folder-files/book-folder-files.service.test.ts",
+    "server/src/modules/file-write/folder-files/book-folder-files.service.ts",
+    "server/src/modules/scanner/lib/identity-fallback.test.ts",
+    "server/src/modules/scanner/lib/identity-fallback.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/tools/bulk-rename/components/BulkRenameDetail.vue",
+      "text": ["onlyOtherFiles"]
+    },
+    {
+      "file": "client/src/features/tools/bulk-rename/views/BulkRenameView.vue",
+      "text": ["hasLoaded"]
+    },
+    {
+      "file": "client/src/features/tools/composables/useBulkRename.ts",
+      "text": ["hasLoaded"]
+    },
+    {
+      "file": "packages/types/src/file-write.ts",
+      "text": ["onlyOtherFiles"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["fileRename", "filingsInFlight"]
+    },
+    {
+      "file": "server/src/modules/book-merge/book-merge-effects.service.ts",
+      "text": ["scanFolder"]
+    },
+    {
+      "file": "server/src/modules/book/book.service.ts",
+      "text": [
+        "if (!settings?.readOnly && settings?.fileRenameEnabled && !syncWriteFailed) {"
+      ]
+    },
+    {
+      "file": "server/src/modules/file-write/book-file-targets.ts",
+      "text": ["editionName"]
+    },
+    {
+      "file": "server/src/modules/file-write/bulk-rename.repository.ts",
+      "text": ["status: books.status,"]
+    },
+    {
+      "file": "server/src/modules/file-write/file-rename.repository.ts",
+      "text": ["renameOnAddFile", "editionName"]
+    },
+    {
+      "file": "server/src/modules/file-write/file-rename.service.ts",
+      "text": ["filesJoined", "editionName"]
+    },
+    {
+      "file": "server/src/modules/library/bulk-rename.service.ts",
+      "text": ["changedFile", "editionName"]
+    },
+    {
+      "file": "server/src/modules/scanner/scanner.repository.ts",
+      "text": ["findBooksAwaitingMetadata"]
+    },
+    {
+      "file": "server/src/modules/scanner/scanner.service.ts",
+      "text": ["METADATA_RETRY_LIMIT", "retryMetadataBookIds"]
+    }
+  ]
+}

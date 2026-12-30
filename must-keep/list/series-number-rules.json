@@ -1,0 +1,61 @@
+{
+  "id": "series-number-rules",
+  "name": "No series number without a series",
+  "kind": "feature",
+  "area": "Metadata",
+  "what": "A series number never stays behind without its series name, and fetched names have tidy spaces.",
+  "prs": [123, 126, 129],
+  "since": "2026-11-26",
+  "files": [
+    "server/src/modules/book-dock/book-dock-both-formats.test.ts",
+    "server/src/modules/book-dock/book-dock-both-formats.ts",
+    "server/src/modules/metadata-fetch/candidate-text.test.ts",
+    "server/src/modules/metadata-fetch/candidate-text.ts",
+    "server/src/modules/metadata/lib/series-index-guard.test.ts",
+    "server/src/modules/metadata/lib/series-index-guard.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/components/BookDockFileSheet.vue",
+      "text": ["seriesIndexWithoutName"]
+    },
+    {
+      "file": "client/src/features/book/composables/useMetadataDiff.ts",
+      "text": ["setSeriesField", "hasSeriesName"]
+    },
+    {
+      "file": "client/src/features/book/lib/metadata-diff-fields.ts",
+      "text": ["collapseSpaces"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": [
+        "const seriesIndex = seriesName ? parseSeriesIndex(normalizedMeta?.seriesIndex) : null;"
+      ]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/metadata-fetch-pipeline.ts",
+      "text": ["dropSeriesIndexWithoutName"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/metadata-provider-run.ts",
+      "text": ["tidyCandidateText"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/goodreads/goodreads.mapper.ts",
+      "text": ["titleSeries"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/goodreads/goodreads.types.ts",
+      "text": ["titleComplete"]
+    },
+    {
+      "file": "server/src/modules/metadata/metadata-extraction.service.ts",
+      "text": ["withoutLoneSeriesIndex"]
+    },
+    {
+      "file": "server/src/modules/metadata/regex/merge-regex-metadata.ts",
+      "text": ["withoutLoneSeriesIndex"]
+    }
+  ]
+}

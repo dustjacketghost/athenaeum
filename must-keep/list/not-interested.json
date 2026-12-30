@@ -1,0 +1,23 @@
+{
+  "id": "not-interested",
+  "name": "Not interested",
+  "kind": "feature",
+  "area": "Reading status",
+  "what": "A reading status for books Hads doesn't plan to read.",
+  "prs": [1],
+  "since": "2026-11-10",
+  "contains": [
+    {
+      "file": "client/src/features/book/composables/useBookStatus.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookBulkActions.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookStatus.ts",
+      "text": ["not_interested"]
+    }
+  ]
+}

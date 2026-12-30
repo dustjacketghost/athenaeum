@@ -1,0 +1,81 @@
+{
+  "id": "folder-files",
+  "name": "Covers and metadata.json in book folders",
+  "kind": "feature",
+  "area": "File names",
+  "what": "Covers and an Audiobookshelf metadata.json with every detail can be saved in each book's folder, never over a book file.",
+  "prs": [18, 19, 121, 30],
+  "since": "2026-11-11",
+  "files": [
+    "client/src/features/library/components/FolderFilesBackfillDialog.vue",
+    "client/src/features/library/components/__tests__/FolderFilesBackfillDialog.spec.ts",
+    "client/src/features/library/composables/useFolderFilesBackfill.ts",
+    "server/src/modules/book-dock/abs-metadata-import.test.ts",
+    "server/src/modules/book-dock/abs-metadata-import.ts",
+    "server/src/modules/file-write/folder-files/abs-metadata.test.ts",
+    "server/src/modules/file-write/folder-files/abs-metadata.ts",
+    "server/src/modules/file-write/folder-files/book-folder-files.repository.ts",
+    "server/src/modules/file-write/folder-files/book-folder-files.service.test.ts",
+    "server/src/modules/file-write/folder-files/book-folder-files.service.ts",
+    "server/src/modules/file-write/folder-files/folder-file-writer.ts",
+    "server/src/modules/library/library-folder-files.controller.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/library/components/LibraryCreatorFileWrite.vue",
+      "text": ["fileWriteFolderCovers", "fileWriteMetadataJson"]
+    },
+    {
+      "file": "client/src/features/library/components/LibraryCreatorModal.vue",
+      "text": ["fileWriteFolderCovers"]
+    },
+    {
+      "file": "client/src/features/library/composables/useLibraryCreator.ts",
+      "text": ["fileWriteFolderCovers"]
+    },
+    {
+      "file": "client/src/features/settings/LibrariesSettings.vue",
+      "text": ["FolderFilesBackfillDialog", "folderFilesLibrary"]
+    },
+    {
+      "file": "packages/types/src/library.ts",
+      "text": ["FOLDER_COVER_MEDIA"]
+    },
+    {
+      "file": "server/src/db/schema/libraries.ts",
+      "text": ["FolderCoverMedia"]
+    },
+    {
+      "file": "server/src/modules/book/book.service.ts",
+      "text": ["scheduleFolderFiles"]
+    },
+    {
+      "file": "server/src/modules/chapter-editor/chapter-editor.service.ts",
+      "text": ["scheduleFolderFiles"]
+    },
+    {
+      "file": "server/src/modules/file-write/file-write.module.ts",
+      "text": ["BookFolderFilesService"]
+    },
+    {
+      "file": "server/src/modules/file-write/file-write.service.ts",
+      "text": ["folderFiles"]
+    },
+    {
+      "file": "server/src/modules/library/dto/create-library.dto.ts",
+      "text": ["FOLDER_COVER_MEDIA"]
+    },
+    {
+      "file": "server/src/modules/library/dto/update-library.dto.ts",
+      "text": ["FOLDER_COVER_MEDIA"]
+    },
+    {
+      "file": "server/src/modules/library/library.module.ts",
+      "text": ["LibraryFolderFilesController"]
+    },
+    {
+      "file": "server/src/modules/library/library.service.ts",
+      "text": ["fileWriteFolderCovers"]
+    }
+  ]
+}

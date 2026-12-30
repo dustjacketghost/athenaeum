@@ -1,0 +1,74 @@
+{
+  "id": "dock-combine",
+  "name": "Merge docked files into one book",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "Files of one book are merged in Book Dock, with format chips, both covers and a pick of the details, and stay together until filed. A Merged filter lists them.",
+  "prs": [11, 48, 77, 115, 125, 200],
+  "since": "2026-11-10",
+  "files": [
+    "client/src/features/book-dock/components/BookDockCombineDialog.vue",
+    "client/src/features/book-dock/components/__tests__/BookDockCombineDialog.spec.ts",
+    "server/src/modules/book-dock/book-dock-combine.service.test.ts",
+    "server/src/modules/book-dock/book-dock-combine.service.ts",
+    "server/src/modules/book-dock/book-dock-merge.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/api/book-dock.api.ts",
+      "text": ["unmergeBookDockFile"]
+    },
+    {
+      "file": "client/src/features/book-dock/components/BookDockFileListView.vue",
+      "text": ["onUnmerge"]
+    },
+    {
+      "file": "client/src/features/book-dock/components/BookDockFileRow.vue",
+      "text": ["mergedFiles", "isMerged"]
+    },
+    {
+      "file": "client/src/features/book-dock/components/BookDockFileSheet.vue",
+      "text": ["RichDescriptionEditor", "displayOtherCoverUrl"]
+    },
+    {
+      "file": "client/src/features/book-dock/components/BookDockListBar.vue",
+      "text": ["emitCombine"]
+    },
+    {
+      "file": "client/src/views/BookDockView.vue",
+      "text": ["showCombineDialog", "combineFiles"]
+    },
+    {
+      "file": "packages/types/src/book-dock.ts",
+      "text": ["primaryFileId", "otherFormatCoverPicked"]
+    },
+    {
+      "file": "packages/types/src/format-priority.ts",
+      "text": ["bestRank"]
+    },
+    {
+      "file": "server/src/db/schema/book-dock.ts",
+      "text": ["mergedIntoId"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["otherFormatCoverUrl", "collectMergedMembers"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-metadata.utils.ts",
+      "text": ["otherFormatCoverPicked"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.controller.ts",
+      "text": ["BookDockCombineService", "combineService"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.module.ts",
+      "text": ["BookDockCombineService"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.repository.ts",
+      "text": ["shownInListCondition", "mergedIntoId"]
+    }
+  ]
+}

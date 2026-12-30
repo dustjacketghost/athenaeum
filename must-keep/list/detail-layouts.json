@@ -1,0 +1,68 @@
+{
+  "id": "detail-layouts",
+  "name": "Book spread and Cinematic layouts",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "Two extra layouts for the book's Details page, picked in Settings with previews. Every Details card also shows in them.",
+  "prs": [266, 270, 273, 275, 315],
+  "since": "2026-12-20",
+  "files": [
+    "client/src/components/__tests__/BookPagesLayoutPicker.spec.ts",
+    "client/src/features/book/components/detail/layouts/BookDetailsCinematicLayout.vue",
+    "client/src/features/book/components/detail/layouts/__tests__/BookDetailsInPlace.spec.ts",
+    "client/src/features/book/components/detail/layouts/__tests__/BookDetailsLayouts.spec.ts",
+    "client/src/features/book/components/detail/layouts/context.ts",
+    "client/src/features/book/components/detail/layouts/parts/LayoutActions.vue",
+    "client/src/features/book/components/detail/layouts/parts/LayoutColophon.vue",
+    "client/src/features/book/components/detail/layouts/parts/LayoutReviewButton.vue",
+    "client/src/features/book/components/detail/layouts/parts/LayoutTaxonomyLine.vue",
+    "client/src/features/settings/__tests__/BookPagesLayoutPreviews.spec.ts",
+    "client/src/features/settings/components/book-pages-preview/DetailsCinematicSketch.vue",
+    "client/src/features/settings/components/book-pages-preview/DetailsOriginalSketch.vue"
+  ],
+  "contains": [
+    {
+      "file": "client/src/components/sidebar/SidebarAppearanceMenu.vue",
+      "text": ["BookPagesLayoutPicker"]
+    },
+    {
+      "file": "client/src/composables/useDisplaySettings.ts",
+      "text": ["DEFAULT_BOOK_DETAILS_LAYOUT", "normalizeBookDetailsLayout"]
+    },
+    {
+      "file": "client/src/composables/useDisplaySettingsSync.ts",
+      "text": ["bookDetailsLayout"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/BookDetailTabs.vue",
+      "text": ["useEditOnDetailsPage"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["provideBookDetailsLayout", "handleEditGenresAndTags"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceLayoutSettings.vue",
+      "text": ["BookDetailsLayout", "bookDetailsLayout"]
+    },
+    {
+      "file": "client/src/views/BookDetailView.vue",
+      "text": ["useDetailsEditingSwitch", "editsInDetailsTab"]
+    },
+    {
+      "file": "packages/types/src/display-preferences.ts",
+      "text": ["BOOK_DETAILS_LAYOUTS"]
+    },
+    {
+      "file": "server/src/modules/user-preferences/user-preferences.service.ts",
+      "text": ["BOOK_DETAILS_LAYOUTS"]
+    }
+  ],
+  "watch": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "why": "a card added here also has to go in the Book spread and Cinematic layouts"
+    }
+  ],
+  "look": "A book page in the Book spread and Cinematic layouts."
+}

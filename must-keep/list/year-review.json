@@ -1,0 +1,38 @@
+{
+  "id": "year-review",
+  "name": "Year in Review",
+  "kind": "feature",
+  "area": "Dashboard and stats",
+  "what": "A page about the reading year, also for the app.",
+  "prs": [196],
+  "since": "2026-12-10",
+  "files": [
+    "client/src/features/year-review/__tests__/YearReviewView.spec.ts",
+    "client/src/features/year-review/__tests__/year-review-format.spec.ts",
+    "client/src/features/year-review/components/YearReviewCover.vue",
+    "client/src/features/year-review/composables/useYearReview.ts",
+    "client/src/features/year-review/lib/year-review-format.ts",
+    "client/src/features/year-review/views/YearReviewView.vue",
+    "server/src/modules/year-review-app/year-review-app.controller.test.ts",
+    "server/src/modules/year-review-app/year-review-app.controller.ts",
+    "server/src/modules/year-review-app/year-review-app.module.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/composables/useSidebarNav.ts",
+      "text": ["year-review"]
+    },
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["year-review"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["YearReviewAppModule"]
+    },
+    {
+      "file": "server/src/modules/year-review/year-review.module.ts",
+      "text": ["exports: [YearReviewService],"]
+    }
+  ]
+}

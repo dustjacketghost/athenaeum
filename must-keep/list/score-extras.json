@@ -1,0 +1,82 @@
+{
+  "id": "score-extras",
+  "name": "The metadata score counts what Hads chose",
+  "kind": "feature",
+  "area": "Metadata",
+  "what": "Edition, first published year, age group, narrators, chapters, page count, site ratings and series total count only for books they fit, and the pop-up adds up to the score.",
+  "prs": [57, 64, 120, 164, 217, 241, 244, 249, 251, 54],
+  "since": "2026-11-14",
+  "files": [
+    "client/src/features/book/lib/__tests__/community-rating.spec.ts",
+    "client/src/features/metadata-score/components/MetadataScoreBreakdown.test.ts",
+    "server/src/modules/age-groups/age-groups.module.ts",
+    "server/src/modules/age-groups/age-groups.repository.ts",
+    "server/src/modules/age-groups/age-groups.service.test.ts",
+    "server/src/modules/age-groups/age-groups.service.ts",
+    "server/src/modules/metadata-score/metadata-score.repository.test.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": [
+        ".filter((rating) => rating.rating != null && Number.isFinite(rating.rating) && rating.rating > 0)",
+        "handleScoreRescored"
+      ]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["scoreBreakdownOpen", "handleScoreRescored"]
+    },
+    {
+      "file": "client/src/features/book/lib/community-rating.ts",
+      "text": ["if (rating <= 0) return 'no ratings yet'"]
+    },
+    {
+      "file": "client/src/features/metadata-score/components/MetadataScoreBreakdown.vue",
+      "text": ["inEditor", "chapters"]
+    },
+    {
+      "file": "client/src/features/metadata-score/composables/useMetadataScoreWeights.ts",
+      "text": ["return { weights, loaded, fetchWeights, resetFetchCache }"]
+    },
+    {
+      "file": "client/src/features/settings/metadata-score/lib/score-weights.ts",
+      "text": ["originalPublishedYear", "ageGroup"]
+    },
+    {
+      "file": "client/src/views/BookDetailView.vue",
+      "text": ["onScoreChanged"]
+    },
+    {
+      "file": "packages/types/src/metadata-score.ts",
+      "text": ["chapterCount", "editionName"]
+    },
+    {
+      "file": "server/src/modules/book/book.controller.ts",
+      "text": ["BookMetadataScoreResponse"]
+    },
+    {
+      "file": "server/src/modules/book/book.service.ts",
+      "text": [
+        "if (changed) await this.scoreService.calculateAndSave(id);",
+        "`[${event}] [fail] fileId=${fileId} bookId=${file.bookId} errorClass=${error instanceof Error ? error.name : 'Error'} error=\"${sanitizeLogValue(error instanceof Error ? error.message : String(error))}\" - metadata score not updated after file delete`,"
+      ]
+    },
+    {
+      "file": "server/src/modules/metadata-score/dto/update-weights.dto.ts",
+      "text": ["originalPublishedYear", "ageGroup"]
+    },
+    {
+      "file": "server/src/modules/metadata-score/metadata-score.repository.ts",
+      "text": ["book_metadata", "chaptersSource"]
+    },
+    {
+      "file": "server/src/modules/metadata-score/metadata-score.scorer.ts",
+      "text": ["chaptersSource", "originalPublishedYear"]
+    },
+    {
+      "file": "server/src/modules/metadata-score/metadata-score.service.ts",
+      "text": ["METADATA_SCORE_RULES_VERSION", "RULES_CHECK_EVENT"]
+    }
+  ]
+}

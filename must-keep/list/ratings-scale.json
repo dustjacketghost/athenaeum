@@ -1,0 +1,87 @@
+{
+  "id": "ratings-scale",
+  "name": "Quarter stars and the 10-point scale",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "Ratings go in quarter stars or on a 1 to 10 scale that can be typed, and site ratings show on the same scale.",
+  "prs": [144, 151, 153, 282],
+  "since": "2026-11-29",
+  "files": [
+    "client/src/features/book/components/PersonalRatingNumber.vue",
+    "client/src/features/book/components/__tests__/PersonalRatingNumber.spec.ts",
+    "client/src/features/book/composables/useRatingScale.ts",
+    "client/src/features/book/lib/rating-number.ts",
+    "client/src/features/book/lib/rating-scale.ts",
+    "client/src/features/reading-history/components/ImportHistoryDialog.vue",
+    "client/src/features/settings/components/RatingScaleSetting.vue",
+    "client/src/features/settings/components/__tests__/RatingScaleSetting.spec.ts",
+    "packages/types/src/read-history-import.ts",
+    "server/src/common/utils/rating.utils.test.ts",
+    "server/src/modules/read-history-import/read-history-import.planner.ts",
+    "server/test/personal-rating-precision.e2e-spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/App.vue",
+      "text": ["syncRatingScale"]
+    },
+    {
+      "file": "client/src/features/book/components/BookCoverCard.vue",
+      "text": ["useCurrentRatingScale"]
+    },
+    {
+      "file": "client/src/features/book/components/BookQuickView.vue",
+      "text": ["useCurrentRatingScale", "formatRating"]
+    },
+    {
+      "file": "client/src/features/book/components/PersonalRatingStars.vue",
+      "text": ["STEPS_PER_UNIT", "useCurrentRatingScale"]
+    },
+    {
+      "file": "client/src/features/reading-history/components/HistoryRail.vue",
+      "text": ["ratingScale"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceBehaviorSettings.vue",
+      "text": ["RatingScaleSetting"]
+    },
+    {
+      "file": "packages/types/src/auth.ts",
+      "text": ["ratingScale"]
+    },
+    {
+      "file": "packages/types/src/book.ts",
+      "text": ["PERSONAL_RATING_STEP"]
+    },
+    {
+      "file": "scripts/e2e/suite-registry.mjs",
+      "text": ["personal-rating-precision"]
+    },
+    {
+      "file": "server/src/common/utils/rating.utils.ts",
+      "text": [
+        "rating: value === null ? null : Math.max(1, Math.floor(value + 0.5)),"
+      ]
+    },
+    {
+      "file": "server/src/db/schema/reader.ts",
+      "text": [
+        "sql`${t.ratingExact} is null or (${t.ratingExact} > 0 and ${t.ratingExact} < 5 and ${t.ratingExact} * 8 = floor(${t.ratingExact} * 8) and ${t.ratingExact} <> floor(${t.ratingExact}) and ${t.rating} is not null and ${t.rating} = greatest(1, floor(${t.ratingExact} + 0.5)))`,"
+      ]
+    },
+    {
+      "file": "server/src/modules/book/book-query-builder.service.ts",
+      "text": ["rating_exact"]
+    },
+    {
+      "file": "server/src/modules/book/book-sort-builder.service.ts",
+      "text": ["rating_exact"]
+    },
+    {
+      "file": "server/src/modules/hardcover/hardcover.repository.ts",
+      "text": [
+        "rating: sql<number | null>`round(coalesce(${schema.userBookRatings.ratingExact}, ${schema.userBookRatings.rating})::numeric * 2) / 2`.mapWith("
+      ]
+    }
+  ]
+}

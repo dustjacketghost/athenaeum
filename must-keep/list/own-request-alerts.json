@@ -1,0 +1,25 @@
+{
+  "id": "own-request-alerts",
+  "name": "No alerts for your own requests",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Someone who manages requests is not told about a request they made themselves.",
+  "prs": [214],
+  "since": "2026-12-13",
+  "contains": [
+    {
+      "file": "server/src/modules/book-request/book-request-notifier.service.ts",
+      "text": ["askersWhoManageRequests", "excludeUserIds"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.repository.ts",
+      "text": ["userPermissions", "createdByUserId"]
+    },
+    {
+      "file": "server/src/modules/book-request/fulfillment/request-automation.service.ts",
+      "text": [
+        "await this.notifier.notifyApprovers(requestId, NotificationType.BookRequestNeedsRelease, {"
+      ]
+    }
+  ]
+}

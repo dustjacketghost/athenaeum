@@ -1,0 +1,50 @@
+{
+  "id": "author-pages",
+  "name": "Author page extras",
+  "kind": "feature",
+  "area": "Authors",
+  "what": "Previous and next buttons, website link, photo from a link, selecting several books, and Show more only when needed.",
+  "prs": [67, 81, 83, 84, 167],
+  "since": "2026-11-14",
+  "files": [
+    "client/src/features/author/components/AuthorBookSelectionDialogs.vue",
+    "client/src/features/author/composables/useAuthorBookSelection.ts",
+    "client/src/features/author/lib/__tests__/author-list-route.spec.ts",
+    "client/src/features/author/lib/author-list-route.ts",
+    "server/src/modules/authors/dto/author-image-url.dto.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/author/api/author.ts",
+      "text": ["uploadAuthorImageFromUrl", "AuthorNeighbors"]
+    },
+    {
+      "file": "client/src/features/author/components/AuthorHeader.vue",
+      "text": ["authorWebsite", "bioOverflows"]
+    },
+    {
+      "file": "client/src/features/author/views/AuthorDetailView.vue",
+      "text": ["imageUrlDraft", "uploadAuthorImageFromUrl"]
+    },
+    {
+      "file": "client/src/features/author/views/AuthorsView.vue",
+      "text": ["quickFilterParams"]
+    },
+    {
+      "file": "packages/types/src/author.ts",
+      "text": ["AuthorNeighbors"]
+    },
+    {
+      "file": "server/src/modules/authors/authors.controller.ts",
+      "text": ["uploadImageFromUrl", "findNeighbors"]
+    },
+    {
+      "file": "server/src/modules/authors/authors.repository.ts",
+      "text": ["listOrder"]
+    },
+    {
+      "file": "server/src/modules/authors/authors.service.ts",
+      "text": ["uploadImageFromUrl", "AuthorNeighbors"]
+    }
+  ]
+}

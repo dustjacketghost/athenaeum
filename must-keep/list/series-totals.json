@@ -1,0 +1,51 @@
+{
+  "id": "series-totals",
+  "name": "Series totals follow the books owned",
+  "kind": "feature",
+  "area": "Series",
+  "what": "A series total is raised to the highest book number, and in-between books don't count.",
+  "prs": [242, 294],
+  "since": "2026-12-15",
+  "files": [
+    "server/src/common/services/series-total-library-repair.service.test.ts",
+    "server/src/common/services/series-total-library-repair.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/series/lib/series-summary.ts",
+      "text": ["inBetweenCount"]
+    },
+    {
+      "file": "client/src/features/series/views/SeriesDetailView.vue",
+      "text": ["ownedTowardTotal"]
+    },
+    {
+      "file": "packages/types/src/series.ts",
+      "text": ["inBetweenCount"]
+    },
+    {
+      "file": "server/src/common/constants/app-settings.constants.ts",
+      "text": ["series_totals_follow_library_v1"]
+    },
+    {
+      "file": "server/src/common/series-identity.module.ts",
+      "text": ["SeriesTotalLibraryRepairService"]
+    },
+    {
+      "file": "server/src/common/services/series-expected-count.service.ts",
+      "text": ["bookSeriesMemberships", "followLibraryNumbers"]
+    },
+    {
+      "file": "server/src/common/services/series-membership.service.ts",
+      "text": ["SeriesExpectedCountService"]
+    },
+    {
+      "file": "server/src/modules/series/series.service.ts",
+      "text": ["countInBetweenVolumes"]
+    },
+    {
+      "file": "server/src/modules/series/utils/series-ladder.utils.ts",
+      "text": ["IN_BETWEEN_INDEX"]
+    }
+  ]
+}

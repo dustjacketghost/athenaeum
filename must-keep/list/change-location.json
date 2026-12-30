@@ -1,0 +1,51 @@
+{
+  "id": "change-location",
+  "name": "Move a library's folder",
+  "kind": "feature",
+  "area": "Library",
+  "what": "Change location moves a library with a preview, from the edit window too.",
+  "prs": [109, 111],
+  "since": "2026-11-23",
+  "files": [
+    "client/src/features/settings/libraries/__tests__/LibraryFolderRelocateDialog.spec.ts",
+    "client/src/features/settings/libraries/components/LibraryFolderRelocateDialog.vue",
+    "client/src/features/settings/libraries/composables/useLibraryFolderRelocation.ts",
+    "server/src/modules/library/dto/relocate-library-folder.dto.ts",
+    "server/src/modules/library/library-folder-relocation.repository.ts",
+    "server/src/modules/library/library-folder-relocation.service.test.ts",
+    "server/src/modules/library/library-folder-relocation.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/library/components/LibraryCreatorFolders.vue",
+      "text": ["LibraryFolderRelocateDialog", "relocationBlocked"]
+    },
+    {
+      "file": "client/src/features/library/components/LibraryCreatorModal.vue",
+      "text": ["relocationBlocked"]
+    },
+    {
+      "file": "client/src/features/settings/libraries/components/LibraryDetailPanel.vue",
+      "text": ["LibraryFolderRelocateDialog", "LibraryFolder"]
+    },
+    {
+      "file": "client/src/features/settings/libraries/components/LibraryLedgerCards.vue",
+      "text": ["LibraryCreatorSectionId", "LibraryDetailPanel"]
+    },
+    {
+      "file": "packages/types/src/library.ts",
+      "text": [
+        "LibraryFolderRelocationPreview",
+        "LibraryFolderRelocationResult"
+      ]
+    },
+    {
+      "file": "server/src/modules/library/library.controller.ts",
+      "text": ["RelocateLibraryFolderDto"]
+    },
+    {
+      "file": "server/src/modules/library/library.module.ts",
+      "text": ["LibraryFolderRelocationRepository"]
+    }
+  ]
+}

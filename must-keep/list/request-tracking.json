@@ -1,0 +1,78 @@
+{
+  "id": "request-tracking",
+  "name": "Tracking status on requests",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Format not available, Not yet released, Missing and Grabbed, set per format by hand or from the release date (with a sparkle), and cleared once the book is available.",
+  "prs": [1, 7, 70, 96, 148, 149, 154, 159],
+  "since": "2026-11-10",
+  "files": [
+    "client/src/features/book-requests/__tests__/RequestListTableColumns.spec.ts",
+    "client/src/features/book-requests/components/RequestTrackingStatusSelect.vue",
+    "client/src/features/book-requests/components/__tests__/RequestTrackingStatusSelect.spec.ts",
+    "client/src/features/book-requests/composables/useRequestTableColumns.ts",
+    "client/src/features/book-requests/requestCombinedStatus.ts",
+    "server/src/modules/book-request/book-request-tracking.test.ts",
+    "server/src/modules/book-request/book-request-tracking.ts",
+    "server/src/modules/book-request/book-request.mapper.test.ts",
+    "server/src/modules/book-request/dto/update-book-request-tracking-status.dto.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-requests/BookRequestsPage.vue",
+      "text": ["setTrackingStatus", "BookRequestTrackingChoice"]
+    },
+    {
+      "file": "client/src/features/book-requests/components/RequestListTable.vue",
+      "text": ["RequestTrackingStatusSelect", "handleSetTrackingStatus"]
+    },
+    {
+      "file": "client/src/features/book-requests/composables/useBookRequests.ts",
+      "text": ["trackingStatus", "BookRequestTrackingChoice"]
+    },
+    {
+      "file": "client/src/features/book-requests/composables/useRequestSubmission.ts",
+      "text": ["publishedDate"]
+    },
+    {
+      "file": "client/src/features/book/components/BulkReadingStateDialog.vue",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookBulkActions.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookStatus.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "packages/types/src/book-request.ts",
+      "text": ["BookRequestTrackingStatus", "TRACKING_SETTLED_STATUSES"]
+    },
+    {
+      "file": "packages/types/src/book.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "server/src/db/schema/book-requests.ts",
+      "text": ["trackingStatus", "tracking_status_source"]
+    },
+    {
+      "file": "server/src/db/schema/reader.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/reading-history-merge.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.controller.ts",
+      "text": ["UpdateBookRequestTrackingStatusDto"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.mapper.ts",
+      "text": ["publishedDate", "trackingFields"]
+    }
+  ]
+}
