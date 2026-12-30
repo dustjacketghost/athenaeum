@@ -29,6 +29,7 @@ const LEAVES_SORT_INPUTS_ALONE = [
   'modules/embedding/book-embedder.repository.ts',
   'modules/entity-manager/strategies/series.strategy.ts',
   'modules/file-write/file-write.repository.ts',
+  'modules/first-published/first-published.repository.ts',
   'modules/maintenance/missing-resources.repository.ts',
   'modules/metadata-score/metadata-score.repository.ts',
   'modules/metadata/issue-naming/issue-naming.repository.ts',

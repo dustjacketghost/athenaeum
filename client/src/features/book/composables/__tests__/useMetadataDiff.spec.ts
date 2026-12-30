@@ -175,6 +175,23 @@ describe('useMetadataDiff', () => {
     expect(diff.stagedByCandidate.value.get('google:g2')).toBe(1)
   })
 
+  it("hands over the first year known to the picked date's result, apart from the picked fields", () => {
+    const hardcover: MetadataCandidate = {
+      provider: 'hardcover',
+      providerId: 'dune',
+      originalPublishedYear: 1965,
+      publishedDate: '2019-10-01',
+      publishedYear: 2019,
+    }
+    const diff = setup(hardcover, { current: { ...mockCurrent, originalPublishedYear: null, publishedDate: null, publishedYear: null } })
+    expect(diff.buildPatch()).not.toHaveProperty('firstPublishedYear')
+    diff.setField('publishedDate', 'use')
+
+    const patch = diff.buildPatch()
+    expect(patch.firstPublishedYear).toBe(1965)
+    expect(patch.formPatch).not.toHaveProperty('originalPublishedYear')
+  })
+
   it('offers the first published year as its own row and applies it as a number, leaving the published year alone', () => {
     const hardcover: MetadataCandidate = { provider: 'hardcover', providerId: 'dune', originalPublishedYear: 1965, publishedYear: 2019 }
     const diff = setup(hardcover, { current: { ...mockCurrent, originalPublishedYear: null } })

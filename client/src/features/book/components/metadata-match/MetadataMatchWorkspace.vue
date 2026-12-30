@@ -314,7 +314,7 @@ function clearAll() {
 }
 
 function apply() {
-  const { formPatch, coverUrl, ageGroup } = diff.buildPatch()
+  const { formPatch, coverUrl, ageGroup, firstPublishedYear } = diff.buildPatch()
   const slots: Partial<Record<CoverMedium, string>> = {}
   if (coverUrl) slots[props.coverMedium] = coverUrl
   const secondUrl = second.pickedCoverUrl.value
@@ -324,6 +324,7 @@ function apply() {
     ...(slots.ebook ? { coverUrl: slots.ebook } : {}),
     ...(slots.audio ? { audioCoverUrl: slots.audio } : {}),
     ...(ageGroup ? { ageGroup } : {}),
+    ...(firstPublishedYear ? { firstPublishedYear } : {}),
   })
 }
 
