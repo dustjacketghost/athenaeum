@@ -1,0 +1,47 @@
+{
+  "id": "dock-explains",
+  "name": "Says why a file can't be filed",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "Book Dock explains failures, duplicates (with the matched book's formats) and how a match score was worked out.",
+  "prs": [131, 132, 134, 157, 80],
+  "since": "2026-11-15",
+  "files": [
+    "client/src/features/book-dock/components/BookDockMatchBadge.vue",
+    "client/src/features/book-dock/components/__tests__/BookDockMatchBadge.spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/components/BookDockFileRow.vue",
+      "text": ["BookDockMatchBadge", "suspectDuplicate"]
+    },
+    {
+      "file": "client/src/features/book-dock/lib/hold-reason.ts",
+      "text": ["possibleDuplicate", "incoming"]
+    },
+    {
+      "file": "client/src/views/BookDockView.vue",
+      "text": ["booksAndFilesLabel"]
+    },
+    {
+      "file": "packages/types/src/book-dock.ts",
+      "text": ["BookDockConfidenceBreakdown", "BookDockDuplicateMatchReason"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-duplicate.service.ts",
+      "text": ["fileTitle", "existingFormats"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["failures", "MERGED_MEMBER_NOT_FOUND_MESSAGE"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.repository.ts",
+      "text": ["findDuplicateHoldIdsWithoutMatchReason", "fileCount"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.service.ts",
+      "text": ["BookDockConfidenceBreakdown"]
+    }
+  ]
+}

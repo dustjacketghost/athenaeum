@@ -1,0 +1,58 @@
+{
+  "id": "dock-original-name",
+  "name": "Each file's original name and folder are kept",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "The name and folder a file arrived with stay visible after renaming.",
+  "prs": [285],
+  "since": "2026-12-23",
+  "files": [
+    "client/src/features/book/components/detail/tabs/OriginalInfoPopover.vue",
+    "client/src/features/book/components/detail/tabs/__tests__/OriginalInfoPopover.spec.ts",
+    "client/src/features/book/lib/original-info.ts",
+    "server/src/db/schema/book-originals.ts",
+    "server/src/modules/book-dock/book-dock-originals.service.test.ts",
+    "server/src/modules/book-dock/book-dock-originals.service.ts",
+    "server/src/modules/book-originals/book-originals.repository.ts",
+    "server/src/modules/book-originals/book-originals.service.test.ts",
+    "server/src/modules/book-originals/book-originals.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["OriginalInfoPopover"]
+    },
+    {
+      "file": "packages/types/src/index.ts",
+      "text": ["book-originals"]
+    },
+    {
+      "file": "server/src/db/schema/index.ts",
+      "text": ["book-originals"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-consolidation.repository.ts",
+      "text": ["book_file_originals"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-file-retire-rules.ts",
+      "text": ["book_file_originals"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["dockOriginals"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-metadata.service.ts",
+      "text": ["withoutUndefined"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.module.ts",
+      "text": ["BookDockOriginalsService"]
+    },
+    {
+      "file": "server/src/modules/book/book-query-builder.service.ts",
+      "text": ["originalNameMatches", "bookFileOriginals"]
+    }
+  ]
+}

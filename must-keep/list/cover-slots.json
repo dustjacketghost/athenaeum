@@ -1,0 +1,78 @@
+{
+  "id": "cover-slots",
+  "name": "An ebook and an audiobook cover for every book",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "Both covers can be edited on any book, and a setting shows every book as its ebook or audiobook cover.",
+  "prs": [58, 72, 177],
+  "since": "2026-11-14",
+  "files": [
+    "client/src/features/book/composables/useCoverStyle.ts",
+    "client/src/features/book/lib/cover-style.test.ts",
+    "client/src/features/book/lib/cover-style.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/composables/useDisplaySettings.ts",
+      "text": ["DEFAULT_COVER_STYLE", "normalizeCoverStyle"]
+    },
+    {
+      "file": "client/src/composables/useDisplaySettingsSync.ts",
+      "text": ["coverStyle"]
+    },
+    {
+      "file": "client/src/features/book/components/BookCoverCard.vue",
+      "text": ["showsCoverArt", "squarePlaceholder"]
+    },
+    {
+      "file": "client/src/features/book/components/CollapsedSeriesCard.vue",
+      "text": ["styledMedium", "squareFrame"]
+    },
+    {
+      "file": "client/src/features/book/components/VirtualBookGrid.vue",
+      "text": ["styledShape"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/CoverEditorPanel.vue",
+      "text": ["selectedTileHasFiles"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["const target: CoverMedium | null = medium"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/MetadataSearchDrawer.vue",
+      "text": [
+        "const mainCoverMedium = computed<CoverMedium>(() => (isAudiobookSearch.value ? 'audio' : 'ebook'))"
+      ]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookListPage.ts",
+      "text": ["gridCoverAspectRatio"]
+    },
+    {
+      "file": "client/src/features/book/composables/useCoverVersions.ts",
+      "text": ["strict = false,"]
+    },
+    {
+      "file": "client/src/features/book/lib/cover-slots.ts",
+      "text": [
+        "if (medium !== null && medium !== legacyTile) return { hasImage: false, source: null, version: book.coverVersion }"
+      ]
+    },
+    {
+      "file": "server/src/modules/book-cover-store/book-cover-store.repository.ts",
+      "text": ["isServedSlot"]
+    },
+    {
+      "file": "server/src/modules/book-cover-store/book-cover-store.service.ts",
+      "text": ["isServedSlot", "servedSlots"]
+    },
+    {
+      "file": "server/src/modules/metadata/cover-slot-reconciler.service.ts",
+      "text": [
+        "} else if (slot.source === 'custom' && slot.dormantSince === null) {"
+      ]
+    }
+  ]
+}

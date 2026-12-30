@@ -1,0 +1,33 @@
+{
+  "id": "genres-page-folded",
+  "name": "No separate Genres page",
+  "kind": "decision",
+  "area": "Genres, tags and age groups",
+  "what": "The old Genres settings page is part of Genres & Tags.",
+  "prs": [234],
+  "since": "2026-12-15",
+  "files": [
+    "client/src/features/book/composables/__tests__/useGenrePolicy.spec.ts",
+    "client/src/features/book/composables/useGenrePolicy.ts",
+    "client/src/features/settings/metadata-preferences/MetadataAllowedGenresSettings.vue",
+    "client/src/features/taxonomy-lists/TaxonomyListsSettings.vue",
+    "client/src/features/taxonomy-lists/__tests__/TaxonomyListsSettings.spec.ts",
+    "client/src/features/taxonomy-lists/composables/__tests__/useTaxonomyLists.spec.ts",
+    "client/src/features/taxonomy-lists/composables/useTaxonomyLists.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["settings-metadata-genres-and-tags"]
+    },
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["'genre-blocklist': 'settings-metadata-genres-and-tags'"]
+    }
+  ],
+  "absent": [
+    {
+      "file": "client/src/features/settings/metadata/MetadataAllowedGenresSettings.vue"
+    }
+  ]
+}

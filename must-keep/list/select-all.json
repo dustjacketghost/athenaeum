@@ -1,0 +1,19 @@
+{
+  "id": "select-all",
+  "name": "Select all in the cover grid",
+  "kind": "feature",
+  "area": "Library",
+  "what": "The selection bar has Select all in the library, collections and smart shelves.",
+  "prs": [276],
+  "since": "2026-12-21",
+  "contains": [
+    {
+      "file": "client/src/components/SelectionActionBar.vue",
+      "text": ["selectAllLabel", "allSelected"]
+    },
+    {
+      "file": "client/src/features/book/components/list-page/BookListDialogs.vue",
+      "text": ["handleSelectAllLoaded"]
+    }
+  ]
+}

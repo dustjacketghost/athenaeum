@@ -1,0 +1,35 @@
+{
+  "id": "request-close-and-link",
+  "name": "Requests close themselves when the book arrives",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "A request closes once its book is in the library, both halves of a pair can close from one merged file, and closing by hand searches the library in one click.",
+  "prs": [98, 147, 150, 104],
+  "since": "2026-11-17",
+  "files": [
+    "server/src/modules/book-request/fulfillment/request-library-match.service.test.ts",
+    "server/src/modules/book-request/fulfillment/request-library-match.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-requests/components/RequestDetailPanel.vue",
+      "text": ["@cancel=\"handleFulfilCancel\""]
+    },
+    {
+      "file": "client/src/features/book-requests/components/RequestFulfilDialog.vue",
+      "text": ["authorTerm", "titleTerm"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.module.ts",
+      "text": ["RequestLibraryMatchService"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.repository.ts",
+      "text": ["bookDockUnitFiles", "mergedIntoId"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.service.ts",
+      "text": ["companionRequestId", "closeByHand"]
+    }
+  ]
+}

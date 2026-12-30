@@ -1,0 +1,81 @@
+{
+  "id": "same-name-series",
+  "name": "Several series with the same name",
+  "kind": "feature",
+  "area": "Series",
+  "what": "Series that share a name stay apart, can be split, and Series Check finds mix-ups.",
+  "prs": [127, 128, 135],
+  "since": "2026-11-26",
+  "files": [
+    "client/src/features/book/components/series-choice/PendingSeriesNotice.vue",
+    "client/src/features/book/components/series-choice/SeriesChoice.vue",
+    "client/src/features/book/components/series-choice/__tests__/SeriesChoice.spec.ts",
+    "client/src/features/book/composables/useSeriesNameMatches.ts",
+    "client/src/features/series/components/SeriesSplitDialog.vue",
+    "client/src/features/series/composables/useSeriesSplit.ts",
+    "client/src/features/tools/series-check/__tests__/SeriesCheckView.spec.ts",
+    "client/src/features/tools/series-check/__tests__/useSeriesCheck.spec.ts",
+    "client/src/features/tools/series-check/composables/useSeriesCheck.ts",
+    "client/src/features/tools/series-check/views/SeriesCheckView.vue",
+    "server/src/modules/series-review/series-review.service.test.ts",
+    "server/src/modules/series/dto/find-series-by-name.dto.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/components/BookDockFileSheet.vue",
+      "text": ["MetadataSeriesMembership", "resetSeriesPick"]
+    },
+    {
+      "file": "client/src/features/book/components/BulkEditMetadataDialog.vue",
+      "text": ["choose-series"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["PendingSeriesNotice"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["choose-series"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/SeriesMembershipEditor.vue",
+      "text": ["SeriesChoice", "editedRows"]
+    },
+    {
+      "file": "client/src/features/book/composables/useMetadataEditor.ts",
+      "text": ["newSeries", "seriesId"]
+    },
+    {
+      "file": "packages/types/src/book.ts",
+      "text": ["BookPendingSeries"]
+    },
+    {
+      "file": "packages/types/src/metadata-fetch.ts",
+      "text": ["newSeries"]
+    },
+    {
+      "file": "packages/types/src/series.ts",
+      "text": ["SeriesNameMatch", "seriesId"]
+    },
+    {
+      "file": "server/src/common/services/series-expected-count.service.ts",
+      "text": ["setManualForSeries"]
+    },
+    {
+      "file": "server/src/common/services/series-identity.service.ts",
+      "text": ["SeriesMatchContext", "bookSeriesPending"]
+    },
+    {
+      "file": "server/src/common/services/series-membership.service.ts",
+      "text": ["SeriesResolveExecutor", "bookSeriesPending"]
+    },
+    {
+      "file": "server/src/db/schema/series.ts",
+      "text": ["bookSeriesPending", "series_review_dismissals"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-consolidation.repository.ts",
+      "text": ["book_series_pending"]
+    }
+  ]
+}

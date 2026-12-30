@@ -1,0 +1,15 @@
+{
+  "id": "jobs-badge",
+  "name": "Queued jobs counted in the sidebar",
+  "kind": "feature",
+  "area": "Backups and upkeep",
+  "what": "The sidebar's Jobs badge counts queued jobs too.",
+  "prs": [174],
+  "since": "2026-12-06",
+  "contains": [
+    {
+      "file": "client/src/composables/useSidebarNav.ts",
+      "text": ["inQueueLabel", "jobsBadge"]
+    }
+  ]
+}

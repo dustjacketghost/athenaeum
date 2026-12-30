@@ -1,0 +1,51 @@
+{
+  "id": "marcellus",
+  "name": "Titles in Marcellus",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "Page titles and the Athenaeum name use the Marcellus font.",
+  "prs": [306],
+  "since": "2026-12-28",
+  "files": [
+    "client/fork-brand/public/fork-brand.css",
+    "client/fork-brand/rebrand.mjs",
+    "client/src/assets/theme/heading-font.css",
+    "client/src/components/InterfaceTweakPicker.vue",
+    "client/src/components/__tests__/InterfaceTweakPicker.spec.ts",
+    "client/src/features/settings/__tests__/AppearancePreferenceStorage.spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/assets/main.css",
+      "text": ["heading-font"]
+    },
+    {
+      "file": "client/src/components/sidebar/SidebarAppearanceMenu.vue",
+      "text": ["InterfaceTweakKind"]
+    },
+    {
+      "file": "client/src/composables/useThemeSync.ts",
+      "text": ["HeadingFont"]
+    },
+    {
+      "file": "client/src/features/settings/AppearancePreferenceStorage.vue",
+      "text": ["getCurrentPrefs"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceThemeSettings.vue",
+      "text": ["InterfaceTweakKind"]
+    },
+    {
+      "file": "client/src/stores/theme.ts",
+      "text": ["HeadingFont"]
+    },
+    {
+      "file": "packages/types/src/theme.ts",
+      "text": ["HeadingFont"]
+    },
+    {
+      "file": "server/src/modules/user-preferences/user-preferences.service.ts",
+      "text": ["HEADING_FONT_IDS"]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "request-weekly-recheck",
+  "name": "Weekly re-check of request dates and covers",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Open requests have their release dates and missing covers looked up again once a week, slowly enough not to annoy the sites.",
+  "prs": [23, 31],
+  "since": "2026-11-12",
+  "files": [
+    "server/src/modules/book-dock/book-dock-combine.service.test.ts",
+    "server/src/modules/book-dock/book-dock-combine.service.ts",
+    "server/src/modules/book-request/fulfillment/request-release-date.service.test.ts",
+    "server/src/modules/book-request/fulfillment/request-release-date.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/modules/book-request/book-request.repository.ts",
+      "text": ["coverUrl", "SETTLED_BOOK_REQUEST_STATUSES"]
+    }
+  ]
+}

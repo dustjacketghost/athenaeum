@@ -1,0 +1,15 @@
+{
+  "id": "quick-view-links",
+  "name": "Author and series links in the quick view",
+  "kind": "feature",
+  "area": "Metadata",
+  "what": "Author and series names in the quick view open their pages.",
+  "prs": [210],
+  "since": "2026-12-13",
+  "contains": [
+    {
+      "file": "client/src/features/book/components/BookQuickView.vue",
+      "text": ["handleLinkNavigate", "RouteLocationRaw"]
+    }
+  ]
+}

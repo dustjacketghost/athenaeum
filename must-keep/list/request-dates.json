@@ -1,0 +1,76 @@
+{
+  "id": "request-dates",
+  "name": "Release dates looked up for every request",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Audiobook dates come from Audible then Libro.fm, ebook dates from Amazon, Kobo then Google Books, and the table shows Released, or N/A without a full date.",
+  "prs": [1, 13, 15, 56],
+  "since": "2026-11-10",
+  "files": [
+    "client/src/features/book-requests/components/RequestTrackingStatusSelect.vue",
+    "server/src/modules/book-request/dto/update-book-request-tracking-status.dto.ts",
+    "server/src/modules/book-request/fulfillment/request-release-date.service.test.ts",
+    "server/src/modules/book-request/fulfillment/request-release-date.service.ts",
+    "server/src/modules/new-releases/new-releases.repository.ts",
+    "server/src/modules/new-releases/release-merge.test.ts",
+    "server/src/modules/new-releases/release-merge.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-requests/BookRequestsPage.vue",
+      "text": ["setTrackingStatus"]
+    },
+    {
+      "file": "client/src/features/book-requests/components/RequestListTable.vue",
+      "text": ["RequestTrackingStatusSelect", "handleSetTrackingStatus"]
+    },
+    {
+      "file": "client/src/features/book-requests/composables/useBookRequests.ts",
+      "text": ["trackingStatus"]
+    },
+    {
+      "file": "client/src/features/book-requests/composables/useRequestSubmission.ts",
+      "text": ["publishedDate"]
+    },
+    {
+      "file": "client/src/features/book/components/BulkReadingStateDialog.vue",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookBulkActions.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookStatus.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "packages/types/src/book-request.ts",
+      "text": ["BookRequestTrackingStatus"]
+    },
+    {
+      "file": "packages/types/src/book.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "server/src/db/schema/book-requests.ts",
+      "text": ["trackingStatus"]
+    },
+    {
+      "file": "server/src/db/schema/reader.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/reading-history-merge.ts",
+      "text": ["not_interested"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.controller.ts",
+      "text": ["UpdateBookRequestTrackingStatusDto"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.mapper.ts",
+      "text": ["publishedDate"]
+    }
+  ]
+}

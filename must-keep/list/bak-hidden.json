@@ -1,0 +1,38 @@
+{
+  "id": "bak-hidden",
+  "name": "Backup copies hidden in the Files tab",
+  "kind": "feature",
+  "area": "Library",
+  "what": ".bak files only show with the Show backup files switch.",
+  "prs": [256],
+  "since": "2026-12-17",
+  "files": [
+    "client/src/features/book/composables/__tests__/useBookFileTree.spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/composables/useDisplaySettings.ts",
+      "text": ["showBackupFiles"]
+    },
+    {
+      "file": "client/src/composables/useDisplaySettingsSync.ts",
+      "text": ["showBackupFiles"]
+    },
+    {
+      "file": "client/src/features/book/composables/useBookFileTree.ts",
+      "text": ["useDisplaySettings"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceBehaviorSettings.vue",
+      "text": ["backupFiles"]
+    },
+    {
+      "file": "packages/types/src/display-preferences.ts",
+      "text": ["showBackupFiles"]
+    },
+    {
+      "file": "server/src/modules/user-preferences/user-preferences.service.ts",
+      "text": ["showBackupFiles"]
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "id": "dock-full-editor",
+  "name": "Full metadata editor and chapters in Book Dock",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "Book Dock's panel is the same editor as the library's, with a Chapters tab.",
+  "prs": [236],
+  "since": "2026-12-15",
+  "files": [
+    "client/src/features/book-dock/components/editor/BookDockCatalogCard.vue",
+    "client/src/features/book-dock/components/editor/BookDockChaptersPanel.vue",
+    "client/src/features/book-dock/components/editor/BookDockEditorSheet.vue",
+    "client/src/features/book-dock/components/editor/BookDockIdentityCard.vue",
+    "client/src/features/book-dock/components/editor/__tests__/BookDockChaptersPanel.spec.ts",
+    "client/src/features/book-dock/composables/__tests__/useBookDockEditor.spec.ts",
+    "client/src/features/book-dock/composables/useBookDockEditor.ts",
+    "client/src/features/book-dock/lib/dock-editor-form.ts",
+    "server/src/modules/book-dock/book-dock-extras.service.test.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/SeriesMembershipEditor.vue",
+      "text": ["hideBookCount"]
+    },
+    {
+      "file": "client/src/views/BookDockView.vue",
+      "text": ["BookDockEditorSheet"]
+    },
+    {
+      "file": "packages/types/src/book-dock.ts",
+      "text": ["CustomMetadataBookValueInput"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["applyUploadedCover", "dockExtras"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-ingest.service.ts",
+      "text": ["replaceCover"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-metadata.service.ts",
+      "text": ["previousPath"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-metadata.utils.ts",
+      "text": ["copyDockExtras"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.controller.ts",
+      "text": ["chapter-editor", "COVER_UPLOAD_MAX_BYTES"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.module.ts",
+      "text": ["BookMetadataLockModule", "ExplicitContentModule"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.repository.ts",
+      "text": ["selectedMetadata"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.service.ts",
+      "text": ["withRatingOwner", "mimeType"]
+    },
+    {
+      "file": "server/src/modules/book-metadata-lock/book-metadata-lock.repository.ts",
+      "text": ["addLockedFields"]
+    },
+    {
+      "file": "server/src/modules/book-metadata-lock/book-metadata-lock.service.ts",
+      "text": ["addLockedFields"]
+    },
+    {
+      "file": "server/src/modules/book/book.service.ts",
+      "text": ["onlyIfUnrated"]
+    }
+  ],
+  "watch": [
+    {
+      "file": "client/src/features/book-dock/components/BookDockFileSheet.vue",
+      "why": "the fork opens editor/BookDockEditorSheet.vue instead, so changes here have to be copied over"
+    }
+  ],
+  "look": "A Book Dock file, opened."
+}

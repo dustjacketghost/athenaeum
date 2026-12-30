@@ -1,0 +1,23 @@
+{
+  "id": "time-to-read-wtr",
+  "name": "Time to Read only suggests Want to Read books",
+  "kind": "feature",
+  "area": "Dashboard and stats",
+  "what": "The card doesn't suggest books that aren't marked Want to Read.",
+  "prs": [269],
+  "since": "2026-12-20",
+  "contains": [
+    {
+      "file": "client/src/features/dashboard/components/widgets/ReadingStreakWidget.vue",
+      "text": ["aria-hidden"]
+    },
+    {
+      "file": "server/src/modules/dashboard/dashboard-book-widget.repository.ts",
+      "text": ["markedWantToRead"]
+    },
+    {
+      "file": "server/src/modules/dashboard/dashboard-book-widget.service.ts",
+      "text": ["wantToReadOnly"]
+    }
+  ]
+}

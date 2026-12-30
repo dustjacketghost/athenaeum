@@ -1,0 +1,87 @@
+{
+  "id": "authors-pen-names",
+  "name": "Pen names and linked authors",
+  "kind": "feature",
+  "area": "Authors",
+  "what": "Names that are one person can be linked, pen names keep their own name under the person, and co-authors can share one.",
+  "prs": [65, 68, 69, 76, 78, 79, 82, 85],
+  "since": "2026-11-14",
+  "files": [
+    "client/src/features/author/components/AuthorAliasesCard.vue",
+    "client/src/features/author/components/AuthorPenNameBooks.vue",
+    "client/src/features/author/components/AuthorPenNameChooser.vue",
+    "client/src/features/author/components/__tests__/AuthorAliasesCard.spec.ts",
+    "client/src/features/book/composables/useAuthorAliasHints.test.ts",
+    "client/src/features/book/composables/useAuthorAliasHints.ts",
+    "server/src/modules/authors/author-aliases.repository.ts",
+    "server/src/modules/authors/author-aliases.service.test.ts",
+    "server/src/modules/authors/author-aliases.service.ts",
+    "server/src/modules/authors/dto/add-author-alias.dto.ts",
+    "server/src/modules/catalog/dto/resolve-author-aliases.dto.ts",
+    "server/src/modules/new-releases/new-releases.service.test.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/author/api/author.ts",
+      "text": [
+        "const res = await api(`/api/v1/authors/${authorId}/aliases/${aliasId}`, { method: 'DELETE' })",
+        "AuthorNames"
+      ]
+    },
+    {
+      "file": "client/src/features/author/views/AuthorDetailView.vue",
+      "text": ["AuthorAliasesCard", "AuthorPenNameChooser"]
+    },
+    {
+      "file": "client/src/features/author/views/AuthorsView.vue",
+      "text": [
+        "<template v-else-if=\"confirmingBulkRefresh\">",
+        "confirmingBulkCombine"
+      ]
+    },
+    {
+      "file": "client/src/features/book-requests/components/RequestPairCover.vue",
+      "text": ["audioArtFailed"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["useAuthorAliasHints"]
+    },
+    {
+      "file": "packages/types/src/author.ts",
+      "text": ["AuthorAlias", "AUTHOR_NAME_KINDS"]
+    },
+    {
+      "file": "server/src/db/schema/metadata.ts",
+      "text": ["author_aliases_author_id_idx", "penNameAuthorId"]
+    },
+    {
+      "file": "server/src/modules/authors/authors.controller.ts",
+      "text": ["AuthorAliasesService", "authorAliasesService"]
+    },
+    {
+      "file": "server/src/modules/authors/authors.module.ts",
+      "text": ["AuthorAliasesRepository"]
+    },
+    {
+      "file": "server/src/modules/authors/authors.repository.ts",
+      "text": ["authorAliases", "pen_name_author_id"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.repository.ts",
+      "text": ["authorAliases"]
+    },
+    {
+      "file": "server/src/modules/catalog/catalog.controller.ts",
+      "text": ["ResolveAuthorAliasesDto"]
+    },
+    {
+      "file": "server/src/modules/catalog/catalog.repository.ts",
+      "text": ["authorAliases", "nameKeys"]
+    },
+    {
+      "file": "server/src/modules/metadata/metadata.service.ts",
+      "text": ["sql`, `,", "normalizePersonNameKey"]
+    }
+  ]
+}

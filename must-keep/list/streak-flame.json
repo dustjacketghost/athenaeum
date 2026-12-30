@@ -1,0 +1,15 @@
+{
+  "id": "streak-flame",
+  "name": "The streak card with the flame and number",
+  "kind": "decision",
+  "area": "Dashboard and stats",
+  "what": "The Reading Streak card shows the flame, the number and the best streak. BookOrbit's reading calendar only joins in at the wide size.",
+  "since": "2026-12-16",
+  "contains": [
+    {
+      "file": "client/src/features/dashboard/components/widgets/ReadingStreakWidget.vue",
+      "text": ["<Flame :size=\"20\"", "size.value === 'wide' && startDate"]
+    }
+  ],
+  "look": "The Reading Streak card on the dashboard."
+}
