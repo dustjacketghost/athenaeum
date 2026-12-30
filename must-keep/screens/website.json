@@ -1,0 +1,58 @@
+[
+  { "name": "dashboard", "url": "/" },
+  { "name": "library", "url": "/library/1" },
+  {
+    "name": "library-filters",
+    "url": "/library/1",
+    "click": "button:has-text('Filters')"
+  },
+  {
+    "name": "library-cover-hover",
+    "url": "/library/1",
+    "hover": ".book-cover-surface"
+  },
+  { "name": "book", "url": "/book/{Emma}" },
+  { "name": "book-edit", "url": "/book/{Emma}?tab=edit" },
+  { "name": "book-files", "url": "/book/{Emma}/files" },
+  {
+    "name": "book-spread",
+    "url": "/book/{Emma}",
+    "storage": { "bookDetailsLayout": "spread" }
+  },
+  {
+    "name": "book-cinematic",
+    "url": "/book/{Emma}",
+    "storage": { "bookDetailsLayout": "cinematic" }
+  },
+  { "name": "book-dock", "url": "/book-dock" },
+  { "name": "requests", "url": "/requests" },
+  { "name": "discover-soon", "url": "/discover?tab=soon" },
+  { "name": "discover-settings", "url": "/discover?tab=settings" },
+  { "name": "series", "url": "/series" },
+  { "name": "authors", "url": "/authors" },
+  { "name": "publishers", "url": "/publishers" },
+  { "name": "statistics", "url": "/statistics" },
+  { "name": "history", "url": "/history" },
+  { "name": "jobs", "url": "/jobs/activity" },
+  { "name": "tools", "url": "/tools" },
+  { "name": "tools-community-ratings", "url": "/tools/community-ratings" },
+  { "name": "tools-series-check", "url": "/tools/series-check" },
+  { "name": "tools-recycle-bin", "url": "/tools/recycle-bin" },
+  { "name": "settings-theme", "url": "/settings/appearance/theme" },
+  { "name": "settings-covers", "url": "/settings/appearance/book-covers" },
+  { "name": "settings-layout", "url": "/settings/appearance/layout" },
+  { "name": "settings-behavior", "url": "/settings/appearance/behavior" },
+  { "name": "settings-providers", "url": "/settings/metadata/providers" },
+  {
+    "name": "settings-genres-and-tags",
+    "url": "/settings/metadata/genres-and-tags"
+  },
+  { "name": "settings-age-groups", "url": "/settings/metadata/age-groups" },
+  { "name": "settings-users", "url": "/settings/admin/users" },
+  { "name": "settings-ai", "url": "/settings/admin/ai" },
+  { "name": "settings-requests", "url": "/settings/admin/requests" },
+  { "name": "settings-backups", "url": "/settings/admin/backups" },
+  { "name": "phone-dashboard", "url": "/", "phone": true },
+  { "name": "phone-library", "url": "/library/1", "phone": true },
+  { "name": "phone-book", "url": "/book/{Emma}", "phone": true }
+]

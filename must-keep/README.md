@@ -79,4 +79,4 @@ python3 must-keep/keep.py sync --base origin/main
 - **New code right beside the fork's.** This is where a clean merge can still change what happens: official code that runs before the fork's, or instead of it. Read both.
 - **Official files the fork has its own copy of.** Bring over what the fork's copy needs.
 
-Then compare screenshots of the main screens from before and after, because no text check can see how a page looks.
+Then compare pictures of the main screens from before and after, as [screens/README.md](screens/README.md) says, because no text check can see how a page looks.
