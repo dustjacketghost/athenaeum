@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "Explicit books",
   "what": "Romance.io's spice level marks books explicit from a level the admin picks, in the background, without overriding a person's choice or a Scene skip result.",
-  "prs": [],
+  "prs": [335],
   "since": "2026-12-30",
   "files": [
     "client/src/features/settings/metadata-preferences/components/RomanceIoExplicitSetting.vue",
