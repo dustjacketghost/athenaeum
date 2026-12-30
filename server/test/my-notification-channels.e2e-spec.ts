@@ -571,8 +571,8 @@ describe('Personal notification channels (e2e)', { timeout: 60_000 }, () => {
       expect(await heard(() => requestBook(maya))).toEqual(['admins', 'approver']);
       // Their own, so the bell has it and the phone does not. The household still hears of it.
       expect(await heard(() => requestBook(approver))).toEqual(['admins']);
-      // Filed for somebody else, as a bot of an admin does, it is that reader's.
-      expect(await heard(() => requestBook(approver, { userId: maya.userId }))).toEqual(['admins', 'approver']);
+      // Fork: an approver who files for somebody else is left out too, since they know what they filed.
+      expect(await heard(() => requestBook(approver, { userId: maya.userId }))).toEqual(['admins']);
     });
 
     it('grows with the rights of its reader when they chose a preset, and not when they chose by hand', async () => {

@@ -292,6 +292,16 @@ describe('BookRequestNotifier own requests', () => {
     expect(notifications.notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scope: { kind: 'users', userIds: [4] } }));
   });
 
+  it('still announces an own request to shared channels when no reader is left to tell', async () => {
+    const { notifier, notifications } = makeNotifier([3], [3], 5, [], [], [3]);
+
+    await notifier.notifyBookAvailable(7, 42, available);
+    await notifier.notifyInterested(7, NotificationType.BookRequestApproved, payload);
+
+    const nobody = expect.objectContaining({ scope: { kind: 'users', userIds: [] } });
+    expect(notifications.notify.mock.calls).toEqual([[nobody], [nobody]]);
+  });
+
   it('still tells a requester who does not manage requests', async () => {
     const { notifier, notifications } = makeNotifier([3], [3], 5, [], [], []);
 

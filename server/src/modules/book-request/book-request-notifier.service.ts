@@ -122,7 +122,7 @@ export class BookRequestNotifier {
   /** The requester plus every subscriber: everyone who put their name against this book. */
   async notifyInterested(requestId: number, type: NotificationType, payload: RequestNotification): Promise<void> {
     const userIds = await this.findAudience(requestId);
-    if (userIds.length === 0) return;
+    if (!userIds) return;
     await this.dispatch(type, { ...payload, sharedActionUrl: requestLink(requestId, false), scope: { kind: 'users', userIds } });
   }
 
@@ -144,7 +144,7 @@ export class BookRequestNotifier {
    */
   async notifyBookAvailable(requestId: number, bookId: number | null, payload: Omit<RequestNotification, 'actionUrl'>): Promise<void> {
     const userIds = await this.findAudience(requestId);
-    if (userIds.length === 0) return;
+    if (!userIds) return;
     if (bookId !== null) this.newBooks.requestArrived(bookId, userIds);
     const libraryId = bookId === null ? null : await this.repo.findBookLibraryId(bookId);
     const reachers = libraryId === null ? new Set<number>() : await this.libraries.findUserIdsWithAccess(libraryId, userIds);
@@ -170,10 +170,12 @@ export class BookRequestNotifier {
   /**
    * Fork. Everyone with their name against a request, less an admin who asked for it: they are
    * the one fulfilling it, so a notice about their own request only repeats what they just did.
+   * Nobody left is still an announcement, since a shared channel speaks to the whole household.
+   * Null when the request has nobody's name on it at all.
    */
-  private async findAudience(requestId: number): Promise<number[]> {
+  private async findAudience(requestId: number): Promise<number[] | null> {
     const userIds = await this.repo.findInterestedUserIds(requestId);
-    if (userIds.length === 0) return userIds;
+    if (userIds.length === 0) return null;
     const askers = new Set(await this.askersWhoManageRequests(requestId));
     return userIds.filter((userId) => !askers.has(userId));
   }

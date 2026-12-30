@@ -601,7 +601,7 @@ describe('Shared notification channels (e2e)', { timeout: 60_000 }, () => {
           title: 'New book request',
           message: expect.stringContaining(title),
           actionUrl: `/requests/${id}?tab=all`,
-          meta: { requestId: id, bookTitle: title, requesterName: expect.any(String) },
+          meta: { requestId: id, bookTitle: title, requesterName: expect.any(String), bothFormats: false, approved: false },
           read: false,
           count: 1,
           createdAt: expect.any(String),
