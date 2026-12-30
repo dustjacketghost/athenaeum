@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 import type { NamesSummary } from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
-import { NAME_KINDS, REMEMBERED_SECTIONS, SECTION_ICONS, sectionCount, type NamesSection } from '../lib/kinds'
+import { SHOWN_NAME_KINDS, SHOWN_REMEMBERED_SECTIONS } from '../lib/fork-sections'
+import { SECTION_ICONS, sectionCount, type NamesSection } from '../lib/kinds'
 
 const props = defineProps<{
   section: NamesSection
@@ -26,11 +27,11 @@ function toRow(section: NamesSection): RailRow {
 }
 
 const parts = computed(() => [
-  { key: 'names', heading: t('tools.names.types'), rows: NAME_KINDS.map(toRow) },
+  { key: 'names', heading: t('tools.names.types'), rows: SHOWN_NAME_KINDS.map(toRow) },
   {
     key: 'remembered',
     heading: t('tools.names.remembered'),
-    rows: REMEMBERED_SECTIONS.filter((section) => props.summary === null || sectionCount(section, props.summary) !== null).map(toRow),
+    rows: SHOWN_REMEMBERED_SECTIONS.filter((section) => props.summary === null || sectionCount(section, props.summary) !== null).map(toRow),
   },
 ])
 </script>

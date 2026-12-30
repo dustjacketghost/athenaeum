@@ -7,6 +7,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router'
 import { JOBS_VIEW_PERMISSIONS, Permission } from '@bookorbit/types'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { normalizeEmailTab } from '@/features/email/lib/email-tabs'
 import { normalizeMetadataTab, type MetadataTab } from '@/features/settings/lib/metadata-tabs'
 import { normalizeReaderTab, type ReaderTab } from '@/features/settings/lib/reader-tabs'
@@ -15,6 +16,7 @@ import { normalizeSystemTab, type SystemTab } from '@/features/settings/lib/syst
 import { normalizeAccountTab, type AccountTab } from '@/features/settings/lib/account-tabs'
 import { normalizeAppearanceTab, type AppearanceTab } from '@/features/settings/lib/appearance-tabs'
 import { normalizeIntegrationTab, type IntegrationTab } from '@/features/settings/lib/integration-tabs'
+import { hiddenSectionRedirect } from '@/features/tools/names/lib/fork-sections'
 import { i18n } from '@/i18n'
 import { registerAuthGuard } from './guards/auth.guard'
 import { registerRouteTitleHook } from './title-resolver'
@@ -881,6 +883,8 @@ export const routes: RouteRecordRaw[] = [
             path: 'name-cleanup',
             name: 'tools-name-cleanup',
             component: () => import('@/features/tools/names/views/NamesView.vue'),
+            // Fork: genres and tags are kept on the Genres & Tags page.
+            beforeEnter: (to) => hiddenSectionRedirect(to.query, usePermissions().hasPermission(Permission.ManageMetadataConfig)),
             meta: { title: () => t('titles.nameCleanup') },
           },
           // The Entity Manager became Name Cleanup; old links and bookmarks keep the kind and search they carry.

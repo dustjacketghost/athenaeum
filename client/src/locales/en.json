@@ -15460,13 +15460,13 @@
         "title": "Out Tuesday",
         "today": "Today",
         "empty": "None of your requests come out this Tuesday.",
-        "noAccess": "Book requests are not turned on for your account.",
+        "noAccess": "Book Radar is not turned on for your account.",
         "ebook": "Ebook",
         "audiobook": "Audiobook",
         "inLibrary": "In library",
-        "open": "Open Book Requests",
+        "open": "Open Book Radar",
         "books": "{count, plural, one {# book} other {# books}}",
-        "more": "{count, plural, one {# more on Book Requests} other {# more on Book Requests}}"
+        "more": "{count, plural, one {# more on Book Radar} other {# more on Book Radar}}"
       }
     }
   },

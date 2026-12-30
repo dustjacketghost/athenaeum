@@ -4,7 +4,6 @@ import { useRoute, type RouteLocationNormalizedLoaded, type RouteLocationRaw } f
 import {
   Activity,
   BarChart3,
-  BookPlus,
   Building2,
   CalendarDays,
   Compass,
@@ -14,6 +13,7 @@ import {
   Library,
   Newspaper,
   PackageOpen,
+  Radar,
   Shapes,
   Sparkles,
   Trophy,
@@ -233,7 +233,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
   {
     id: 'book-requests',
     labelKey: 'bookRequests.featureName',
-    icon: BookPlus,
+    icon: Radar,
     zone: 'primary',
     to: { name: 'book-requests' },
     // The drawer routes are children of this one, so the row has to stay lit while one is open.

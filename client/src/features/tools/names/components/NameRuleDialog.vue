@@ -3,7 +3,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, X } from '@lucide/vue'
 import { NAMES_MAX_SPLIT, SPLITTABLE_NAME_KINDS, type EntityType, type NameRule } from '@bookorbit/types'
-import { NAME_KINDS } from '../lib/kinds'
+import { SHOWN_NAME_KINDS } from '../lib/fork-sections'
 import NameSuggestInput from './NameSuggestInput.vue'
 import NamesButton from './NamesButton.vue'
 import NamesDialog from './NamesDialog.vue'
@@ -18,6 +18,9 @@ const kindId = useId()
 const kind = ref<EntityType>(props.rule?.kind ?? 'author')
 const from = ref(props.rule?.from ?? '')
 const to = ref<string[]>(props.rule ? [...props.rule.to] : [''])
+
+// Fork: a remembered genre or tag can still be changed here, though a new one is not offered.
+const kinds = SHOWN_NAME_KINDS.includes(kind.value) ? SHOWN_NAME_KINDS : [...SHOWN_NAME_KINDS, kind.value]
 
 const several = computed(() => SPLITTABLE_NAME_KINDS.includes(kind.value))
 const names = computed(() => [...new Set(to.value.map((name) => name.trim()).filter(Boolean))])
@@ -69,7 +72,7 @@ function handleConfirm() {
           :disabled="rule !== null"
           class="mt-2 h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/50 disabled:opacity-50"
         >
-          <option v-for="option in NAME_KINDS" :key="option" :value="option">{{ t(`tools.names.kind.${option}`) }}</option>
+          <option v-for="option in kinds" :key="option" :value="option">{{ t(`tools.names.kind.${option}`) }}</option>
         </select>
       </div>
       <div>

@@ -5,7 +5,8 @@ import { X } from '@lucide/vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import type { NamesSummary } from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
-import { NAME_KINDS, REMEMBERED_SECTIONS, SECTION_ICONS, sectionCount, type NamesSection } from '../lib/kinds'
+import { SHOWN_NAME_KINDS, SHOWN_REMEMBERED_SECTIONS } from '../lib/fork-sections'
+import { SECTION_ICONS, sectionCount, type NamesSection } from '../lib/kinds'
 import NamesIconButton from './NamesIconButton.vue'
 
 const props = defineProps<{ section: NamesSection; summary: NamesSummary | null }>()
@@ -13,9 +14,11 @@ const emit = defineEmits<{ pick: [section: NamesSection]; close: [] }>()
 
 const { t } = useI18n()
 
-const remembered = computed(() => REMEMBERED_SECTIONS.filter((section) => props.summary === null || sectionCount(section, props.summary) !== null))
+const remembered = computed(() =>
+  SHOWN_REMEMBERED_SECTIONS.filter((section) => props.summary === null || sectionCount(section, props.summary) !== null),
+)
 const parts = computed(() => [
-  { key: 'names', sections: NAME_KINDS as readonly NamesSection[] },
+  { key: 'names', sections: SHOWN_NAME_KINDS as readonly NamesSection[] },
   { key: 'remembered', sections: remembered.value as readonly NamesSection[] },
 ])
 

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { toast } from 'vue-sonner'
-import { AlertTriangle, ChevronRight, FileSpreadsheet, GitMerge, Pencil, SearchX, Telescope, Trash2, Wrench } from '@lucide/vue'
+import { AlertTriangle, ChevronRight, FileSpreadsheet, GitMerge, Pencil, SearchX, Telescope, Trash2 } from '@lucide/vue'
 import { Permission, taxonomyRouteSegment, type GroupRule, type TaxonomyKind, type TaxonomyName } from '@bookorbit/types'
 
 import EntityNotFound from '@/components/EntityNotFound.vue'
@@ -84,7 +84,6 @@ const loadError = computed(() => detailError.value ?? page.booksError)
 
 const canManage = computed(() => hasPermission(Permission.LibraryEditMetadata))
 const hasPageMenu = computed(() => canManage.value || page.canExport || isPhone.value)
-const namesRoute = computed(() => ({ name: 'tools-name-cleanup', query: { type: props.kind, q: name.value } }))
 
 /* ---------- Header ---------- */
 
@@ -151,10 +150,6 @@ function openDelete() {
 
 function closeDelete() {
   if (!managing.value) deleteOpen.value = false
-}
-
-function openInNameCleanup() {
-  void router.push(namesRoute.value)
 }
 
 async function handleRename(newName: string, writeFiles: boolean) {
@@ -305,10 +300,6 @@ defineOptions({ name: 'TaxonomyView' })
                 <GitMerge :size="14" class="me-2" />
                 {{ isTag ? t('taxonomy.page.mergeTagEllipsis') : t('taxonomy.page.mergeGenreEllipsis') }}
               </DropdownMenuItem>
-              <DropdownMenuItem @click="openInNameCleanup">
-                <Wrench :size="14" class="me-2" />
-                {{ t('taxonomy.page.openInNameCleanup') }}
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem class="text-destructive focus:text-destructive" @click="openDelete">
                 <Trash2 :size="14" class="me-2" />
@@ -319,7 +310,7 @@ defineOptions({ name: 'TaxonomyView' })
         </template>
 
         <template v-if="similar.length" #below>
-          <TaxonomySimilarStrip :kind="kind" :items="similar" :library-id="libraryId" :names-to="canManage ? namesRoute : null" />
+          <TaxonomySimilarStrip :kind="kind" :items="similar" :library-id="libraryId" />
         </template>
 
         <template #bar>

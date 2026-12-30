@@ -3,7 +3,7 @@ import { computed, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { BookPlus, Info, SearchX, TriangleAlert, X } from '@lucide/vue'
+import { Info, Radar, SearchX, TriangleAlert, X } from '@lucide/vue'
 import { Permission } from '@bookorbit/types'
 import type { BookRequestBulkResult, BookRequestItem, BookRequestSortField, BookRequestTrackingChoice } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
@@ -864,7 +864,7 @@ const emptyMessage = computed(() => {
 
 <template>
   <div class="mx-auto flex w-full max-w-420 flex-col pt-2 pb-4">
-    <PageTitleRow class="mb-4" :title="t('bookRequests.featureName')" :icon="BookPlus">
+    <PageTitleRow class="mb-4" :title="t('bookRequests.featureName')" :icon="Radar">
       <template #facts>
         <span class="truncate max-md:hidden">{{ t('bookRequests.tagline') }}</span>
       </template>
@@ -962,7 +962,7 @@ const emptyMessage = computed(() => {
       </div>
 
       <div v-else-if="activeItems.length === 0" class="rounded-lg border border-border bg-card">
-        <RequestEmptyState :icon="hasNarrowing ? SearchX : BookPlus" :title="emptyTitle" :message="emptyMessage">
+        <RequestEmptyState :icon="hasNarrowing ? SearchX : Radar" :title="emptyTitle" :message="emptyMessage">
           <Button v-if="hasNarrowing" size="sm" variant="outline" @click="clearNarrowing">{{ t('bookRequests.list.clearFilters') }}</Button>
           <Button v-else-if="activeTab === 'mine' && listState.view === 'all'" size="sm" @click="selectSearchTab">{{
             t('bookRequests.tabs.search')
