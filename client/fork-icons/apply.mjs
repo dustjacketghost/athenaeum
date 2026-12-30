@@ -74,7 +74,7 @@ export const IMPORT_EDITS = [
   ['features/statistics/library/components/AuthorsCard.vue', 'UserRound', AUTHORS],
   ['features/statistics/library/components/LibraryOverviewBand.vue', 'Users', AUTHORS],
   ['features/notifications/lib/notification-category-groups.ts', 'Users', AUTHORS],
-  ['features/tools/entity-manager/components/EntityTypeSelector.vue', 'Users', AUTHORS],
+  ['features/tools/names/lib/kinds.ts', 'Users', AUTHORS],
   ['features/dashboard/lib/widget-icons.ts', 'Users', AUTHORS],
 
   // Several users. The round pair stays for "Merge authors" only.

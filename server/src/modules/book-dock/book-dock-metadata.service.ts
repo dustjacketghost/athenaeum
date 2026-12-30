@@ -52,6 +52,7 @@ export class BookDockMetadataService {
         ...(abs && !keepEdits ? { selectedMetadata: metadata } : {}),
         coverPath,
         status: 'ready',
+        unfinishedReads: 0,
       });
       return { fromAudiobookshelf: abs !== null };
     } catch (err) {
@@ -63,6 +64,7 @@ export class BookDockMetadataService {
       await this.repo.update(fileId, {
         status: 'error',
         errorMessage: err instanceof Error ? err.message : 'Metadata extraction failed',
+        unfinishedReads: 0,
       });
       return { fromAudiobookshelf: false };
     }

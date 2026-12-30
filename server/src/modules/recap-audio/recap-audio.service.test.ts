@@ -53,7 +53,7 @@ describe('RecapAudioService', () => {
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'recap-audio-'));
     seriesRecap = vi.fn().mockResolvedValue(recapAnswer('Ada left home.'));
-    synthesize = vi.fn().mockImplementation(({ text }: { text: string }) => Promise.resolve(Buffer.from(`[${text}]`)));
+    synthesize = vi.fn().mockImplementation(({ text }: { text: string }) => Promise.resolve({ buffer: Buffer.from(`[${text}]`), format: 'mp3' }));
     providers = [{ id: '1', name: 'Kokoro', type: 'openai-compatible' }];
     prefs = { providerId: '1', voiceId: 'af_heart', speed: 1.1 };
     voices = { '1': [{ id: 'af_bella' }, { id: 'af_heart' }] };
@@ -146,7 +146,7 @@ describe('RecapAudioService', () => {
   });
 
   it('keeps nothing when the provider sends back no audio', async () => {
-    synthesize.mockResolvedValueOnce(Buffer.alloc(0));
+    synthesize.mockResolvedValueOnce({ buffer: Buffer.alloc(0), format: 'mp3' });
     await expect(service.audio(2, user)).rejects.toThrow('returned no audio');
     await expect(service.previously(2, user)).resolves.toMatchObject({ audioReady: false });
   });

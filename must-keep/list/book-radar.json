@@ -1,0 +1,39 @@
+{
+  "id": "book-radar",
+  "name": "Book Radar",
+  "kind": "decision",
+  "area": "Book requests",
+  "what": "Book Requests is called Book Radar and has the radar-03 icon. Buttons that ask for a book and request notifications keep the book with a plus.",
+  "prs": [325],
+  "since": "2026-12-30",
+  "contains": [
+    {
+      "file": "client/src/locales/en.json",
+      "text": [
+        "\"featureName\": \"Book Radar\"",
+        "\"showLabel\": \"Show Book Radar\"",
+        "\"heading\": \"Book Radar\""
+      ]
+    },
+    {
+      "file": "client/fork-icons/choices.json",
+      "text": [
+        "\"radar\": \"hugeicons:radar-03\"",
+        "\"radar\": \"athenaeum:radar-03-solid\""
+      ]
+    },
+    {
+      "file": "client/src/composables/useSidebarNav.ts",
+      "text": ["icon: Radar,"]
+    },
+    {
+      "file": "client/src/features/settings/lib/settings-nav.ts",
+      "text": ["icon: Radar,"]
+    },
+    {
+      "file": "client/src/features/book-requests/BookRequestsPage.vue",
+      "text": [":icon=\"Radar\""]
+    }
+  ],
+  "look": "The sidebar, Settings and the Book Radar page: the name and the radar icon."
+}

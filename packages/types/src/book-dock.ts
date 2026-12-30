@@ -353,6 +353,12 @@ export interface BookDockMetadata {
   coverUploaded?: boolean;
 }
 
+/**
+ * Failures the client has its own words for; any other is only described by `errorMessage`.
+ * `stops_server`: the server stopped every time it read the file, so it was set aside.
+ */
+export type BookDockErrorCode = "stops_server";
+
 /** One file of a multi-file dock unit. Read-only in the UI: a unit is finalized whole. */
 export interface BookDockUnitFile {
   fileName: string;
@@ -386,6 +392,8 @@ export interface BookDockFile {
   confidenceBreakdown?: BookDockConfidenceBreakdown | null;
   fetchedMetadataSources: Partial<Record<keyof BookDockMetadata, string>> | null;
   errorMessage: string | null;
+  /** Absent on older servers. */
+  errorCode?: BookDockErrorCode | null;
   metadataEditedAt: string | null;
   createdAt: string;
   updatedAt: string;

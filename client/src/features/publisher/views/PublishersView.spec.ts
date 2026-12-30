@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PublishersView from './PublishersView.vue'
 
 const api = vi.hoisted(() => ({
-  browseEntities: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  browsePublishers: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   renameEntity: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   mergeEntities: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }))
 const push = vi.hoisted(() => vi.fn<(to: unknown) => void>())
 
 vi.mock('@/features/tools/api/entity-manager', () => api)
+vi.mock('../api/browse-publishers', () => api)
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
   useRouter: () => ({ push }),
@@ -44,7 +45,7 @@ function emitFrom(wrapper: VueWrapper, stub: object, event: string, ...args: unk
 describe('PublishersView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    api.browseEntities.mockResolvedValue(
+    api.browsePublishers.mockResolvedValue(
       page([
         ['Tor', 12],
         ['Tor Books', 3],
@@ -56,7 +57,7 @@ describe('PublishersView', () => {
   it('lists publishers with their book counts', async () => {
     const wrapper = await mountView()
 
-    expect(api.browseEntities).toHaveBeenCalledWith('publisher', expect.objectContaining({ page: 1, pageSize: 50, sortBy: 'name', sortOrder: 'asc' }))
+    expect(api.browsePublishers).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 50, sortBy: 'name', sortOrder: 'asc' }))
     const rows = wrapper.findAll('[data-testid="publisher-row"]')
     expect(rows).toHaveLength(3)
     expect(rows[0]?.text()).toContain('Tor')
@@ -68,11 +69,11 @@ describe('PublishersView', () => {
 
     await wrapper.get('[data-testid="publishers-search"]').setValue('tor')
     await flushPromises()
-    expect(api.browseEntities).toHaveBeenLastCalledWith('publisher', expect.objectContaining({ search: 'tor', page: 1 }))
+    expect(api.browsePublishers).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'tor', page: 1 }))
 
     await wrapper.get('[data-testid="publishers-sort"]').setValue('bookCount:desc')
     await flushPromises()
-    expect(api.browseEntities).toHaveBeenLastCalledWith('publisher', expect.objectContaining({ sortBy: 'bookCount', sortOrder: 'desc', page: 1 }))
+    expect(api.browsePublishers).toHaveBeenLastCalledWith(expect.objectContaining({ sortBy: 'bookCount', sortOrder: 'desc', page: 1 }))
   })
 
   it('opens a publisher by name', async () => {
@@ -96,7 +97,7 @@ describe('PublishersView', () => {
     await flushPromises()
 
     expect(api.mergeEntities).toHaveBeenCalledWith('publisher', { targetValue: 'Tor', sourceValues: ['Tor Books'], writeFiles: true })
-    expect(api.browseEntities).toHaveBeenCalledTimes(2)
+    expect(api.browsePublishers).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="publishers-selection-bar"]').exists()).toBe(false)
   })
 
@@ -114,7 +115,7 @@ describe('PublishersView', () => {
   })
 
   it('says so when the list cannot be loaded', async () => {
-    api.browseEntities.mockRejectedValue(new Error('forbidden'))
+    api.browsePublishers.mockRejectedValue(new Error('forbidden'))
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('publishers.errors.load')
   })

@@ -24,6 +24,7 @@ import { ProviderRegistry } from './provider-registry';
 import { MetadataSearchParams } from './providers/metadata-search-params';
 import { ProviderConfigService } from '../metadata-preferences/provider-config.service';
 import { MetadataPreferencesService } from '../metadata-preferences/metadata-preferences.service';
+import { NameRulesService } from '../name-rules/name-rules.service';
 import {
   applyGenreFetchOptions,
   applyGenreFetchOptionsToCandidate,
@@ -102,6 +103,7 @@ export class MetadataFetchController {
     private readonly providerConfig: ProviderConfigService,
     private readonly throttleTracker: ProviderThrottleTracker,
     private readonly metadataPreferences: MetadataPreferencesService,
+    @Optional() private readonly nameRules?: NameRulesService,
     @Optional() private readonly taxonomyLists?: TaxonomyListsService,
   ) {}
 
@@ -136,9 +138,10 @@ export class MetadataFetchController {
   async stream(@Query() dto: MetadataSearchDto, @CurrentUser() user: RequestUser): Promise<Observable<MessageEvent>> {
     const storedContext = dto.bookId ? await this.metadataFetchService.getStoredProviderContext(dto.bookId, user) : null;
     const existingProviderIds = storedContext?.providerIds ?? {};
-    const [preferences, enabledProviderKeys] = await Promise.all([
+    const [preferences, enabledProviderKeys, nameRules] = await Promise.all([
       this.metadataPreferences.getGlobal(),
       this.resolveSearchProviderKeys(dto.providers, storedContext?.libraryId, storedContext?.coverMedia),
+      this.nameRules?.current(),
     ]);
     // A stated medium describes the book, so it settles which providers can answer at all. It
     // narrows the caller's provider list rather than widening it, and never adds a disabled one.
@@ -183,7 +186,8 @@ export class MetadataFetchController {
       filter((event): event is Exclude<MetadataSearchEvent, { kind: 'run' }> => event.kind !== 'run'),
       map((event): MessageEvent => {
         if (event.kind === 'status') return { type: METADATA_PROVIDER_STATUS_EVENT, data: event.status };
-        const candidate = sortedByLists(event.candidate, sort, blockedGenreTokens, genreOptions?.maxCount);
+        const named = nameRules?.apply(event.candidate) ?? event.candidate;
+        const candidate = sortedByLists(named, sort, blockedGenreTokens, genreOptions?.maxCount);
         const data: MetadataSearchCandidateEvent = event.cache ? { ...candidate, cache: event.cache } : candidate;
         return { data };
       }),
@@ -195,15 +199,17 @@ export class MetadataFetchController {
     const [enabledProvider] = await this.resolveEnabledProviderKeys([dto.provider]);
     if (!enabledProvider) return null;
 
-    const [result, preferences, sort] = await Promise.all([
+    const [result, preferences, nameRules, sort] = await Promise.all([
       this.metadataFetchService.lookupById(enabledProvider, dto.id, { directive: requestDirective(dto.cache) }),
       this.metadataPreferences.getGlobal(),
+      this.nameRules?.current(),
       this.taxonomyLists?.sorter() ?? null,
     ]);
     if (!result) return null;
     const genreOptions = preferences.options?.genres;
     const blockedGenreTokens = createGenreBlocklistTokenSet(genreOptions?.blocklist);
-    const candidate = sortedByLists(result.candidate, sort, blockedGenreTokens, genreOptions?.maxCount);
+    const named = nameRules?.apply(result.candidate) ?? result.candidate;
+    const candidate = sortedByLists(named, sort, blockedGenreTokens, genreOptions?.maxCount);
     return result.cache ? { ...candidate, cache: result.cache } : candidate;
   }
 

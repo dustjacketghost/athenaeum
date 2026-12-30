@@ -47,7 +47,7 @@ describe('UpcomingReleasesWidget', () => {
     expect(wrapper.get('[data-testid="upcoming-list"]').text()).toContain('Next')
     expect(wrapper.text()).toContain('Jane Writer · The Saga #4')
     expect(wrapper.text()).toContain('In library')
-    expect(wrapper.get('[data-testid="upcoming-open"]').text()).toContain('2 more on Book Requests')
+    expect(wrapper.get('[data-testid="upcoming-open"]').text()).toContain('2 more on Book Radar')
 
     await wrapper.get('[data-testid="upcoming-open"]').trigger('click')
     expect(push).toHaveBeenCalledWith({

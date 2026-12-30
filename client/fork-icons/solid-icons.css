@@ -14,7 +14,6 @@
 /* These only show when something is on, so they are always solid: except in menus, on the
    sign-in link, and as the large faded mark over a paused cover. */
 svg.lucide:is(
-    .lucide-bell-ring,
     .lucide-bookmark-check,
     .lucide-circle-check,
     .lucide-lock,

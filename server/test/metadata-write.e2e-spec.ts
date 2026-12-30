@@ -1262,7 +1262,15 @@ describe('Metadata write operations (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, ()
       const winningPayload = matchesBookWriteState(dbState, payloadA) ? payloadA : matchesBookWriteState(dbState, payloadB) ? payloadB : null;
       expect(winningPayload).not.toBeNull();
 
-      const parsedPdf = await parsePdfFile(book.absolutePath, { extractCover: false });
+      // The log entry above can be the first write's, with the one that settles the file still queued.
+      const parsedPdf = await vi.waitFor(
+        async () => {
+          const parsed = await parsePdfFile(book.absolutePath, { extractCover: false });
+          expect(parsed?.title).toBe(winningPayload!.title);
+          return parsed;
+        },
+        { timeout: 20_000, interval: 50 },
+      );
       expect(parsedPdf).toMatchObject({
         title: winningPayload!.title,
         subtitle: winningPayload!.subtitle,

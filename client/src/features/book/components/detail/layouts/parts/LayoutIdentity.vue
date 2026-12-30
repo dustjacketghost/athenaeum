@@ -69,7 +69,7 @@ const { handleChooseSeries, handleCreateReadAloud } = ctx
       />
       <ExplicitChip v-if="ctx.book.explicit" />
       <AgeGroupBadge v-if="ctx.book.ageGroupId" :age-group-id="ctx.book.ageGroupId" :mode="ctx.ageGroupBadgeMode" />
-      <ReadAloudInviteChip v-if="ctx.readAloudInvite" @create="handleCreateReadAloud" />
+      <ReadAloudInviteChip v-if="ctx.readAloudInvite" :sync-only="ctx.readAloudSyncOnly" @create="handleCreateReadAloud" />
       <LayoutReadAloudSync v-if="ctx.showReadAloudSync" />
     </div>
 

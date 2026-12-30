@@ -12,7 +12,7 @@ import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import VirtualBookGrid from '@/features/book/components/VirtualBookGrid.vue'
 import BookQuickView from '@/features/book/components/BookQuickView.vue'
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
-import RenameModal from '@/features/tools/entity-manager/components/RenameModal.vue'
+import RenameModal from '../components/RenameModal.vue'
 import { usePublishers } from '../composables/usePublishers'
 
 const PAGE_SIZE = 60

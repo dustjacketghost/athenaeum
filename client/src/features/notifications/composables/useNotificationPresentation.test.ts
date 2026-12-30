@@ -56,6 +56,7 @@ const STORED: Record<NotificationType, Record<string, unknown>> = {
   bulk_run_completed_with_errors: { kind: 'x', total: 2, failed: 1 },
   bulk_run_failed: { kind: 'x' },
   bulk_run_interrupted: { kind: 'x' },
+  notification_channel_paused: { channelId: 1, channelName: 'Home ntfy', service: 'ntfy', shared: true, code: 'forbidden' },
   ai_allowance_used_up: { userId: 2, username: 'sam', month: '2026-12', monthlyLimit: 5 },
   explicit_needs_review: { bookId: 1, bookTitle: 'Dune' },
 }

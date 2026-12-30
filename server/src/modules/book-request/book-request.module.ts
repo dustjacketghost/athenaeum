@@ -86,8 +86,7 @@ import { RequestReleaseDateService } from './fulfillment/request-release-date.se
 import { MetadataPreferencesModule } from '../metadata-preferences/metadata-preferences.module';
 import { MetadataFetchModule } from '../metadata-fetch/metadata-fetch.module';
 import { EmailModule } from '../email/email.module';
-import { BookRequestAlertController } from './book-request-alerts.controller';
-import { BookRequestAlertService } from './book-request-alerts.service';
+import { RequestAlertsMoveService } from './request-alerts-move.service';
 import { RequestVerificationService } from './fulfillment/request-verification.service';
 import { RequestWatchdogService } from './fulfillment/request-watchdog.service';
 import { UpcomingRequestsRepository } from './upcoming-requests.repository';
@@ -120,7 +119,6 @@ import { UpcomingRequestsService } from './upcoming-requests.service';
     BookRequestSavedViewController,
     BookRequestAdminController,
     BookRequestAutomationController,
-    BookRequestAlertController,
     DownloadClientController,
     IndexerController,
     IndexerManagerController,
@@ -136,7 +134,7 @@ import { UpcomingRequestsService } from './upcoming-requests.service';
     BookRequestAttributionService,
     BookRequestDedupeService,
     BookRequestNotifier,
-    BookRequestAlertService,
+    RequestAlertsMoveService,
     BookRequestGateway,
     BookRequestEventsService,
     RequestCredentialService,

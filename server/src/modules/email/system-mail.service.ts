@@ -1,11 +1,10 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-
 import { EmailEncryptionService } from './email-encryption.service';
 import { EmailProviderRepository } from './email-provider.repository';
 import { EmailTransportService } from './email-transport.service';
+import { escapeHtml, mailButton, mailHeading, mailPage, mailText } from './mail-page';
 
 @Injectable()
 export class SystemMailService {
@@ -24,48 +23,10 @@ export class SystemMailService {
     return !!provider;
   }
 
-  /**
-   * Fork. A short notice for admins through the system provider, used by book request alerts.
-   * The failure message names the mail server's reason, because the only reader is the admin
-   * who configured that server.
-   */
-  async sendAdminAlert(to: string[], subject: string, text: string, html: string): Promise<void> {
-    const event = 'system-mail.admin_alert';
-    const startedAt = Date.now();
-    this.logger.log(`[${event}] [start] recipients=${to.length} - admin alert send started`);
-
+  /** Fork. The mail server BookOrbit itself uses, for a notification channel. */
+  async providerId(): Promise<number | null> {
     const [provider] = await this.repo.findSystemProvider();
-    if (!provider) {
-      this.logger.warn(
-        `[${event}] [fail] recipients=${to.length} durationMs=${Date.now() - startedAt} errorClass=ServiceUnavailableException error="system mail provider not configured" - admin alert send failed`,
-      );
-      throw new ServiceUnavailableException('No system mail provider is set. Pick one under Email settings first.');
-    }
-
-    const password = provider.passwordEnc ? this.encryption.decrypt(provider.passwordEnc) : undefined;
-    const transporter = this.transport.buildTransporter({
-      host: provider.host,
-      port: provider.port,
-      username: provider.username,
-      password: password ?? null,
-      auth: provider.auth,
-      ssl: provider.ssl,
-      startTls: provider.startTls,
-      tlsRejectUnauthorized: provider.tlsRejectUnauthorized,
-    });
-    const from = provider.fromAddress ? (provider.fromName ? `${provider.fromName} <${provider.fromAddress}>` : provider.fromAddress) : undefined;
-
-    try {
-      await transporter.sendMail({ from, to, subject, text, html });
-      this.logger.log(`[${event}] [end] recipients=${to.length} durationMs=${Date.now() - startedAt} - admin alert send completed`);
-    } catch (error) {
-      const errorClass = error instanceof Error && error.name ? error.name : 'Error';
-      const errorMessage = this.sanitizeErrorMessage(error instanceof Error ? error.message : String(error));
-      this.logger.error(
-        `[${event}] [fail] recipients=${to.length} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${sanitizeLogValue(errorMessage)}" - admin alert send failed`,
-      );
-      throw new ServiceUnavailableException(`The mail server refused the message: ${errorMessage.slice(0, 200)}`);
-    }
+    return provider?.id ?? null;
   }
 
   async sendPasswordReset(to: string, name: string, rawToken: string): Promise<void> {
@@ -135,52 +96,19 @@ export class SystemMailService {
   }
 
   private buildResetHtml(name: string, resetUrl: string): string {
-    const escapedName = name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const escapedUrl = resetUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reset your password</title>
-</head>
-<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:40px 16px;">
-    <tr>
-      <td align="center">
-        <table width="100%" style="max-width:520px;background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);">
-          <tr>
-            <td style="background:#18181b;padding:24px 32px;">
-              <p style="margin:0;color:#ffffff;font-size:18px;font-weight:600;letter-spacing:-0.3px;">BookOrbit</p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:32px 32px 24px;">
-              <p style="margin:0 0 8px;font-size:20px;font-weight:600;color:#18181b;">Reset your password</p>
-              <p style="margin:0 0 24px;font-size:14px;color:#71717a;line-height:1.6;">
-                Hi ${escapedName}, we received a request to reset the password for your account.
-                This link expires in <strong style="color:#18181b;">15 minutes</strong>.
-              </p>
-              <a href="${escapedUrl}"
-                 style="display:inline-block;padding:11px 24px;background:#18181b;color:#ffffff;font-size:14px;font-weight:500;text-decoration:none;border-radius:6px;">
-                Reset password
-              </a>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:0 32px 32px;">
-              <p style="margin:24px 0 0;padding-top:20px;border-top:1px solid #e4e4e7;font-size:12px;color:#a1a1aa;line-height:1.6;">
-                If you did not request a password reset, you can safely ignore this email.
-                Your password will not change unless you click the button above.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+    const link = escapeHtml(resetUrl);
+    return mailPage({
+      lang: 'en',
+      title: 'Reset your password',
+      content: `${mailHeading('Reset your password')}
+              ${mailText(
+                `Hi ${escapeHtml(name)}, we received a request to reset the password for your account.
+                This link expires in <strong style="color:#18181b;">15 minutes</strong>.`,
+              )}
+              ${mailButton(link, 'Reset password')}`,
+      footer: `If you did not request a password reset, you can safely ignore this email.
+                Your password will not change unless you click the button above.`,
+    });
   }
 
   private sanitizeErrorMessage(value: string): string {

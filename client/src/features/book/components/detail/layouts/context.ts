@@ -113,12 +113,15 @@ export interface BookDetailsLayoutContext {
   formatEntries: BookFormatEntry<BookFile>[]
   ageGroupBadgeMode: AgeGroupBadgeMode
   readAloudInvite: boolean
+  readAloudSyncOnly: boolean
   handleCreateReadAloud: () => void
   showReadAloudSync: boolean
   readAloudSyncLoadState: 'loading' | 'failed' | null
   retryReadAloudSync: () => void
   readAloudSyncStatus: string
   offersReadAloudInSync: boolean
+  offersSyncRebuild: boolean
+  readAloudSyncOfferLabel: string
   readAloudSyncDescription: string
   readAloudSyncAudiobookNote: string | null
   readAloudSyncError: string | null

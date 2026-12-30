@@ -7,6 +7,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router'
 import { JOBS_VIEW_PERMISSIONS, Permission } from '@bookorbit/types'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { normalizeEmailTab } from '@/features/email/lib/email-tabs'
 import { normalizeMetadataTab, type MetadataTab } from '@/features/settings/lib/metadata-tabs'
 import { normalizeReaderTab, type ReaderTab } from '@/features/settings/lib/reader-tabs'
@@ -15,6 +16,7 @@ import { normalizeSystemTab, type SystemTab } from '@/features/settings/lib/syst
 import { normalizeAccountTab, type AccountTab } from '@/features/settings/lib/account-tabs'
 import { normalizeAppearanceTab, type AppearanceTab } from '@/features/settings/lib/appearance-tabs'
 import { normalizeIntegrationTab, type IntegrationTab } from '@/features/settings/lib/integration-tabs'
+import { hiddenSectionRedirect } from '@/features/tools/names/lib/fork-sections'
 import { i18n } from '@/i18n'
 import { registerAuthGuard } from './guards/auth.guard'
 import { registerRouteTitleHook } from './title-resolver'
@@ -187,8 +189,7 @@ export const routes: RouteRecordRaw[] = [
           {
             path: 'account/notifications',
             name: 'settings-notifications',
-            component: () => import('@/features/notifications/components/NotificationPreferences.vue'),
-            props: { embedded: true },
+            component: () => import('@/features/notification-channels/components/NotificationSettings.vue'),
             meta: {
               requiredPermission: Permission.NotificationAccess,
               forbiddenPermission: Permission.DemoRestricted,
@@ -569,7 +570,18 @@ export const routes: RouteRecordRaw[] = [
             name: 'settings-admin-requests',
             component: () => import('@/features/settings/RequestsSettings.vue'),
             props: { embedded: true },
-            meta: { maxWidth: 'max-w-5xl', title: () => t('titles.system.requests') },
+            meta: { maxWidth: 'max-w-5xl', title: () => t('titles.system.bookRadar') },
+          },
+          {
+            path: 'admin/notification-channels',
+            name: 'settings-admin-notification-channels',
+            component: () => import('@/features/notification-channels/components/NotificationChannelsSettings.vue'),
+            meta: {
+              maxWidth: 'max-w-[72rem]',
+              requiredPermission: Permission.ManageAppSettings,
+              permissionFallback: 'settings-account-profile',
+              title: () => t('titles.admin.notification-channels'),
+            },
           },
           {
             path: 'admin/backups',
@@ -626,7 +638,7 @@ export const routes: RouteRecordRaw[] = [
         path: '/requests',
         name: 'book-requests',
         component: () => import('@/features/book-requests/BookRequestsPage.vue'),
-        meta: { titleRow: true, title: () => t('titles.bookRequests') },
+        meta: { titleRow: true, title: () => t('titles.bookRadar') },
         children: [
           {
             path: ':id',
@@ -866,13 +878,17 @@ export const routes: RouteRecordRaw[] = [
         path: '/tools',
         component: () => import('@/features/tools/views/ToolsView.vue'),
         children: [
-          { path: '', redirect: { name: 'tools-entity-manager' } },
+          { path: '', redirect: { name: 'tools-name-cleanup' } },
           {
-            path: 'entity-manager',
-            name: 'tools-entity-manager',
-            component: () => import('@/features/tools/entity-manager/views/EntityManagerView.vue'),
-            meta: { title: () => t('titles.entityManager') },
+            path: 'name-cleanup',
+            name: 'tools-name-cleanup',
+            component: () => import('@/features/tools/names/views/NamesView.vue'),
+            // Fork: genres and tags are kept on the Genres & Tags page.
+            beforeEnter: (to) => hiddenSectionRedirect(to.query, usePermissions().hasPermission(Permission.ManageMetadataConfig)),
+            meta: { title: () => t('titles.nameCleanup') },
           },
+          // The Entity Manager became Name Cleanup; old links and bookmarks keep the kind and search they carry.
+          { path: 'entity-manager', redirect: (to) => ({ name: 'tools-name-cleanup', query: to.query }) },
           {
             path: 'bulk-rename',
             name: 'tools-bulk-rename',
@@ -917,7 +933,7 @@ export const routes: RouteRecordRaw[] = [
           },
           {
             path: ':pathMatch(.*)*',
-            redirect: { name: 'tools-entity-manager' },
+            redirect: { name: 'tools-name-cleanup' },
           },
         ],
       },
