@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "Dashboard and stats",
   "what": "A dashboard card with next Tuesday's books, following request release dates.",
-  "prs": [46, 220],
+  "prs": [46, 220, 325],
   "since": "2026-11-13",
   "files": [
     "client/src/features/dashboard/components/widgets/UpcomingReleasesWidget.vue",
@@ -64,6 +64,10 @@
     {
       "file": "client/src/features/dashboard/lib/widget-lineup.ts",
       "text": ["type: WIDGET_TYPE.UPCOMING_RELEASES, enabled: true"]
+    },
+    {
+      "file": "client/src/locales/en.json",
+      "text": ["\"open\": \"Open Book Radar\""]
     }
   ],
   "look": "The dashboard has the Out Tuesday card."

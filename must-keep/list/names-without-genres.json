@@ -1,0 +1,42 @@
+{
+  "id": "names-without-genres",
+  "name": "No genres or tags in Name Cleanup",
+  "kind": "decision",
+  "area": "Genres, tags and age groups",
+  "what": "Name Cleanup leaves out Genres, Tags and Blocked genres. They are kept on the Genres & Tags page, and old links go there.",
+  "prs": [325],
+  "since": "2026-12-30",
+  "files": [
+    "client/src/features/tools/names/lib/fork-sections.ts",
+    "client/src/features/tools/names/lib/fork-sections.test.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/tools/names/lib/fork-sections.ts",
+      "text": ["['genre', 'tag', 'blocked-genres']"]
+    },
+    {
+      "file": "client/src/features/tools/names/components/NamesRail.vue",
+      "text": ["SHOWN_NAME_KINDS", "SHOWN_REMEMBERED_SECTIONS"]
+    },
+    {
+      "file": "client/src/features/tools/names/components/KindSheet.vue",
+      "text": ["SHOWN_NAME_KINDS", "SHOWN_REMEMBERED_SECTIONS"]
+    },
+    {
+      "file": "client/src/features/tools/names/components/NameRuleDialog.vue",
+      "text": ["SHOWN_NAME_KINDS"]
+    },
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["hiddenSectionRedirect"]
+    }
+  ],
+  "watch": [
+    {
+      "file": "client/src/features/tools/names/lib/kinds.ts",
+      "why": "a new kind of name shows up in Name Cleanup by itself"
+    }
+  ],
+  "look": "Tools > Name Cleanup lists Authors, Narrators, Series, Publishers and Languages only."
+}

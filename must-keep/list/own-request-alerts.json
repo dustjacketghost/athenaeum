@@ -3,8 +3,8 @@
   "name": "No alerts for your own requests",
   "kind": "feature",
   "area": "Book requests",
-  "what": "Someone who manages requests is not told about a request they made themselves.",
-  "prs": [214],
+  "what": "Someone who manages requests is not told about a request they made themselves. Shared notification channels have a switch for requests made by admins.",
+  "prs": [214, 325],
   "since": "2026-12-13",
   "contains": [
     {
@@ -20,6 +20,26 @@
       "text": [
         "await this.notifier.notifyApprovers(requestId, NotificationType.BookRequestNeedsRelease, {"
       ]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request-notifier.service.ts",
+      "text": ["adminRequestMark"]
+    },
+    {
+      "file": "server/src/modules/notification/channels/channel-dispatcher.service.ts",
+      "text": ["pending.adminRequest && channel.events.skipAdminRequests"]
+    },
+    {
+      "file": "packages/types/src/notification-channel.ts",
+      "text": ["skipAdminRequests", "withAdminRequestsOf"]
+    },
+    {
+      "file": "client/src/features/notification-channels/components/ChannelEventsPicker.vue",
+      "text": [
+        "t('notificationChannels.events.adminRequests')",
+        "skipAdminRequests"
+      ]
     }
-  ]
+  ],
+  "look": "Settings > Notification channels, a shared channel's events: \"Include requests made by admins\"."
 }

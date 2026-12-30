@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "Appearance",
   "what": "Icons are outlined and turn solid when on, loading shows the orbit spinner, and every sort sign is an arrow.",
-  "prs": [299, 307],
+  "prs": [299, 307, 325],
   "since": "2026-12-27",
   "files": [
     "client/fork-icons/apply.mjs",
@@ -35,8 +35,11 @@
       "text": ["ArrowDown"]
     },
     {
-      "file": "client/src/features/tools/entity-manager/components/EntitySortableHeader.vue",
+      "file": "client/src/features/tools/names/components/NamesSortHead.vue",
       "text": ["ArrowUpDown"]
     }
+  ],
+  "history": [
+    "2026-12-30: BookOrbit replaced the Entity Manager with Name Cleanup, so the check moved to its sort headers, which show arrows too (#325)"
   ]
 }
