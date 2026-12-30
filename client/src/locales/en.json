@@ -22612,12 +22612,7 @@
       "next": "Next month",
       "more": "+{count} more",
       "nothingThatDay": "Nothing comes out this day.",
-      "dayWithBooks": "{date}, {count, plural, one {# book} other {# books}}",
-      "formats": {
-        "ebook": "Ebook",
-        "audiobook": "Audiobook",
-        "ebook-audiobook": "Ebook and audiobook"
-      }
+      "dayWithBooks": "{date}, {count, plural, one {# book} other {# books}}"
     },
     "delivery": {
       "label": "When a new book is found",
@@ -22710,6 +22705,7 @@
     },
     "view": "View",
     "covers": "Covers",
+    "list": "List",
     "chooseFollows": "Choose who to follow",
     "youFollow": "You follow {name}",
     "moreOptions": "More options…",

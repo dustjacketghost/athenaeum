@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { CalendarClock, CalendarDays, LayoutGrid, LoaderCircle } from '@lucide/vue'
+import { CalendarClock, CalendarDays, LayoutGrid, List, LoaderCircle } from '@lucide/vue'
 import type { DiscoverSuggestion, NewReleaseItem, NewReleaseMatchedFollow } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import DiscoveryDetailsSheet from '@/features/discover/components/DiscoveryDetailsSheet.vue'
@@ -12,11 +12,23 @@ import { useDiscoveryMarks } from '@/features/discover/composables/useDiscoveryM
 import { useCanRequestFromDiscovery, useDiscoveryRequests } from '@/features/discover/composables/useDiscoveryRequests'
 import { getNewReleaseDetails } from '@/features/new-releases/api/new-releases'
 import NewReleasesCalendar from '@/features/new-releases/components/NewReleasesCalendar.vue'
-import { isReleased, readReleaseView, saveReleaseView, useNewReleases, type ReleaseView } from '@/features/new-releases/composables/useNewReleases'
+import {
+  isReleased,
+  readReleaseDayView,
+  readReleaseView,
+  saveReleaseDayView,
+  saveReleaseView,
+  useNewReleases,
+  type ReleaseDayView,
+  type ReleaseView,
+} from '@/features/new-releases/composables/useNewReleases'
 import { formatDate } from '@/i18n/formatters'
 import { errorMessage } from '@/lib/api-json'
 import { onDiscoverRequestChange } from '../composables/useDiscoverRequest'
 import { asReleaseSuggestion, releaseOf, withDetails, type ReleaseSuggestion } from '../lib/release-suggestion'
+import CalendarDayBooks from './CalendarDayBooks.vue'
+import ReleaseList from './ReleaseList.vue'
+import ViewSwitch from './ViewSwitch.vue'
 
 /** Fork: Coming soon inside Discover: books on the way from followed authors and series, by release day. */
 const emit = defineEmits<{ follow: [] }>()
@@ -26,6 +38,7 @@ const { noteHidden } = useDiscoveryMarks()
 const canRequest = useCanRequestFromDiscovery()
 const canSave = useDiscoveryAccess('page', false)
 const view = shallowRef<ReleaseView>(readReleaseView())
+const dayView = shallowRef<ReleaseDayView>(readReleaseDayView())
 const selected = shallowRef<ReleaseSuggestion | null>(null)
 /** Asked-for books are off this list, so only the open card needs to know how its requests are going. */
 const opened = computed<DiscoverSuggestion[]>(() => (selected.value ? [selected.value] : []))
@@ -33,8 +46,10 @@ const { requestsFor, markRequested } = useDiscoveryRequests(opened, canRequest)
 
 const VIEWS = [
   { id: 'covers', icon: LayoutGrid, label: 'discoverHub.covers' },
+  { id: 'list', icon: List, label: 'discoverHub.list' },
   { id: 'calendar', icon: CalendarDays, label: 'newReleases.view.calendar' },
 ] as const
+const DAY_VIEWS = [VIEWS[0], VIEWS[1]] as const
 
 const days = computed(() =>
   groups.value.map(({ day, date, items }) => ({
@@ -47,17 +62,15 @@ const days = computed(() =>
     items: items.map(asReleaseSuggestion),
   })),
 )
+const listed = computed(() => days.value.flatMap(({ items }) => items))
 
 onMounted(load)
+watch(view, saveReleaseView)
+watch(dayView, saveReleaseDayView)
 onDiscoverRequestChange((workKey, requested) => {
   if (requested) removeWork(workKey)
   void load()
 })
-
-function setView(next: ReleaseView) {
-  view.value = next
-  saveReleaseView(next)
-}
 
 async function open(item: DiscoverSuggestion) {
   const release = releaseOf(item)
@@ -66,9 +79,6 @@ async function open(item: DiscoverSuggestion) {
   selected.value = { ...(item as ReleaseSuggestion), loadingDetails: true }
   const details = await getNewReleaseDetails(release.id).catch(() => null)
   if (selected.value?.workKey === workKey) selected.value = withDetails(selected.value, details)
-}
-function openRelease(release: NewReleaseItem) {
-  void open(asReleaseSuggestion(release))
 }
 function close() {
   selected.value = null
@@ -146,25 +156,17 @@ function chooseFollows() {
             t('newReleases.pending', { count: overview.pendingChecks })
           }}
         </p>
-        <div class="ms-auto flex shrink-0 rounded-md border border-border p-0.5" role="group" :aria-label="t('discoverHub.view')">
-          <button
-            v-for="choice in VIEWS"
-            :key="choice.id"
-            type="button"
-            class="grid h-7 w-9 place-items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            :class="view === choice.id ? 'bg-accent text-primary' : 'text-muted-foreground hover:text-foreground'"
-            :title="t(choice.label)"
-            :aria-label="t(choice.label)"
-            :aria-pressed="view === choice.id"
-            :data-testid="`coming-soon-${choice.id}`"
-            @click="setView(choice.id)"
-          >
-            <component :is="choice.icon" class="size-4" aria-hidden="true" />
-          </button>
-        </div>
+        <ViewSwitch v-model="view" class="ms-auto" :choices="VIEWS" :label="t('discoverHub.view')" test-prefix="coming-soon" />
       </div>
 
-      <NewReleasesCalendar v-if="view === 'calendar'" class="mt-2" :items="overview.items" @open="openRelease" />
+      <NewReleasesCalendar v-if="view === 'calendar'" class="mt-2" :items="overview.items">
+        <template #actions>
+          <ViewSwitch v-model="dayView" :choices="DAY_VIEWS" :label="t('discoverHub.view')" test-prefix="calendar-day" />
+        </template>
+        <template #day="{ day, items }">
+          <CalendarDayBooks :day="day" :items="items" :list="dayView === 'list'" @select="open" @dismiss="dismiss" />
+        </template>
+      </NewReleasesCalendar>
       <div
         v-else-if="!days.length"
         class="mt-3 flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-10 text-center"
@@ -174,6 +176,7 @@ function chooseFollows() {
         <p class="text-sm text-muted-foreground">{{ t(followTotal ? 'newReleases.empty.nothingTitle' : 'newReleases.empty.noFollowsTitle') }}</p>
         <Button v-if="!followTotal" variant="outline" size="sm" @click="chooseFollows">{{ t('discoverHub.chooseFollows') }}</Button>
       </div>
+      <ReleaseList v-else-if="view === 'list'" class="mt-3" :items="listed" @select="open" @dismiss="dismiss" />
       <div v-else class="space-y-7">
         <section
           v-for="group in days"

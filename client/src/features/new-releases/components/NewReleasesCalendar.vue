@@ -4,12 +4,11 @@ import { useI18n } from 'vue-i18n'
 import { BookOpen, ChevronLeft, ChevronRight, Headphones } from '@lucide/vue'
 import type { NewReleaseItem } from '@bookorbit/types'
 
-import SeriesName from '@/features/discover-hub/components/SeriesName.vue'
 import { formatDate } from '@/i18n/formatters'
 import { calendarEntries, monthGrid, toDayKey, type CalendarEntry } from '../composables/useReleaseCalendar'
 
 const props = defineProps<{ items: NewReleaseItem[] }>()
-const emit = defineEmits<{ open: [item: NewReleaseItem] }>()
+defineSlots<{ actions: () => unknown; day: (props: { day: string; items: NewReleaseItem[] }) => unknown }>()
 
 const { t, locale } = useI18n()
 const today = new Date()
@@ -23,6 +22,7 @@ const todayKey = toDayKey(today)
 const weekdayLabels = computed(() => weeks.value[0]!.map((day) => formatDate(day, { weekday: 'short' })))
 const monthLabel = computed(() => formatDate(month.value, { month: 'long', year: 'numeric' }))
 const selectedEntries = computed<CalendarEntry[]>(() => (selectedKey.value ? (entriesByDay.value.get(selectedKey.value) ?? []) : []))
+const selectedItems = computed(() => selectedEntries.value.map(({ item }) => item))
 const selectedLabel = computed(() => {
   if (!selectedKey.value) return ''
   const [year, monthIndex, day] = selectedKey.value.split('-').map(Number)
@@ -65,10 +65,6 @@ function nextMonth() {
 function goToToday() {
   month.value = new Date(today.getFullYear(), today.getMonth(), 1)
   selectedKey.value = todayKey
-}
-
-function open(item: NewReleaseItem) {
-  emit('open', item)
 }
 
 function selectDay(day: Date) {
@@ -162,34 +158,12 @@ function selectDay(day: Date) {
     </div>
 
     <section v-if="selectedKey" class="space-y-2" aria-live="polite" data-testid="calendar-selected-day">
-      <h3 class="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{{ selectedLabel }}</h3>
-      <p v-if="selectedEntries.length === 0" class="text-sm text-muted-foreground">{{ t('newReleases.calendar.nothingThatDay') }}</p>
-      <ul v-else class="divide-y divide-border/60 rounded-lg border border-border/70 bg-card">
-        <li v-for="entry in selectedEntries" :key="entry.key">
-          <button
-            type="button"
-            class="flex w-full items-center gap-3 px-3 py-2 text-start transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            data-testid="calendar-release"
-            @click="open(entry.item)"
-          >
-            <span class="flex shrink-0 gap-1 text-muted-foreground" aria-hidden="true">
-              <BookOpen v-if="entry.formats.includes('ebook')" :size="14" />
-              <Headphones v-if="entry.formats.includes('audiobook')" :size="14" />
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm font-medium text-foreground">{{ entry.item.title }}</span>
-              <SeriesName
-                v-if="entry.item.seriesName"
-                :name="entry.item.seriesName"
-                :index="entry.item.seriesIndex"
-                class="text-xs text-muted-foreground"
-              />
-              <span class="block truncate text-xs text-muted-foreground">{{ entry.item.authors.join(', ') }}</span>
-            </span>
-            <span class="shrink-0 text-xs text-muted-foreground">{{ t(`newReleases.calendar.formats.${entry.formats.join('-')}`) }}</span>
-          </button>
-        </li>
-      </ul>
+      <div class="flex min-h-8 items-center justify-between gap-2">
+        <h3 class="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{{ selectedLabel }}</h3>
+        <slot v-if="selectedItems.length" name="actions" />
+      </div>
+      <p v-if="!selectedItems.length" class="text-sm text-muted-foreground">{{ t('newReleases.calendar.nothingThatDay') }}</p>
+      <slot v-else name="day" :day="selectedKey" :items="selectedItems" />
     </section>
   </div>
 </template>
