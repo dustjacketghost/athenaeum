@@ -16,6 +16,8 @@ const SEGMENT_BREAK = /:\s+|\s*[-–—]\s+/;
 const RANGE_START = /\d\s*(?:[-–—&+]|and|to)?$/i;
 /** The whole piece has to be the note, since a title can hold the same words: "A Novel Obsession". */
 const EDITION_NOTE = /^(?:(?:un)?abridged(?: \w+)?|.*\bedition|a novel(?:la)?)$/i;
+/** Libraries that sort by title save "The Wandering Inn" as "Wandering Inn, The". */
+const MOVED_ARTICLE = /^(.+),\s*(the|an?)$/i;
 const YEAR = /^(?:19|20)\d{2}$/;
 /** File tags have no length limit, and the patterns above slow down sharply on very long text. */
 const MAX_TITLE_LENGTH = 500;
@@ -76,7 +78,11 @@ export function readTitle(raw: string, isAuthor: (segment: string) => boolean = 
     return ' ';
   });
 
-  const pieces = tidy(body).split(SEGMENT_BREAK).map(tidy).filter(Boolean);
+  const pieces = tidy(body)
+    .split(SEGMENT_BREAK)
+    .map(tidy)
+    .filter(Boolean)
+    .map((piece) => piece.replace(MOVED_ARTICLE, '$2 $1'));
   const named = pieces.filter((piece) => !isAuthor(piece));
   const titled = named.filter((piece) => !EDITION_NOTE.test(piece));
   const segments = titled.length > 0 ? titled : named.length > 0 ? named : pieces;
