@@ -1034,6 +1034,89 @@ describe('Book Dock ingest + finalize (e2e)', () => {
     expect(await readDetails()).toEqual(expected);
   });
 
+  describe('filing into a folder that already belongs to a book (fork)', () => {
+    const details = {
+      title: 'Shared Folder Title',
+      authors: ['Shared Folder Author'],
+      description: 'Description picked in the dock',
+      publishedDate: '2024-03-05',
+      publishedYear: 2024,
+    };
+
+    /** An audiobook and an ebook merged with the audiobook's details, filed where a book already is. */
+    async function fileMergedInto(existing: Partial<typeof schema.bookMetadata.$inferInsert>, given: Partial<typeof details> = details) {
+      const destination = await createLibraryWithFolder(context, { allowedFormats: ['epub', 'm4b'] });
+      const target = { targetLibraryId: destination.libraryId, targetFolderId: destination.libraryFolderId };
+      const headers = authHeader(context.adminToken);
+      const file = async (fileIds: number[]) => {
+        const response = await context.app.inject({ method: 'POST', url: '/api/v1/book-dock/finalize', headers, payload: { fileIds } });
+        return response.json() as BookDockFinalizeResult;
+      };
+      const epub = await readFile(
+        await createEpubFixture(context.fixture.booksPath, `shared-fixtures/${randomUUID()}.epub`, { title: 'The Ebook Title' }),
+      );
+      const m4b = await readFile(await createM4bFixture(context.fixture.booksPath, `shared-fixtures/${randomUUID()}.m4b`, { title: details.title }));
+
+      const first = await createBookDockRow(context, { fileName: 'first.epub', content: epub, selectedMetadata: details, ...target });
+      const bookId = (await file([first.id])).results[0]!.bookId!;
+      await context.db
+        .update(schema.bookMetadata)
+        .set({ description: null, publishedDate: null, publishedYear: null, ...existing })
+        .where(eq(schema.bookMetadata.bookId, bookId));
+
+      const audioRow = await createBookDockRow(context, {
+        fileName: 'second.m4b',
+        content: m4b,
+        selectedMetadata: { title: details.title, authors: details.authors, publishedYear: details.publishedYear, ...given },
+        ...target,
+      });
+      const ebookRow = await createBookDockRow(context, {
+        fileName: 'second.epub',
+        content: epub,
+        embeddedMetadata: { title: 'The Ebook Title', authors: details.authors, description: 'Description of the ebook' },
+        ...target,
+      });
+      await context.app.inject({
+        method: 'POST',
+        url: '/api/v1/book-dock/merge',
+        headers,
+        payload: { fileIds: [audioRow.id, ebookRow.id], primaryFileId: audioRow.id },
+      });
+      expect((await file([audioRow.id])).results[0]).toMatchObject({ success: true, bookId });
+
+      const [row] = await context.db
+        .select({
+          description: schema.bookMetadata.description,
+          publishedDate: schema.bookMetadata.publishedDate,
+          publishedYear: schema.bookMetadata.publishedYear,
+        })
+        .from(schema.bookMetadata)
+        .where(eq(schema.bookMetadata.bookId, bookId));
+      return row;
+    }
+
+    it('fills the date and description that book does not have', async () => {
+      const filled = { description: details.description, publishedDate: '2024-03-05', publishedYear: 2024 };
+      expect(await fileMergedInto({})).toEqual(filled);
+      expect(await fileMergedInto({ publishedYear: 2024 })).toEqual(filled);
+    });
+
+    it('keeps what that book already says, and what is locked', async () => {
+      const own = { description: 'Its own description', publishedDate: '2019-07-01', publishedYear: 2019 };
+      expect(await fileMergedInto(own)).toEqual(own);
+      expect(await fileMergedInto({ publishedYear: 2019 })).toEqual({ description: details.description, publishedDate: null, publishedYear: 2019 });
+      expect(await fileMergedInto({ lockedFields: ['description', 'publishedYear'] })).toEqual({
+        description: null,
+        publishedDate: null,
+        publishedYear: null,
+      });
+    });
+
+    it('does not bring in the details of a merged file that were not kept', async () => {
+      expect(await fileMergedInto({}, { description: undefined })).toMatchObject({ description: null });
+    });
+  });
+
   /**
    * Issue 1757: finalize filed audiobooks with no per-file duration, and the player derives progress
    * only from those, so listening stayed at 0% and the book never reached Continue Listening until

@@ -91,6 +91,7 @@ import { UploadValidatorService } from '../upload/upload-validator.service';
 import { inspectEpubMediaOverlayFields } from '../reader/epub/epub-media-overlay-capability';
 import { isAbsMetadataFile } from './abs-metadata-import';
 import { BookDockPathsService, removeLeftoverFolders } from './book-dock-paths.service';
+import { bringsOwnDetails, fillJoinedBookDetails } from './book-dock-joined-details';
 import { isMerged, isMergePrimary } from './book-dock-merge';
 import { BookDockRepository, type BookDockFilter } from './book-dock.repository';
 import { BookDockDuplicateService, IDENTIFIER_MATCH_REASONS, type DuplicateMatch } from './book-dock-duplicate.service';
@@ -899,13 +900,13 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
           } else {
             await this.applyFiledMetadata(created, row, library, created === bookId, lookedUpCoverUrl ?? null, volume ?? null);
           }
-          // Fork: explicit, age group, rating, custom fields and locks set in the Book Dock. A book
-          // already on the shelf only takes them from someone who may edit its metadata.
+          // Fork: explicit, age group, rating, custom fields and locks set in the Book Dock, and a date
+          // and description the book it joins does not have. A book already on the shelf only takes
+          // them from someone who may edit its metadata.
           const joined = !written.createdBookIds.includes(created);
-          if (this.dockExtras) {
-            const mayEdit = await this.mayEditMetadata(preparedAnalysis.filer, library.id);
-            if (!joined || mayEdit) await this.dockExtras.apply(created, library.id, row.selectedMetadata, joined, mayEdit);
-          }
+          const mayEdit = joined || this.dockExtras ? await this.mayEditMetadata(preparedAnalysis.filer, library.id) : false;
+          if (joined && mayEdit) await this.fillJoinedDetails(created, row, library);
+          if (this.dockExtras && (!joined || mayEdit)) await this.dockExtras.apply(created, library.id, row.selectedMetadata, joined, mayEdit);
         }
       } catch (err) {
         // The books committed before the failure, and metadata runs against services that cannot
@@ -2231,6 +2232,14 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       );
     });
     return fields.mediaOverlayAvailable;
+  }
+
+  /** Fork: a magazine issue's own date comes from its file name, so its file's date is not passed on. */
+  private async fillJoinedDetails(bookId: number, row: BookDockFileRow, library: NamingLibrary): Promise<void> {
+    if (!bringsOwnDetails(row) || (await this.readIncomingIssue(library, row))) return;
+    const { description, publishedDate, publishedYear } = normalizeFinalizeMetadata(row.selectedMetadata ?? row.embeddedMetadata);
+    const filled = await fillJoinedBookDetails(this.db, bookId, { description, publishedDate, publishedYear });
+    if (filled) await this.metadataScoreService.calculateAndSave(bookId);
   }
 
   /**
