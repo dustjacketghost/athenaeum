@@ -11,6 +11,7 @@ import { shelfCover } from '@/features/dashboard/lib/shelf-tiles'
 import CoverDateChips from '@/features/discover-hub/components/CoverDateChips.vue'
 import CoverRequestButton from '@/features/discover-hub/components/CoverRequestButton.vue'
 import SeriesName from '@/features/discover-hub/components/SeriesName.vue'
+import { useDiscoverCover } from '@/features/discover-hub/composables/useDiscoverCover'
 import { cardLines } from '@/features/discover-hub/lib/card-lines'
 import { releaseOf } from '@/features/discover-hub/lib/release-suggestion'
 import { useDiscoveryMarks } from '../composables/useDiscoveryMarks'
@@ -44,8 +45,11 @@ const CHIP =
 /** What this reader already did with the book: an icon only, small enough to leave the artwork alone. */
 const MARK = 'flex size-5.5 shrink-0 items-center justify-center rounded-full bg-background/95 shadow-sm backdrop-blur-sm'
 const rating = computed(() => props.item.rating && formatSiteScore(props.item.rating))
-const audio = computed(() => props.item.coverShape === 'square')
-const cover = computed(() => shelfCover(props.item.coverShape))
+/** Fork: the reader's cover style sets the shape. */
+const { shapeOf, fitOf } = useDiscoverCover()
+const audio = computed(() => shapeOf(props.item.coverShape) === 'square')
+const cover = computed(() => shelfCover(shapeOf(props.item.coverShape)))
+const fit = computed(() => fitOf(props.item))
 const authorLine = computed(() => formatList(props.item.authors) || null)
 const links = computed(() => (props.showSources ? knownLinks(props.item.links) : []))
 const sourceNames = computed(() => formatConjunctionList(links.value.map((link) => t(sourceLabelKey(link.source)))))
@@ -94,7 +98,7 @@ function dismiss() {
           tag="span"
           aria-hidden="true"
           interactive
-          display-mode="fill-crop"
+          :display-mode="fit"
           :disable-spine="audio"
           class="block w-full overflow-hidden rounded-md"
           :class="cover.aspect"
@@ -107,7 +111,7 @@ function dismiss() {
             :is-audio="audio"
             :spine="!audio"
             :seed="item.workKey"
-            mode="fill-crop"
+            :mode="fit"
             :frame-aspect-ratio="cover.ratio"
           />
         </BookCoverSurface>
