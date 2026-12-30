@@ -12,7 +12,8 @@ const book = (over: Partial<RomanceIoDueBook> = {}): RomanceIoDueBook => ({
   bookId: 5,
   title: 'Velvet Nights: A Novel',
   authors: ['Mara Quill'],
-  romanceIoId: null,
+  chosenId: null,
+  foundId: null,
   ...over,
 });
 const answer = (spice: string | null, over: Record<string, unknown> = {}) => ({
@@ -22,10 +23,10 @@ const answer = (spice: string | null, over: Record<string, unknown> = {}) => ({
 const EXPLICIT = 'Spice: 4/5 - Explicit open door';
 
 describe('RomanceIoExplicitService', () => {
-  const repository = { findDue: vi.fn(), save: vi.fn(), markBook: vi.fn(), applyLevel: vi.fn(), counts: vi.fn() };
+  const repository = { findDue: vi.fn(), record: vi.fn(), applyLevel: vi.fn(), counts: vi.fn() };
   const client = { search: vi.fn(), lookup: vi.fn() };
   const settings = { getValue: vi.fn(), setValue: vi.fn() };
-  const folderFiles = { schedule: vi.fn() };
+  const folderFiles = { schedule: vi.fn(), adoptExplicit: vi.fn() };
   const bookChanges = { notify: vi.fn() };
   const provider = { key: 'romanceio', target: { key: 'romanceio', timeoutMs: 5_000 } };
   let active: unknown[];
@@ -36,8 +37,7 @@ describe('RomanceIoExplicitService', () => {
     vi.resetAllMocks();
     active = [{ key: 'other' }, provider];
     repository.findDue.mockResolvedValue([]);
-    repository.save.mockResolvedValue(true);
-    repository.markBook.mockResolvedValue(true);
+    repository.record.mockResolvedValue(false);
     repository.counts.mockResolvedValue({ checked: 1, total: 3, marked: 1 });
     settings.getValue.mockResolvedValue(null);
     const unsubscribe = vi.fn();
@@ -69,28 +69,22 @@ describe('RomanceIoExplicitService', () => {
 
   it('marks a book at the default level and passes the change on', async () => {
     client.search.mockResolvedValue(answer(EXPLICIT));
+    repository.record.mockResolvedValue(true);
     await pass(book());
 
     const [target, query] = client.search.mock.calls[0] as [{ timeoutMs: number }, URLSearchParams];
     expect(target.timeoutMs).toBe(20_000);
     expect(Object.fromEntries(query)).toEqual({ query: 'Velvet Nights', author: 'Mara Quill', limit: '2', mediaType: 'book' });
-    expect(repository.save).toHaveBeenCalledWith({ bookId: 5, outcome: 'level', romanceIoId: 'rio1', level: 4, label: 'Explicit open door' });
-    expect(repository.markBook).toHaveBeenCalledWith(5, 4);
+    expect(repository.record).toHaveBeenCalledWith({ bookId: 5, outcome: 'level', romanceIoId: 'rio1', level: 4, label: 'Explicit open door' }, 4);
+    expect(folderFiles.adoptExplicit.mock.invocationCallOrder[0]).toBeLessThan(repository.record.mock.invocationCallOrder[0]);
     expect(folderFiles.schedule).toHaveBeenCalledExactlyOnceWith(5);
     expect(bookChanges.notify).toHaveBeenCalledExactlyOnceWith({ bookIds: [5] });
   });
 
-  it('saves a lower level without marking the book', async () => {
+  it('says nothing about a book it did not mark', async () => {
     client.search.mockResolvedValue(answer('Spice: 3/5 - Open door'));
     await pass(book());
-    expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'level', level: 3 }));
-    expect(repository.markBook).not.toHaveBeenCalled();
-  });
-
-  it('says nothing about a book that something else decided meanwhile', async () => {
-    client.search.mockResolvedValue(answer(EXPLICIT));
-    repository.markBook.mockResolvedValue(false);
-    await pass(book());
+    expect(repository.record).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'level', level: 3 }), 4);
     expect(bookChanges.notify).not.toHaveBeenCalled();
   });
 
@@ -98,23 +92,29 @@ describe('RomanceIoExplicitService', () => {
     ['another book', { matches: [{ providerId: 'x', title: 'Velvet Days', authors: ['Mara Quill'] }] }, 'no_match'],
     ['a book without a level', answer(null), 'no_level'],
     ['a search cut short', answer(null, { partial: true }), 'failed'],
+    ['a search cut short before the book', { matches: [], partial: true }, 'failed'],
     ['an answer that is not a search result', { nope: 1 }, 'failed'],
   ])('records %s', async (_, body, outcome) => {
     client.search.mockResolvedValue(body);
     await pass(book());
-    expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({ bookId: 5, outcome }));
-    expect(repository.markBook).not.toHaveBeenCalled();
+    expect(repository.record).toHaveBeenCalledWith(expect.objectContaining({ bookId: 5, outcome }), 4);
   });
 
   it('asks for a known Romance.io id directly, and searches when it is gone', async () => {
     client.lookup.mockResolvedValueOnce(answer(EXPLICIT).matches[0]).mockResolvedValueOnce(null);
     client.search.mockResolvedValue(answer(EXPLICIT));
-    await pass(book({ romanceIoId: 'rio1' }), book({ bookId: 6, romanceIoId: 'gone' }));
+    await pass(book({ foundId: 'rio1' }), book({ bookId: 6, foundId: 'gone' }));
     expect(client.lookup.mock.calls.map((call: unknown[]) => call[1])).toEqual(['rio1', 'gone']);
     expect(client.search).toHaveBeenCalledTimes(1);
-    expect(repository.markBook.mock.calls).toEqual([
-      [5, 4],
-      [6, 4],
+  });
+
+  it('checks an id it found itself against the title again, but trusts one chosen on the book', async () => {
+    client.lookup.mockResolvedValue({ ...answer(EXPLICIT).matches[0], title: 'Another Book' });
+    client.search.mockResolvedValue({ matches: [] });
+    await pass(book({ foundId: 'rio1' }), book({ bookId: 6, chosenId: 'rio1', foundId: 'old' }));
+    expect(repository.record.mock.calls.map(([row]: [{ bookId: number; outcome: string }]) => [row.bookId, row.outcome])).toEqual([
+      [5, 'no_match'],
+      [6, 'level'],
     ]);
   });
 
@@ -137,7 +137,7 @@ describe('RomanceIoExplicitService', () => {
     client.search.mockRejectedValue(new HttpProviderError('throttled', 'answered 429', 429, 30));
     await pass(book(), book({ bookId: 6 }));
     expect(client.search).toHaveBeenCalledTimes(1);
-    expect(repository.save).not.toHaveBeenCalled();
+    expect(repository.record).not.toHaveBeenCalled();
     await expect(service.status()).resolves.toMatchObject({ waiting: true });
   });
 
@@ -187,8 +187,34 @@ describe('RomanceIoExplicitService', () => {
     await service.whenIdle();
   });
 
-  it('passes on a level that could not be applied', async () => {
+  it('puts the old level back when the new one could not be applied', async () => {
+    settings.getValue.mockResolvedValue('5');
     repository.applyLevel.mockRejectedValue(new Error('db down'));
     await expect(service.setLevel(3, 1)).rejects.toThrow('db down');
+    expect(settings.setValue.mock.calls.map((call: unknown[]) => call[1])).toEqual(['3', '5']);
+  });
+
+  it('never marks a book by a level that was just switched off', async () => {
+    let saved = '4';
+    settings.getValue.mockImplementation(() => Promise.resolve(saved));
+    settings.setValue.mockImplementation((_key: string, value: string) => {
+      saved = value;
+      return Promise.resolve();
+    });
+    let finishApply = () => {};
+    repository.applyLevel.mockReturnValue(new Promise((resolve) => (finishApply = () => resolve({ marked: [], cleared: [] }))));
+    let switching: Promise<unknown> = Promise.resolve();
+    client.search.mockImplementation(() => {
+      switching = service.setLevel(0, 1);
+      return Promise.resolve(answer(EXPLICIT));
+    });
+    repository.findDue.mockResolvedValueOnce([book()]);
+    service.runScheduled();
+    await vi.waitFor(() => expect(repository.applyLevel).toHaveBeenCalled());
+    expect(repository.record).not.toHaveBeenCalled();
+    finishApply();
+    await switching;
+    await service.whenIdle();
+    expect(repository.record).toHaveBeenCalledWith(expect.objectContaining({ level: 4 }), null);
   });
 });

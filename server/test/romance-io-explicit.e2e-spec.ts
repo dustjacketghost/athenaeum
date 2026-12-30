@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { inArray } from 'drizzle-orm';
 
 import * as schema from '../src/db/schema';
+import { BookConsolidationRepository } from '../src/modules/book-consolidation/book-consolidation.repository';
 import { ExplicitContentRepository } from '../src/modules/explicit-content/explicit-content.repository';
 import { RomanceIoChecksRepository } from '../src/modules/explicit-content/romance-io/romance-io-checks.repository';
 import {
@@ -88,7 +89,7 @@ describe('Romance.io explicit flags (e2e)', { timeout: 60_000 }, () => {
     ]);
     const others = { 0: 'manual:false', 1: 'scene_skip:false', 2: 'file:false' };
 
-    for (const bookId of ids.slice(0, 3)) await expect(checks.markBook(bookId, 4)).resolves.toBe(false);
+    for (const bookId of ids.slice(0, 3)) await expect(checks.record({ bookId, outcome: 'level', level: 4 }, 4)).resolves.toBe(false);
     await checks.applyLevel(4);
     expect(await flags()).toEqual({ ...others, 3: 'romance_io:true' });
     await checks.applyLevel(3);
@@ -101,16 +102,27 @@ describe('Romance.io explicit flags (e2e)', { timeout: 60_000 }, () => {
   });
 
   it('keeps the level when a later look fails', async () => {
-    await checks.save({ bookId: ids[3], outcome: 'level', romanceIoId: 'rio1', level: 4, label: 'Explicit open door' });
-    await expect(checks.save({ bookId: ids[3], outcome: 'failed' })).resolves.toBe(true);
+    const level = { bookId: ids[3], outcome: 'level' as const, romanceIoId: 'rio1', level: 4, label: 'Explicit open door' };
+    await expect(checks.record(level, 5)).resolves.toBe(false);
+    await expect(checks.record({ bookId: ids[3], outcome: 'failed' }, 4)).resolves.toBe(false);
     await expect(checks.find(ids[3])).resolves.toMatchObject({ outcome: 'failed', level: 4, romanceIoId: 'rio1' });
-    await expect(checks.save({ bookId: 2_000_000_000, outcome: 'no_match' })).resolves.toBe(false);
+    await expect(checks.record(level, 4)).resolves.toBe(true);
+    await expect(checks.record({ ...level, bookId: 2_000_000_000 }, 4)).resolves.toBe(false);
+  });
+
+  it('moves the level with its flag when books are merged', async () => {
+    await checks.record({ bookId: ids[3], outcome: 'level', level: 5, label: 'Explicit and plentiful' }, 4);
+    await checks.record({ bookId: ids[4], outcome: 'level', level: 2, label: 'Behind closed doors' }, 4);
+    const consolidation = ctx.app.get(BookConsolidationRepository, { strict: false });
+    await ctx.db.transaction((tx) => consolidation.moveSystemRows(tx, ids[4], ids[3], []));
+    await expect(checks.find(ids[4])).resolves.toMatchObject({ level: 5 });
+    await checks.applyLevel(4);
+    expect(await flags()).toEqual({ 4: 'romance_io:true' });
   });
 
   it('gives way to scenes a scan found, and to a scan that found none', async () => {
     const explicit = ctx.app.get(ExplicitContentRepository, { strict: false });
-    await checks.save({ bookId: ids[3], outcome: 'level', level: 4, label: 'Explicit open door' });
-    await checks.markBook(ids[3], 4);
+    await checks.record({ bookId: ids[3], outcome: 'level', level: 4, label: 'Explicit open door' }, 4);
     const [file] = await ctx.db
       .insert(schema.bookFiles)
       .values({
@@ -131,10 +143,10 @@ describe('Romance.io explicit flags (e2e)', { timeout: 60_000 }, () => {
     await explicit.markScanned([{ bookId: ids[3], fileId: file.id }]);
     expect(await flags()).toEqual({ 3: 'scene_skip:true' });
 
-    await checks.save({ bookId: ids[4], outcome: 'level', level: 5, label: 'Explicit and plentiful' });
-    await checks.markBook(ids[4], 4);
+    const plentiful = { bookId: ids[4], outcome: 'level' as const, level: 5, label: 'Explicit and plentiful' };
+    await checks.record(plentiful, 4);
     await explicit.clearScanned([{ bookId: ids[4], fileId: file.id, scannedAt: new Date(Date.now() + 60_000) }]);
-    await expect(checks.markBook(ids[4], 4)).resolves.toBe(false);
+    await expect(checks.record(plentiful, 4)).resolves.toBe(false);
     expect((await flags())[4]).toBe('scene_skip:false');
   });
 });

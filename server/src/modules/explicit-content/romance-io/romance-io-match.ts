@@ -33,7 +33,9 @@ export function searchTitle(title: string): string {
 
 /** 2 for the same title, 1 when only one side has a subtitle, 0 for different books. */
 function titleAgreement(left: string, right: string): 0 | 1 | 2 {
-  if (comparable(withoutBrackets(left)) === comparable(withoutBrackets(right))) return 2;
+  const whole = comparable(withoutBrackets(left));
+  if (!whole) return 0;
+  if (whole === comparable(withoutBrackets(right))) return 2;
   const a = splitSubtitle(left);
   const b = splitSubtitle(right);
   // Two different subtitles after one name are two books: "Dune: House Atreides", "Dune: The Machine Crusade".
@@ -48,8 +50,9 @@ function sameAuthor(left: string, right: string): boolean {
   if (a.replaceAll(' ', '') === b.replaceAll(' ', '')) return true;
   const first = a.split(' ');
   const second = b.split(' ');
-  // "R. Lee Smith" and "Robin Lee Smith": the surname and the first initial.
-  return first.length > 1 && second.length > 1 && first.at(-1) === second.at(-1) && first[0][0] === second[0][0];
+  if (first.length < 2 || second.length < 2 || first.at(-1) !== second.at(-1)) return false;
+  // "R. Lee Smith" and "Robin Lee Smith", but not "Mary Smith" and "Mara Smith".
+  return first[0] === second[0] || ((first[0].length === 1 || second[0].length === 1) && first[0][0] === second[0][0]);
 }
 
 /**

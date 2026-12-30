@@ -27,17 +27,18 @@ describe('RomanceIoChecksRepository', () => {
   });
 
   it('maps the due books and the counts', async () => {
-    execute.mockResolvedValueOnce({ rows: [{ book_id: '5', title: 'Bound', authors: ['Mara Quill'], romance_io_id: null }] });
-    await expect(repository.findDue(10)).resolves.toEqual([{ bookId: 5, title: 'Bound', authors: ['Mara Quill'], romanceIoId: null }]);
+    execute.mockResolvedValueOnce({ rows: [{ book_id: '5', title: 'Bound', authors: ['Mara Quill'], chosen_id: null, found_id: 'rio1' }] });
+    await expect(repository.findDue(10)).resolves.toEqual([{ bookId: 5, title: 'Bound', authors: ['Mara Quill'], chosenId: null, foundId: 'rio1' }]);
     execute.mockResolvedValueOnce({ rows: [{ checked: '1', total: '2', marked: '0' }] }).mockResolvedValueOnce({ rows: [] });
     await expect(repository.counts()).resolves.toEqual({ checked: 1, total: 2, marked: 0 });
     await expect(repository.counts()).resolves.toEqual({ checked: 0, total: 0, marked: 0 });
   });
 
-  it('keeps the level read earlier when a look failed', async () => {
-    execute.mockResolvedValueOnce({ rows: [{ book_id: 5 }] }).mockResolvedValueOnce({ rows: [] });
-    await expect(repository.save({ bookId: 5, outcome: 'failed' })).resolves.toBe(true);
-    await expect(repository.save({ bookId: 6, outcome: 'no_match' })).resolves.toBe(false);
+  it('keeps the level read earlier when a look failed, and marks nothing', async () => {
+    execute.mockResolvedValue({ rows: [{ book_id: 5 }] });
+    await expect(repository.record({ bookId: 5, outcome: 'failed' }, 4)).resolves.toBe(false);
+    expect(execute).toHaveBeenCalledTimes(1);
+    await repository.record({ bookId: 5, outcome: 'no_match' }, null);
     expect(statement(0)).not.toContain('level = excluded.level');
     expect(statement(1)).toContain('level = excluded.level');
   });
@@ -50,8 +51,9 @@ describe('RomanceIoChecksRepository', () => {
   });
 
   it('says whether a book was newly marked', async () => {
-    execute.mockResolvedValueOnce({ rows: [{ book_id: 5 }] }).mockResolvedValueOnce({ rows: [] });
-    await expect(repository.markBook(5, 4)).resolves.toBe(true);
-    await expect(repository.markBook(5, 4)).resolves.toBe(false);
+    execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ book_id: 5 }] });
+    await expect(repository.record({ bookId: 5, outcome: 'level', level: 4 }, 4)).resolves.toBe(true);
+    execute.mockResolvedValue({ rows: [] });
+    await expect(repository.record({ bookId: 5, outcome: 'level', level: 2 }, 4)).resolves.toBe(false);
   });
 });

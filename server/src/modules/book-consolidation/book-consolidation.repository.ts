@@ -783,7 +783,17 @@ export class BookConsolidationRepository {
     await tx.execute(sql`update book_dock_kept_files set book_id = ${k} where book_id = ${s}`);
     await tx.execute(sql`update upcoming_releases set owned_book_id = ${k} where owned_book_id = ${s}`);
     await tx.execute(sql`update scan_job_changes set book_id = ${k} where book_id = ${s}`);
-    // Fork: the kept book's explicit flag stands; with none, the source's comes along.
+    // Fork: the kept book's explicit flag stands; with none, the source's comes along, and so does the
+    // Romance.io level behind it. Without that level, the next change of the setting would clear the flag.
+    const flagMoves = sql`
+      exists (select 1 from book_explicit_flags where book_id = ${s} and source = 'romance_io')
+      and exists (select 1 from romance_io_checks where book_id = ${s})
+      and not exists (select 1 from book_explicit_flags where book_id = ${k})`;
+    await tx.execute(sql`delete from romance_io_checks where book_id = ${k} and ${flagMoves}`);
+    await tx.execute(sql`
+      update romance_io_checks set book_id = ${k}
+      where book_id = ${s} and not exists (select 1 from romance_io_checks where book_id = ${k})
+    `);
     await tx.execute(sql`
       update book_explicit_flags set book_id = ${k}
       where book_id = ${s} and not exists (select 1 from book_explicit_flags where book_id = ${k})

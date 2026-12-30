@@ -13,8 +13,10 @@ export interface RomanceIoDueBook {
   bookId: number;
   title: string;
   authors: string[];
-  /** The Romance.io id saved on the book, or the one an earlier look found. */
-  romanceIoId: string | null;
+  /** The Romance.io id saved on the book itself, which someone chose. */
+  chosenId: string | null;
+  /** The id an earlier look found. The book's title may have been corrected since. */
+  foundId: string | null;
 }
 
 /** How many days each answer is trusted before the book is looked up again. */
@@ -22,8 +24,7 @@ const RECHECK_AFTER_DAYS: Record<RomanceIoCheckOutcome, number> = { level: 90, n
 
 /**
  * Books whose explicit flag Romance.io may still decide: nothing else has decided, and it has not
- * marked them already. A marked book with no saved check got its flag in a merge, and is looked up
- * once more for the reason. Without an author a match cannot be told apart, and Romance.io has no comics.
+ * marked them already. Without an author a match cannot be told apart, and Romance.io has no comics.
  */
 function undecided(alsoMarked: boolean): SQL {
   return sql`
@@ -31,7 +32,7 @@ function undecided(alsoMarked: boolean): SQL {
     and coalesce(m.title, '') <> ''
     and exists (select 1 from book_authors ba where ba.book_id = b.id)
     and not exists (select 1 from comic_metadata cm where cm.book_id = b.id)
-    and (e.book_id is null or (e.source = 'romance_io' ${alsoMarked ? sql`` : sql`and (not e.explicit or c.book_id is null)`}))
+    and (e.book_id is null or (e.source = 'romance_io' ${alsoMarked ? sql`` : sql`and not e.explicit`}))
   `;
 }
 
@@ -53,8 +54,14 @@ export class RomanceIoChecksRepository {
       ),
       sql` or `,
     );
-    const result = await this.db.execute<{ book_id: number; title: string; authors: string[]; romance_io_id: string | null }>(sql`
-      select b.id as book_id, m.title, coalesce(p.external_id, c.romance_io_id) as romance_io_id,
+    const result = await this.db.execute<{
+      book_id: number;
+      title: string;
+      authors: string[];
+      chosen_id: string | null;
+      found_id: string | null;
+    }>(sql`
+      select b.id as book_id, m.title, p.external_id as chosen_id, c.romance_io_id as found_id,
         (select array_agg(a.name order by ba.display_order) from book_authors ba join authors a on a.id = ba.author_id where ba.book_id = b.id) as authors
       from books b
       join book_metadata m on m.book_id = b.id
@@ -65,7 +72,13 @@ export class RomanceIoChecksRepository {
       order by c.checked_at asc nulls first, b.id desc
       limit ${limit}
     `);
-    return result.rows.map((row) => ({ bookId: Number(row.book_id), title: row.title, authors: row.authors, romanceIoId: row.romance_io_id }));
+    return result.rows.map((row) => ({
+      bookId: Number(row.book_id),
+      title: row.title,
+      authors: row.authors,
+      chosenId: row.chosen_id,
+      foundId: row.found_id,
+    }));
   }
 
   async counts(): Promise<{ checked: number; total: number; marked: number }> {
@@ -84,12 +97,13 @@ export class RomanceIoChecksRepository {
   }
 
   /**
-   * Stores what a look found. A look that failed keeps the level read earlier. False when the book
-   * was deleted meanwhile.
+   * Stores what a look found and marks the book when its level is high enough, both or neither: a
+   * saved check is not looked at again for weeks. A look that failed keeps the level read earlier.
+   * True when the book was newly marked.
    */
-  async save(row: NewRomanceIoCheckRow): Promise<boolean> {
+  async record(row: NewRomanceIoCheckRow, fromLevel: number | null): Promise<boolean> {
     const failed = row.outcome === 'failed';
-    const result = await this.db.execute(sql`
+    const save = sql`
       insert into romance_io_checks (book_id, outcome, romance_io_id, level, label, checked_at)
       select b.id, ${row.outcome}, ${row.romanceIoId ?? null}, ${row.level ?? null}::real, ${row.label ?? null}, now()
       from books b where b.id = ${row.bookId}
@@ -97,9 +111,13 @@ export class RomanceIoChecksRepository {
         outcome = excluded.outcome,
         checked_at = excluded.checked_at
         ${failed ? sql`` : sql`, romance_io_id = excluded.romance_io_id, level = excluded.level, label = excluded.label`}
-      returning book_id
-    `);
-    return result.rows.length > 0;
+    `;
+    return this.db.transaction(async (tx) => {
+      await tx.execute(save);
+      if (failed || fromLevel === null) return false;
+      const marked = await tx.execute(this.markSql(fromLevel, sql`c.book_id = ${row.bookId}`));
+      return marked.rows.length > 0;
+    });
   }
 
   /**
@@ -119,12 +137,6 @@ export class RomanceIoChecksRepository {
       const marked = fromLevel === null ? null : await tx.execute<{ book_id: number }>(this.markSql(fromLevel, sql`true`));
       return { cleared: idsOf(cleared.rows), marked: idsOf(marked?.rows ?? []) };
     });
-  }
-
-  /** Marks one book when its saved level is high enough. True when it was newly marked. */
-  async markBook(bookId: number, fromLevel: number): Promise<boolean> {
-    const result = await this.db.execute(this.markSql(fromLevel, sql`c.book_id = ${bookId}`));
-    return result.rows.length > 0;
   }
 
   private markSql(fromLevel: number, which: SQL): SQL {

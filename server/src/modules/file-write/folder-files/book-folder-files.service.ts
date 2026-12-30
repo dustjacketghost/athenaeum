@@ -235,6 +235,15 @@ export class BookFolderFilesService implements OnModuleDestroy {
     );
   }
 
+  /**
+   * Fork. Takes over the explicit flag a folder's metadata.json came with, before something other than
+   * a person decides about the book. Only where that file is in use.
+   */
+  async adoptExplicit(bookId: number): Promise<void> {
+    const target = await this.repo.findTarget(bookId);
+    if (target?.metadataJson && target.ownsFolder) await this.explicitFor(bookId, join(target.folderPath, METADATA_JSON_NAME));
+  }
+
   /** Fork. The book's own explicit flag wins; with none, the folder file's flag is kept and becomes the book's. */
   private async explicitFor(bookId: number, metadataPath: string): Promise<boolean> {
     const own = await this.repo.findExplicit(bookId);

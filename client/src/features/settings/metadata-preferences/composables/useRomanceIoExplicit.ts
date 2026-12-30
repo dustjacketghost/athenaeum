@@ -24,20 +24,24 @@ export function useRomanceIoExplicit(providerKey: Ref<string | null>) {
     draft.value = next.fromLevel
   }
 
+  let opening = 0
+
   async function load() {
+    const mine = opening
     try {
       const res = await api(PATH)
       if (!res.ok) throw new Error()
       const body = (await res.json()) as RomanceIoExplicitStatus
-      if (shown.value) apply(body)
+      if (mine === opening) apply(body)
     } catch {
-      loadFailed.value = true
+      if (mine === opening) loadFailed.value = true
     }
   }
 
   watch(
     shown,
     (isShown) => {
+      opening += 1
       status.value = null
       draft.value = null
       loadFailed.value = false

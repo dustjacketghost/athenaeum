@@ -45,6 +45,7 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
   private pass: Promise<void> | null = null;
   private waitUntil = 0;
   private stopping = false;
+  private lastFlagChange: Promise<unknown> = Promise.resolve();
   private unsubscribe: (() => void) | null = null;
   protected pauseMs = PAUSE_BETWEEN_BOOKS_MS;
 
@@ -86,8 +87,16 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
     const startedAt = Date.now();
     this.logger.log(`[${EVENT}_level] [start] userId=${userId} fromLevel=${fromLevel} - applying the spice level`);
     try {
-      await this.appSettings.setValue(ROMANCE_IO_EXPLICIT_LEVEL_KEY, String(fromLevel));
-      const { marked, cleared } = await this.repository.applyLevel(fromLevel === 0 ? null : fromLevel);
+      const { marked, cleared } = await this.oneAtATime(async () => {
+        const before = await this.fromLevel();
+        await this.appSettings.setValue(ROMANCE_IO_EXPLICIT_LEVEL_KEY, String(fromLevel));
+        try {
+          return await this.repository.applyLevel(levelOrNull(fromLevel));
+        } catch (error) {
+          await this.appSettings.setValue(ROMANCE_IO_EXPLICIT_LEVEL_KEY, String(before));
+          throw error;
+        }
+      });
       this.announce([...marked, ...cleared]);
       this.logger.log(
         `[${EVENT}_level] [end] userId=${userId} fromLevel=${fromLevel} durationMs=${Date.now() - startedAt} marked=${marked.length} cleared=${cleared.length} - spice level applied`,
@@ -137,7 +146,7 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
           const look = await this.look(target, book);
           if (look === 'throttled') return;
           totals.looked += 1;
-          const saved = await this.repository.save({ bookId: book.bookId, ...look });
+          if (await this.record(book.bookId, look)) totals.marked += 1;
           if (look.outcome === 'failed') {
             totals.failed += 1;
             failuresInARow += 1;
@@ -147,7 +156,6 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
             }
           } else {
             failuresInARow = 0;
-            if (saved && (await this.markIfReached(book.bookId, look))) totals.marked += 1;
           }
           await new Promise((resolve) => setTimeout(resolve, this.pauseMs));
         }
@@ -160,21 +168,28 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
     }
   }
 
-  private async markIfReached(bookId: number, look: Look): Promise<boolean> {
-    // Read again: the level may have changed while Romance.io was answering.
-    const fromLevel = await this.fromLevel();
-    if (fromLevel === 0 || (look.level ?? 0) < fromLevel) return false;
-    if (!(await this.repository.markBook(bookId, fromLevel))) return false;
-    this.announce([bookId]);
-    return true;
+  private async record(bookId: number, look: Look): Promise<boolean> {
+    // A flag the book's folder came with is taken over first, so Romance.io's cannot stand in for it.
+    if (look.outcome === 'level') await this.folderFiles.adoptExplicit(bookId);
+    const marked = await this.oneAtATime(async () => this.repository.record({ bookId, ...look }, levelOrNull(await this.fromLevel())));
+    if (marked) this.announce([bookId]);
+    return marked;
+  }
+
+  /** The level in force is read and applied in one turn, so a book cannot be marked by a level just replaced. */
+  private oneAtATime<T>(change: () => Promise<T>): Promise<T> {
+    const turn = this.lastFlagChange.then(change);
+    this.lastFlagChange = turn.catch(() => undefined);
+    return turn;
   }
 
   private async look(target: HttpProviderTarget, book: RomanceIoDueBook): Promise<Look | 'throttled'> {
     const startedAt = Date.now();
     try {
-      if (book.romanceIoId) {
-        const known = readRecord(await this.client.lookup(target, book.romanceIoId));
-        if (known) return found(known, false);
+      const knownId = book.chosenId ?? book.foundId;
+      if (knownId) {
+        const known = readRecord(await this.client.lookup(target, knownId));
+        if (known && (book.chosenId || pickRecord(book, [known]))) return found(known, false);
       }
       const query = new URLSearchParams({
         query: searchTitle(book.title),
@@ -186,7 +201,9 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
       if (!Array.isArray(body?.matches)) throw new HttpProviderError('failed', 'search answer has no matches list');
       const records = body.matches.map(readRecord).filter((record): record is RomanceIoRecord => record !== null);
       const match = pickRecord(book, records);
-      return match ? found(match, body.partial === true) : { outcome: 'no_match' };
+      const partial = body.partial === true;
+      if (match) return found(match, partial);
+      return { outcome: partial ? 'failed' : 'no_match' };
     } catch (error) {
       this.logger.warn(
         `[${EVENT}_book] [fail] bookId=${book.bookId} durationMs=${Date.now() - startedAt} ${errorFields(error)} - spice level not read`,
@@ -214,6 +231,10 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
     for (const bookId of bookIds) this.folderFiles.schedule(bookId);
     this.bookChanges.notify({ bookIds });
   }
+}
+
+function levelOrNull(level: RomanceIoExplicitLevel): number | null {
+  return level === 0 ? null : level;
 }
 
 /** A search that was cut short leaves a record without its page, so a missing level means nothing. */

@@ -228,6 +228,19 @@ describe('BookFolderFilesService', () => {
     expect(bookChanges.notify).toHaveBeenCalledWith({ bookIds: [7] });
   });
 
+  it('adopts the explicit flag without writing the folder file, only where the file is in use (fork)', async () => {
+    const original = JSON.stringify({ title: 'From Audiobookshelf', explicit: true });
+    await writeFile(join(folder, 'metadata.json'), original);
+    const used = makeService();
+    await used.service.adoptExplicit(7);
+    expect(used.repo.adoptFileExplicit).toHaveBeenCalledExactlyOnceWith(7);
+    expect(await readFile(join(folder, 'metadata.json'), 'utf8')).toBe(original);
+
+    const unused = makeService({ metadataJson: false });
+    await unused.service.adoptExplicit(7);
+    expect(unused.repo.adoptFileExplicit).not.toHaveBeenCalled();
+  });
+
   it("writes the book's own explicit flag over the one in the folder", async () => {
     await writeFile(join(folder, 'metadata.json'), JSON.stringify({ title: 'From Audiobookshelf', explicit: true }));
     const { service, repo } = makeService({ folderCovers: 'off' });

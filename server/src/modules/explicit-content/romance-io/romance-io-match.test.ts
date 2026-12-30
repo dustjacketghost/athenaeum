@@ -27,8 +27,14 @@ describe('pickRecord', () => {
     expect(pick('Bound', ['Mara Quill'], record('Bound', ['Tess Holloway']))).toBeNull();
     expect(pick('Bound', ['Mara Quill'], record('Bound', []))).toBeNull();
     expect(pick('Bound', ['M. Quill'], record('Bound', ['Mara Quill']))).toBe('Bound');
+    expect(pick('Bound', ['Mary Quill'], record('Bound', ['Mara Quill']))).toBeNull();
+    expect(pick('Bound', ['Mara J. Quill'], record('Bound', ['Mara Quill']))).toBe('Bound');
     expect(pick('Bound', ['E. L. James'], record('Bound', ['EL James']))).toBe('Bound');
     expect(pick('Bound', ['Narrator', 'Mara Quill'], record('Bound', ['Mara Quill']))).toBe('Bound');
+  });
+
+  it('refuses titles that are only punctuation', () => {
+    expect(pick('!!!', ['Mara Quill'], record('???', ['Mara Quill']))).toBeNull();
   });
 
   it('prefers the same title over one that only shares the main part', () => {

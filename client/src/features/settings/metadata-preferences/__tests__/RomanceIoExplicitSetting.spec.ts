@@ -98,4 +98,17 @@ describe('RomanceIoExplicitSetting', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('This setting could not be saved.')
     expect(wrapper.emitted('save')).toBeUndefined()
   })
+
+  it('ignores an answer meant for an earlier opening', async () => {
+    let answerFirst: (response: Response) => void = () => {}
+    api.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve))).mockReturnValueOnce(reply(200, status()))
+    const wrapper = await mountSheet('romanceio')
+    await wrapper.setProps({ open: false })
+    await wrapper.setProps({ open: true })
+    await flushPromises()
+    await wrapper.get('input[type="radio"][value="5"]').setValue()
+    answerFirst(await reply(200, status()))
+    await flushPromises()
+    expect((wrapper.get('input[type="radio"]:checked').element as HTMLInputElement).value).toBe('5')
+  })
 })
