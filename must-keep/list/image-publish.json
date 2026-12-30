@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "Backups and upkeep",
   "what": "GitHub builds the image after every merge once tests pass, and publishes a weekly Athenaeum release.",
-  "prs": [29, 238, 252, 254],
+  "prs": [29, 238, 252, 254, 336],
   "since": "2026-11-13",
   "files": [
     ".github/workflows/fork-publish-latest.yml",
