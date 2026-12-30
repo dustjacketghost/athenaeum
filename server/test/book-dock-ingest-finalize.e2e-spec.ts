@@ -956,6 +956,84 @@ describe('Book Dock ingest + finalize (e2e)', () => {
     });
   });
 
+  it('keeps the audiobook details a merged item was given, through filing, write-back and rescans', async () => {
+    const destination = await createLibraryWithFolder(context, { allowedFormats: ['epub', 'm4b'], fileWriteEnabled: true });
+    const headers = authHeader(context.adminToken);
+    const target = { targetLibraryId: destination.libraryId, targetFolderId: destination.libraryFolderId };
+    const details = {
+      title: 'Merged Details Title',
+      authors: ['Merged Details Author'],
+      description: 'Merged details description',
+      publishedDate: '2024-03-05',
+      publishedYear: 2024,
+    };
+    const m4b = await createM4bFixture(context.fixture.booksPath, `merged-fixtures/${randomUUID()}.m4b`, { title: details.title });
+    const epub = await createEpubFixture(context.fixture.booksPath, `merged-fixtures/${randomUUID()}.epub`, { title: 'The Ebook Title' });
+    const audioRow = await createBookDockRow(context, {
+      fileName: 'merged-details.m4b',
+      content: await readFile(m4b),
+      selectedMetadata: details,
+      ...target,
+    });
+    const ebookRow = await createBookDockRow(context, {
+      fileName: 'merged-details.epub',
+      content: await readFile(epub),
+      embeddedMetadata: { title: 'The Ebook Title', authors: details.authors },
+      ...target,
+    });
+
+    const merged = await context.app.inject({
+      method: 'POST',
+      url: '/api/v1/book-dock/merge',
+      headers,
+      payload: { fileIds: [audioRow.id, ebookRow.id], primaryFileId: audioRow.id },
+    });
+    expect(merged.statusCode).toBe(200);
+    const filed = await context.app.inject({
+      method: 'POST',
+      url: '/api/v1/book-dock/finalize',
+      headers,
+      payload: { fileIds: [audioRow.id] },
+    });
+    const { succeeded, results } = filed.json() as BookDockFinalizeResult;
+    expect(succeeded).toBe(2);
+    const bookId = results[0]!.bookId!;
+
+    const readDetails = async () => {
+      const [row] = await context.db
+        .select({
+          title: schema.bookMetadata.title,
+          description: schema.bookMetadata.description,
+          publishedDate: schema.bookMetadata.publishedDate,
+          publishedYear: schema.bookMetadata.publishedYear,
+        })
+        .from(schema.bookMetadata)
+        .where(eq(schema.bookMetadata.bookId, bookId));
+      return row;
+    };
+    const expected = {
+      title: details.title,
+      description: details.description,
+      publishedDate: details.publishedDate,
+      publishedYear: details.publishedYear,
+    };
+    expect(await readDetails()).toEqual(expected);
+
+    await waitForCondition(async () => {
+      const writes = await context.db
+        .select({ status: schema.fileWriteLog.status })
+        .from(schema.fileWriteLog)
+        .where(eq(schema.fileWriteLog.bookId, bookId));
+      expect(writes).toContainEqual({ status: 'success' });
+    });
+    const { jobId } = await context.app.get(ScannerService).startScan(destination.libraryId, 'manual', true);
+    await waitForCondition(async () => {
+      const [scanJob] = await context.db.select().from(schema.scanJobs).where(eq(schema.scanJobs.id, jobId)).limit(1);
+      expect(scanJob).toMatchObject({ status: 'completed', addedCount: 0, missingCount: 0 });
+    });
+    expect(await readDetails()).toEqual(expected);
+  });
+
   /**
    * Issue 1757: finalize filed audiobooks with no per-file duration, and the player derives progress
    * only from those, so listening stayed at 0% and the book never reached Continue Listening until
