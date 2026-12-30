@@ -21,6 +21,7 @@ const CHAPTER_VERSIONS_KEPT_PER_BOOK = 20;
 export interface StoredChapterState {
   chapters: AudiobookChapter[] | null;
   source: AudiobookChapterSource | null;
+  updatedAt: Date | null;
 }
 
 export interface ChapterVersionWrite {
@@ -31,6 +32,8 @@ export interface ChapterVersionWrite {
 
 export interface ChapterMutationOptions {
   expectedRevision?: string;
+  /** Fork: whether the revision found now is still the expected one; plain equality when left out. */
+  isExpectedRevision?: (current: string) => boolean;
   locked?: boolean;
   requireUnlocked?: boolean;
 }
@@ -67,12 +70,12 @@ export class AudiobookChaptersRepository {
 
   async findChapterState(bookId: number): Promise<StoredChapterState | null> {
     const [row] = await this.db
-      .select({ chapters: bookMetadata.chapters, source: bookMetadata.chaptersSource })
+      .select({ chapters: bookMetadata.chapters, source: bookMetadata.chaptersSource, updatedAt: bookMetadata.chaptersUpdatedAt })
       .from(bookMetadata)
       .where(eq(bookMetadata.bookId, bookId))
       .limit(1);
     if (!row) return null;
-    return { chapters: (row.chapters as AudiobookChapter[] | null) ?? null, source: row.source ?? null };
+    return { chapters: (row.chapters as AudiobookChapter[] | null) ?? null, source: row.source ?? null, updatedAt: row.updatedAt ?? null };
   }
 
   async writeChapters(bookId: number, values: ChapterWrite): Promise<void> {
@@ -151,9 +154,10 @@ export class AudiobookChaptersRepository {
         .from(bookFiles)
         .where(eq(bookFiles.bookId, bookId))
         .for('share');
+      const isExpected = options.isExpectedRevision ?? ((current: string) => current === options.expectedRevision);
       if (
         options.expectedRevision !== undefined &&
-        computeChapterEditorRevision({ ...state, chapters: state.chapters as AudiobookChapter[] | null }, tracks) !== options.expectedRevision
+        !isExpected(computeChapterEditorRevision({ ...state, chapters: state.chapters as AudiobookChapter[] | null }, tracks))
       ) {
         throw new ConflictException({ message: 'Chapters changed since they were loaded', errorCode: BOOK_CHAPTERS_ERROR_CODES.stale });
       }

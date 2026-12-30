@@ -10360,6 +10360,8 @@
           "writing": "Writing to files",
           "progress": "Writing {percent}",
           "waiting": "Waiting",
+          "waitingPercent": "Waiting {percent}",
+          "earlierWrite": "Finishing an earlier file update",
           "finishing": "Finishing",
           "confirmTitle": "Write chapters into the audio files?",
           "confirmDescription": "{count, plural, one {This rewrites the book's audio file with these chapters.} other {This rewrites the book's # audio files with these chapters.}} The audio itself is copied unchanged. Anyone streaming the book right now may need to restart it, and phones that already downloaded it keep their copy until it is downloaded again.",

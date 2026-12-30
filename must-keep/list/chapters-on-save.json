@@ -3,8 +3,8 @@
   "name": "Chapters written into the file on save",
   "kind": "feature",
   "area": "Audiobooks",
-  "what": "Saving chapters can write them to the file, with a lookup tolerance and progress in the save button.",
-  "prs": [21, 297, 262, 260],
+  "what": "Saving chapters can write them to the file, with a lookup tolerance and progress in the save button, also while an earlier file update runs. The fork's own file updates never make a chapter draft count as out of date.",
+  "prs": [21, 297, 262, 260, 331],
   "since": "2026-11-12",
   "files": [
     "client/src/features/book/components/detail/chapters/ChapterWriteProgress.vue",
@@ -13,16 +13,22 @@
     "server/src/modules/chapter-health/chapter-auto-apply-settings.controller.ts",
     "server/src/modules/chapter-health/chapter-auto-apply-settings.service.test.ts",
     "server/src/modules/chapter-health/chapter-auto-apply-settings.service.ts",
-    "server/src/modules/chapter-health/dto/chapter-auto-apply-settings.dto.ts"
+    "server/src/modules/chapter-health/dto/chapter-auto-apply-settings.dto.ts",
+    "client/src/features/book/composables/useEarlierFileWrite.ts"
   ],
   "contains": [
     {
       "file": "client/src/features/book/components/detail/chapters/ChapterSaveBar.vue",
-      "text": ["autoWrite", "ChapterWriteProgress"]
+      "text": ["autoWrite", "ChapterWriteProgress", "earlierWrite"]
     },
     {
       "file": "client/src/features/book/components/detail/tabs/ChaptersTab.vue",
-      "text": ["writeSavedChapters", "operationLine"]
+      "text": [
+        "writeSavedChapters",
+        "operationLine",
+        "useEarlierFileWrite(",
+        "writeAfterSave"
+      ]
     },
     {
       "file": "client/src/features/library/components/LibraryCreatorFileWrite.vue",
@@ -66,11 +72,35 @@
     },
     {
       "file": "server/src/modules/chapter-editor/chapter-editor.service.ts",
-      "text": ["writeAppliedChapters", "runtimeToleranceMs"]
+      "text": [
+        "writeAppliedChapters",
+        "runtimeToleranceMs",
+        "isSameRevision(baseRevision, context.revision)"
+      ]
     },
     {
       "file": "server/src/modules/chapter-health/chapter-health.module.ts",
       "text": ["ChapterAutoApplySettingsController"]
+    },
+    {
+      "file": "server/src/modules/audiobook-chapters/audiobook-chapters.service.ts",
+      "text": ["isSameRevision(", "trackFileRewrites(", "trackRename"]
+    },
+    {
+      "file": "server/src/modules/audiobook-chapters/audiobook-chapters.repository.ts",
+      "text": ["isExpectedRevision"]
+    },
+    {
+      "file": "server/src/modules/chapter-editor/chapter-editor.controller.ts",
+      "text": ["fileWriteActivity"]
+    },
+    {
+      "file": "server/src/modules/file-write/file-write.service.ts",
+      "text": ["trackFileRewrites(bookId)", "metadataWriteActivity"]
+    },
+    {
+      "file": "server/src/modules/file-write/file-rename.service.ts",
+      "text": ["trackRename(bookId, rename)"]
     }
   ]
 }

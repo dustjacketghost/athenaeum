@@ -7,15 +7,18 @@ const props = defineProps<{
   /** 0 to 100; null while the write waits its turn. */
   percent: number | null
   compact: boolean
+  /** The percent is of an earlier write this one has to wait for. */
+  waiting?: boolean
 }>()
 
 const { t } = useI18n()
 
 const label = computed(() => {
-  if (props.percent === null) return t('book.detail.chapters.writeFiles.waiting')
+  if (props.percent === null || (props.waiting && props.percent >= 100)) return t('book.detail.chapters.writeFiles.waiting')
   if (props.percent >= 100) return t('book.detail.chapters.writeFiles.finishing')
   const percent = formatPercent(props.percent / 100)
-  return props.compact ? percent : t('book.detail.chapters.writeFiles.progress', { percent })
+  if (props.compact) return percent
+  return props.waiting ? t('book.detail.chapters.writeFiles.waitingPercent', { percent }) : t('book.detail.chapters.writeFiles.progress', { percent })
 })
 const clipPath = computed(() => `inset(0 ${100 - (props.percent ?? 0)}% 0 0)`)
 </script>
@@ -25,7 +28,7 @@ const clipPath = computed(() => `inset(0 ${100 - (props.percent ?? 0)}% 0 0)`)
     class="overflow-hidden rounded-md bg-foreground/15 font-semibold tabular-nums text-foreground"
     :class="compact ? 'text-xs' : 'text-sm'"
     role="progressbar"
-    :aria-label="t('book.detail.chapters.writeFiles.writing')"
+    :aria-label="waiting ? t('book.detail.chapters.writeFiles.earlierWrite') : t('book.detail.chapters.writeFiles.writing')"
     :aria-valuenow="percent ?? undefined"
     aria-valuemin="0"
     aria-valuemax="100"

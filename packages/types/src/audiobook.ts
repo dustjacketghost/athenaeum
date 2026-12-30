@@ -376,6 +376,13 @@ export interface NarratorRef {
 }
 
 export type BookChapterJobKind = "write" | "read" | "revert";
+/** Whether the book's own files are being rewritten with new metadata, which a chapter save has to wait for. */
+export interface BookFileWriteActivity {
+  active: boolean;
+  /** How much of the files is copied, 0 to 100; null when that is unknown. */
+  percent: number | null;
+}
+
 export interface BookChapterJobState {
   id: string;
   kind: BookChapterJobKind;

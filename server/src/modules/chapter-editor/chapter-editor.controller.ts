@@ -68,6 +68,12 @@ export class ChapterEditorController {
     return this.jobs.status(bookId, jobId, user);
   }
 
+  @Get('file-write')
+  @RequirePermission(Permission.LibraryEditMetadata)
+  fileWriteActivity(@Param('bookId', ParseIntPipe) bookId: number, @CurrentUser() user: RequestUser) {
+    return this.service.fileWriteActivity(bookId, user);
+  }
+
   @Get()
   getState(@Param('bookId', ParseIntPipe) bookId: number, @CurrentUser() user: RequestUser) {
     return this.service.getState(bookId, user);

@@ -6,6 +6,7 @@ import {
   computeAudiobookManifestRevision,
   computeLayoutManifestRevision,
   computeAudiobookPositionsKey,
+  computeChapterEditorRevision,
   isFileDerivedChapterSource,
   normalizeAudiobookChapters,
   audiobookLayout,
@@ -20,9 +21,14 @@ import { AudiobookChaptersRepository, type ChapterMutationOptions } from './audi
 
 type TrackRow = Omit<Awaited<ReturnType<AudiobookChaptersRepository['findTrackRows']>>[number], 'fileHash' | 'chapterWriteProvenance'>;
 
+/** Fork: enough for the files of a large bulk write; the oldest are forgotten first. */
+const MAX_CARRIED_REVISIONS = 20_000;
+
 @Injectable()
 export class AudiobookChaptersService {
   private readonly logger = new Logger(AudiobookChaptersService.name);
+  /** Fork: each editor revision that our own rewrite of a file replaced, with the one that took its place. */
+  private readonly carriedRevisions = new Map<string, string>();
 
   constructor(
     private readonly repo: AudiobookChaptersRepository,
@@ -58,6 +64,72 @@ export class AudiobookChaptersService {
     const revision = computeLayoutManifestRevision(tracks, chapters);
     const positionsKey = layout.preferred ? computeAudiobookPositionsKey(tracks) : legacyKey;
     return { revision, positionsKey, layout, legacyKey };
+  }
+
+  /**
+   * Fork: whether a draft built on `expected` still fits `current`. Writing tags or chapters into a file
+   * changes its hash, and so the revision, but moves no audio, so it must not read as someone else's edit.
+   */
+  isSameRevision(expected: string, current: string): boolean {
+    const seen = new Set<string>();
+    let revision: string | undefined = expected;
+    while (revision !== undefined && !seen.has(revision)) {
+      if (revision === current) return true;
+      seen.add(revision);
+      revision = this.carriedRevisions.get(revision);
+    }
+    return false;
+  }
+
+  /**
+   * Fork: call under the book's lock before rewriting its files, then hand the result each file's new
+   * hash before it is stored, so the revisions on both sides of the rewrite are known to be the same list.
+   */
+  async trackFileRewrites(bookId: number): Promise<(fileId: number, fileHash: string) => void> {
+    const [state, rows] = await Promise.all([this.repo.findChapterState(bookId), this.repo.findTrackRows(bookId)]);
+    const tracks = rows.map((row) => ({ ...row }));
+    let revision = computeChapterEditorRevision(state, tracks);
+    return (fileId, fileHash) => {
+      const track = tracks.find((row) => row.id === fileId);
+      if (!track) return;
+      track.fileHash = fileHash;
+      const next = computeChapterEditorRevision(state, tracks);
+      this.carryRevision(revision, next);
+      revision = next;
+    };
+  }
+
+  /**
+   * Fork: the same for a rename, which moves the files but leaves the audio alone. Tracks without a sort order
+   * play in path order, so a rename that changes what plays when is a real change. Call under the book's lock.
+   */
+  async trackRename<T>(bookId: number, rename: () => Promise<T>): Promise<T> {
+    const [state, before] = await Promise.all([this.repo.findChapterState(bookId), this.repo.findTrackRows(bookId)]);
+    const result = await rename();
+    const [newState, after] = await Promise.all([this.repo.findChapterState(bookId), this.repo.findTrackRows(bookId)]);
+    const newPaths = new Map(after.map((row) => [row.id, row.absolutePath]));
+    const moved = before.map((row) => ({ ...row, absolutePath: newPaths.get(row.id) ?? row.absolutePath }));
+    const current = computeChapterEditorRevision(newState, after);
+    const playback = (rows: typeof before) =>
+      audiobookLayout(rows)
+        .tracks.map((track) => track.id)
+        .join();
+    if (playback(before) === playback(after) && computeChapterEditorRevision(state, moved) === current)
+      this.carryRevision(computeChapterEditorRevision(state, before), current);
+    return result;
+  }
+
+  private carryRevision(from: string, to: string): void {
+    if (from === to) return;
+    this.carriedRevisions.delete(from);
+    this.carriedRevisions.set(from, to);
+    if (this.carriedRevisions.size > MAX_CARRIED_REVISIONS) this.carriedRevisions.delete(this.carriedRevisions.keys().next().value!);
+  }
+
+  private withCarriedRevision(options: ChapterMutationOptions | undefined): ChapterMutationOptions | undefined {
+    const expected = options?.expectedRevision;
+    if (expected === undefined) return options;
+    return { ...options, isExpectedRevision: (current) => this.isSameRevision(expected, current) };
   }
 
   withWriteSnapshot<T>(bookId: number, write: (markWritten: () => Promise<void>) => Promise<T>): Promise<T> {
@@ -173,7 +245,12 @@ export class AudiobookChaptersService {
     versions.push({ chapters: next, source, createdBy: userId });
 
     await this.recordCurrentRevision(bookId);
-    await this.repo.writeChaptersWithVersions(bookId, { chapters: next, ...chapterProvenance(next, source, userId) }, versions, options);
+    await this.repo.writeChaptersWithVersions(
+      bookId,
+      { chapters: next, ...chapterProvenance(next, source, userId) },
+      versions,
+      this.withCarriedRevision(options),
+    );
     this.rescore(bookId);
   }
 
@@ -190,7 +267,12 @@ export class AudiobookChaptersService {
       if (next) versions.push({ chapters: next, source: 'embedded', createdBy: userId });
 
       await this.recordCurrentRevision(bookId);
-      await this.repo.writeChaptersWithVersions(bookId, { chapters: next, ...chapterProvenance(next, 'embedded') }, versions, options);
+      await this.repo.writeChaptersWithVersions(
+        bookId,
+        { chapters: next, ...chapterProvenance(next, 'embedded') },
+        versions,
+        this.withCarriedRevision(options),
+      );
       this.rescore(bookId);
     });
   }

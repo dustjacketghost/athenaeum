@@ -13,6 +13,7 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { pathsReferToSameEntry } from '../../common/utils/path-identity.utils';
 import { resolveSingleFileBookPath } from '../../common/utils/book-path.utils';
 import { AppSettingsService } from '../app-settings/app-settings.service';
+import { AudiobookChaptersService } from '../audiobook-chapters/audiobook-chapters.service';
 import { BookConsolidationService } from '../book-consolidation/book-consolidation.service';
 import type { BookCoverSlotRow } from '../book-cover-store/book-cover-store.repository';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
@@ -59,6 +60,7 @@ export class FileRenameService implements OnModuleDestroy {
     private readonly coverStore: BookCoverStore,
     private readonly consolidation: BookConsolidationService,
     @Optional() private readonly coverReconciler?: CoverSlotReconciler,
+    @Optional() private readonly audiobookChapters?: AudiobookChaptersService,
   ) {
     this.debounceMs = resolvePositiveInteger(this.config.get('fileWrite.debounceMs'), DEFAULT_RENAME_DEBOUNCE_MS);
   }
@@ -104,7 +106,7 @@ export class FileRenameService implements OnModuleDestroy {
   }
 
   async performRename(bookId: number, userId: number, force = false, suppressNotification = false): Promise<FileRenameResult> {
-    return this.lockService.withLock(bookOperationLockKey(bookId), () => this.performRenameLocked(bookId, userId, force, suppressNotification));
+    return this.renameLocked(bookId, () => this.performRenameLocked(bookId, userId, force, suppressNotification));
   }
 
   /**
@@ -113,7 +115,11 @@ export class FileRenameService implements OnModuleDestroy {
    * asks for that to be put right; with neither on, nothing is renamed.
    */
   async renameAfterFilesJoined(bookId: number, userId: number): Promise<FileRenameResult> {
-    return this.lockService.withLock(bookOperationLockKey(bookId), () => this.performRenameLocked(bookId, userId, false, true, true));
+    return this.renameLocked(bookId, () => this.performRenameLocked(bookId, userId, false, true, true));
+  }
+
+  private renameLocked(bookId: number, rename: () => Promise<FileRenameResult>): Promise<FileRenameResult> {
+    return this.lockService.withLock(bookOperationLockKey(bookId), () => this.audiobookChapters?.trackRename(bookId, rename) ?? rename());
   }
 
   private async performRenameLocked(
