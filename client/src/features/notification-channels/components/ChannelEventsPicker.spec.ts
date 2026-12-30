@@ -56,6 +56,25 @@ describe('ChannelEventsPicker', () => {
     expect(radios(wrapper, 0).map((radio) => radio.attributes('tabindex'))).toEqual(['0', '-1', '-1'])
   })
 
+  it('switches off requests made by admins, and keeps that through another preset', async () => {
+    const wrapper = mountPicker()
+    const admins = () => wrapper.get('[role="switch"][aria-label="Include requests made by admins"]')
+    expect(admins().attributes('aria-checked')).toBe('true')
+
+    await admins().trigger('click')
+    expect(wrapper.props('modelValue').skipAdminRequests).toBe(true)
+    await radios(wrapper, 0)[2]!.trigger('click')
+    expect(wrapper.props('modelValue')).toEqual({ ...channelPresetEvents('everything', 'shared'), skipAdminRequests: true })
+
+    await admins().trigger('click')
+    expect(wrapper.props('modelValue')).toEqual(channelPresetEvents('everything', 'shared'))
+  })
+
+  it('has no such switch in a channel of a reader, who hears of their own doing in no channel', () => {
+    const wrapper = mountPicker(personalEventScope({ isSuperuser: true, permissions: [] }))
+    expect(wrapper.find('[role="switch"]').exists()).toBe(false)
+  })
+
   it('has one tab stop in each group', () => {
     const wrapper = mountPicker()
 

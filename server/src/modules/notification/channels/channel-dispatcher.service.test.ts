@@ -100,6 +100,16 @@ describe('ChannelDispatcher', () => {
     expect(queued).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves a request by an admin out of a shared channel that skips those, whatever its preset', async () => {
+    const skipping = { ...channelPresetEvents('everything', 'shared'), skipAdminRequests: true };
+    const { send, deliveries } = make([listening(1), listening(2, { events: skipping })]);
+    await send({ ...request, adminRequest: true });
+    await send(request);
+
+    const told = deliveries.enqueue.mock.calls.map(([{ targets }]) => targets.map((t: { channelId: number }) => t.channelId));
+    expect(told).toEqual([[1], [1, 2]]);
+  });
+
   it('stores nothing of the book or the person for a channel that hides them', async () => {
     const { send, deliveries } = make([listening(1, { hideDetails: true })]);
     await send(request);

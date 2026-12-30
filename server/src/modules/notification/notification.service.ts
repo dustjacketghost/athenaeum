@@ -48,10 +48,12 @@ export interface NotifyPayload {
   facts?: ChannelFacts;
   /** Fork: which notification channels hear of it when not all should. `personal` leaves out the shared ones. */
   channels?: 'none' | 'personal';
+  /** Fork: a book request nobody but an admin made, which a shared channel can leave out. */
+  adminRequest?: boolean;
   scope: NotificationScope;
 }
 
-export type ChannelOnlyPayload = Pick<NotifyPayload, 'facts' | 'scope' | 'actionUrl' | 'causedByUserId'>;
+export type ChannelOnlyPayload = Pick<NotifyPayload, 'facts' | 'scope' | 'actionUrl' | 'causedByUserId' | 'adminRequest'>;
 
 @Injectable()
 export class NotificationService {

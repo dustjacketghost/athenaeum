@@ -7,12 +7,14 @@ import {
   NotificationLevel,
   availableLevelsForCategory,
   channelLevel,
+  withAdminRequestsOf,
   type ChannelEvents,
   type ChannelOffer,
   type ChannelPreset,
   type ChannelRequestEvent,
 } from '@bookorbit/types'
 
+import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { handleRadioGroupKeydown } from '@/lib/roving-index'
 import {
   chosenPreset,
@@ -95,24 +97,35 @@ function presetTabStop(preset: ChannelPreset, index: number): number {
   return pickedPreset.value === preset || (!picked && index === 0) ? 0 : -1
 }
 
+/** Fork: the choice about requests by admins stays while the rest is chosen anew. */
+function update(events: ChannelEvents) {
+  emit('update:modelValue', withAdminRequestsOf(props.modelValue, events))
+}
+function handleAdminRequests(include: boolean) {
+  const events = { ...props.modelValue }
+  if (include) delete events.skipAdminRequests
+  else events.skipAdminRequests = true
+  emit('update:modelValue', events)
+}
+
 function handlePreset(preset: ChannelPreset) {
-  emit('update:modelValue', presetEvents(preset, props.scope))
+  update(presetEvents(preset, props.scope))
 }
 function handleLevel(offer: ChannelOffer, level: NotificationLevel) {
   const { modelValue, scope } = props
   if (offer === 'newBooks') {
     if (level === newBooksLevel(modelValue)) return
     const chosenBefore = libraries.value ?? (scope.libraryIds ? [...scope.libraryIds] : 'all')
-    emit('update:modelValue', withNewBooks(modelValue, scope, level === 'off' ? 'off' : chosenBefore))
+    update(withNewBooks(modelValue, scope, level === 'off' ? 'off' : chosenBefore))
     return
   }
-  emit('update:modelValue', offer === 'bookRequests' ? withRequestLevel(modelValue, scope, level) : withLevel(modelValue, scope, offer, level))
+  update(offer === 'bookRequests' ? withRequestLevel(modelValue, scope, level) : withLevel(modelValue, scope, offer, level))
 }
 function handleLibraries(value: 'all' | number[]) {
-  emit('update:modelValue', withNewBooks(props.modelValue, props.scope, value))
+  update(withNewBooks(props.modelValue, props.scope, value))
 }
 function handleRequestEvent(requestEvent: ChannelRequestEvent, event: Event) {
-  emit('update:modelValue', withRequestEvent(props.modelValue, props.scope, requestEvent, (event.target as HTMLInputElement).checked))
+  update(withRequestEvent(props.modelValue, props.scope, requestEvent, (event.target as HTMLInputElement).checked))
 }
 function handleToggleOpen() {
   open.value = !open.value
@@ -250,6 +263,18 @@ function handleToggleOpen() {
                 />
                 <span class="min-w-0">{{ t(`notificationChannels.events.requestEvents.${requestEvent}`) }}</span>
               </label>
+            </div>
+            <!-- Fork: an admin who asks for a book already knows about it. -->
+            <div
+              v-if="offer === 'bookRequests' && scope.kind === 'shared' && chosen.length > 0"
+              class="flex min-h-[41px] items-center justify-between gap-3 px-3 ps-[37px] @lg:px-3.5 @lg:ps-[39px]"
+            >
+              <span class="min-w-0 text-[13px] text-foreground">{{ t('notificationChannels.events.adminRequests') }}</span>
+              <ToggleSwitch
+                :model-value="!modelValue.skipAdminRequests"
+                :aria-label="t('notificationChannels.events.adminRequests')"
+                @update:model-value="handleAdminRequests"
+              />
             </div>
           </template>
         </div>

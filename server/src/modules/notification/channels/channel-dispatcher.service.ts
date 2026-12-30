@@ -36,7 +36,7 @@ const CHANNELS_AT_ONCE = 1_000;
 /** An event as the bell is told of it. Its title and message stay there. */
 export interface ChannelAnnouncement extends Pick<
   NotifyPayload,
-  'facts' | 'scope' | 'actionUrl' | 'actionUrlFor' | 'sharedActionUrl' | 'causedByUserId' | 'channels'
+  'facts' | 'scope' | 'actionUrl' | 'actionUrlFor' | 'sharedActionUrl' | 'causedByUserId' | 'channels' | 'adminRequest'
 > {
   event: ChannelEvent;
   /**
@@ -83,7 +83,18 @@ export class ChannelDispatcher implements OnApplicationShutdown {
   }
 
   /** Never throws: a fault here must not cost anybody the bell. All of it is copied, so the caller may change its own afterwards. */
-  dispatch({ event, facts, scope, actionUrl, actionUrlFor, sharedActionUrl, causedByUserId, channels, withoutRequested }: ChannelAnnouncement): void {
+  dispatch({
+    event,
+    facts,
+    scope,
+    actionUrl,
+    actionUrlFor,
+    sharedActionUrl,
+    causedByUserId,
+    channels,
+    adminRequest,
+    withoutRequested,
+  }: ChannelAnnouncement): void {
     if (!channelReaches(event, 'personal')) return;
     if (this.pending.length >= MAX_PENDING_EVENTS) {
       if (this.lost === 0) {
@@ -104,6 +115,7 @@ export class ChannelDispatcher implements OnApplicationShutdown {
         sharedActionUrl,
         causedByUserId,
         channels,
+        adminRequest,
         withoutRequested:
           withoutRequested && new Map([...withoutRequested].map(([userId, left]) => [userId, left && cleanChannelFacts(event, left)])),
         at: this.now(),
@@ -185,6 +197,7 @@ export class ChannelDispatcher implements OnApplicationShutdown {
     const groupKey = channelGroupKey(event, facts);
     return listening
       .filter((channel) => channel.userId === null && channelWants(channel.events, event, facts))
+      .filter((channel) => !(pending.adminRequest && channel.events.skipAdminRequests))
       .flatMap((channel) => {
         const told = factsFor(channel, pending);
         return told ? this.target(channel, { ...told, path }, groupKey) : [];

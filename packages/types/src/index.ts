@@ -53,7 +53,6 @@ export * from "./book-dock";
 export * from "./book-originals";
 export * from "./book-request";
 export * from "./book-request-automation";
-export * from "./book-request-alerts";
 export * from "./genre-policy";
 export * from "./book-request-destination";
 export * from "./book-request-narrator";

@@ -31,6 +31,7 @@ import { ChannelTestLimiter } from './channels/channel-test-limiter';
 import { ChannelWorker } from './channels/channel-worker.service';
 import { DeviceAlerts } from './channels/device-alerts.service';
 import { DeviceKeys } from './channels/device-keys.service';
+import { ForkChannelImport } from './channels/fork-channel-import.service';
 import { MyChannelsController } from './channels/my-channels.controller';
 import { MyChannelsService } from './channels/my-channels.service';
 import { NewBooksAnnouncer } from './channels/new-books-announcer.service';
@@ -88,7 +89,8 @@ import { NotificationService } from './notification.service';
     DeviceAlerts,
     ChannelConfirmations,
     TelegramChatsService,
+    ForkChannelImport,
   ],
-  exports: [NotificationService, ChannelAdapterRegistry, NewBooksAnnouncer],
+  exports: [NotificationService, ChannelAdapterRegistry, NewBooksAnnouncer, ForkChannelImport],
 })
 export class NotificationModule {}

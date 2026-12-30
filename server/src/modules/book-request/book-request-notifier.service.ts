@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ChannelOnlyEvent, NotificationType, Permission, type ChannelFacts } from '@bookorbit/types';
 import type { StoredBookRequestMediaKind } from '@bookorbit/types';
 
@@ -8,7 +8,6 @@ import type { RequestUser } from '../../common/types/request-user';
 import { NewBooksAnnouncer } from '../notification/channels/new-books-announcer.service';
 import { NotificationService, type NotifyPayload } from '../notification/notification.service';
 import { ContentFilterRepository } from '../user/content-filter.repository';
-import { BookRequestAlertService } from './book-request-alerts.service';
 import { BookRequestRepository, type AnnouncedBookRequest } from './book-request.repository';
 
 export interface RequestNotification {
@@ -43,13 +42,12 @@ export class BookRequestNotifier {
     private readonly libraries: LibraryService,
     private readonly contentFilters: ContentFilterRepository,
     private readonly newBooks: NewBooksAnnouncer,
-    @Optional() private readonly alerts?: BookRequestAlertService,
   ) {}
 
   /**
-   * Fork. A new request, announced to approvers in the app and to admins outside it. One that is
-   * approved on the way in still reaches the bell, so an instance with auto-approval on is not
-   * silent about who asked for what. Whoever asked is left out, since they know what they asked.
+   * Fork. A new request, announced to approvers. One that is approved on the way in still reaches
+   * the bell, so an instance with auto-approval on is not silent about who asked for what. Whoever
+   * asked is left out, since they know what they asked.
    */
   async announceNewRequest(input: {
     requester: RequestUser;
@@ -61,8 +59,6 @@ export class BookRequestNotifier {
     waitingKinds?: StoredBookRequestMediaKind[];
   }): Promise<void> {
     const { requester, bookTitle, mediaKinds, approved, requestId, waitingKinds = mediaKinds } = input;
-    this.alerts?.announce({ requester, title: bookTitle, mediaKinds, approved });
-
     const both = mediaKinds.length > 1 ? ' as an ebook and an audiobook' : '';
     const askers = await this.askersWhoManageRequests(requestId);
     const meta = { requestId, bookTitle, requesterName: requester.name, bothFormats: mediaKinds.length > 1, approved };
@@ -103,6 +99,7 @@ export class BookRequestNotifier {
       scope: { kind: 'permission', permission: Permission.ManageBookRequests },
       actionUrl: requestLink(requestId, false),
       causedByUserId: requesterId,
+      ...(await this.adminRequestMark(requestId)),
       ...(announced ? { facts: requestFacts(announced, { requestId, bothFormats }, null) } : {}),
     });
   }
@@ -180,6 +177,14 @@ export class BookRequestNotifier {
     return userIds.filter((userId) => !askers.has(userId));
   }
 
+  /** Fork. Set when nobody but an admin asked for this book, since a channel can leave such requests out. */
+  private async adminRequestMark(requestId: number): Promise<{ adminRequest?: true }> {
+    const askers = new Set(await this.askersWhoManageRequests(requestId));
+    if (askers.size === 0) return {};
+    const interested = await this.repo.findInterestedUserIds(requestId).catch(() => []);
+    return interested.length > 0 && interested.every((userId) => askers.has(userId)) ? { adminRequest: true } : {};
+  }
+
   /** Best effort, like the dispatch it serves: a failed lookup sends the notice rather than losing it. */
   private async askersWhoManageRequests(requestId: number): Promise<number[]> {
     try {
@@ -203,7 +208,12 @@ export class BookRequestNotifier {
     // Facts only make a channel's message better, so the announcement goes out without them too.
     const announced = await this.repo.findAnnounced(payload.meta.requestId).catch(this.warn(type, 'request details not read'));
     await this.notifications
-      .notify({ type, ...payload, ...(announced ? { facts: requestFacts(announced, factsMeta, bookId) } : {}) })
+      .notify({
+        type,
+        ...payload,
+        ...(await this.adminRequestMark(payload.meta.requestId)),
+        ...(announced ? { facts: requestFacts(announced, factsMeta, bookId) } : {}),
+      })
       .catch(this.warn(type, 'notification dispatch failed'));
   }
 

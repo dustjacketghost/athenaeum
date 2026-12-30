@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -96,6 +97,11 @@ export class SharedChannelEventsDto extends ChannelEventsDto implements ChannelE
 
   @Validate(NewBooksConstraint)
   newBooks: ChannelEvents['newBooks'];
+
+  /** Fork. */
+  @MayBeLeftOut()
+  @IsBoolean()
+  skipAdminRequests?: boolean;
 }
 
 export class PersonalChannelEventsDto extends ChannelEventsDto implements ChannelEvents {

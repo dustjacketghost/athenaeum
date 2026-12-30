@@ -217,6 +217,8 @@ export interface ChannelEvents {
   levels: Partial<Record<ChannelLevelCategory, NotificationLevel>>;
   /** Library ids, or everything a channel may hear of. A personal channel has `off` or `all`. */
   newBooks: "off" | "all" | number[];
+  /** Fork, shared channels: leaves out what admins ask for themselves. Counts beside any preset. */
+  skipAdminRequests?: boolean;
 }
 
 /** Requests that went wrong or wait for somebody: what a reader's "Problems" stands for. */
@@ -289,7 +291,12 @@ export function presetWithinLibraries(preset: ChannelPreset, libraryIds: readonl
 
 /** What a saved channel sends today. Only a choice made by hand is the list that was saved. */
 export function currentChannelEvents(events: ChannelEvents, kind: ChannelKind): ChannelEvents {
-  return events.preset === "custom" ? events : channelPresetEvents(events.preset, kind);
+  return events.preset === "custom" ? events : withAdminRequestsOf(events, channelPresetEvents(events.preset, kind));
+}
+
+/** Fork. The choice about requests by admins belongs to the channel, so another preset does not undo it. */
+export function withAdminRequestsOf({ skipAdminRequests }: ChannelEvents, events: ChannelEvents): ChannelEvents {
+  return skipAdminRequests ? { ...events, skipAdminRequests } : events;
 }
 
 const NOTIFICATION_LEVELS: readonly string[] = Object.values(NotificationLevel);

@@ -302,6 +302,21 @@ describe('BookRequestNotifier own requests', () => {
     expect(notifications.notify.mock.calls).toEqual([[nobody], [nobody]]);
   });
 
+  it("marks a request that is only an admin's own, so a channel can leave it out", async () => {
+    const own = makeNotifier([3], [3], 5, [], [], [3]);
+    await own.notifier.notifyBookAvailable(7, 42, available);
+    await own.notifier.announceAutoApproved(7, { requesterId: 3, bothFormats: false });
+    expect(own.notifications.notify).toHaveBeenCalledWith(expect.objectContaining({ adminRequest: true }));
+    expect(own.notifications.tellChannels.mock.calls[0]![1]).toMatchObject({ adminRequest: true });
+
+    const joined = makeNotifier([3, 4], [3, 4], 5, [], [], [3]);
+    const onBehalf = makeNotifier([4], [4], 5, [], [], [9]);
+    for (const { notifier, notifications } of [joined, onBehalf]) {
+      await notifier.notifyBookAvailable(7, 42, available);
+      expect(notifications.notify.mock.calls[0]![0]).not.toHaveProperty('adminRequest');
+    }
+  });
+
   it('still tells a requester who does not manage requests', async () => {
     const { notifier, notifications } = makeNotifier([3], [3], 5, [], [], []);
 
