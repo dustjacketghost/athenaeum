@@ -1,0 +1,44 @@
+{
+  "id": "dock-match-score",
+  "name": "Matches scored on every detail",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "A match is scored on all its details, not just title and author.",
+  "prs": [322],
+  "since": "2026-12-29",
+  "files": [
+    "client/src/features/book-dock/components/BookDockMatchBadge.vue",
+    "client/src/features/book-dock/components/__tests__/BookDockMatchBadge.spec.ts",
+    "server/src/modules/book-dock/book-dock-match-score.test.ts",
+    "server/src/modules/book-dock/book-dock-match-score.ts",
+    "server/src/modules/book-dock/book-dock-match-title.ts",
+    "server/src/modules/book-dock/book-dock-rescore.service.test.ts",
+    "server/src/modules/book-dock/book-dock-rescore.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "packages/types/src/book-dock.ts",
+      "text": ["BookDockConfidencePart"]
+    },
+    {
+      "file": "server/src/common/constants/app-settings.constants.ts",
+      "text": ["BOOK_DOCK_MATCH_RULES_VERSION"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-ingest.service.ts",
+      "text": ["computeConfidenceBreakdown"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.module.ts",
+      "text": ["BookDockRescoreService"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.repository.ts",
+      "text": ["BookDockRescoreRow", "embeddedMetadata"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.service.ts",
+      "text": ["computeConfidenceBreakdown"]
+    }
+  ]
+}

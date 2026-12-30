@@ -1,0 +1,26 @@
+{
+  "id": "covers-stay-still",
+  "name": "Covers stay still and sharp on hover",
+  "kind": "decision",
+  "area": "Appearance",
+  "what": "Grid covers don't zoom or blur when pointed at.",
+  "prs": [163],
+  "since": "2026-12-04",
+  "contains": [
+    {
+      "file": "client/src/assets/theme/tokens.css",
+      "text": ["--cover-hover-transform: none;"]
+    }
+  ],
+  "absent": [
+    {
+      "file": "client/src/assets/theme/tokens.css",
+      "text": ["--cover-hover-transform: scale"]
+    },
+    {
+      "file": "client/src/features/book/components/BookCoverCard.vue",
+      "text": ["hover-blur"]
+    }
+  ],
+  "look": "Point at a cover in the library grid."
+}

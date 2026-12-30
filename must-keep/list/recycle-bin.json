@@ -1,0 +1,46 @@
+{
+  "id": "recycle-bin",
+  "name": "Deleted books go to a recycle bin",
+  "kind": "feature",
+  "area": "Library",
+  "what": "Tools has a recycle bin that deleted books can come back from.",
+  "prs": [74],
+  "since": "2026-11-15",
+  "files": [
+    "client/src/features/tools/recycle-bin/views/RecycleBinView.spec.ts",
+    "client/src/features/tools/recycle-bin/views/RecycleBinView.vue",
+    "packages/types/src/recycle-bin.ts",
+    "server/src/modules/recycle-bin/dto/recycle-bin.dto.ts",
+    "server/src/modules/recycle-bin/lib/recycle-bin-store.test.ts",
+    "server/src/modules/recycle-bin/lib/recycle-bin-store.ts",
+    "server/src/modules/recycle-bin/recycle-bin.controller.ts",
+    "server/src/modules/recycle-bin/recycle-bin.service.test.ts",
+    "server/src/modules/recycle-bin/recycle-bin.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["recycle-bin"]
+    },
+    {
+      "file": "packages/types/src/index.ts",
+      "text": ["recycle-bin"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["RecycleBinModule"]
+    },
+    {
+      "file": "server/src/modules/book/book.module.ts",
+      "text": ["RecycleBinModule"]
+    },
+    {
+      "file": "server/src/modules/book/book.repository.ts",
+      "text": ["findRecycleBinFilesByBookIds"]
+    },
+    {
+      "file": "server/src/modules/book/book.service.ts",
+      "text": ["absolutePaths", "recycleBin"]
+    }
+  ]
+}

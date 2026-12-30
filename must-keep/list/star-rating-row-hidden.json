@@ -1,0 +1,19 @@
+{
+  "id": "star-rating-row-hidden",
+  "name": "No star Rating row in the metadata editors",
+  "kind": "decision",
+  "area": "Ratings",
+  "what": "The star rating is set on the book page, not in Edit Metadata or the Book Dock editor.",
+  "prs": [264],
+  "since": "2026-12-20",
+  "absent": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["form.rating = ", "v-if=\"form.rating\""]
+    },
+    {
+      "file": "client/src/features/book-dock/components/editor/BookDockCatalogCard.vue",
+      "text": ["form.rating = ", "v-if=\"form.rating\""]
+    }
+  ]
+}

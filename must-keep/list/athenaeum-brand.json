@@ -1,0 +1,28 @@
+{
+  "id": "athenaeum-brand",
+  "name": "The Athenaeum name and temple logo",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "The name, logo, icons and sign-in picture are put in when the image is built.",
+  "prs": [184, 189, 206],
+  "since": "2026-12-08",
+  "files": [
+    "client/fork-brand/public/athenaeum-sidebar-logo.png",
+    "client/fork-brand/public/athenaeum-sign-in.webp",
+    "client/fork-brand/public/favicon.ico",
+    "client/fork-brand/public/fork-brand.css",
+    "client/fork-brand/rebrand.mjs",
+    "client/fork-brand/rebrand.spec.mjs"
+  ],
+  "contains": [
+    {
+      "file": "Dockerfile",
+      "text": ["fork-brand"]
+    },
+    {
+      "file": "Dockerfile",
+      "text": ["RUN node client/fork-brand/rebrand.mjs client"]
+    }
+  ],
+  "look": "The sidebar's name and temple logo, and the browser tab's icon."
+}

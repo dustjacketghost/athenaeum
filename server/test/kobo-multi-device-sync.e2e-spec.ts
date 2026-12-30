@@ -10,6 +10,7 @@ import * as schema from '../src/db/schema';
 import { LibraryRepository } from '../src/modules/library/library.repository';
 import { KoboDeliveryService } from '../src/modules/kobo/services/kobo-delivery.service';
 import { SYNC_PAGE_SIZE } from '../src/modules/kobo/services/kobo-sync.service';
+import { MetadataRecalculationTrigger, MetadataScoreService } from '../src/modules/metadata-score/metadata-score.service';
 import { waitForCondition } from './e2e/app-harness';
 import { createEpubFixture } from './e2e/reader-state-isolation/reader-state-isolation-fixture-builder';
 import {
@@ -425,6 +426,22 @@ describe('Kobo multi-device library sync (e2e)', { timeout: 180_000 }, () => {
     expect((await snapshotState(targetBookId)).every((row) => row.synced)).toBe(true);
     const sourceAfterEcho = await sync(deviceA);
     expect(entitlementIds(sourceAfterEcho.entries)).toEqual([]);
+  });
+
+  it('sends nothing again when every metadata score is worked out anew', async () => {
+    expect(await drain(deviceA)).toEqual([]);
+    await ctx.db.execute(sql`update book_metadata set metadata_score = null where book_id = ${bookIds[0]!}`);
+
+    const scores = ctx.app.get(MetadataScoreService);
+    await vi.waitFor(() => expect(scores.requestRecalculation(MetadataRecalculationTrigger.MANUAL).started).toBe(true), { timeout: 20_000 });
+    await vi.waitFor(() => expect(scores.getRecalculationStatus().state).toBe('completed'), { timeout: 20_000 });
+
+    const [rescored] = await ctx.db
+      .select({ metadataScore: schema.bookMetadata.metadataScore })
+      .from(schema.bookMetadata)
+      .where(eq(schema.bookMetadata.bookId, bookIds[0]!));
+    expect(rescored!.metadataScore).not.toBeNull();
+    expect(await drain(deviceA)).toEqual([]);
   });
 
   it('fans metadata and delivery changes out to every device independently', async () => {

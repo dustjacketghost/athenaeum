@@ -1,0 +1,55 @@
+{
+  "id": "dock-both-formats",
+  "name": "Look up ebook and audiobook details together",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "A docked file gets both formats' details, and books always show the audiobook fields.",
+  "prs": [26],
+  "since": "2026-11-12",
+  "files": [
+    "server/src/modules/book-dock/book-dock-both-formats.test.ts",
+    "server/src/modules/book-dock/book-dock-both-formats.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-dock/components/BookDockFileSheet.vue",
+      "text": [
+        "const { saved, saveError, saveMetadata, setTarget, coverUrl } = useBookDockDetail()"
+      ]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["durationLabel"]
+    },
+    {
+      "file": "client/src/features/book/composables/useMetadataEditor.ts",
+      "text": ["includeAudioMetadata.value = true"]
+    },
+    {
+      "file": "packages/types/src/book-dock.ts",
+      "text": ["otherFormatCoverUrl"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["otherMedium"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-ingest.service.ts",
+      "text": ["MediumLookup", "otherMedium"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-metadata.utils.ts",
+      "text": ["otherFormatCoverUrl"]
+    },
+    {
+      "file": "server/src/modules/book-dock/dto/index.ts",
+      "text": ["otherFormatCoverUrl"]
+    },
+    {
+      "file": "server/src/modules/book/utils/build-book-detail-supplemental-fields.ts",
+      "text": [
+        "audioMetadata: buildAudioMetadata(narratorRows, audioMeta, chapters),"
+      ]
+    }
+  ]
+}

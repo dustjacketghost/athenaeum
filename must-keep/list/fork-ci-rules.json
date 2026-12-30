@@ -1,0 +1,24 @@
+{
+  "id": "fork-ci-rules",
+  "name": "BookOrbit's branch and issue rules stay off here",
+  "kind": "decision",
+  "area": "Backups and upkeep",
+  "what": "BookOrbit's own rules about branch names, linked issues and translations only run in its repository.",
+  "prs": [59, 158, 187, 191],
+  "since": "2026-11-14",
+  "contains": [
+    {
+      "file": ".github/workflows/ci.yml",
+      "text": [
+        "if: github.repository == 'bookorbit/bookorbit' && github.event.pull_request.user.login",
+        "if: github.repository == 'bookorbit/bookorbit' || !startsWith(github.head_ref, 'upstream-sync-')"
+      ]
+    },
+    {
+      "file": ".github/workflows/release.yml",
+      "text": [
+        "if: github.repository == 'bookorbit/bookorbit' && github.event.pull_request.user.login"
+      ]
+    }
+  ]
+}

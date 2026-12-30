@@ -1,0 +1,42 @@
+{
+  "id": "solid-icons",
+  "name": "Solid icons when on, and arrows for sorting",
+  "kind": "feature",
+  "area": "Appearance",
+  "what": "Icons are outlined and turn solid when on, loading shows the orbit spinner, and every sort sign is an arrow.",
+  "prs": [299, 307],
+  "since": "2026-12-27",
+  "files": [
+    "client/fork-icons/apply.mjs",
+    "client/fork-icons/apply.spec.mjs",
+    "client/fork-icons/solid-icons.css",
+    "client/src/features/age-groups/__tests__/AgeGroupBadge.spec.ts",
+    "client/src/features/age-groups/__tests__/genre-icons.spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/admin/components/SortableColumnHeader.vue",
+      "text": ["ArrowUpDown"]
+    },
+    {
+      "file": "client/src/features/book-requests/components/RequestListTable.vue",
+      "text": ["ArrowUpDown"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/reading-log/ReadingLogLedger.vue",
+      "text": ["ArrowUpDown", "ArrowDown"]
+    },
+    {
+      "file": "client/src/features/series/components/SeriesIndexTable.vue",
+      "text": ["ArrowDown"]
+    },
+    {
+      "file": "client/src/features/taxonomy/components/TaxonomyIndexTable.vue",
+      "text": ["ArrowDown"]
+    },
+    {
+      "file": "client/src/features/tools/entity-manager/components/EntitySortableHeader.vue",
+      "text": ["ArrowUpDown"]
+    }
+  ]
+}

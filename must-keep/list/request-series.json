@@ -1,0 +1,39 @@
+{
+  "id": "request-series",
+  "name": "The series on every request",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Requests show their series and number, and keep it for Book Dock.",
+  "prs": [319],
+  "since": "2026-12-29",
+  "files": [
+    "client/src/features/book-requests/__tests__/useRequestSeriesLine.spec.ts",
+    "client/src/features/book-requests/components/RequestColumnsMenu.vue",
+    "client/src/features/book-requests/components/RequestSeriesLine.vue",
+    "client/src/features/book-requests/composables/useRequestSeriesLine.ts",
+    "server/src/modules/new-releases/release-request.test.ts",
+    "server/src/modules/new-releases/release-request.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-requests/components/RequestListTable.vue",
+      "text": ["useRequestSeriesLine"]
+    },
+    {
+      "file": "client/src/features/book-requests/composables/useRequestSubmission.ts",
+      "text": ["return Number.isFinite(parsed) && parsed >= 0 ? parsed : null"]
+    },
+    {
+      "file": "packages/types/src/app-info.ts",
+      "text": ["book-request-decimal-series"]
+    },
+    {
+      "file": "server/src/db/schema/book-requests.ts",
+      "text": ["seriesIndex: real('series_index'),"]
+    },
+    {
+      "file": "server/src/modules/book-request/dto/create-book-request.dto.ts",
+      "text": ["IsNumber"]
+    }
+  ]
+}

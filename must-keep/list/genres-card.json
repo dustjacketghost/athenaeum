@@ -1,0 +1,27 @@
+{
+  "id": "genres-card",
+  "name": "Genres & tags in one labelled card",
+  "kind": "feature",
+  "area": "Genres, tags and age groups",
+  "what": "The book page shows genres with their icons and tags in one box, which stay visible on hover.",
+  "prs": [230, 222],
+  "since": "2026-12-14",
+  "files": [
+    "client/src/features/age-groups/__tests__/AppearanceAgeGroupSettings.spec.ts",
+    "client/src/features/age-groups/__tests__/genre-icons.spec.ts",
+    "client/src/features/age-groups/components/AppearanceAgeGroupSettings.vue",
+    "client/src/features/age-groups/composables/useAgeGroupDisplay.ts",
+    "client/src/features/age-groups/lib/genre-icons.ts",
+    "client/src/features/book/components/detail/details/BookGenresTagsCard.vue"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/details/BookTaxonomyPill.vue",
+      "text": ["iconOnlyLabel", "TaxonomyIcon"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["BookGenresTagsCard"]
+    }
+  ]
+}

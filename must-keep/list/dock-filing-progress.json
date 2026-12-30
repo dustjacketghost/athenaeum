@@ -1,0 +1,79 @@
+{
+  "id": "dock-filing-progress",
+  "name": "Progress while filing",
+  "kind": "feature",
+  "area": "Book Dock",
+  "what": "Filing many files shows how far it is.",
+  "prs": [289, 291],
+  "since": "2026-12-26",
+  "files": [
+    "client/src/features/book-dock/components/BookDockFilingBar.vue",
+    "client/src/features/book-dock/components/BookDockFilingPanel.vue",
+    "client/src/features/book-dock/components/BookDockFilingStrip.vue",
+    "client/src/features/book-dock/components/__tests__/BookDockFilingStrip.spec.ts",
+    "client/src/features/book-dock/composables/__tests__/useBookDockFilings.spec.ts",
+    "client/src/features/book-dock/composables/useBookDockFilings.ts",
+    "server/src/modules/book-dock/book-dock-filing-runs.service.test.ts",
+    "server/src/modules/book-dock/book-dock-filing-runs.service.ts",
+    "server/src/modules/book-dock/book-dock-missed-match.service.test.ts",
+    "server/src/modules/book-dock/book-dock-missed-match.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/auth/composables/useAuth.ts",
+      "text": ["resetBookDockFilings"]
+    },
+    {
+      "file": "client/src/features/book-dock/components/BookDockFinalizeDialog.vue",
+      "text": ["BookDockFilingPanel", "useBookDockFilings"]
+    },
+    {
+      "file": "client/src/features/book-dock/composables/useBookDockFinalize.ts",
+      "text": ["useBookDockFilings", "resultAfterCutOff"]
+    },
+    {
+      "file": "client/src/features/book-dock/composables/useBookDockSummary.ts",
+      "text": ["disconnectBookDockSocket"]
+    },
+    {
+      "file": "client/src/features/notifications/lib/system-notification-copy.ts",
+      "text": ["dockStoppedMessage"]
+    },
+    {
+      "file": "client/src/views/BookDockView.vue",
+      "text": ["BookDockFinalizeInitialJoin", "revealFinalizeWindow"]
+    },
+    {
+      "file": "packages/types/src/book-dock.ts",
+      "text": ["BookDockFilingProgress"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": ["BookDockFilingRun", "stopRequested"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.controller.ts",
+      "text": ["ParseUUIDPipe", "filingRuns"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.gateway.ts",
+      "text": ["userRoom"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.module.ts",
+      "text": ["BookDockFilingRunsService", "BookDockMissedMatchService"]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock.repository.ts",
+      "text": ["mergedIntoId", "countForFiling"]
+    },
+    {
+      "file": "server/src/modules/scanner/scanner.service.ts",
+      "text": ["booksAddedListeners"]
+    },
+    {
+      "file": "server/src/modules/upload/upload-processor.service.ts",
+      "text": ["reportBooksAdded"]
+    }
+  ]
+}

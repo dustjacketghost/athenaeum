@@ -1,0 +1,31 @@
+{
+  "id": "old-sign-in",
+  "name": "The sign-in page Hads kept",
+  "kind": "decision",
+  "area": "Appearance",
+  "what": "The sign-in page stays as it was before BookOrbit's redesign of December 2026.",
+  "since": "2026-12-16",
+  "files": [
+    "client/fork-brand/old-sign-in/features/auth/ForgotPasswordPage.vue",
+    "client/fork-brand/old-sign-in/features/auth/LoginPage.vue",
+    "client/fork-brand/old-sign-in/features/auth/MagicLinkLoginView.vue",
+    "client/fork-brand/old-sign-in/features/auth/OidcCallbackPage.vue",
+    "client/fork-brand/old-sign-in/features/auth/RegisterPage.vue",
+    "client/fork-brand/old-sign-in/features/auth/ResetPasswordPage.vue",
+    "client/fork-brand/old-sign-in/features/auth/SetupPage.vue",
+    "client/fork-brand/old-sign-in/features/auth/components/AuthAlert.vue",
+    "client/fork-brand/old-sign-in/features/auth/components/AuthField.vue",
+    "client/fork-brand/old-sign-in/features/auth/components/AuthPlate.vue"
+  ],
+  "contains": [
+    {
+      "file": "client/fork-brand/rebrand.mjs",
+      "text": [
+        "export const OLD_SIGN_IN = {",
+        "for (const [file, pinned] of Object.entries(OLD_SIGN_IN))",
+        "'src/features/auth/LoginPage.vue':"
+      ]
+    }
+  ],
+  "look": "The sign-in page of a built image: the bookplate card over the temple picture."
+}

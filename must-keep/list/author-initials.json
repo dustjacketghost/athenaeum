@@ -1,0 +1,45 @@
+{
+  "id": "author-initials",
+  "name": "Initials written as A.J.",
+  "kind": "feature",
+  "area": "Authors",
+  "what": "Spaced initials are written together for authors and narrators.",
+  "prs": [63],
+  "since": "2026-11-14",
+  "files": [
+    "server/src/common/utils/person-name.utils.test.ts",
+    "server/src/common/utils/person-name.utils.ts",
+    "server/src/modules/metadata/person-name-backfill.repository.ts",
+    "server/src/modules/metadata/person-name-backfill.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/modules/authors/authors.service.ts",
+      "text": ["normalizePersonName"]
+    },
+    {
+      "file": "server/src/modules/entity-manager/strategies/author.strategy.ts",
+      "text": ["normalizePersonNameKey"]
+    },
+    {
+      "file": "server/src/modules/entity-manager/strategies/junction-entity.strategy.ts",
+      "text": ["tidyName"]
+    },
+    {
+      "file": "server/src/modules/entity-manager/strategies/narrator.strategy.ts",
+      "text": ["joinNameInitials"]
+    },
+    {
+      "file": "server/src/modules/metadata/metadata.module.ts",
+      "text": ["PersonNameBackfillRepository"]
+    },
+    {
+      "file": "server/src/modules/metadata/metadata.service.ts",
+      "text": ["normalizePersonNameKey", "normalizePersonName"]
+    },
+    {
+      "file": "server/src/modules/narrator/narrator.repository.ts",
+      "text": ["normalizePersonNameKey", "normalizePersonName"]
+    }
+  ]
+}

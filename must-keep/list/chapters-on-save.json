@@ -1,0 +1,76 @@
+{
+  "id": "chapters-on-save",
+  "name": "Chapters written into the file on save",
+  "kind": "feature",
+  "area": "Audiobooks",
+  "what": "Saving chapters can write them to the file, with a lookup tolerance and progress in the save button.",
+  "prs": [21, 297, 262, 260],
+  "since": "2026-11-12",
+  "files": [
+    "client/src/features/book/components/detail/chapters/ChapterWriteProgress.vue",
+    "client/src/features/book/components/detail/tabs/__tests__/ChaptersTab.leave.spec.ts",
+    "client/src/features/tools/chapter-health/components/__tests__/ChapterHealthLookupPanel.spec.ts",
+    "server/src/modules/chapter-health/chapter-auto-apply-settings.controller.ts",
+    "server/src/modules/chapter-health/chapter-auto-apply-settings.service.test.ts",
+    "server/src/modules/chapter-health/chapter-auto-apply-settings.service.ts",
+    "server/src/modules/chapter-health/dto/chapter-auto-apply-settings.dto.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/chapters/ChapterSaveBar.vue",
+      "text": ["autoWrite", "ChapterWriteProgress"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/ChaptersTab.vue",
+      "text": ["writeSavedChapters", "operationLine"]
+    },
+    {
+      "file": "client/src/features/library/components/LibraryCreatorFileWrite.vue",
+      "text": ["fileWriteChaptersOnSave"]
+    },
+    {
+      "file": "client/src/features/library/components/LibraryCreatorModal.vue",
+      "text": ["fileWriteChaptersOnSave"]
+    },
+    {
+      "file": "client/src/features/library/composables/useLibraryCreator.ts",
+      "text": ["fileWriteChaptersOnSave"]
+    },
+    {
+      "file": "client/src/features/tools/api/chapter-health.ts",
+      "text": ["ChapterAutoApplySettings"]
+    },
+    {
+      "file": "client/src/features/tools/chapter-health/components/ChapterHealthLookupPanel.vue",
+      "text": ["CHAPTER_RUNTIME_TOLERANCE", "runtimeToleranceSeconds"]
+    },
+    {
+      "file": "client/src/features/tools/chapter-health/views/ChapterHealthView.vue",
+      "text": ["savingTolerance", "autoApply"]
+    },
+    {
+      "file": "packages/types/src/audiobook.ts",
+      "text": ["CHAPTER_RUNTIME_TOLERANCE", "percent?: number;"]
+    },
+    {
+      "file": "packages/types/src/library.ts",
+      "text": ["fileWriteChaptersOnSave"]
+    },
+    {
+      "file": "server/src/db/schema/libraries.ts",
+      "text": ["file_write_chapters_on_save"]
+    },
+    {
+      "file": "server/src/modules/chapter-editor/chapter-auto-apply.ts",
+      "text": ["DEFAULT_RUNTIME_TOLERANCE_MS"]
+    },
+    {
+      "file": "server/src/modules/chapter-editor/chapter-editor.service.ts",
+      "text": ["writeAppliedChapters", "runtimeToleranceMs"]
+    },
+    {
+      "file": "server/src/modules/chapter-health/chapter-health.module.ts",
+      "text": ["ChapterAutoApplySettingsController"]
+    }
+  ]
+}

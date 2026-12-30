@@ -1,0 +1,21 @@
+{
+  "id": "users-preset",
+  "name": "Requests, email and notifications in the standard user preset",
+  "kind": "feature",
+  "area": "Backups and upkeep",
+  "what": "New people on the standard preset get those permissions.",
+  "prs": [99],
+  "since": "2026-11-17",
+  "contains": [
+    {
+      "file": "client/src/features/admin/lib/permission-presets.ts",
+      "between": ["const STANDARD_PRESET", "PERMISSION_PRESETS"],
+      "text": [
+        "Permission.BookRequestAccess,",
+        "Permission.BookRequestAutoApprove,",
+        "Permission.EmailSend,",
+        "Permission.NotificationAccess,"
+      ]
+    }
+  ]
+}
