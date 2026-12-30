@@ -410,6 +410,23 @@ describe('useMetadataDiff', () => {
     expect(diff.buildPatch().formPatch).toMatchObject({ publishedDate: '1965-08-01', publishedYear: 1965 })
   })
 
+  it('keeps a full date when all fields are taken from a result that only knows the year', () => {
+    const diff = setup(
+      { provider: 'google', providerId: 'g1', title: 'Google Title', publishedYear: 2024 },
+      { current: { ...mockCurrent, publishedDate: '2024-03-05', publishedYear: 2024 } },
+    )
+    const count = diff.takeAllCount.value
+    diff.takeAll()
+    const { formPatch } = diff.buildPatch()
+    expect(formPatch.title).toBe('Google Title')
+    expect(formPatch).not.toHaveProperty('publishedDate')
+    expect(formPatch).not.toHaveProperty('publishedYear')
+
+    diff.setField('publishedDate', 'use')
+    expect(diff.buildPatch().formPatch).toMatchObject({ publishedDate: null, publishedYear: 2024 })
+    expect(diff.staged.value).toHaveLength(count + 1)
+  })
+
   it('uses the publishedYear lock for publishedDate picks', () => {
     const diff = setup(
       { provider: 'google', providerId: 'g1', title: 'Google Title', publishedDate: '1965-08-01', publishedYear: 1965 },

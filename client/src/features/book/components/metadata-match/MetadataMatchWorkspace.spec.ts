@@ -249,6 +249,73 @@ describe('MetadataMatchWorkspace', () => {
     wrapper.unmount()
   })
 
+  describe('a description picked from another result (fork)', () => {
+    const described: MetadataCandidate = { ...goodreads, description: '<p>A <b>criminal</b> mastermind.</p>' }
+    const book = { ...current, description: '<p>Old words.</p>' }
+
+    async function pickFromOther(active: MetadataCandidate = amazon) {
+      const wrapper = mountWorkspace({ current: book, results: [described, active] })
+      await wrapper
+        .findAll('button')
+        .find((button) => button.text().startsWith('All fields'))!
+        .trigger('click')
+      const row = () => fieldRow(wrapper, 'description')
+      await row().get('[aria-expanded="false"]').trigger('click')
+      await row()
+        .findAll('button')
+        .find((button) => button.text() === 'Use this')!
+        .trigger('click')
+      return wrapper
+    }
+
+    function applied(wrapper: VueWrapper) {
+      return (wrapper.emitted('apply')![0] as [MetadataDiffApply])[0].formPatch
+    }
+
+    async function apply(wrapper: VueWrapper) {
+      await wrapper
+        .findAll('footer button')
+        .find((button) => button.text().startsWith('Apply'))!
+        .trigger('click')
+    }
+
+    it('is applied with the rest', async () => {
+      const wrapper = await pickFromOther()
+      await choose(wrapper, 'publisher', 'Use')
+      await apply(wrapper)
+      expect(applied(wrapper)).toMatchObject({ description: described.description, publisher: 'Disney Hyperion' })
+      wrapper.unmount()
+    })
+
+    it.each([
+      ['has no description', amazon],
+      ['has the description the book already has', { ...amazon, description: book.description }],
+    ])('survives pressing Use again when the open result %s', async (_, active) => {
+      const wrapper = await pickFromOther(active)
+      await choose(wrapper, 'description', 'Use')
+      await apply(wrapper)
+      expect(applied(wrapper).description).toBe(described.description)
+      wrapper.unmount()
+    })
+
+    it('is dropped, not emptied, by the keyboard toggle when the open result has no description', async () => {
+      const wrapper = await pickFromOther()
+      await choose(wrapper, 'publisher', 'Use')
+      await fieldRow(wrapper, 'description').trigger('keydown', { key: ' ' })
+      await apply(wrapper)
+      expect(applied(wrapper)).not.toHaveProperty('description')
+      wrapper.unmount()
+    })
+
+    it("still switches to the open result's own description on Use", async () => {
+      const wrapper = await pickFromOther({ ...amazon, description: '<p>Another blurb.</p>' })
+      await choose(wrapper, 'description', 'Use')
+      await apply(wrapper)
+      expect(applied(wrapper).description).toBe('<p>Another blurb.</p>')
+      wrapper.unmount()
+    })
+  })
+
   describe('metadata cache', () => {
     const cacheInfo = (candidate: MetadataCandidate) =>
       candidate.provider === 'amazon' ? { fetchedAt: '2026-10-01T00:00:00.000Z', stale: true } : null

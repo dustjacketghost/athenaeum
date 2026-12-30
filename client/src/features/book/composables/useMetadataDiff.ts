@@ -531,7 +531,9 @@ export function useMetadataDiff(input: MetadataDiffInput) {
   function toggleField(key: DiffFieldKey) {
     const field = fields.value.find((f) => f.key === key)
     if (!field) return
-    setField(key, field.pickedFromActive ? 'keep' : pickDecision(field.key))
+    // Fork: with nothing to use in the active result, toggling a value picked from another drops it.
+    const drops = field.pickedFromActive || (field.pickedCandidate !== null && !field.hasDiff)
+    setField(key, drops ? 'keep' : pickDecision(field.key))
   }
 
   function pickCover(candidate: MetadataCandidate | null) {
@@ -550,13 +552,18 @@ export function useMetadataDiff(input: MetadataDiffInput) {
     if (!state.currentUrl && state.active && !state.locked && !state.picked && !state.active.broken) pickCover(state.active.candidate)
   }
 
+  /** Fork: a bare year is left out when the book has the full date in that year, as it would erase the day. */
+  function isTakenWithAll(field: DiffField): boolean {
+    return !field.isLocked && isActionable(field.kind) && field.minorReason !== 'yearOnly'
+  }
+
   /**
    * Every difference the active result has. Like the automatic fetch, it never swaps a cover for
    * art of the other shape; the cover's own control still can.
    */
   function takeAll() {
     for (const field of fields.value) {
-      if (field.isLocked || !isActionable(field.kind)) continue
+      if (!isTakenWithAll(field)) continue
       setField(field.key, pickDecision(field.key))
     }
     const state = cover.value
@@ -567,7 +574,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
   const takeAllCount = computed(() => {
     const state = cover.value
     const coverCounts = !!state.active && !state.locked && !state.active.broken && (state.active.fit !== 'mismatch' || !state.currentUrl)
-    return fields.value.filter((field) => !field.isLocked && isActionable(field.kind)).length + (coverCounts ? 1 : 0)
+    return fields.value.filter(isTakenWithAll).length + (coverCounts ? 1 : 0)
   })
 
   const fillEmptyCount = computed(() => {
