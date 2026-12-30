@@ -1,0 +1,71 @@
+{
+  "id": "ai-backup-models",
+  "name": "Backup models when one fails",
+  "kind": "feature",
+  "area": "AI",
+  "what": "Each AI slot can fall back to two more models, and requests retry without settings a model lacks.",
+  "prs": [172, 179, 190],
+  "since": "2026-12-06",
+  "files": [
+    "client/src/features/ai/components/AiSlotBackups.vue",
+    "client/src/features/ai/lib/ai-slot-backups.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/ai/components/AiSlotRow.vue",
+      "text": ["backupsProblem", "AiBackupDraft"]
+    },
+    {
+      "file": "client/src/features/jobs/components/JobDetailLine.vue",
+      "text": ["modelUses", "modelUse"]
+    },
+    {
+      "file": "packages/types/src/ai-jobs.ts",
+      "text": ["backups?: Array<{ connectionId: number; model: string }>;"]
+    },
+    {
+      "file": "packages/types/src/ai.ts",
+      "text": ["AiSlotBackup"]
+    },
+    {
+      "file": "packages/types/src/jobs.ts",
+      "text": ["JobModelUse"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-job-runner.service.ts",
+      "text": ["AI_JOBS_FALLBACK_DEMOTE_AFTER", "AiJobSlotModel"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-job.repository.ts",
+      "text": ["jsonb_array_elements"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/ai-jobs.ports.ts",
+      "text": ["AiJobModelUse"]
+    },
+    {
+      "file": "server/src/modules/ai-jobs/story-guide-job-source.ts",
+      "text": ["AiJobModelUse", "JobModelUse"]
+    },
+    {
+      "file": "server/src/modules/ai/adapters/ai-adapter.interface.ts",
+      "text": ["fallbackParameters"]
+    },
+    {
+      "file": "server/src/modules/ai/adapters/openai-chat.adapter.ts",
+      "text": ["OPENROUTER_NO_ENDPOINT"]
+    },
+    {
+      "file": "server/src/modules/ai/ai-admin.service.ts",
+      "text": ["AiSlotBackup", "checkedBackups"]
+    },
+    {
+      "file": "server/src/modules/ai/ai-client.service.ts",
+      "text": ["fallbackParameters", "fellThrough"]
+    },
+    {
+      "file": "server/src/modules/ai/ai-client.types.ts",
+      "text": ["fellThrough"]
+    }
+  ]
+}

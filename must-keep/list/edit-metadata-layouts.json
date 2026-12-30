@@ -1,0 +1,66 @@
+{
+  "id": "edit-metadata-layouts",
+  "name": "Property sheet and editing on the Details page",
+  "kind": "feature",
+  "area": "Metadata",
+  "what": "Edit Metadata can be the Property sheet, or happen in place on the Details page.",
+  "prs": [267, 268, 61],
+  "since": "2026-11-14",
+  "files": [
+    "client/src/features/book/components/detail/layouts/BookDetailsInPlace.vue",
+    "client/src/features/book/components/detail/layouts/__tests__/BookDetailsInPlace.spec.ts",
+    "client/src/features/book/components/detail/layouts/editing/EditColophon.vue",
+    "client/src/features/book/components/detail/layouts/editing/EditIdentity.vue",
+    "client/src/features/book/components/detail/layouts/editing/EditMoreDetails.vue",
+    "client/src/features/book/components/detail/tabs/sheet/EditMetadataSheet.vue",
+    "client/src/features/book/components/detail/tabs/sheet/SheetLockButton.vue",
+    "client/src/features/book/components/detail/tabs/sheet/SheetRow.vue",
+    "client/src/features/book/components/detail/tabs/sheet/__tests__/EditMetadataSheet.spec.ts",
+    "client/src/features/book/components/detail/tabs/sheet/edit-metadata-sheet.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/composables/useDisplaySettings.ts",
+      "text": ["DEFAULT_EDIT_METADATA_LAYOUT", "normalizeEditMetadataLayout"]
+    },
+    {
+      "file": "client/src/composables/useDisplaySettingsSync.ts",
+      "text": ["editMetadataLayout"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/BookDetailTabs.vue",
+      "text": ["useEditOnDetailsPage"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/DetailsTab.vue",
+      "text": ["BookMetadataLockField", "BookDetailsInPlace"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["useDisplaySettings", "EDIT_METADATA_SHEET"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceLayoutSettings.vue",
+      "text": ["EditMetadataLayout", "editMetadataLayout"]
+    },
+    {
+      "file": "client/src/views/BookDetailView.vue",
+      "text": ["showsDetailsTab"]
+    },
+    {
+      "file": "packages/types/src/display-preferences.ts",
+      "text": ["EditMetadataLayout", "EDIT_METADATA_LAYOUTS"]
+    },
+    {
+      "file": "server/src/modules/user-preferences/user-preferences.service.ts",
+      "text": ["EDIT_METADATA_LAYOUTS"]
+    }
+  ],
+  "watch": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "why": "a field added here also has to go in the Property sheet and EditMoreDetails.vue"
+    }
+  ],
+  "look": "Edit Metadata as the Property sheet and on the Details page."
+}

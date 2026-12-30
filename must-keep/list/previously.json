@@ -1,0 +1,61 @@
+{
+  "id": "previously",
+  "name": "Previously in this series",
+  "kind": "feature",
+  "area": "AI",
+  "what": "A recap of the earlier books, with the story so far and names to tap.",
+  "prs": [170, 192],
+  "since": "2026-12-06",
+  "files": [
+    "client/src/features/story-guide/components/RecapText.vue",
+    "client/src/features/story-guide/components/SeriesRecapBookCard.vue",
+    "client/src/features/story-guide/components/SeriesRecapPanel.test.ts",
+    "client/src/features/story-guide/components/SeriesRecapPanel.vue",
+    "client/src/features/story-guide/components/SeriesStorySoFarCard.vue",
+    "client/src/features/story-guide/lib/recap-names.test.ts",
+    "client/src/features/story-guide/lib/story-recap-text.ts",
+    "server/src/modules/story-recap/story-recap-prompt.test.ts",
+    "server/src/modules/story-recap/story-recap-prompt.ts",
+    "server/src/modules/story-recap/story-recap.repository.ts",
+    "server/src/modules/story-recap/story-recap.service.test.ts",
+    "server/src/modules/story-recap/story-recap.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/BookDetailHeader.vue",
+      "text": ["hasStory"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/BookDetailLayout.vue",
+      "text": ["hasStory"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/BookDetailTabs.vue",
+      "text": ["hasStory"]
+    },
+    {
+      "file": "client/src/features/book/lib/book-detail-tabs.ts",
+      "text": ["membership"]
+    },
+    {
+      "file": "client/src/views/BookDetailView.vue",
+      "text": ["loadStoryTab"]
+    },
+    {
+      "file": "packages/types/src/index.ts",
+      "text": ["story-recap"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["StoryRecapModule"]
+    },
+    {
+      "file": "server/src/db/schema/index.ts",
+      "text": ["story-recaps"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-merge-rules.ts",
+      "text": ["through_book_id"]
+    }
+  ]
+}

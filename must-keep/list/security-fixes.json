@@ -1,0 +1,67 @@
+{
+  "id": "security-fixes",
+  "name": "Security fixes from the code review",
+  "kind": "feature",
+  "area": "Backups and upkeep",
+  "what": "Cover links, catalog sign-in, user editing and AI limits stay locked down.",
+  "prs": [201, 202],
+  "since": "2026-12-11",
+  "files": [
+    "client/src/features/admin/components/UserAiAllowanceCard.vue",
+    "client/src/features/admin/components/UserExplicitContentCard.vue",
+    "client/src/features/admin/components/__tests__/UserAiAllowanceCard.spec.ts",
+    "client/src/features/admin/composables/__tests__/useUserForm.spec.ts",
+    "server/src/common/utils/auth-failure-limiter.ts",
+    "server/src/modules/backup/lib/backup-archive.test.ts",
+    "server/src/modules/backup/lib/backup-archive.ts",
+    "server/src/modules/reading-help-app/reading-help-app.controller.ts",
+    "server/src/modules/recap-audio/recap-audio.service.test.ts",
+    "server/src/modules/recap-audio/recap-audio.service.ts",
+    "server/src/modules/series-review/series-review.repository.ts",
+    "server/src/modules/series-review/series-review.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/admin/UserFormDrawer.vue",
+      "text": ["UserAiAllowanceCard", "viewerMayToggle"]
+    },
+    {
+      "file": "client/src/features/admin/components/UserPermissionsSection.vue",
+      "text": ["mayToggle"]
+    },
+    {
+      "file": "client/src/features/admin/components/UserRestrictionsSection.vue",
+      "text": ["mayToggle"]
+    },
+    {
+      "file": "client/src/features/admin/composables/useUserForm.ts",
+      "text": ["viewerIsSuperuser", "viewerMayToggle"]
+    },
+    {
+      "file": "client/src/features/admin/lib/permission-presets.ts",
+      "text": ["AI_FEATURE_PERMISSIONS"]
+    },
+    {
+      "file": "server/src/modules/auth/oidc/oidc-group-mapping.service.ts",
+      "text": ["lockAccount"]
+    },
+    {
+      "file": "server/src/modules/opds/opds-auth.guard.ts",
+      "text": ["retryAfterSeconds", "sanitizeLogValue"]
+    },
+    {
+      "file": "server/src/modules/user/user.controller.ts",
+      "text": [
+        "createUser(@Body() dto: CreateUserDto, @CurrentUser() requestingUser: RequestUser) {"
+      ]
+    },
+    {
+      "file": "server/src/modules/user/user.repository.ts",
+      "text": ["assertAllowed"]
+    },
+    {
+      "file": "server/src/modules/user/user.service.ts",
+      "text": ["assertCanChangePermissions", "RESTRICTIVE_PERMISSIONS"]
+    }
+  ]
+}

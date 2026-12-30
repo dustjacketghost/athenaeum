@@ -1,0 +1,27 @@
+{
+  "id": "pick-for-me",
+  "name": "Pick for Me follows series order",
+  "kind": "feature",
+  "area": "Dashboard and stats",
+  "what": "It suggests the next book of a series, with Listen and Read buttons.",
+  "prs": [246],
+  "since": "2026-12-16",
+  "contains": [
+    {
+      "file": "client/src/features/dashboard/components/widgets/PickForMeWidget.vue",
+      "text": ["bothFormats", "listenFile"]
+    },
+    {
+      "file": "packages/types/src/dashboard.ts",
+      "text": ["ebookFileFormat"]
+    },
+    {
+      "file": "server/src/modules/dashboard/dashboard-book-widget.repository.ts",
+      "text": ["nextInSeries", "eligible"]
+    },
+    {
+      "file": "server/src/modules/dashboard/dashboard-book-widget.service.ts",
+      "text": ["ebookFiles", "pickedIds"]
+    }
+  ]
+}

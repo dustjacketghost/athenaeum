@@ -672,10 +672,16 @@ jobs:
       - name: Run build
         run: pnpm --filter @bookorbit/obsidian-sync build
 
+  # Fork: stops a merge that loses one of Hads' features. See must-keep/README.md.
+  must-keep:
+    name: Must Keep
+    uses: ./.github/workflows/fork-must-keep.yml
+
   quality-gate:
     name: Quality Gate
     runs-on: ubuntu-latest
     needs:
+      - must-keep
       - dependency-review
       - pr-conventions
       - detect-changes

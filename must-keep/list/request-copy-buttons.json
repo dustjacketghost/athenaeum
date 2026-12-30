@@ -1,0 +1,23 @@
+{
+  "id": "request-copy-buttons",
+  "name": "Copy buttons on requests",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Copy a request's title or author from the row and the drawer.",
+  "prs": [92, 139],
+  "since": "2026-11-16",
+  "files": [
+    "client/src/features/book-requests/components/CopyTextButton.vue",
+    "client/src/features/book-requests/components/__tests__/CopyTextButton.spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book-requests/components/RequestDetailPanel.vue",
+      "text": ["CopyTextButton"]
+    },
+    {
+      "file": "client/src/features/book-requests/components/RequestListTable.vue",
+      "text": ["CopyTextButton"]
+    }
+  ]
+}

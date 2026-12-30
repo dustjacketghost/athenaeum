@@ -1,0 +1,50 @@
+{
+  "id": "publishers-page",
+  "name": "Publishers page",
+  "kind": "feature",
+  "area": "Authors",
+  "what": "Browse, rename and merge publishers, with a count in the sidebar.",
+  "prs": [34, 166],
+  "since": "2026-11-13",
+  "files": [
+    "client/src/features/publisher/composables/usePublishers.ts",
+    "client/src/features/publisher/views/PublisherDetailView.spec.ts",
+    "client/src/features/publisher/views/PublisherDetailView.vue",
+    "client/src/features/publisher/views/PublishersView.spec.ts",
+    "client/src/features/publisher/views/PublishersView.vue"
+  ],
+  "contains": [
+    {
+      "file": "client/src/composables/useSidebarNav.ts",
+      "text": ["publishers"]
+    },
+    {
+      "file": "client/src/router/index.ts",
+      "text": ["publishers"]
+    },
+    {
+      "file": "packages/types/src/sidebar.ts",
+      "text": ["publishers"]
+    },
+    {
+      "file": "server/src/modules/browse-counts/browse-counts.module.ts",
+      "text": ["EntityManagerModule"]
+    },
+    {
+      "file": "server/src/modules/browse-counts/browse-counts.service.ts",
+      "text": ["EntityManagerService"]
+    },
+    {
+      "file": "server/src/modules/entity-manager/entity-manager.module.ts",
+      "text": ["exports: [EntityManagerService],"]
+    },
+    {
+      "file": "server/src/modules/entity-manager/entity-manager.service.ts",
+      "text": ["countPublishers"]
+    },
+    {
+      "file": "server/src/modules/entity-manager/strategies/inline-entity.strategy.ts",
+      "text": ["countDistinct"]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "how-it-ends",
+  "name": "How does it end?",
+  "kind": "feature",
+  "area": "AI",
+  "what": "A summary of the unread rest of an abandoned book, for the app.",
+  "prs": [281],
+  "since": "2026-12-22",
+  "files": [
+    "packages/types/src/how-it-ends.ts",
+    "server/src/modules/how-it-ends/how-it-ends-estimate.ts",
+    "server/src/modules/how-it-ends/how-it-ends-prompt.ts",
+    "server/src/modules/how-it-ends/how-it-ends-text.test.ts",
+    "server/src/modules/how-it-ends/how-it-ends-text.ts",
+    "server/src/modules/how-it-ends/how-it-ends.repository.test.ts",
+    "server/src/modules/how-it-ends/how-it-ends.repository.ts",
+    "server/src/modules/how-it-ends/how-it-ends.service.test.ts",
+    "server/src/modules/how-it-ends/how-it-ends.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "packages/types/src/index.ts",
+      "text": ["how-it-ends"]
+    },
+    {
+      "file": "server/src/app.module.ts",
+      "text": ["HowItEndsModule"]
+    },
+    {
+      "file": "server/src/db/schema/index.ts",
+      "text": ["how-it-ends"]
+    },
+    {
+      "file": "server/src/modules/book-consolidation/book-merge-rules.ts",
+      "text": ["book_endings"]
+    }
+  ]
+}

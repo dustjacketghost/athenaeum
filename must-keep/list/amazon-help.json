@@ -1,0 +1,79 @@
+{
+  "id": "amazon-help",
+  "name": "Clear Amazon errors and cookie steps",
+  "kind": "feature",
+  "area": "Metadata",
+  "what": "Amazon searches say why they came back empty, try the title before the ISBN, and settings show how to get a cookie.",
+  "prs": [296, 298, 320, 321],
+  "since": "2026-12-26",
+  "files": [
+    "client/src/features/book/lib/__tests__/provider-interruption.spec.ts",
+    "client/src/features/book/lib/provider-interruption.ts",
+    "client/src/features/settings/metadata-preferences/components/ProviderFieldGuide.vue",
+    "server/src/modules/metadata-fetch/providers/amazon/amazon-audiobook-isbn.test.ts",
+    "server/src/modules/metadata-fetch/providers/amazon/amazon-search-problems.test.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/metadata-match/MetadataMatchRail.vue",
+      "text": ["MetadataProviderSearchStatus"]
+    },
+    {
+      "file": "client/src/features/book/components/metadata-match/MetadataMatchSources.vue",
+      "text": ["MetadataProviderSearchStatus"]
+    },
+    {
+      "file": "client/src/features/book/components/metadata-match/MetadataMatchWorkspace.vue",
+      "text": ["MetadataProviderSearchStatus"]
+    },
+    {
+      "file": "client/src/features/book/composables/useMetadataSearch.ts",
+      "text": [
+        "const providerStatuses = reactive<Partial<Record<MetadataProviderKey, MetadataProviderSearchStatus>>>({})"
+      ]
+    },
+    {
+      "file": "client/src/features/settings/metadata-preferences/components/ProviderRow.vue",
+      "text": ["ProviderFieldGuide", "openGuideKey"]
+    },
+    {
+      "file": "packages/types/src/metadata-fetch.ts",
+      "text": ["MetadataProviderProblemReason", "page?: string;"]
+    },
+    {
+      "file": "server/src/common/provider-cache/provider-call-context.ts",
+      "text": ["MetadataProviderProblem", "PROBLEM_PRIORITY"]
+    },
+    {
+      "file": "server/src/common/utils/amazon-http.utils.ts",
+      "text": ["PAGE_SUMMARY_MAX_LENGTH", "STAND_IN_PAGE_MAX_TEXT"]
+    },
+    {
+      "file": "server/src/modules/metadata-cache/provider-operation-executor.service.ts",
+      "text": [
+        "MetadataProviderProblem",
+        "if (outcome === ABORTED) return { source: 'none', liveOutcome: 'timeout', outboundRequests: record.outboundRequests, problem: record.problem };"
+      ]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/metadata-fetch.service.ts",
+      "text": ["reported", "searchAndRankIsbnLast"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/metadata-provider-run.ts",
+      "text": ["MetadataProviderProblem"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/amazon/amazon.provider.ts",
+      "text": ["reportProviderProblem", "isStoredId"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/metadata-provider.ts",
+      "text": ["isbnLastForAudiobooks"]
+    },
+    {
+      "file": "server/src/modules/metadata-preferences/provider-config.service.ts",
+      "text": ["isSearchResultsPage"]
+    }
+  ]
+}

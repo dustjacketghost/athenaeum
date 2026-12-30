@@ -1,0 +1,70 @@
+{
+  "id": "out-tuesday",
+  "name": "Out Tuesday card",
+  "kind": "feature",
+  "area": "Dashboard and stats",
+  "what": "A dashboard card with next Tuesday's books, following request release dates.",
+  "prs": [46, 220],
+  "since": "2026-11-13",
+  "files": [
+    "client/src/features/dashboard/components/widgets/UpcomingReleasesWidget.vue",
+    "client/src/features/dashboard/components/widgets/__tests__/UpcomingReleasesWidget.spec.ts",
+    "client/src/features/dashboard/composables/useUpcomingReleasesWidget.ts",
+    "server/src/modules/book-request/upcoming-requests.repository.test.ts",
+    "server/src/modules/book-request/upcoming-requests.repository.ts",
+    "server/src/modules/book-request/upcoming-requests.service.ts",
+    "server/src/modules/new-releases/new-releases.repository.ts",
+    "server/src/modules/new-releases/new-releases.service.test.ts",
+    "server/src/modules/new-releases/new-releases.service.ts",
+    "server/src/modules/new-releases/release-request.ts",
+    "server/src/modules/new-releases/release-sources.service.test.ts",
+    "server/src/modules/new-releases/release-sources.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/lib/metadata-fetch.ts",
+      "text": ["addEventListener"]
+    },
+    {
+      "file": "client/src/features/dashboard/api/dashboard-widget.api.ts",
+      "text": ["fetchUpcomingReleases"]
+    },
+    {
+      "file": "client/src/features/dashboard/composables/useDashboardLabels.ts",
+      "text": ["upcomingReleases"]
+    },
+    {
+      "file": "client/src/features/dashboard/composables/useDashboardWidgets.ts",
+      "text": ["permission", "WidgetType"]
+    },
+    {
+      "file": "client/src/features/library/components/LibraryCreatorFileWrite.vue",
+      "text": ["renameOnAddFile", "handleRenameOnAddToggle"]
+    },
+    {
+      "file": "client/src/features/library/components/LibraryCreatorModal.vue",
+      "text": ["renameOnAddFile"]
+    },
+    {
+      "file": "client/src/features/library/composables/useLibraryCreator.ts",
+      "text": ["renameOnAddFile"]
+    },
+    {
+      "file": "packages/types/src/dashboard.ts",
+      "text": ["UpcomingReleasesWidgetData", "BookRequestMediaKind"]
+    },
+    {
+      "file": "server/src/modules/book-request/book-request.module.ts",
+      "text": ["UpcomingRequestsService"]
+    },
+    {
+      "file": "server/src/modules/dashboard/dashboard-widget.service.ts",
+      "text": ["UpcomingReleasesWidgetData", "UpcomingRequestsService"]
+    },
+    {
+      "file": "client/src/features/dashboard/lib/widget-lineup.ts",
+      "text": ["type: WIDGET_TYPE.UPCOMING_RELEASES, enabled: true"]
+    }
+  ],
+  "look": "The dashboard has the Out Tuesday card."
+}

@@ -1,0 +1,46 @@
+{
+  "id": "description-formatting",
+  "name": "Bold, italics and lists kept in descriptions",
+  "kind": "feature",
+  "area": "Metadata",
+  "what": "Fetched descriptions keep their formatting, and Goodreads' cut-off summary is skipped.",
+  "prs": [237],
+  "since": "2026-12-15",
+  "files": [
+    "client/src/features/book/components/metadata-match/MetadataMatchValue.spec.ts",
+    "server/src/common/utils/description-html.utils.test.ts",
+    "server/src/common/utils/description-html.utils.ts",
+    "server/src/modules/metadata-fetch/providers/audiobookdb/audiobookdb.mapper.test.ts",
+    "server/src/modules/metadata-fetch/providers/audiobookdb/audiobookdb.mapper.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/book/components/metadata-match/MetadataMatchValue.vue",
+      "text": ["formattedHtml"]
+    },
+    {
+      "file": "client/src/features/book/composables/useMetadataDiff.ts",
+      "text": ["candidateHtml"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/amazon/amazon.scraper.ts",
+      "text": ["sanitizeDescriptionHtml"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/audible/audible.mapper.ts",
+      "text": ["sanitizeDescriptionHtml"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/audnexus/audnexus.mapper.ts",
+      "text": ["sanitizeDescriptionHtml"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/goodreads/goodreads.mapper.ts",
+      "text": ["sanitizeDescriptionHtml"]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/librofm/librofm.mapper.ts",
+      "text": ["sanitizeDescriptionHtml"]
+    }
+  ]
+}
