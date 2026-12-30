@@ -1,0 +1,25 @@
+{
+  "id": "dock-fills-blank-details",
+  "name": "Filing into an existing book keeps the date and description",
+  "kind": "feature",
+  "area": "Library Dock",
+  "what": "When a file is filed into a folder that already belongs to a book, its published date and description fill the ones that book does not have. What the book already says and locked fields stay, and only someone who may edit metadata fills them.",
+  "prs": [334],
+  "since": "2026-12-30",
+  "contains": [
+    {
+      "file": "server/src/modules/book-dock/book-dock-finalize.service.ts",
+      "text": [
+        "if (joined && mayEdit) await this.fillJoinedDetails(created, row, library);"
+      ]
+    },
+    {
+      "file": "server/src/modules/book-dock/book-dock-joined-details.ts",
+      "text": ["export async function fillJoinedBookDetails("]
+    },
+    {
+      "file": "server/test/book-dock-ingest-finalize.e2e-spec.ts",
+      "text": ["filing into a folder that already belongs to a book (fork)"]
+    }
+  ]
+}

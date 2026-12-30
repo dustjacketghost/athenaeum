@@ -25,6 +25,7 @@ const LEAVES_SORT_INPUTS_ALONE = [
   'db/series-order-date-sql.ts',
   'modules/audiobook-chapters/audiobook-chapters.repository.ts',
   'modules/book-cover-store/book-cover-store.repository.ts',
+  'modules/book-dock/book-dock-joined-details.ts',
   'modules/book-metadata-lock/book-metadata-lock.repository.ts',
   'modules/embedding/book-embedder.repository.ts',
   'modules/entity-manager/strategies/series.strategy.ts',
