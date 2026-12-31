@@ -5,7 +5,6 @@ import {
   NEW_RELEASE_DELIVERIES,
   NEW_RELEASE_FORMATS,
   type NewReleaseDelivery,
-  type NewReleaseDetails,
   type NewReleaseFormat,
   type NewReleaseItem,
   type NewReleaseProviderIds,
@@ -66,11 +65,6 @@ const AUTO_REQUEST_MAX_PAGES = 5;
 const AUTO_REQUEST_RETRY_MS = 24 * 60 * 60 * 1000;
 /** Lets a new follow get its first look soon, without starting a run per click. */
 const KICK_DELAY_MS = 10_000;
-/** A summary looked up for a book's card is looked up again once it is this old. */
-const DETAILS_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
-/** Nothing found yet is asked again sooner, since sites fill a page in as the date nears. */
-const EMPTY_DETAILS_FRESH_MS = 24 * 60 * 60 * 1000;
-
 /** One request that now exists for a format, new or one the user joined. */
 export interface FiledRequest {
   format: NewReleaseRequestFormat;
@@ -82,10 +76,6 @@ export interface FileRequestOptions {
   note?: string;
   /** Where every format should land, when the reader picked. */
   libraryId?: number;
-}
-
-function detailsOf({ description, narrators, durationSeconds }: NewReleaseDetails): NewReleaseDetails {
-  return { description, narrators, durationSeconds };
 }
 
 function todayIso(now: Date = new Date()): string {
@@ -466,31 +456,6 @@ export class NewReleasesService implements OnApplicationBootstrap {
   async showWork(userId: number, workHash: string): Promise<void> {
     const matching = (await this.dismissedReleases(userId)).filter((release) => release.workHash === workHash);
     for (const { id } of matching) await this.repository.setUserState(userId, id, null, workHash);
-  }
-
-  /**
-   * The summary, narrators and length for a book's card. Looked up when the card opens rather than
-   * for every book found, then kept for everybody.
-   */
-  async details(releaseId: number, now: number = Date.now()): Promise<NewReleaseDetails> {
-    const release = await this.repository.findReleaseById(releaseId);
-    if (!release) throw new NotFoundException('Release not found');
-    const kept = release.details;
-    if (kept && now - Date.parse(kept.checkedAt) < (kept.description ? DETAILS_FRESH_MS : EMPTY_DETAILS_FRESH_MS)) return detailsOf(kept);
-    const startedAt = Date.now();
-    const { details, failed } = await this.sources.details(providerIdsOf(release.sources));
-    // A site that could not answer never replaces what an earlier look found, and is asked again within a day.
-    if (failed && !details.description) return kept ? detailsOf(kept) : details;
-    if (failed && kept) {
-      if (details.narrators.length === 0) details.narrators = kept.narrators;
-      details.durationSeconds ??= kept.durationSeconds;
-    }
-    const checkedAt = failed ? now - DETAILS_FRESH_MS + EMPTY_DETAILS_FRESH_MS : now;
-    await this.repository.saveDetails(releaseId, { ...details, checkedAt: new Date(checkedAt).toISOString() });
-    this.logger.log(
-      `[new_releases.details] [end] releaseId=${releaseId} durationMs=${Date.now() - startedAt} hasDescription=${details.description !== null} narrators=${details.narrators.length} - book details looked up`,
-    );
-    return details;
   }
 
   async updateUserSettings(user: RequestUser, settings: UpdateNewReleasesUserSettingsPayload): Promise<NewReleasesUserSettings> {
