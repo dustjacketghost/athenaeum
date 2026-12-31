@@ -35,7 +35,7 @@ import { AuthService } from '../auth/auth.service';
 import { BookRequestService } from '../book-request/book-request.service';
 import { LibraryService } from '../library/library.service';
 import { NewReleasesRepository, type FollowInput, type ListedReleaseRow, type ReleaseFollowRow } from './new-releases.repository';
-import { releaseCoverShape } from './release-cover';
+import { otherReleaseCover, releaseCoverShape } from './release-cover';
 import { mergeReleases, nameKey, type SourceRelease } from './release-merge';
 import { formatsToRequest, pairRequestFor, requestFor, type RequestableRelease, type RequestExtras } from './release-request';
 import { ReleaseSourcesService, type ReleaseTarget } from './release-sources.service';
@@ -403,6 +403,7 @@ export class NewReleasesService implements OnApplicationBootstrap {
       providerIds: providerIdsOf(row.sources),
       isbn13: row.isbn13,
       coverShape: releaseCoverShape(row.coverUrl),
+      otherCoverUrl: otherReleaseCover(row.coverUrl, row.sources),
       workKey: discoveryWorkKey(row.title, row.authors[0] ?? ''),
     }));
     return {

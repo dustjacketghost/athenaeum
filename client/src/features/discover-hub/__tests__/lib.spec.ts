@@ -60,6 +60,14 @@ describe('a new release as a Discover book', () => {
     expect(asReleaseSuggestion({ ...release, workKey: undefined, providerIds: {} })).toMatchObject({ workKey: 'release:1', links: [] })
   })
 
+  it('shows the cover of the shape the reader chose when the book has one', () => {
+    const both = { ...release, coverUrl: 'tall.jpg', coverShape: 'portrait', otherCoverUrl: 'square.jpg' } as const
+    expect(asReleaseSuggestion(both)).toMatchObject({ coverUrl: 'tall.jpg', coverShape: 'portrait' })
+    expect(asReleaseSuggestion(both, 'square')).toMatchObject({ coverUrl: 'square.jpg', coverShape: 'square' })
+    expect(asReleaseSuggestion(both, 'portrait')).toMatchObject({ coverUrl: 'tall.jpg', coverShape: 'portrait' })
+    expect(asReleaseSuggestion({ ...both, otherCoverUrl: null }, 'square')).toMatchObject({ coverUrl: 'tall.jpg', coverShape: 'portrait' })
+  })
+
   it('takes the summary once it arrives, and stops waiting when it never does', () => {
     const waiting = { ...asReleaseSuggestion(release), loadingDetails: true }
     expect(withDetails(waiting, { description: '<p>Whole</p>', narrators: ['Sam'], durationSeconds: 60 })).toMatchObject({
