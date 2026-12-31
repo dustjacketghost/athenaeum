@@ -24,6 +24,7 @@ import {
 } from '@/features/new-releases/composables/useNewReleases'
 import { formatDate } from '@/i18n/formatters'
 import { errorMessage } from '@/lib/api-json'
+import { useDiscoverCover } from '../composables/useDiscoverCover'
 import { onDiscoverRequestChange } from '../composables/useDiscoverRequest'
 import { asReleaseSuggestion, releaseOf, withDetails, type ReleaseSuggestion } from '../lib/release-suggestion'
 import CalendarDayBooks from './CalendarDayBooks.vue'
@@ -35,6 +36,7 @@ const emit = defineEmits<{ follow: [] }>()
 const { t } = useI18n()
 const { overview, loading, failed, groups, followTotal, anySource, load, hide, removeWork, unhide, unfollow, refollow } = useNewReleases()
 const { noteHidden } = useDiscoveryMarks()
+const { styled } = useDiscoverCover()
 const canRequest = useCanRequestFromDiscovery()
 const canSave = useDiscoveryAccess('page', false)
 const view = shallowRef<ReleaseView>(readReleaseView())
@@ -59,7 +61,7 @@ const days = computed(() =>
     number: formatDate(date, { day: 'numeric' }),
     month: formatDate(date, { month: 'short' }),
     label: formatDate(date, { dateStyle: 'full' }),
-    items: items.map(asReleaseSuggestion),
+    items: items.map((release) => asReleaseSuggestion(release, styled.value)),
   })),
 )
 const listed = computed(() => days.value.flatMap(({ items }) => items))
