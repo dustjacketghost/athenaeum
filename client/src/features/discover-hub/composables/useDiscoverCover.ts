@@ -6,8 +6,8 @@ import { shelfCoverShape, type ShelfCoverShape } from '@/features/dashboard/lib/
 
 /**
  * Fork: Discover covers take the shape of the reader's cover style, as library grids and dashboard
- * shelves do. Sites give a book one picture, so one of the other shape is fitted the way the reader
- * fits covers, rather than cropped to fill.
+ * shelves do. A book with no picture of that shape has its other one fitted the way the reader
+ * fits covers, rather than cropped to fill. `styled` is that shape, or null when each book keeps its own.
  */
 export function useDiscoverCover() {
   const { coverStyle, bookCoverDisplayMode } = useDisplaySettings()
@@ -23,5 +23,5 @@ export function useDiscoverCover() {
     return shapeOf(item.coverShape) === item.coverShape ? 'fill-crop' : bookCoverDisplayMode.value
   }
 
-  return { shapeOf, fitOf }
+  return { styled, shapeOf, fitOf }
 }

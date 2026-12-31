@@ -35,6 +35,7 @@ vi.mock('@/features/new-releases/composables/useSeriesBooks', () => ({
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn<() => Promise<void>>() }), RouterLink: { template: '<a><slot /></a>' } }))
 
+import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import ComingSoon from '../components/ComingSoon.vue'
 
 enableAutoUnmount(afterEach)
@@ -125,6 +126,27 @@ describe('Coming soon', () => {
       ['Audiobook, Mar 16', 1],
     ])
     expect(chips('twin')).toEqual([['Ebook and Audiobook, Mar 9', 2]])
+  })
+
+  it('follows the cover style with the matching cover, in the grid and on the card', async () => {
+    const { coverStyle } = useDisplaySettings()
+    mocks.getNewReleases.mockResolvedValue(
+      overview([release(4, 'Both', '2027-03-09', { coverUrl: 'https://a.example/tall.jpg', otherCoverUrl: 'https://a.example/square.jpg' })]),
+    )
+    const wrapper = await open()
+    const shown = (part: string) => wrapper.get(part).html()
+    expect(shown('[data-work-key="both"]')).toContain('tall.jpg')
+    try {
+      coverStyle.value = 'audio'
+      await flushPromises()
+      expect(shown('[data-work-key="both"]')).toContain('square.jpg')
+      expect(shown('[data-work-key="both"]')).not.toContain('tall.jpg')
+      await wrapper.get('[data-work-key="both"] button.group').trigger('click')
+      await flushPromises()
+      expect(shown('[data-testid="sheet"]')).toContain('square.jpg')
+    } finally {
+      coverStyle.value = 'auto'
+    }
   })
 
   it('requests from the cover in the default formats and takes the book off the list', async () => {

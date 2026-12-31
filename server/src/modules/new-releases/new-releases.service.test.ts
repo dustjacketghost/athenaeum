@@ -664,6 +664,21 @@ describe('NewReleasesService lists, follows and states (fork)', () => {
     expect(overview).toMatchObject({ effectiveDelivery: 'suggest', lastCheckedAt: '2026-11-12T08:00:00.000Z', checking: false });
   });
 
+  it('lists the audiobook cover beside the ebook cover it shows', async () => {
+    const { service, repository } = setup();
+    const [row] = (await repository.listForUser()) as [object];
+    const tall = 'https://assets.hardcover.app/next.jpg';
+    const square = 'https://m.media-amazon.com/images/I/51abc._SL500_.jpg';
+    const sources = [
+      { source: 'hardcover', coverUrl: tall },
+      { source: 'audible', sourceId: 'B09', coverUrl: square },
+    ];
+    repository.listForUser.mockResolvedValueOnce([{ ...row, coverUrl: tall, sources }]);
+    await expect(service.overview(user)).resolves.toMatchObject({
+      items: [{ coverUrl: tall, coverShape: 'portrait', otherCoverUrl: square }],
+    });
+  });
+
   it('skips the library lookup when nothing listed names an author or series', async () => {
     const { service, repository, libraries } = setup();
     repository.listForUser.mockResolvedValueOnce([]);
