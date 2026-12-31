@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "New Releases",
   "what": "Discover's Coming soon tab is Hads' New Releases, by release day, with a calendar and a list view, one-click requests, hiding, and its own settings tab. Covers follow the Cover style: with Audiobook, a book with both formats shows its audiobook cover, with Ebook its ebook cover.",
-  "prs": [323, 324],
+  "prs": [323, 324, 338],
   "since": "2026-12-29",
   "files": [
     "client/src/features/discover-hub/__tests__/ComingSoon.spec.ts",
