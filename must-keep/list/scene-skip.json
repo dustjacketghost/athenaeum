@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "Explicit books",
   "what": "Finds sex scenes in a book's text so the app can skip them, for matching books only, with its card on the book page.",
-  "prs": [198, 265, 275, 278, 338],
+  "prs": [198, 265, 275, 278, 340],
   "since": "2026-12-10",
   "files": [
     "client/src/features/scene-skip/__tests__/SceneSkipBulkDialog.spec.ts",
