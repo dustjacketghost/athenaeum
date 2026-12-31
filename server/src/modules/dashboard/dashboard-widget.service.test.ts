@@ -544,6 +544,15 @@ describe('DashboardWidgetService', () => {
   });
 
   describe('getYearProjection', () => {
+    // A fixed day: on 31 December no days remain.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-09-21T15:00:00Z'));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('returns projection data', async () => {
       const { service, widgetRepo, libraryService } = makeService();
       libraryService.findAccessibleLibraryIds.mockResolvedValue([1]);
@@ -556,7 +565,7 @@ describe('DashboardWidgetService', () => {
 
       const result = await service.getYearProjection(makeUser());
       expect(result.projectedBooks).toBeGreaterThanOrEqual(10);
-      expect(result.daysRemaining).toBeGreaterThan(0);
+      expect(result.daysRemaining).toBe(101);
     });
   });
 
