@@ -8,15 +8,18 @@ export interface ReleaseSuggestion extends DiscoverSuggestion {
   loadingDetails?: boolean
 }
 
-export function asReleaseSuggestion(release: NewReleaseItem): ReleaseSuggestion {
+/** With `shape`, the book's cover of that shape is used when it has one. */
+export function asReleaseSuggestion(release: NewReleaseItem, shape: DiscoverSuggestion['coverShape'] | null = null): ReleaseSuggestion {
+  const own = release.coverShape ?? 'portrait'
+  const other = shape && shape !== own ? release.otherCoverUrl : null
   const audible = release.providerIds.audible
   return {
     release,
     workKey: release.workKey ?? `release:${release.id}`,
     title: release.title,
     authors: release.authors,
-    coverUrl: release.coverUrl,
-    coverShape: release.coverShape ?? 'portrait',
+    coverUrl: other || release.coverUrl,
+    coverShape: other && shape ? shape : own,
     links: audible ? [{ source: 'audible', id: audible, url: `https://www.audible.com/pd/${encodeURIComponent(audible)}` }] : [],
     ...(release.seriesName ? { seriesName: release.seriesName } : {}),
     ...(release.seriesIndex === null ? {} : { seriesIndex: String(release.seriesIndex) }),

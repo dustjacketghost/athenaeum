@@ -86,6 +86,8 @@ export interface NewReleaseItem {
   isbn13: string | null;
   /** Audible's covers are square. Absent from older servers, as is `workKey`. */
   coverShape?: "square" | "portrait";
+  /** The same book's cover in the other shape, when a site has one: the audiobook's beside the ebook's. */
+  otherCoverUrl?: string | null;
   /** The key Discover's lists know the book by. */
   workKey?: string;
 }

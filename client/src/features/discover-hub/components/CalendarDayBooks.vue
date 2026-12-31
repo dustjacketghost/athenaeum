@@ -2,6 +2,7 @@
 import { computed, provide } from 'vue'
 import type { DiscoverSuggestion, NewReleaseItem } from '@bookorbit/types'
 import DiscoveryGrid from '@/features/discover/components/DiscoveryGrid.vue'
+import { useDiscoverCover } from '../composables/useDiscoverCover'
 import { asReleaseSuggestion } from '../lib/release-suggestion'
 import { SHELF_DAY_KEY } from '../lib/shelf-day'
 import ReleaseList from './ReleaseList.vue'
@@ -13,7 +14,8 @@ provide(
   SHELF_DAY_KEY,
   computed(() => props.day),
 )
-const books = computed(() => props.items.map(asReleaseSuggestion))
+const { styled } = useDiscoverCover()
+const books = computed(() => props.items.map((release) => asReleaseSuggestion(release, styled.value)))
 
 function select(item: DiscoverSuggestion) {
   emit('select', item)
