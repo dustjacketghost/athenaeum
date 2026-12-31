@@ -8,13 +8,14 @@ import { MetadataPreferencesModule } from '../metadata-preferences/metadata-pref
 import { NewReleasesAdminController, NewReleasesController } from './new-releases.controller';
 import { NewReleasesRepository } from './new-releases.repository';
 import { NewReleasesService } from './new-releases.service';
+import { ReleaseDetailsService } from './release-details.service';
 import { ReleaseSourcesService } from './release-sources.service';
 import { SeriesBooksService } from './series-books.service';
 
 @Module({
   imports: [AppSettingsModule, AuthModule, BookRequestModule, LibraryModule, MetadataPreferencesModule],
   controllers: [NewReleasesController, NewReleasesAdminController],
-  providers: [NewReleasesRepository, NewReleasesService, ReleaseSourcesService, SeriesBooksService],
+  providers: [NewReleasesRepository, NewReleasesService, ReleaseDetailsService, ReleaseSourcesService, SeriesBooksService],
   exports: [NewReleasesService],
 })
 export class NewReleasesModule {}

@@ -739,6 +739,36 @@ export class NewReleasesRepository {
     return new Set(rows.map((row) => row.hash));
   }
 
+  /**
+   * Releases on somebody's list whose card details were never looked up, or were looked up too long
+   * ago: never looked up first, then the soonest to come out.
+   */
+  async findDueDetails(
+    limit: number,
+    options: { retentionDays: number; freshDays: number; emptyFreshDays: number; language: string | null; strictLanguage: boolean },
+  ): Promise<number[]> {
+    const checkedBefore = (days: number) => sql`(r.details->>'checkedAt')::timestamptz < now() - make_interval(days => ${days}::int)`;
+    const result = await this.db.execute<{ id: number }>(sql`
+      SELECT r.id FROM upcoming_releases r
+      WHERE r.release_date >= current_date - ${options.retentionDays}::int
+        AND r.owned_book_id IS NULL
+        AND (
+          r.details IS NULL
+          OR (r.details->>'description' IS NULL AND ${checkedBefore(options.emptyFreshDays)})
+          OR ${checkedBefore(options.freshDays)}
+        )
+        AND ${releaseLanguageCondition(options.language, options.strictLanguage)}
+        AND EXISTS (
+          SELECT 1 FROM release_follows f
+          WHERE (f.kind = 'author' AND f.name_key = ANY(r.author_keys))
+             OR (f.kind = 'series' AND (f.name_key = r.series_key OR f.name_key = ANY(r.series_keys)))
+        )
+      ORDER BY (r.details IS NOT NULL), r.release_date, r.id
+      LIMIT ${limit}
+    `);
+    return result.rows.map((row) => Number(row.id));
+  }
+
   async saveDetails(releaseId: number, details: StoredReleaseDetails): Promise<void> {
     await this.db.update(schema.upcomingReleases).set({ details }).where(eq(schema.upcomingReleases.id, releaseId));
   }

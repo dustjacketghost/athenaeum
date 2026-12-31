@@ -17,6 +17,7 @@ import { RequestReleaseDto } from './dto/request-release.dto';
 import { NewReleasesOverviewQueryDto, UpdateNewReleasesServerSettingsDto, UpdateNewReleasesSettingsDto } from './dto/update-settings.dto';
 import { RequestSeriesBooksDto, SeriesBooksQueryDto } from './dto/series-books.dto';
 import { NewReleasesService } from './new-releases.service';
+import { ReleaseDetailsService } from './release-details.service';
 import { SeriesBooksService } from './series-books.service';
 
 /** Each may ask a book site, so a reader can open cards but not sweep the list. */
@@ -28,6 +29,7 @@ export class NewReleasesController {
   constructor(
     private readonly service: NewReleasesService,
     private readonly seriesBooks: SeriesBooksService,
+    private readonly releaseDetails: ReleaseDetailsService,
   ) {}
 
   @Get()
@@ -93,11 +95,11 @@ export class NewReleasesController {
     return this.service.unfollow(user, id);
   }
 
-  /** Fork: the summary, narrators and length for one listed book, looked up when its card opens. */
+  /** Fork: the summary, narrators and length for one listed book, kept ready by a background pass. */
   @Get(':id/details')
   @Throttle(DETAILS_THROTTLE)
   details(@Param('id', ParseIntPipe) id: number) {
-    return this.service.details(id);
+    return this.releaseDetails.get(id);
   }
 
   @Put(':id/state')

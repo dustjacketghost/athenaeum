@@ -4,6 +4,7 @@ import { PERMISSION_KEY } from '../../common/decorators/require-permission.decor
 import type { RequestUser } from '../../common/types/request-user';
 import { NewReleasesAdminController, NewReleasesController } from './new-releases.controller';
 import type { NewReleasesService } from './new-releases.service';
+import type { ReleaseDetailsService } from './release-details.service';
 import type { SeriesBooksService } from './series-books.service';
 
 const user = { id: 7 } as RequestUser;
@@ -27,10 +28,16 @@ function makeController() {
     list: vi.fn().mockResolvedValue('books'),
     request: vi.fn().mockResolvedValue('series requested'),
   };
+  const releaseDetails = { get: vi.fn().mockResolvedValue('details') };
   return {
     service,
     seriesBooks,
-    controller: new NewReleasesController(service as unknown as NewReleasesService, seriesBooks as unknown as SeriesBooksService),
+    releaseDetails,
+    controller: new NewReleasesController(
+      service as unknown as NewReleasesService,
+      seriesBooks as unknown as SeriesBooksService,
+      releaseDetails as unknown as ReleaseDetailsService,
+    ),
     admin: new NewReleasesAdminController(service as unknown as NewReleasesService),
   };
 }
@@ -91,6 +98,12 @@ describe('NewReleasesController', () => {
 
     await controller.setState(user, 5, { state: 'hidden' } as never);
     expect(service.setState).toHaveBeenCalledWith(user, 5, 'hidden');
+  });
+
+  it('answers a card with the kept book details', async () => {
+    const { controller, releaseDetails } = makeController();
+    await expect(controller.details(8)).resolves.toBe('details');
+    expect(releaseDetails.get).toHaveBeenCalledWith(8);
   });
 
   it('includes unfollowed names in Follow all only when asked', async () => {

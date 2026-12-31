@@ -78,3 +78,16 @@ describe('NewReleasesRepository series provider ids', () => {
     expect((await repo.findFollowSiteIds('thesaga', null)).hardcoverIds).toEqual(['bobs-book', 'janes-book']);
   });
 });
+
+describe('NewReleasesRepository.findDueDetails', () => {
+  it('takes only listed books whose details are missing or old, never looked up first', async () => {
+    const { repo, compiled } = makeRepo();
+    await repo.findDueDetails(50, { retentionDays: 60, freshDays: 7, emptyFreshDays: 1, language: 'en', strictLanguage: false });
+    const { sql, params } = compiled();
+    expect(sql).toContain('r.details IS NULL');
+    expect(sql).toContain('r.owned_book_id IS NULL');
+    expect(sql).toContain('FROM release_follows f');
+    expect(sql).toContain('ORDER BY (r.details IS NOT NULL), r.release_date, r.id');
+    expect(params).toEqual(expect.arrayContaining([60, 7, 1, 50]));
+  });
+});

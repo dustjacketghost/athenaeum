@@ -3,8 +3,8 @@
   "name": "New Releases inside Discover",
   "kind": "feature",
   "area": "New Releases",
-  "what": "Discover's Coming soon tab is Hads' New Releases, by release day, with a calendar and a list view, one-click requests, hiding, and its own settings tab.",
-  "prs": [323, 324],
+  "what": "Discover's Coming soon tab is Hads' New Releases, by release day, with a calendar and a list view, one-click requests, hiding, and its own settings tab. The summaries on its cards are looked up ahead of time in the background.",
+  "prs": [323, 324, 341],
   "since": "2026-12-29",
   "files": [
     "client/src/features/discover-hub/__tests__/ComingSoon.spec.ts",
@@ -18,9 +18,19 @@
     "server/src/modules/discover/discover-hub.repository.ts",
     "server/src/modules/discover/discover-hub.service.test.ts",
     "server/src/modules/discover/discover-hub.service.ts",
-    "server/src/modules/new-releases/new-releases.service.ts"
+    "server/src/modules/new-releases/new-releases.service.ts",
+    "server/src/modules/new-releases/release-details.service.test.ts",
+    "server/src/modules/new-releases/release-details.service.ts"
   ],
   "contains": [
+    {
+      "file": "server/src/modules/new-releases/new-releases.controller.ts",
+      "text": ["this.releaseDetails.get(id)"]
+    },
+    {
+      "file": "server/src/modules/new-releases/new-releases.module.ts",
+      "text": ["ReleaseDetailsService"]
+    },
     {
       "file": "client/src/composables/useSidebarNav.ts",
       "text": ["NewReleasesAccess"]
