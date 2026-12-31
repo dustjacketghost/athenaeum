@@ -59,6 +59,29 @@ describe('SceneSkipBulkDialog', () => {
     wrapper.unmount()
   })
 
+  it('counts the books the server found, not the number the listing had', async () => {
+    let answer: (value: SceneSkipBulkEstimate) => void = () => {}
+    vi.mocked(api.estimateSceneSkipBulk).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const wrapper = mountDialog()
+    await flushPromises()
+    expect(document.body.textContent).toContain('sceneSkip.bulk.title {"count":5}')
+    answer({ ...estimate, books: 8 })
+    await flushPromises()
+    expect(document.body.textContent).toContain('sceneSkip.bulk.title {"count":8}')
+    wrapper.unmount()
+  })
+
+  it('says the rule leaves nothing out while the switch is on, and drops the line when it is off', async () => {
+    vi.mocked(api.estimateSceneSkipBulk).mockResolvedValue({ ...estimate, notMatching: 0 })
+    const wrapper = mountDialog()
+    await flushPromises()
+    expect(document.body.textContent).toContain('sceneSkip.bulk.leftOut.notMatching {"count":0}')
+    ;(document.body.querySelector('[data-testid="scene-skip-bulk-only-matching"]') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('sceneSkip.bulk.leftOut.notMatching')
+    wrapper.unmount()
+  })
+
   it('queues the books and closes', async () => {
     vi.mocked(api.estimateSceneSkipBulk).mockResolvedValue(estimate)
     vi.mocked(api.queueSceneSkipBulk).mockResolvedValue({ queued: 2, waiting: 2 })

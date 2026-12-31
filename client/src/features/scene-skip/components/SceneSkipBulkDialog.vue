@@ -60,8 +60,11 @@ const leftOut = computed(() => {
     { id: 'notMatching', count: current.notMatching },
     { id: 'noEpub', count: current.noEpub },
     { id: 'guessed', count: current.guessed },
-  ].filter((entry) => entry.count > 0)
+  ].filter((entry) => entry.count > 0 || (entry.id === 'notMatching' && onlyMatching.value))
 })
+
+// The listing's count can be older than the selection the server reads.
+const selected = computed(() => estimate.value?.books ?? props.request.count)
 
 function leftOutLabel(entry: { id: string; count: number }): string {
   return t(`sceneSkip.bulk.leftOut.${entry.id}`, { count: entry.count })
@@ -92,7 +95,7 @@ async function handleConfirm() {
 <template>
   <ConfirmDialog
     :open="true"
-    :title="t('sceneSkip.bulk.title', { count: request.count })"
+    :title="t('sceneSkip.bulk.title', { count: selected })"
     :description="description"
     :confirm-label="confirmLabel"
     :destructive="false"

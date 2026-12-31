@@ -4,10 +4,12 @@
   "kind": "feature",
   "area": "Explicit books",
   "what": "Finds sex scenes in a book's text so the app can skip them, for matching books only, with its card on the book page.",
-  "prs": [198, 265, 275, 278],
+  "prs": [198, 265, 275, 278, 338],
   "since": "2026-12-10",
   "files": [
+    "client/src/features/scene-skip/__tests__/SceneSkipBulkDialog.spec.ts",
     "client/src/features/scene-skip/__tests__/useSceneSkipBook.spec.ts",
+    "client/src/features/scene-skip/components/SceneSkipBulkDialog.vue",
     "client/src/features/scene-skip/components/SceneSkipRuleCard.vue",
     "client/src/features/scene-skip/composables/useSceneSkipJobs.ts",
     "packages/types/src/scene-skip.ts",

@@ -89,6 +89,15 @@ describe('SceneSkipQueueService', () => {
     expect(estimate).toMatchObject({ toScan: 1, noEpub: 1, guessed: 1 });
   });
 
+  it('counts and prices more books with the rule off, and every selected book once', async () => {
+    const ids = [1, 2, 3, 4, 5, 6];
+    const withRule = await service.estimate({ bookIds: ids }, true, user);
+    const without = await service.estimate({ bookIds: ids }, false, user);
+    expect([withRule.toScan, without.toScan]).toEqual([3, 4]);
+    expect(without.cost).toBeGreaterThan(withRule.cost ?? 0);
+    for (const one of [withRule, without]) expect(one.toScan + one.scanned + one.waiting + one.noEpub + one.notMatching).toBe(one.books);
+  });
+
   it('costs nothing when nothing is left to scan', async () => {
     books.resolveSelectionToIds.mockResolvedValue([3]);
     await expect(service.estimate({ bookIds: [3] }, false, user)).resolves.toMatchObject({ toScan: 0, cost: 0, basis: null });
