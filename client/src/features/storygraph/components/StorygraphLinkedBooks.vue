@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { onMounted, reactive, ref, watch } from 'vue'
+import { onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { ChevronDown, ChevronUp, CheckCircle2, AlertCircle, Clock, ExternalLink, HelpCircle, Loader2, RefreshCw, Link2, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { StorygraphEdition, StorygraphLinkedBook, StorygraphLookupFailure } from '@bookorbit/types'
@@ -41,6 +41,12 @@ const { view, search, page, pageSize, counts, total, emptyLabel, setView, setSea
   expandedBookId.value = null
   void reload()
 })
+const card = useTemplateRef('card')
+
+function handlePage(next: number) {
+  setPage(next)
+  card.value?.scrollIntoView?.({ block: 'start' })
+}
 
 onMounted(async () => {
   await loadBooks()
@@ -230,7 +236,7 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
 </script>
 
 <template>
-  <div class="border border-border rounded-lg bg-card px-4 py-4 md:px-5 md:py-5 shadow-xs space-y-4">
+  <div ref="card" class="scroll-mt-24 border border-border rounded-lg bg-card px-4 py-4 md:px-5 md:py-5 shadow-xs space-y-4">
     <StorygraphLinksToolbar :view="view" :search="search" :counts="counts" @update:view="setView" @update:search="setSearch" />
 
     <div v-if="loading" class="flex items-center gap-2 text-xs text-muted-foreground py-4">
@@ -405,6 +411,6 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
         </div>
       </div>
     </div>
-    <StorygraphLinksPager v-if="!loading && !loadError" :page="page" :page-size="pageSize" :total="total" @update:page="setPage" />
+    <StorygraphLinksPager v-if="!loading && !loadError" :page="page" :page-size="pageSize" :total="total" @update:page="handlePage" />
   </div>
 </template>
