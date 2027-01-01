@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { BookCard } from '@bookorbit/types';
+import type { BookCard, SceneSkipResult } from '@bookorbit/types';
 
 import { attachCardGuides } from './book-card-guides';
 
 const card = (id: number, extra: Partial<BookCard> = {}): BookCard => ({ id, ...extra }) as BookCard;
-const repo = (ids: number[], explicitIds: number[] = [], ageGroups: [number, number][] = []) => ({
+const repo = (ids: number[], explicitIds: number[] = [], ageGroups: [number, number][] = [], sceneSkips: [number, SceneSkipResult][] = []) => ({
   findBookIdsWithStoryGuide: vi.fn((asked: number[]) => Promise.resolve(new Set(asked.filter((id) => ids.includes(id))))),
   findExplicitBookIds: vi.fn((asked: number[]) => Promise.resolve(new Set(asked.filter((id) => explicitIds.includes(id))))),
   findAgeGroupIds: vi.fn((asked: number[]) => Promise.resolve(new Map(ageGroups.filter(([id]) => asked.includes(id))))),
+  findSceneSkipResults: vi.fn((asked: number[]) => Promise.resolve(new Map(sceneSkips.filter(([id]) => asked.includes(id))))),
 });
 
 describe('attachCardGuides', () => {
@@ -55,5 +56,17 @@ describe('attachCardGuides', () => {
     );
     expect(cards.map((c) => c.ageGroupId)).toEqual([undefined, 5, undefined]);
     expect(cards[0]).not.toHaveProperty('ageGroupId');
+  });
+
+  it('says what the scan of each book found, but not for an unscanned book or a stack of several books', async () => {
+    const cards = [card(1), card(2), card(3), card(4, { collapsedSeries: { bookCount: 2 } as BookCard['collapsedSeries'] })];
+    const scans: [number, SceneSkipResult][] = [
+      [2, 'found'],
+      [3, 'none'],
+      [4, 'found'],
+    ];
+    await attachCardGuides(repo([], [], [], scans), cards);
+    expect(cards.map((c) => c.sceneSkip)).toEqual([undefined, 'found', 'none', undefined]);
+    expect(cards[0]).not.toHaveProperty('sceneSkip');
   });
 });

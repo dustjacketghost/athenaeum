@@ -22,7 +22,7 @@ import type {
   TemporalJumpBucketUnit,
   TitleOrderMode,
 } from '@bookorbit/types';
-import type { BookCardLinkInfo, UnscopedBookRecommendation } from '@bookorbit/types';
+import type { BookCardLinkInfo, SceneSkipResult, UnscopedBookRecommendation } from '@bookorbit/types';
 import {
   CAWPILE_SORT_FIELDS,
   PLAIN_EPUB_FILTER_FORMAT,
@@ -72,6 +72,7 @@ import {
   bookFiles,
   bookFileTexts,
   bookExplicitFlags,
+  sceneSkipScans,
   bookAgeGroups,
   bookGenres,
   bookLinks,
@@ -810,6 +811,19 @@ export class BookRepository {
       .from(bookAgeGroups)
       .where(inArray(bookAgeGroups.bookId, bookIds));
     return new Map(rows.map((row) => [row.bookId, row.ageGroupId]));
+  }
+
+  /** Fork. What finished scene skip scans of these books' files found; books with no finished scan are left out. */
+  async findSceneSkipResults(bookIds: number[]): Promise<Map<number, SceneSkipResult>> {
+    if (bookIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ bookId: bookFiles.bookId, found: sql<boolean>`bool_or(${sceneSkipScans.scenes} <> '[]'::jsonb)` })
+      .from(bookFiles)
+      .innerJoin(bookFileTexts, eq(bookFileTexts.fileId, bookFiles.id))
+      .innerJoin(sceneSkipScans, and(eq(sceneSkipScans.textKey, bookFileTexts.textKey), eq(sceneSkipScans.state, 'ready')))
+      .where(inArray(bookFiles.bookId, bookIds))
+      .groupBy(bookFiles.bookId);
+    return new Map(rows.map((row) => [row.bookId, row.found ? 'found' : 'none']));
   }
 
   /**

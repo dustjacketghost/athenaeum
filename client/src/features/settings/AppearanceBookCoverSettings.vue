@@ -167,6 +167,11 @@ const overlayOptions = computed<{ key: CardOverlayKey; label: string; hint: stri
     label: t('settings.appearance.bookCovers.overlays.storyGuide.label'),
     hint: t('settings.appearance.bookCovers.overlays.storyGuide.hint'),
   },
+  {
+    key: 'scene-skip',
+    label: t('settings.appearance.bookCovers.overlays.sceneSkip.label'),
+    hint: t('settings.appearance.bookCovers.overlays.sceneSkip.hint'),
+  },
 ])
 
 // One book in three formats, so every style has something to fold; sample data like the placeholder books.

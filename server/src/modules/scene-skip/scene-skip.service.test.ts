@@ -278,7 +278,7 @@ describe('SceneSkipService', () => {
     await expect(service.scan(1, undefined, false, user)).resolves.toMatchObject({ state: 'ready' });
   });
 
-  it('lists the flagged passages, placed in the file, for people who edit metadata', async () => {
+  it('lists the flagged passages, placed in the file, for people who edit metadata or use scene skip', async () => {
     const editor = { id: 9, active: true, isSuperuser: false, permissions: [Permission.LibraryEditMetadata] } as unknown as RequestUser;
     texts.cached.mockResolvedValue({ textKey: 'k1' });
     repository.find.mockResolvedValue({
@@ -302,6 +302,7 @@ describe('SceneSkipService', () => {
       ],
     });
     expect(locator.placeQuotes).toHaveBeenCalledWith(4, [{ text: 'She pulled him closer.' }, { text: 'Nowhere to be found.' }]);
+    await expect(service.passages(1, undefined, user)).resolves.toMatchObject({ fileId: 4 });
     await expect(service.passages(1, undefined, reader)).rejects.toThrow(ForbiddenException);
   });
 

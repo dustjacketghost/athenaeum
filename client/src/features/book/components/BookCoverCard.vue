@@ -4,6 +4,7 @@ import { pickableReadStatuses } from '@/features/book/lib/read-status-options'
 import { cawpileStars, getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS } from '@bookorbit/types'
 import BookCardFormatBadges from './BookCardFormatBadges.vue'
 import ExplicitCoverBadge from './ExplicitCoverBadge.vue'
+import SceneSkipCoverMark from '@/features/scene-skip/components/SceneSkipCoverMark.vue'
 import AgeGroupCoverBadge from '@/features/age-groups/components/AgeGroupCoverBadge.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardClassicHoverPanel from './BookCardClassicHoverPanel.vue'
@@ -265,6 +266,7 @@ const ratingLabel = computed(() =>
 )
 /** Only where the server says the book has a guide, and the person turned the mark on: it is off by default. */
 const showStoryGuideMark = computed(() => cardOverlays.value.includes('story-guide') && props.book.hasStoryGuide === true && !isMissing.value)
+const sceneSkipMark = computed(() => (cardOverlays.value.includes('scene-skip') && !isMissing.value ? props.book.sceneSkip : undefined))
 const showLockStatusPill = computed(() => cardOverlays.value.includes('lock-status') && !props.selectionMode && !isMissing.value)
 const metadataLocked = computed(() => props.book.hasMetadataLocks)
 
@@ -778,9 +780,9 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             </div>
           </div>
 
-          <!-- Bottom-left overlay: rating, and the story guide mark beside it -->
+          <!-- Bottom-left overlay: rating, and the story guide and scene skip marks beside it -->
           <div
-            v-if="(showRatingOverlay || showStoryGuideMark) && !selectionMode"
+            v-if="(showRatingOverlay || showStoryGuideMark || sceneSkipMark) && !selectionMode"
             class="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-1 pointer-events-none"
           >
             <div
@@ -801,6 +803,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             >
               <Galaxy :size="12" class="text-white" aria-hidden="true" />
             </div>
+            <SceneSkipCoverMark v-if="sceneSkipMark" :result="sceneSkipMark" class="transition-opacity duration-150" :class="restFadeClass" />
           </div>
 
           <!-- Bottom-right overlay: the format badge, in the style the user chose; it places itself -->

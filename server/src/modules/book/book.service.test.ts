@@ -218,6 +218,7 @@ function makeService(
     findBookIdsWithStoryGuide: vi.fn().mockResolvedValue(new Set<number>()),
     findExplicitBookIds: vi.fn().mockResolvedValue(new Set<number>()),
     findAgeGroupIds: vi.fn().mockResolvedValue(new Map<number, number>()),
+    findSceneSkipResults: vi.fn().mockResolvedValue(new Map()),
     findCardLinks: vi.fn().mockResolvedValue(new Map()),
     findJumpBuckets: vi.fn(),
     findJumpBucketsCollapsed: vi.fn(),
