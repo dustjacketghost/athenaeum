@@ -3,6 +3,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Permission, type SceneSkipEstimate, type SceneSkipPassages, type SceneSkipStatus } from '@bookorbit/types';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequireAnyPermission } from '../../common/decorators/require-any-permission.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import type { RequestUser } from '../../common/types/request-user';
 import { AiAllowanceGuard } from '../ai/ai-allowance.guard';
@@ -27,9 +28,9 @@ export class SceneSkipController {
     return this.service.status(bookId, fileId, user);
   }
 
-  /** Fork. The flagged passages, placed in the file, for checking why the book was marked explicit. */
+  /** Fork. The flagged passages, placed in the file, for the book page and for checking why the book was marked explicit. */
   @Get('passages')
-  @RequirePermission(Permission.LibraryEditMetadata)
+  @RequireAnyPermission(Permission.LibraryEditMetadata, Permission.SceneSkipAccess)
   passages(
     @Param('bookId', ParseIntPipe) bookId: number,
     @Query('fileId', new ParseIntPipe({ optional: true })) fileId: number | undefined,

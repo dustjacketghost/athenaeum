@@ -1,27 +1,42 @@
 <script setup lang="ts">
-import { computed, ref, toRef, useId } from 'vue'
+import { computed, ref, toRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { EyeOff, Loader2, RotateCw, ScanSearch, ShieldAlert, ShieldCheck, TriangleAlert } from '@lucide/vue'
+import { ChevronDown, EyeOff, Loader2, RotateCw, ScanSearch, ShieldAlert, ShieldCheck, TriangleAlert } from '@lucide/vue'
 
 import { Button } from '@/components/ui/button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatAiDollars } from '@/features/ai/lib/ai-format'
 import { formatDate, formatNumber } from '@/i18n/formatters'
+import SceneSkipFoundList from './SceneSkipFoundList.vue'
 import { useSceneSkipBook } from '../composables/useSceneSkipBook'
 
 const props = defineProps<{ bookId: number }>()
 
 const { t } = useI18n()
 const headingId = useId()
+const listId = useId()
 const { status, running, estimate, estimating, estimateError, starting, startError, loadEstimate, scan } = useSceneSkipBook(toRef(props, 'bookId'))
 
 const confirmOpen = ref(false)
+const expanded = ref(false)
+/** Kept once opened, so folding it back and forth does not ask the server again. */
+const listLoaded = ref(false)
 
 const shown = computed(() => status.value !== null && status.value.fileId !== null)
 const finished = computed(() => status.value?.state === 'ready' || status.value?.state === 'failed')
 const foundNone = computed(() => status.value?.state === 'ready' && status.value.scenes.length === 0)
 const foundSome = computed(() => status.value?.state === 'ready' && status.value.scenes.length > 0)
+
+const expandLabel = computed(() => (expanded.value ? t('sceneSkip.card.hideScenes') : t('sceneSkip.card.showScenes')))
+
+watch(
+  () => props.bookId,
+  () => {
+    expanded.value = false
+    listLoaded.value = false
+  },
+)
 
 const line = computed(() => {
   const current = status.value
@@ -55,6 +70,11 @@ const confirmBody = computed(() => {
 })
 
 const notMatchingNote = computed(() => estimate.value !== null && !estimate.value.matchesRule)
+
+function toggleScenes() {
+  expanded.value = !expanded.value
+  listLoaded.value = true
+}
 
 function openConfirm() {
   confirmOpen.value = true
@@ -91,6 +111,26 @@ async function confirmScan() {
           {{ line }}
         </p>
       </div>
+      <Tooltip v-if="foundSome">
+        <TooltipTrigger as-child>
+          <button
+            type="button"
+            class="inline-grid size-8 flex-none cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+            :aria-label="expandLabel"
+            :aria-expanded="expanded"
+            :aria-controls="listLoaded ? listId : undefined"
+            data-testid="scene-skip-toggle"
+            @click="toggleScenes"
+          >
+            <ChevronDown
+              class="size-4 transition-transform motion-reduce:transition-none"
+              :class="expanded ? 'rotate-180' : undefined"
+              aria-hidden="true"
+            />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{{ expandLabel }}</TooltipContent>
+      </Tooltip>
       <Tooltip v-if="!running">
         <TooltipTrigger as-child>
           <Button variant="outline" size="icon" class="size-8" :aria-label="actionLabel" data-testid="scene-skip-scan" @click="openConfirm">
@@ -101,6 +141,16 @@ async function confirmScan() {
         <TooltipContent>{{ actionLabel }}</TooltipContent>
       </Tooltip>
     </div>
+
+    <SceneSkipFoundList
+      v-if="foundSome && listLoaded"
+      v-show="expanded"
+      :id="listId"
+      :key="`${bookId}-${status?.fileId}-${status?.scannedAt}`"
+      class="mt-2 border-t border-border"
+      :book-id="bookId"
+      :file-id="status?.fileId ?? null"
+    />
 
     <ConfirmDialog
       :open="confirmOpen"

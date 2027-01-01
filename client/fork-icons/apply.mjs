@@ -128,6 +128,8 @@ export const IMPORT_EDITS = [
   ['features/scene-skip/components/SceneSkipCardBody.vue', 'ShieldCheck', 'scene-skip-clear'],
   ['features/scene-skip/components/SceneSkipCardBody.vue', 'ShieldAlert', 'scene-skip-found'],
   ['features/scene-skip/components/SceneSkipCardBody.vue', 'TriangleAlert', 'scene-skip-failed'],
+  ['features/scene-skip/components/SceneSkipCoverMark.vue', 'ShieldCheck', 'scene-skip-clear'],
+  ['features/scene-skip/components/SceneSkipCoverMark.vue', 'ShieldAlert', 'scene-skip-found'],
 
   // Retry is one arrow everywhere. Refresh, reset and rebuild keep theirs.
   ['views/DashboardView.vue', 'RefreshCw', 'RotateCw'],

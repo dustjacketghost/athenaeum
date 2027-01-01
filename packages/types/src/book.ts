@@ -315,6 +315,8 @@ export type BookCard = {
   explicit?: true;
   /** Fork: the book's age group. Absent when it has none. */
   ageGroupId?: number;
+  /** Fork: what the scene skip scan of the book found. Absent until a scan has finished. */
+  sceneSkip?: import("./scene-skip").SceneSkipResult;
 };
 
 export type BookDetailFile = {

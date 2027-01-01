@@ -225,11 +225,11 @@ export class SceneSkipService implements OnModuleInit {
 
   /**
    * Fork. The scenes a finished scan of the book's EPUB found, each placed in the file so the reader
-   * can open it, for a person to check why the book was marked explicit.
+   * can open it, for the book page and for checking why the book was marked explicit.
    */
   async passages(bookId: number, fileId: number | undefined, user: RequestUser): Promise<SceneSkipPassages> {
-    if (!user.isSuperuser && !user.permissions.includes(Permission.LibraryEditMetadata)) {
-      throw new ForbiddenException('You do not have permission to see why a book was marked explicit');
+    if (!mayScanScenes(user) && !user.permissions.includes(Permission.LibraryEditMetadata)) {
+      throw new ForbiddenException('You do not have permission to see the scenes a scan found');
     }
     await this.books.verifyBookAccess(bookId, user);
     const file = await this.pickFile(bookId, fileId, fileId === undefined ? await this.explicit.flaggedFile(bookId) : null);

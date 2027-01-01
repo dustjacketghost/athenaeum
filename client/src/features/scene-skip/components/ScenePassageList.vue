@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { ExternalLink } from '@lucide/vue'
 import type { ExplicitScenePassage } from '@bookorbit/types'
+import { sceneReaderLink } from '../lib/scene-reader-link'
 
 /** Fork: the scenes a scan found, each with where it is and a link that opens it in the reader. */
 const props = defineProps<{ bookId: number; fileId: number | null; passages: ExplicitScenePassage[] }>()
@@ -9,8 +10,7 @@ const props = defineProps<{ bookId: number; fileId: number | null; passages: Exp
 const { t } = useI18n()
 
 function readerLink(passage: ExplicitScenePassage) {
-  if (!props.fileId || !passage.cfi) return null
-  return { name: 'reader', params: { bookId: props.bookId, fileId: props.fileId }, query: { cfi: passage.cfi } }
+  return sceneReaderLink(props.bookId, props.fileId, passage)
 }
 </script>
 

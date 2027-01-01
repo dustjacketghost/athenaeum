@@ -1,0 +1,46 @@
+{
+  "id": "scene-skip-on-site",
+  "name": "Found scenes on the book page and covers",
+  "kind": "feature",
+  "area": "Explicit books",
+  "what": "The book page's Scene skip card folds open to list the scenes a scan found, each opening in the reader without moving the reading position. An optional cover icon shows a flame when a scan found scenes and a shield when it found none.",
+  "prs": [],
+  "since": "2027-01-01",
+  "files": [
+    "client/src/features/scene-skip/__tests__/SceneSkipCardBody.spec.ts",
+    "client/src/features/scene-skip/components/SceneSkipCardBody.vue",
+    "client/src/features/scene-skip/components/SceneSkipCoverMark.vue",
+    "client/src/features/scene-skip/components/SceneSkipFoundList.vue",
+    "client/src/features/scene-skip/lib/scene-reader-link.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/fork-icons/apply.mjs",
+      "text": ["SceneSkipCoverMark.vue"]
+    },
+    {
+      "file": "client/src/features/book/components/BookCoverCard.vue",
+      "text": ["SceneSkipCoverMark"]
+    },
+    {
+      "file": "client/src/features/settings/AppearanceBookCoverSettings.vue",
+      "text": ["scene-skip"]
+    },
+    {
+      "file": "packages/types/src/display-preferences.ts",
+      "text": ["scene-skip"]
+    },
+    {
+      "file": "server/src/modules/book/book-card-guides.ts",
+      "text": ["findSceneSkipResults"]
+    },
+    {
+      "file": "server/src/modules/book/book.repository.ts",
+      "text": ["findSceneSkipResults"]
+    },
+    {
+      "file": "server/src/modules/scene-skip/scene-skip.controller.ts",
+      "text": ["RequireAnyPermission"]
+    }
+  ]
+}

@@ -315,6 +315,7 @@ describe('the story guide card overlay', () => {
     localStorage.clear()
     const fresh = (await import('../useDisplaySettings')).useDisplaySettings()
     expect(fresh.cardOverlays.value).not.toContain('story-guide')
+    expect(fresh.cardOverlays.value).not.toContain('scene-skip')
     expect(fresh.cardOverlays.value).toContain('rating')
   })
 })

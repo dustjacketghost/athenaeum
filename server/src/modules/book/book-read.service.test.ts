@@ -15,6 +15,7 @@ function makeService() {
     findBookIdsWithStoryGuide: vi.fn(),
     findExplicitBookIds: vi.fn().mockResolvedValue(new Set<number>()),
     findAgeGroupIds: vi.fn().mockResolvedValue(new Map<number, number>()),
+    findSceneSkipResults: vi.fn().mockResolvedValue(new Map()),
   };
   const service = new BookReadService(bookRepo as never);
   return { service, bookRepo };

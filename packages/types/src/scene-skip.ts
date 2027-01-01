@@ -5,6 +5,9 @@ export const SCENE_SKIP_FEATURE = "scene-skip";
 
 export type SceneSkipState = "none" | "running" | "ready" | "failed";
 
+/** What finished scans of a book's text found, as its card carries it. */
+export type SceneSkipResult = "found" | "none";
+
 /** One scene, as a range of the EPUB's text. */
 export interface SkipScene {
   /** The EPUB section (spine item) the scene starts in, as story guides count them. */

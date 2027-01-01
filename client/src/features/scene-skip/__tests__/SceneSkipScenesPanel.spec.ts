@@ -48,7 +48,7 @@ describe('SceneSkipScenesPanel', () => {
     expect(wrapper.text()).toContain('sceneSkip.jobs.scenes.byHand')
     const links = wrapper.findAllComponents(RouterLinkStub)
     expect(links).toHaveLength(1)
-    expect(links[0].props('to')).toEqual({ name: 'reader', params: { bookId: 3, fileId: 7 }, query: { cfi: 'epubcfi(/6/24!/4/2)' } })
+    expect(links[0].props('to')).toEqual({ name: 'reader', params: { bookId: 3, fileId: 7 }, query: { cfi: 'epubcfi(/6/24!/4/2)', mode: 'peek' } })
     expect(wrapper.find('[data-testid="scene-skip-keep"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="scene-skip-remove"]').exists()).toBe(true)
   })
