@@ -20,6 +20,7 @@ const FONT_PREVIEW: Record<InterfaceFont, string> = {
   'google-sans': "'Google Sans Variable', sans-serif",
   lexend: "'Lexend Variable', sans-serif",
   manrope: "'Manrope Variable', sans-serif",
+  marcellus: "'Marcellus Interface', serif",
   montserrat: "'Montserrat Variable', sans-serif",
   nunito: "'Nunito Variable', sans-serif",
   quicksand: "'Quicksand Variable', sans-serif",

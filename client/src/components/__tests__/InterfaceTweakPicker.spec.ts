@@ -32,6 +32,17 @@ describe('InterfaceTweakPicker', () => {
     expect(wrapper.get('[data-option="ubuntu"]').attributes('style')).toContain('Ubuntu')
   })
 
+  it('offers Marcellus for the whole interface too', async () => {
+    const wrapper = mount(InterfaceTweakPicker, { props: { kind: 'interfaceFont' } })
+    const option = wrapper.get('[data-option="marcellus"]')
+    expect(option.text()).toBe('Marcellus')
+    expect(option.attributes('style')).toContain('Marcellus Interface')
+
+    await option.trigger('click')
+    expect(useThemeStore().interfaceFont).toBe('marcellus')
+    expect(document.documentElement.getAttribute('data-ui-font')).toBe('marcellus')
+  })
+
   it('offers Marcellus or the interface font for titles', async () => {
     const wrapper = mount(InterfaceTweakPicker, { props: { kind: 'headingFont' } })
     expect(wrapper.findAll('button').map((button) => button.text())).toEqual(['Marcellus', 'Same as interface'])
