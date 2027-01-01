@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { nextTick, ref } from 'vue'
+import { mount } from '@vue/test-utils'
+import { ref } from 'vue'
 import type { StorygraphRatingsRun, StorygraphRatingsStatus, StorygraphRefusal } from '@bookorbit/types'
 import StorygraphRatingsCard from '../StorygraphRatingsCard.vue'
 
