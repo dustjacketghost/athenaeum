@@ -3,7 +3,7 @@
   "name": "Found scenes on the book page and covers",
   "kind": "feature",
   "area": "Explicit books",
-  "what": "The book page's Scene skip card folds open to list the scenes a scan found, each opening in the reader without moving the reading position. An optional cover icon shows a flame when a scan found scenes and a shield when it found none.",
+  "what": "The book page's Scene skip card folds open to list the scenes a scan found. A scene that could be placed in the file opens in the reader without moving the reading position. An optional cover icon shows a flame when a scan found scenes and a shield when it found none.",
   "prs": [344],
   "since": "2027-01-01",
   "files": [
@@ -20,7 +20,7 @@
     },
     {
       "file": "client/src/features/book/components/BookCoverCard.vue",
-      "text": ["SceneSkipCoverMark"]
+      "text": ["<SceneSkipCoverMark"]
     },
     {
       "file": "client/src/features/settings/AppearanceBookCoverSettings.vue",
@@ -40,7 +40,7 @@
     },
     {
       "file": "server/src/modules/scene-skip/scene-skip.controller.ts",
-      "text": ["RequireAnyPermission"]
+      "text": ["@RequireAnyPermission("]
     }
   ]
 }
