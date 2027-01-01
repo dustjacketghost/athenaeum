@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 
+import { ProviderCallRecord, runWithProviderCallRecord } from '../../../../common/provider-cache/provider-call-context';
 import { AmazonProvider } from './amazon.provider';
 import { isListingOf, readListings } from './amazon-listings';
 
@@ -10,15 +11,24 @@ interface CardOptions {
   editions: [label: string, asin: string][];
   image?: string;
   badge?: string;
+  reviews?: string;
 }
 
 /** The shape of a results page saved from amazon.com on January 1, 2027. */
-function card({ asin, title, details, editions, image = 'https://m.media-amazon.com/images/I/71wthlUghyL._AC_UY218_.jpg', badge = '' }: CardOptions) {
+function card({
+  asin,
+  title,
+  details,
+  editions,
+  image = 'https://m.media-amazon.com/images/I/71wthlUghyL._AC_UY218_.jpg',
+  badge = '',
+  reviews = '',
+}: CardOptions) {
   const links = editions.map(([label, id]) => `<a class="a-link-normal a-text-bold" href="/Book/dp/${id}/ref=sr_1_1">${label}</a>`).join('');
   return `<div data-component-type="s-search-result" data-asin="${asin}">
     <a href="/Book/dp/${asin}/ref=sr_1_1"><img class="s-image" src="${image}"></a>
     <div data-cy="title-recipe">${badge}<a href="/Book/dp/${asin}/ref=sr_1_1"><h2><span>${title}</span></h2></a>
-      <div class="a-row a-size-base"><div class="a-row">${details}</div></div></div>
+      <div class="a-row a-size-base"><div class="a-row">${details}</div></div></div>${reviews}
     <div data-cy="price-recipe">${links}</div></div>`;
 }
 
@@ -43,6 +53,8 @@ const PAPERBACK_ON_SHOW = card({
     ['Paperback', '0593653270'],
     ['Kindle', 'B0DPLW7YFX'],
   ],
+  reviews:
+    '<a aria-label="4.6 out of 5 stars, rating details"><i data-cy="reviews-ratings-slot"><span class="a-icon-alt">4.6 out of 5 stars</span></i></a><a aria-label="36,326 ratings">(36.3K)</a>',
 });
 const TRANSLATION = card({
   asin: 'B08NWCLGCV',
@@ -57,10 +69,13 @@ describe('readListings', () => {
       {
         asin: 'B0HTKCXS8G',
         kindleAsin: 'B0HTKCXS8G',
+        linkedAsins: ['B0HTKCXS8G', 'B08RDVHNTB', 'B0HW6MCTZY'],
         fullTitle: 'Untitled TTMC 6: A Thursday Murder Club Mystery',
         authors: ['Richard Osman'],
         moreAuthors: false,
         seriesName: 'A Thursday Murder Club Mystery',
+        seriesIndex: '6',
+        seriesTotalBooks: 6,
         publishedDate: '2027-09-14',
         coverUrl: undefined,
       },
@@ -159,5 +174,74 @@ describe('an Amazon search that only wants a release date', () => {
     const { describeSearch } = new AmazonProvider({} as never).cache;
     expect(describeSearch({ title: 'A', author: 'B' })).toEqual({ inputs: { title: 'A', author: 'B' }, maxCandidates: null });
     expect(describeSearch({ title: 'A', author: 'B', releaseDateOnly: true })?.inputs).toEqual({ title: 'A', author: 'B', releaseDateOnly: true });
+  });
+});
+
+describe('a full Amazon search while book pages come back blank', () => {
+  beforeEach(() => {
+    vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const BOOK_PAGE = '<span id="productTitle">The Impossible Fortune</span><div id="bookDescription_feature_div">About the book</div>';
+  const THIRD = card({
+    asin: 'B0GM2XN7T6',
+    title: 'We Chase Shadows',
+    details: '<span>by Richard Osman</span>',
+    editions: [['Kindle', 'B0GM2XN7T6']],
+  });
+
+  async function search(html: string, bookPage: (asin: string) => string) {
+    const opened: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string | URL) => {
+        const asin = /\/dp\/(\w+)/.exec(String(url))?.[1];
+        if (asin) opened.push(asin);
+        return Promise.resolve(new Response(asin ? bookPage(asin) : html));
+      }),
+    );
+    const config = { amazon: { enabled: true, domain: 'amazon.com', cookie: '' } };
+    const provider = new AmazonProvider({ getConfig: () => Promise.resolve(config) } as never);
+    const record = new ProviderCallRecord();
+    const pending = runWithProviderCallRecord(record, () => provider.search({ title: 'The Impossible Fortune', author: 'Richard Osman' }));
+    await vi.runAllTimersAsync();
+    return { candidates: await pending, opened, record };
+  }
+
+  it('shows what the results page says, and stops opening pages after two', async () => {
+    const { candidates, opened, record } = await search(results(PAPERBACK_ON_SHOW, UNTITLED, THIRD), () => '');
+    expect(opened).toEqual(['B0DPLW7YFX', 'B0HW6MCTZY']);
+    expect(candidates.map((candidate) => candidate.providerId)).toEqual(['0593653270', 'B0HTKCXS8G', 'B0GM2XN7T6']);
+    expect(candidates[0]).toMatchObject({
+      title: 'The Impossible Fortune',
+      subtitle: 'A Thursday Murder Club Mystery',
+      authors: ['Richard Osman'],
+      seriesName: 'A Thursday Murder Club Mystery',
+      seriesIndex: '5',
+      publishedDate: '2026-08-04',
+      seriesTotalBooks: 6,
+      coverUrl: 'https://m.media-amazon.com/images/I/71wthlUghyL.jpg',
+      communityRating: 4.6,
+      communityRatingCount: 36326,
+      sourceUrl: 'https://www.amazon.com/dp/0593653270',
+    });
+    expect(candidates[1]).toMatchObject({ publishedDate: '2027-09-14', publishedYear: 2027 });
+    expect(record.failureReasons).toHaveLength(1);
+    expect(record.problem).toMatchObject({ reason: 'unreadable' });
+  });
+
+  it('fills in for one blank page and keeps opening the rest', async () => {
+    const { candidates, opened, record } = await search(results(UNTITLED, PAPERBACK_ON_SHOW), (asin) => (asin === 'B0DPLW7YFX' ? BOOK_PAGE : ''));
+    expect(opened).toEqual(['B0HW6MCTZY', 'B0DPLW7YFX']);
+    expect(candidates.map((candidate) => candidate.title)).toEqual(['Untitled TTMC 6', 'The Impossible Fortune']);
+    expect(record.failureReasons).toHaveLength(0);
+    expect(record.degradationReasons.length).toBeGreaterThan(0);
   });
 });

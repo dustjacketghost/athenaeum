@@ -7,6 +7,7 @@ import type { ProviderCacheSpec } from '../../../../common/provider-cache/provid
 import { amazonRequestHeaders, describeAmazonPage, isAmazonBotChallenge, isSearchResultsPage } from '../../../../common/utils/amazon-http.utils';
 import { sanitizeLogValue } from '../../../../common/utils/log-sanitize.utils';
 import { amazonOrigin } from '../../../../common/utils/metadata-provider-hosts.utils';
+import { publishedYearFromDateKey } from '../../../../common/utils/published-date.utils';
 import { fetchWithThrottle } from '../../fetch-with-throttle';
 import { ProviderThrottleError } from '../../provider-throttle.error';
 import { IdentifiableProvider } from '../metadata-provider';
@@ -17,6 +18,9 @@ import { buildRequestSignal, normalizeMaxCandidates, rethrowWithPartialCandidate
 import { amazonLocaleCookies } from './amazon-locale-cookies';
 import { isListingOf, readListings, type AmazonListing } from './amazon-listings';
 import { extractAsins, parseBookPage } from './amazon.scraper';
+
+/** Book pages that may come back empty before a search stops asking for more: a block covers them all. */
+const MAX_MISSED_PAGES = 2;
 
 @Injectable()
 export class AmazonProvider implements IdentifiableProvider {
@@ -58,18 +62,33 @@ export class AmazonProvider implements IdentifiableProvider {
     const asins = extractAsins(html, maxCandidates);
 
     const results: MetadataCandidate[] = [];
+    let listings: AmazonListing[] | undefined;
+    let pagesRead = 0;
+    let pagesMissed = 0;
     try {
       for (const asin of asins) {
-        if (results.length > 0) {
-          await sleep(PROVIDER_DELAYS_MS.AMAZON_BETWEEN_REQUESTS, params.signal);
+        let candidate: MetadataCandidate | null = null;
+        if (pagesMissed < MAX_MISSED_PAGES) {
+          if (results.length > 0) {
+            await sleep(PROVIDER_DELAYS_MS.AMAZON_BETWEEN_REQUESTS, params.signal);
+          }
+          candidate = await this.fetchByAsin(asin, domain, cookie, params.signal);
+          if (candidate) pagesRead++;
+          else pagesMissed++;
         }
-        const candidate = await this.fetchByAsin(asin, domain, cookie, params.signal);
+        if (!candidate) {
+          markProviderDegraded('amazon.search: listing in place of product page');
+          listings ??= readListings(html);
+          const listing = listings.find((entry) => entry.linkedAsins.includes(asin) && !results.some((shown) => shown.providerId === entry.asin));
+          if (listing) candidate = summaryCandidate(listing, domain);
+        }
         if (candidate) results.push(candidate);
-        else markProviderDegraded('amazon.search: product skipped');
       }
     } catch (err) {
       rethrowWithPartialCandidates(err, results);
     }
+    // Counted as a failure so that a complete answer saved earlier is shown instead of summaries.
+    if (results.length > 0 && pagesRead === 0) markProviderFailed('amazon.search: no product page could be read');
     return results;
   }
 
@@ -213,17 +232,30 @@ export class AmazonProvider implements IdentifiableProvider {
   }
 }
 
+/** For a release date check: the Kindle edition, dated only when it is the edition on show. */
 function listingCandidate(listing: AmazonListing, domain: string): MetadataCandidate {
-  const asin = listing.kindleAsin ?? listing.asin;
+  const summary = summaryCandidate(listing, domain, listing.kindleAsin);
+  return { ...summary, displayTitle: listing.fullTitle, ...(listing.kindleAsin ? {} : { publishedDate: undefined, publishedYear: undefined }) };
+}
+
+/** What the results page says, as the edition on show unless another is named, which then goes undated. */
+function summaryCandidate(listing: AmazonListing, domain: string, asin = listing.asin): MetadataCandidate {
+  const [title, ...subtitle] = listing.fullTitle.split(':');
+  const publishedDate = listing.asin === asin ? listing.publishedDate : undefined;
   return {
     provider: MetadataProviderKey.AMAZON,
     providerId: asin,
-    title: listing.fullTitle.split(':')[0]!.trim(),
-    displayTitle: listing.fullTitle,
-    authors: listing.authors,
+    title: title!.trim(),
+    subtitle: subtitle.join(':').trim() || undefined,
+    authors: listing.authors.length > 0 ? listing.authors : undefined,
+    publishedDate,
+    publishedYear: publishedDate ? publishedYearFromDateKey(publishedDate) : undefined,
     seriesName: listing.seriesName,
-    publishedDate: listing.kindleAsin === listing.asin ? listing.publishedDate : undefined,
+    seriesIndex: parseSeriesIndex(listing.seriesIndex) ?? undefined,
+    seriesTotalBooks: listing.seriesTotalBooks,
     coverUrl: listing.coverUrl,
     sourceUrl: new URL(`/dp/${encodeURIComponent(asin)}`, amazonOrigin(domain)).toString(),
+    ...(listing.rating !== undefined ? { communityRating: listing.rating } : {}),
+    ...(listing.ratingCount !== undefined ? { communityRatingCount: listing.ratingCount } : {}),
   };
 }

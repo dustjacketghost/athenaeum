@@ -1,10 +1,10 @@
 {
   "id": "amazon-dates-from-search",
-  "name": "Amazon release dates from its search page",
+  "name": "Amazon answers from its search page",
   "kind": "feature",
   "area": "Book requests",
-  "what": "Release date checks read Amazon's search page, open at most one book page, use only the Kindle edition's date, and match an unnamed book by its stand-in title.",
-  "prs": [343],
+  "what": "Release date checks read Amazon's search page, open at most one book page, use only the Kindle edition's date, and match an unnamed book by its stand-in title. Metadata searches show the basics from the search page when book pages come back blank.",
+  "prs": [343, 346],
   "since": "2027-01-01",
   "files": [
     "server/src/common/text-match/same-book-title.test.ts",
@@ -17,7 +17,8 @@
       "file": "server/src/modules/metadata-fetch/providers/amazon/amazon.provider.ts",
       "text": [
         "findListing(html, params, domain, cookie)",
-        "releaseDateOnly: true"
+        "releaseDateOnly: true",
+        "summaryCandidate(listing, domain)"
       ]
     },
     {

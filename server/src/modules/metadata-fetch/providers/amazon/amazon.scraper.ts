@@ -364,7 +364,7 @@ function parseYearFromText(text: string): number | undefined {
   return parsePublishedYear(text);
 }
 
-function parseRating(text: string | undefined): number | undefined {
+export function parseRating(text: string | undefined): number | undefined {
   if (!text) return undefined;
   const match = text.match(/(-?[0-9]+(?:[.,][0-9]+)?)\s*(?:out of\s*)?5/i) ?? text.trim().match(/^(-?[0-9]+(?:[.,][0-9]+)?)$/);
   if (!match) return undefined;
@@ -372,7 +372,7 @@ function parseRating(text: string | undefined): number | undefined {
   return Number.isFinite(value) && value >= 0 && value <= 5 ? value : undefined;
 }
 
-function parseRatingCount(text: string | undefined): number | undefined {
+export function parseRatingCount(text: string | undefined): number | undefined {
   if (!text) return undefined;
   const match = text.match(/(-?[0-9][0-9,.\s]*)/);
   if (!match) return undefined;
