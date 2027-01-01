@@ -137,6 +137,18 @@ describe('an Amazon search that only wants a release date', () => {
     expect(candidates).toEqual([expect.objectContaining({ providerId: 'B0DPLW7YFX', publishedDate: undefined })]);
   });
 
+  it('leaves a book without a Kindle edition undated, and opens nothing', async () => {
+    const printOnly = card({
+      asin: '0593653297',
+      title: 'A Print Only Book',
+      details: '<span>by </span><a href="/e/B1">Richard Osman</a> <span> | </span><span>Jul 10, 2027</span>',
+      editions: [['Hardcover', '0593653297']],
+    });
+    const { candidates, asked } = await search('A Print Only Book', results(printOnly));
+    expect(candidates).toEqual([expect.objectContaining({ providerId: '0593653297', publishedDate: undefined })]);
+    expect(asked).toEqual(['/gp/aw/s']);
+  });
+
   it('opens nothing when no listing is the book', async () => {
     const { candidates, asked } = await search('The Last Line', results(PAPERBACK_ON_SHOW, TRANSLATION));
     expect(candidates).toEqual([]);

@@ -3,7 +3,7 @@
   "name": "Amazon release dates from its search page",
   "kind": "feature",
   "area": "Book requests",
-  "what": "Release date checks read Amazon's search page, open at most one book page, and match an unnamed book by its stand-in title.",
+  "what": "Release date checks read Amazon's search page, open at most one book page, use only the Kindle edition's date, and match an unnamed book by its stand-in title.",
   "prs": [343],
   "since": "2027-01-01",
   "files": [

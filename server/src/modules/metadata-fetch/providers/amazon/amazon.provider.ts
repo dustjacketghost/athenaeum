@@ -82,16 +82,17 @@ export class AmazonProvider implements IdentifiableProvider {
   /**
    * Fork: Amazon stops sending book pages to a server that opens many of them, while its results
    * page keeps working. That page already dates the edition on show, so the book page is opened only
-   * when the Kindle edition is not the one on show or has no date.
+   * when the Kindle edition is not the one on show or has no date. With no Kindle edition the book is
+   * still listed, for its cover, but undated: a print date says nothing about the ebook.
    */
   private async findListing(html: string, params: MetadataSearchParams, domain: string, cookie: string): Promise<MetadataCandidate[]> {
     const matching = readListings(html).filter((listing) => isListingOf(listing, params.title!, params.author));
-    const best = matching.find((listing) => listing.kindleAsin) ?? matching[0];
-    if (!best) return [];
-    const listed = listingCandidate(best, domain);
+    const kindle = matching.find((listing) => listing.kindleAsin);
+    if (!kindle) return matching.slice(0, 1).map((listing) => listingCandidate(listing, domain));
+    const listed = listingCandidate(kindle, domain);
     if (listed.publishedDate) return [listed];
     const opened = await this.fetchByAsin(listed.providerId, domain, cookie, params.signal);
-    return [opened ? { ...opened, displayTitle: best.fullTitle } : listed];
+    return [opened ? { ...opened, displayTitle: kindle.fullTitle } : listed];
   }
 
   private async fetchResults(params: MetadataSearchParams, domain: string, cookie: string, signal?: AbortSignal): Promise<string | null> {
@@ -213,7 +214,6 @@ export class AmazonProvider implements IdentifiableProvider {
 }
 
 function listingCandidate(listing: AmazonListing, domain: string): MetadataCandidate {
-  const onShow = !listing.kindleAsin || listing.kindleAsin === listing.asin;
   const asin = listing.kindleAsin ?? listing.asin;
   return {
     provider: MetadataProviderKey.AMAZON,
@@ -222,7 +222,7 @@ function listingCandidate(listing: AmazonListing, domain: string): MetadataCandi
     displayTitle: listing.fullTitle,
     authors: listing.authors,
     seriesName: listing.seriesName,
-    publishedDate: onShow ? listing.publishedDate : undefined,
+    publishedDate: listing.kindleAsin === listing.asin ? listing.publishedDate : undefined,
     coverUrl: listing.coverUrl,
     sourceUrl: new URL(`/dp/${encodeURIComponent(asin)}`, amazonOrigin(domain)).toString(),
   };
