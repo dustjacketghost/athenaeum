@@ -375,7 +375,7 @@ export const AI_FEATURE_DEFINITIONS = {
     id: "story-guides",
     slots: ["fast", "careful"],
     limits: {
-      maxWords: { default: 400_000, min: 10_000, max: 2_000_000 },
+      maxWords: { default: 400_000, min: 10_000, max: 5_000_000 },
       concurrentBuilds: { default: 1, min: 1, max: 3 },
       overEstimateFactor: { default: 3, min: 0, max: 10 },
     },
