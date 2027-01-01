@@ -54,6 +54,8 @@ export class RomanceIoChecksRepository {
       ),
       sql` or `,
     );
+    // An id someone chose since the last look is asked for straight away, whatever that look found.
+    const newlyChosen = sql`(p.external_id is distinct from c.romance_io_id and p.updated_at > c.checked_at)`;
     const result = await this.db.execute<{
       book_id: number;
       title: string;
@@ -68,7 +70,7 @@ export class RomanceIoChecksRepository {
       left join book_explicit_flags e on e.book_id = b.id
       left join romance_io_checks c on c.book_id = b.id
       left join book_provider_ids p on p.book_id = b.id and p.provider = ${ROMANCE_IO_PROVIDER_KEY}
-      where ${undecided(false)} and (c.book_id is null or ${stale})
+      where ${undecided(false)} and (c.book_id is null or ${stale} or ${newlyChosen})
       order by c.checked_at asc nulls first, b.id desc
       limit ${limit}
     `);

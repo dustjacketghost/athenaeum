@@ -3,8 +3,8 @@
   "name": "No explicit alerts in Edit Metadata",
   "kind": "decision",
   "area": "Explicit books",
-  "what": "A book marked explicit by Scene skip or Romance.io shows no red review box in Edit Metadata. Only the Explicit tick box stays.",
-  "prs": [345],
+  "what": "A book marked explicit by Scene skip or Romance.io shows no red review box in Edit Metadata. Only the Explicit tick box stays, with the Romance.io result as plain text beside it.",
+  "prs": [345, 348],
   "since": "2027-01-01",
   "contains": [
     {

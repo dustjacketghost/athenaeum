@@ -5,6 +5,7 @@ import {
   ROMANCE_IO_EXPLICIT_LEVEL_KEY,
   ROMANCE_IO_EXPLICIT_LEVELS,
   ROMANCE_IO_PROVIDER_KEY,
+  type RomanceIoBookResult,
   type RomanceIoExplicitLevel,
   type RomanceIoExplicitStatus,
 } from '@bookorbit/types';
@@ -80,6 +81,17 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
     const [fromLevel, counts] = await Promise.all([this.fromLevel(), this.repository.counts()]);
     const active = this.target() !== null;
     return { fromLevel, active, waiting: active && Date.now() < this.waitUntil, ...counts };
+  }
+
+  /** What Edit Metadata shows for one book. A look that got no answer keeps an earlier level, without its date. */
+  async resultFor(bookId: number): Promise<RomanceIoBookResult | null> {
+    const check = await this.repository.find(bookId);
+    if (!check) return this.target() ? { state: 'unchecked' } : null;
+    const checkedAt = check.checkedAt.toISOString();
+    if (check.level !== null) {
+      return { state: 'level', level: check.level, label: check.label ?? '', checkedAt: check.outcome === 'failed' ? null : checkedAt };
+    }
+    return check.outcome === 'no_level' || check.outcome === 'no_match' ? { state: check.outcome, checkedAt } : { state: 'unchecked' };
   }
 
   /** Saves the level and applies it to every book already looked up. */

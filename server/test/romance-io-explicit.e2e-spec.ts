@@ -78,6 +78,24 @@ describe('Romance.io explicit flags (e2e)', { timeout: 60_000 }, () => {
     expect(await due()).toEqual([4, 3]);
   });
 
+  it('looks a book up again once someone gives it another Romance.io id', async () => {
+    await ctx.db
+      .insert(schema.romanceIoChecks)
+      .values(
+        ids
+          .slice(0, 5)
+          .map((bookId, index) => ({ bookId, outcome: 'no_match' as const, romanceIoId: index === 1 ? 'same' : null, checkedAt: daysAgo(2) })),
+      );
+    await ctx.db.insert(schema.bookProviderIds).values([
+      { bookId: ids[0], provider: 'romanceio', externalId: 'chosen', updatedAt: daysAgo(1) },
+      { bookId: ids[1], provider: 'romanceio', externalId: 'same', updatedAt: daysAgo(1) },
+      { bookId: ids[2], provider: 'romanceio', externalId: 'tried', updatedAt: daysAgo(3) },
+      { bookId: ids[3], provider: 'other', externalId: 'chosen', updatedAt: daysAgo(1) },
+    ]);
+    expect(await due()).toEqual([0]);
+    await ctx.db.delete(schema.bookProviderIds).where(inArray(schema.bookProviderIds.bookId, ids));
+  });
+
   it('follows the level, and never touches a decision someone else made', async () => {
     await ctx.db
       .insert(schema.romanceIoChecks)

@@ -79,6 +79,7 @@ import { missingMetadataFields } from '@/features/metadata-reminders/lib/missing
 import MetadataReminderSheet from '@/features/metadata-reminders/components/MetadataReminderSheet.vue'
 import MetadataSourceCard from './MetadataSourceCard.vue'
 import CustomMetadataValueInput from '../../CustomMetadataValueInput.vue'
+import RomanceIoResult from './RomanceIoResult.vue'
 import { useFirstPublishedFill } from '@/features/book/composables/useFirstPublishedFill'
 import { useBookExplicit } from '@/features/book/composables/useBookExplicit'
 import AgeGroupPicker from '@/features/age-groups/components/AgeGroupPicker.vue'
@@ -1637,8 +1638,10 @@ provide(EDIT_METADATA_SHEET, {
                       class="size-4 rounded-xs border-input accent-primary"
                       :disabled="explicitSaving || explicitInfo === null"
                       data-testid="explicit-checkbox"
+                      :aria-label="t('book.detail.editMetadata.explicitLabel')"
                     />
                     <span class="text-sm">{{ t('book.detail.editMetadata.explicitLabel') }}</span>
+                    <RomanceIoResult class="ml-auto" :result="explicitInfo?.romanceIo" />
                   </label>
                   <p v-if="explicitLoadFailed" class="flex items-center gap-2 text-xs text-destructive">
                     {{ t('book.detail.editMetadata.explicitLoadFailed') }}

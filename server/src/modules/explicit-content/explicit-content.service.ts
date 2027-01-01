@@ -1,5 +1,11 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { NotificationType, type BookExplicitInfo, type BulkSetExplicitResult, type ContentFilterRules, type RomanceIoSpice } from '@bookorbit/types';
+import {
+  NotificationType,
+  type BookExplicitInfo,
+  type BulkSetExplicitResult,
+  type ContentFilterRules,
+  type RomanceIoBookResult,
+} from '@bookorbit/types';
 
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import type { BulkSelectionDto } from '../../common/dto/bulk-selection.dto';
@@ -10,13 +16,13 @@ import { BookService } from '../book/book.service';
 import { BookFolderFilesService } from '../file-write/folder-files/book-folder-files.service';
 import { NotificationService } from '../notification/notification.service';
 import { ExplicitContentRepository, type CleanBookFile, type ScannedBookFile } from './explicit-content.repository';
-import { RomanceIoChecksRepository } from './romance-io/romance-io-checks.repository';
+import { RomanceIoExplicitService } from './romance-io/romance-io-explicit.service';
 
 /** Notification titles hold 255 characters; the rest of the title text takes 27. */
 const TITLE_ROOM = 200;
 const REVIEW_BATCH = 500;
 
-function toInfo(row: BookExplicitFlagRow | null, romanceIo: RomanceIoSpice | null = null): BookExplicitInfo {
+function toInfo(row: BookExplicitFlagRow | null, romanceIo: RomanceIoBookResult | null): BookExplicitInfo {
   return {
     explicit: row?.explicit ?? false,
     source: row?.source ?? null,
@@ -39,18 +45,13 @@ export class ExplicitContentService {
     private readonly folderFiles: BookFolderFilesService,
     private readonly notifications: NotificationService,
     private readonly bookChanges: BookChangesService,
-    private readonly romanceIoChecks: RomanceIoChecksRepository,
+    private readonly romanceIo: RomanceIoExplicitService,
   ) {}
 
   async info(bookId: number, user: RequestUser): Promise<BookExplicitInfo> {
     await this.books.verifyBookAccess(bookId, user);
-    const row = await this.repository.find(bookId);
-    return toInfo(row, row?.explicit && row.source === 'romance_io' ? await this.romanceIoSpice(bookId) : null);
-  }
-
-  private async romanceIoSpice(bookId: number): Promise<RomanceIoSpice | null> {
-    const check = await this.romanceIoChecks.find(bookId);
-    return check && check.level !== null ? { level: check.level, label: check.label ?? '' } : null;
+    const [row, romanceIo] = await Promise.all([this.repository.find(bookId), this.romanceIo.resultFor(bookId)]);
+    return toInfo(row, romanceIo);
   }
 
   /** The file whose scan marked the book, so the review shows that scan's scenes. */
@@ -65,7 +66,7 @@ export class ExplicitContentService {
     this.bookChanges.notify({ bookIds: [bookId] });
     this.folderFiles.schedule(bookId);
     this.logger.log(`[explicit.set] [end] bookId=${bookId} userId=${user.id} explicit=${explicit} - explicit flag set`);
-    return toInfo(row);
+    return toInfo(row, await this.romanceIo.resultFor(bookId));
   }
 
   /**
