@@ -3,7 +3,7 @@
   "name": "Story guides",
   "kind": "feature",
   "area": "AI",
-  "what": "AI story guides with step progress, build reports, a cost brake, retries, and sharing with BookOrbit Guides.",
+  "what": "AI story guides with step progress, build reports, a cost brake, retries, and sharing with BookOrbit Guides. Books up to 5 million words can have one.",
   "prs": [169, 173, 175, 176, 181, 183, 194, 195],
   "since": "2026-12-06",
   "files": [
@@ -14,7 +14,9 @@
     "server/src/modules/story-guide-report/story-guide-report.controller.ts",
     "server/src/modules/story-guide-report/story-guide-report.repository.ts",
     "server/src/modules/story-guide-report/story-guide-report.service.test.ts",
-    "server/src/modules/story-guide-report/story-guide-report.service.ts"
+    "server/src/modules/story-guide-report/story-guide-report.service.ts",
+    "server/src/modules/story-guides/pipeline/passages-naming.test.ts",
+    "server/src/modules/story-guides/pipeline/passages-naming.ts"
   ],
   "contains": [
     {
@@ -45,7 +47,7 @@
     },
     {
       "file": "packages/types/src/ai.ts",
-      "text": ["overEstimateFactor"]
+      "text": ["overEstimateFactor", "max: 5_000_000"]
     },
     {
       "file": "server/src/modules/ai-jobs/ai-job-runner.service.ts",
@@ -74,6 +76,13 @@
     {
       "file": "server/src/modules/story-guides/ai-jobs-connection.ts",
       "text": ["overEstimateFactor"]
+    },
+    {
+      "file": "server/src/modules/story-guides/pipeline/review-step.ts",
+      "text": [
+        "passagesNaming(text.passages, mine, theirNames, lexicon)",
+        "passagesNaming(text.passages, mine, theirs, lexicon)"
+      ]
     }
   ]
 }

@@ -8,6 +8,7 @@ import { askForJson } from './json-reply';
 import { entityKind } from './merge-step';
 import { callingWords, isNumberOnly, mostCommon, nameKey, namePattern, nameSearchText, namesConflict, ownWords, splitWords } from './name-text';
 import { ENGLISH_STORY_LEXICON, storyLexicon, type StoryLexicon } from './story-lexicon';
+import { passagesNaming } from './passages-naming';
 import { mergeResult, passageOrder, textResult } from './step-context';
 import type { StoryGuideSubject } from './story-guide-subject';
 import type {
@@ -507,7 +508,8 @@ function revealQuote(
 ): { at: PassageSpan; partner: number } | null {
   const mine = entities[id].names.map((name) => name.text);
   const theirs = partners.flatMap((partner) => entities[partner].names.map((name) => ({ text: name.text, partner })));
-  for (const passage of text.passages) {
+  const theirNames = theirs.map((name) => name.text);
+  for (const passage of passagesNaming(text.passages, mine, theirNames, lexicon)) {
     if (passage.chapter < fromChapter) continue;
     let best: { start: number; end: number; partner: number } | null = null;
     let lineStart = 0;
@@ -553,7 +555,7 @@ function aliasCue(
 ): boolean {
   const mine = entities[a].names.map((name) => name.text);
   const theirs = entities[b].names.map((name) => name.text);
-  for (const passage of text.passages) {
+  for (const passage of passagesNaming(text.passages, mine, theirs, lexicon)) {
     for (const line of passage.text.split('\n')) {
       const search = nameSearchText(line, false);
       const own = occurrences(search, mine, lexicon);
