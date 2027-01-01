@@ -25589,6 +25589,7 @@
     "retry": "Retry",
     "errors": {
       "load": "Failed to load books.",
+      "search": "Search failed",
       "link": "Failed to link the book",
       "ignore": "Failed to save",
       "noSuchBook": "Could not find that Romance.io book",

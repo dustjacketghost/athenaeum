@@ -70,6 +70,12 @@ export function useRomanceIoLinks() {
     }
   }
 
+  /** After a change: a narrowed list does not say how many books need a look in all. */
+  async function reload(): Promise<void> {
+    await load()
+    if (Object.keys(filter()).length > 0) void loadRomanceIoReviewCount()
+  }
+
   function clearSelection(): void {
     selected.value = new Set()
     everything.value = false
@@ -129,8 +135,7 @@ export function useRomanceIoLinks() {
     const which = bookIds ? { bookIds } : everything.value ? { filter: listed } : { bookIds: [...selected.value] }
     const { changed } = await ignoreRomanceIoBooks({ ignored, ...which })
     clearSelection()
-    await load()
-    if (Object.keys(filter()).length > 0) void loadRomanceIoReviewCount()
+    await reload()
     return changed
   }
 
@@ -151,6 +156,7 @@ export function useRomanceIoLinks() {
     selectedCount,
     everything,
     load,
+    reload,
     setView,
     setSearch,
     setAgeGroup,

@@ -33,6 +33,7 @@ const {
   selectedCount,
   everything,
   load,
+  reload,
   setView,
   setSearch,
   setAgeGroup,
@@ -100,7 +101,7 @@ function handleToggleOpen(bookId: number) {
 
 function handleLinked() {
   openId.value = null
-  void load()
+  void reload()
 }
 
 async function change(next: boolean, bookIds?: number[]) {
@@ -219,6 +220,7 @@ function handleIgnoreSelected() {
         <RomanceIoMatchPanel
           v-if="openId === book.bookId"
           :book="book"
+          :ignorable="selectable"
           :ignored="ignored"
           :linkable="active"
           @linked="handleLinked"

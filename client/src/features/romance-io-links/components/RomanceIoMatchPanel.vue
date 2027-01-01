@@ -9,7 +9,7 @@ import { formatNumber } from '@/i18n/formatters'
 import { linkRomanceIoBook, RomanceIoLinksError, searchRomanceIo } from '../api/romance-io-links.api'
 
 /** One book's way out of the list: pick it from a search, paste its address, or set it aside. */
-const props = defineProps<{ book: RomanceIoLinkedBook; ignored: boolean; linkable: boolean }>()
+const props = defineProps<{ book: RomanceIoLinkedBook; ignorable: boolean; ignored: boolean; linkable: boolean }>()
 const emit = defineEmits<{ linked: []; ignore: [bookId: number, ignored: boolean] }>()
 
 const { t } = useI18n()
@@ -21,11 +21,11 @@ const searching = ref(false)
 const linking = ref<string | null>(null)
 const busy = computed(() => searching.value || linking.value !== null)
 
-function failureText(error: unknown): string {
+function failureText(error: unknown, fallback: string): string {
   const status = error instanceof RomanceIoLinksError ? error.status : 0
   if (status === 503) return t('romanceIoLinks.errors.unavailable')
   if (status === 400 || status === 404) return t('romanceIoLinks.errors.noSuchBook')
-  return t('romanceIoLinks.errors.link')
+  return fallback
 }
 
 async function handleSearch() {
@@ -37,7 +37,7 @@ async function handleSearch() {
     const author = title === props.book.title?.trim() ? (props.book.authorName ?? '') : ''
     candidates.value = await searchRomanceIo(title, author)
   } catch (error) {
-    toast.error(failureText(error))
+    toast.error(failureText(error, t('romanceIoLinks.errors.search')))
   } finally {
     searching.value = false
   }
@@ -51,7 +51,7 @@ async function link(target: string) {
     toast.success(t('romanceIoLinks.linked', { title: props.book.title ?? '' }))
     emit('linked')
   } catch (error) {
-    toast.error(failureText(error))
+    toast.error(failureText(error, t('romanceIoLinks.errors.link')))
   } finally {
     linking.value = null
   }
@@ -134,7 +134,7 @@ function handleIgnore() {
         </Button>
       </form>
     </template>
-    <Button v-if="!book.url" size="sm" variant="outline" type="button" :disabled="busy" @click="handleIgnore">
+    <Button v-if="ignorable" size="sm" variant="outline" type="button" :disabled="busy" @click="handleIgnore">
       <Undo2 v-if="ignored" class="size-3" aria-hidden="true" />
       <EyeOff v-else class="size-3" aria-hidden="true" />
       {{ ignored ? t('romanceIoLinks.stopIgnoring') : t('romanceIoLinks.ignore') }}

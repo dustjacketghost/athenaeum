@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RomanceIoLinkedBook, RomanceIoLinksPage } from '@bookorbit/types'
+import { romanceIoReviewCount } from '../../composables/useRomanceIoLinks'
 import RomanceIoAgeGroupFilter from '../RomanceIoAgeGroupFilter.vue'
 import RomanceIoLinkedBooks from '../RomanceIoLinkedBooks.vue'
 
@@ -104,6 +105,29 @@ describe('RomanceIoLinkedBooks', () => {
     await flushPromises()
     expect(toast.error).toHaveBeenCalledWith('Failed to save')
     expect(wrapper.find('[data-testid="romance-io-selection"]').text()).toContain('1 selected')
+  })
+
+  it('counts again after linking from a narrowed list, and says when a search failed', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = await open()
+      await wrapper.find('input[type="search"]').setValue('owl')
+      await vi.advanceTimersByTimeAsync(300)
+      await wrapper.find('button[aria-expanded]').trigger('click')
+      answers[`${BASE}/search`] = { status: 500, body: {} }
+      await wrapper.findAll('form')[0]!.trigger('submit')
+      await flushPromises()
+      expect(toast.error).toHaveBeenCalledWith('Search failed')
+      const form = wrapper.findAll('form')[1]!
+      await form.find('input').setValue('abc')
+      page = { ...page, counts: { ...page.counts, review: 39 } }
+      await form.trigger('submit')
+      await flushPromises()
+      expect(listCalls().at(-1)).not.toContain('q=')
+      expect(romanceIoReviewCount.value).toBe(39)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('links a book picked from a search', async () => {
