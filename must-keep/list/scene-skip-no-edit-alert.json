@@ -4,7 +4,7 @@
   "kind": "decision",
   "area": "Explicit books",
   "what": "A book Scene skip marked explicit shows no review box in Edit Metadata. The Explicit tick box stays, and so does the box for books Romance.io marked.",
-  "prs": [],
+  "prs": [345],
   "since": "2027-01-01",
   "absent": [
     {
