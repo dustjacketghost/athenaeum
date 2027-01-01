@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { ref } from 'vue'
 import type { StorygraphActiveSyncStatus, StorygraphLinkedBook, StorygraphLinkResult } from '@bookorbit/types'
 import StorygraphLinkedBooks from '../StorygraphLinkedBooks.vue'
@@ -20,6 +20,13 @@ const toastInfo = vi.hoisted(() => vi.fn<(message: string) => void>())
 const toastError = vi.hoisted(() => vi.fn<(message: string) => void>())
 
 vi.mock('../../api/storygraph.api', () => mocks)
+
+const counts = vi.hoisted(() => ({ review: 1, linked: 1 }))
+const links = vi.hoisted(() => ({
+  fetchStorygraphLinks: vi.fn<(view: string, search: string, page: number) => Promise<unknown>>(),
+  confirmStorygraphLink: vi.fn<(bookId: number, storygraphBookId: string) => Promise<boolean>>(),
+}))
+vi.mock('../../api/storygraph-links.api', () => links)
 
 const refreshRating = vi.hoisted(() => vi.fn<(bookId: number) => Promise<unknown>>())
 vi.mock('../../api/storygraph-ratings.api', () => ({ refreshStorygraphBookRating: refreshRating }))
@@ -49,6 +56,10 @@ function makeBook(overrides: Partial<StorygraphLinkedBook> = {}): StorygraphLink
   } as StorygraphLinkedBook
 }
 
+function openRow(wrapper: VueWrapper) {
+  return wrapper.find('.divide-y button').trigger('click')
+}
+
 describe('StorygraphLinkedBooks', () => {
   let wrappers: Array<{ unmount: () => void }> = []
 
@@ -61,6 +72,13 @@ describe('StorygraphLinkedBooks', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     lastRunSummary.value = null
+    Object.assign(counts, { review: 1, linked: 1 })
+    links.fetchStorygraphLinks.mockImplementation(async (_view, _search, page) => ({
+      items: await mocks.fetchStorygraphLinkedBooks(),
+      page,
+      pageSize: 25,
+      counts: { ...counts },
+    }))
     refreshRating.mockResolvedValue({})
     mocks.fetchStorygraphLinkedBooks.mockResolvedValue([makeBook()])
   })
@@ -81,7 +99,7 @@ describe('StorygraphLinkedBooks', () => {
 
   it.each([
     ['isbn', 'Linked (ISBN)'],
-    ['title', 'Linked (Title)'],
+    ['title', 'Best guess'],
     ['manual', 'Linked (Manual)'],
   ])('presents the %s match method with proper casing', async (matchMethod, expected) => {
     mocks.fetchStorygraphLinkedBooks.mockResolvedValue([makeBook({ matchMethod: matchMethod as StorygraphLinkedBook['matchMethod'] })])
@@ -96,17 +114,79 @@ describe('StorygraphLinkedBooks', () => {
     const wrapper = mountList()
     await flushPromises()
 
-    await wrapper.find('button').trigger('click')
+    await openRow(wrapper)
 
     expect(wrapper.find('input[type="text"]').attributes('placeholder')).toBe('Paste a StoryGraph URL or book ID')
   })
 
-  it('shows an empty state when no books are being read', async () => {
+  it('says when nothing needs a look, and hides the search of an empty list', async () => {
+    Object.assign(counts, { review: 0, linked: 0 })
     mocks.fetchStorygraphLinkedBooks.mockResolvedValue([])
     const wrapper = mountList()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('No books currently being read.')
+    expect(wrapper.text()).toContain('Nothing needs a look')
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false)
+  })
+
+  it('switches to the linked books and starts them on their first page', async () => {
+    Object.assign(counts, { review: 60, linked: 4136 })
+    const wrapper = mountList()
+    await flushPromises()
+    expect(links.fetchStorygraphLinks).toHaveBeenLastCalledWith('review', '', 1)
+    expect(wrapper.text()).toContain('1-25 of 60')
+
+    await wrapper.find('button[aria-label="Next page"]').trigger('click')
+    await flushPromises()
+    expect(links.fetchStorygraphLinks).toHaveBeenLastCalledWith('review', '', 2)
+
+    const linkedTab = wrapper.findAll('[role="tab"]')[1]!
+    expect(linkedTab.text()).toContain('4,136')
+    await linkedTab.trigger('click')
+    await flushPromises()
+    expect(links.fetchStorygraphLinks).toHaveBeenLastCalledWith('linked', '', 1)
+    expect(linkedTab.attributes('aria-selected')).toBe('true')
+  })
+
+  it('searches once typing pauses', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountList()
+      await flushPromises()
+      mocks.fetchStorygraphLinkedBooks.mockResolvedValue([])
+      const box = wrapper.find('input[type="search"]')
+      await box.setValue('par')
+      await box.setValue('parade ')
+      expect(links.fetchStorygraphLinks).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(300)
+      expect(links.fetchStorygraphLinks).toHaveBeenCalledTimes(2)
+      expect(links.fetchStorygraphLinks).toHaveBeenLastCalledWith('review', 'parade', 1)
+      expect(wrapper.text()).toContain('No matches')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    [true, toastSuccess, 'Linked'],
+    [false, toastInfo, 'This link has changed'],
+  ])('confirms a guess: %s', async (confirmed, toastSpy, message) => {
+    mocks.fetchStorygraphLinkedBooks.mockResolvedValueOnce([makeBook({ matchMethod: 'title' })])
+    links.confirmStorygraphLink.mockResolvedValue(confirmed)
+    const wrapper = mountList()
+    await flushPromises()
+    await openRow(wrapper)
+    expect(wrapper.find('a[href="https://app.thestorygraph.com/books/sg-1"]').text()).toBe('Open on StoryGraph')
+    expect(wrapper.text()).not.toContain('Try auto-match')
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().trim() === 'This is right')!
+      .trigger('click')
+    await flushPromises()
+    expect(links.confirmStorygraphLink).toHaveBeenCalledWith(12, 'sg-1')
+    expect(toastSpy).toHaveBeenCalledWith(message)
+    expect(links.fetchStorygraphLinks).toHaveBeenCalledTimes(2)
   })
 
   it('shows a retryable error state instead of an unhandled rejection when loading fails', async () => {
@@ -155,7 +235,7 @@ describe('StorygraphLinkedBooks', () => {
       },
     ])
 
-    await wrapper.find('button').trigger('click')
+    await openRow(wrapper)
     const viewEditions = wrapper.findAll('button').find((b) => b.text().includes('View editions'))
     await viewEditions!.trigger('click')
     await flushPromises()
@@ -195,14 +275,17 @@ describe('StorygraphLinkedBooks', () => {
     expect(wrapper.text()).not.toContain('Loading books...')
   })
 
-  it('shows a linking hint for books without a StoryGraph match', async () => {
-    mocks.fetchStorygraphLinkedBooks.mockResolvedValue([makeBook({ storygraphBookId: null, matchMethod: null })])
+  it('tells a book StoryGraph does not have from one never looked up', async () => {
+    mocks.fetchStorygraphLinkedBooks.mockResolvedValue([
+      makeBook({ storygraphBookId: null, matchMethod: null, matchError: 'no_match' }),
+      makeBook({ bookId: 13, storygraphBookId: null, matchMethod: null }),
+    ])
     const wrapper = mountList()
     await flushPromises()
+    expect(wrapper.text()).toContain('Not found')
+    expect(wrapper.text()).toContain('Not linked yet')
 
-    await wrapper.find('button').trigger('click')
-
-    expect(wrapper.text()).toContain("couldn't be matched to StoryGraph automatically")
+    await openRow(wrapper)
     expect(wrapper.text()).toContain('Try auto-match')
   })
 
@@ -225,7 +308,7 @@ describe('StorygraphLinkedBooks', () => {
       },
     ])
 
-    await wrapper.find('button').trigger('click')
+    await openRow(wrapper)
     const viewEditions = wrapper.findAll('button').find((b) => b.text().includes('View editions'))
     await viewEditions!.trigger('click')
     await flushPromises()
@@ -241,8 +324,8 @@ describe('StorygraphLinkedBooks', () => {
     const wrapper = mountList()
     await flushPromises()
 
-    await wrapper.find('button').trigger('click')
-    const input = wrapper.find('input')
+    await openRow(wrapper)
+    const input = wrapper.find('input[type="text"]')
     await input.setValue('https://app.thestorygraph.com/books/sg-2')
 
     mocks.linkStorygraphBook.mockResolvedValue({ success: true, storygraphBookId: 'sg-2', title: 'Linked Title' })
@@ -261,8 +344,8 @@ describe('StorygraphLinkedBooks', () => {
     mocks.linkStorygraphBook.mockResolvedValue(result)
     const wrapper = mountList()
     await flushPromises()
-    await wrapper.find('button').trigger('click')
-    await wrapper.find('input').setValue('sg-2')
+    await openRow(wrapper)
+    await wrapper.find('input[type="text"]').setValue('sg-2')
     await wrapper
       .findAll('button')
       .find((b) => b.text().trim() === 'Link')!
@@ -298,7 +381,7 @@ describe('StorygraphLinkedBooks', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Link waiting')
 
-    await wrapper.find('button').trigger('click')
+    await openRow(wrapper)
     expect(wrapper.find('a[href="https://app.thestorygraph.com/books/sg-9"]').text()).toBe('New link')
     await wrapper.find('button[aria-label="Forget this link"]').trigger('click')
     await flushPromises()
@@ -331,7 +414,7 @@ describe('StorygraphLinkedBooks', () => {
     mocks.rematchStorygraphBook.mockResolvedValue({ result })
     const wrapper = mountList()
     await flushPromises()
-    await wrapper.find('button').trigger('click')
+    await openRow(wrapper)
     await wrapper
       .findAll('button')
       .find((b) => b.text().includes('Try auto-match'))!
@@ -345,7 +428,7 @@ describe('StorygraphLinkedBooks', () => {
     mocks.rematchStorygraphBook.mockReturnValue(new Promise((resolve) => (finish = resolve)))
     const wrapper = mountList()
     await flushPromises()
-    await wrapper.find('button').trigger('click')
+    await openRow(wrapper)
     const button = (label: string) => wrapper.findAll('button').find((b) => b.text().trim() === label)!
     await button('Try auto-match').trigger('click')
     expect(button('Link').attributes('disabled')).toBeDefined()

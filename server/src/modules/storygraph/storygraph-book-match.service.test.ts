@@ -127,12 +127,12 @@ describe('StorygraphBookMatchService', () => {
     expect(mockClient.get).toHaveBeenCalledWith(1, cookies, expect.stringContaining(encodeURIComponent('Test Book Test Author')));
   });
 
-  it('returns null and records no_match when the session is invalid', async () => {
+  it('returns null without recording no_match when StoryGraph gave no answer', async () => {
     mockRepo.findBookState.mockResolvedValue(undefined);
     mockClient.get.mockResolvedValue({ status: 200, redirectedToSignIn: true, html: '' });
     const result = await makeService().matchBook(1, cookies, baseBook);
     expect(result).toBeNull();
-    expect(mockRepo.upsertBookState).toHaveBeenCalledWith(expect.objectContaining({ matchError: 'no_match' }));
+    expect(mockRepo.upsertBookState).not.toHaveBeenCalled();
   });
 
   it('returns null and records no_match when no results are found anywhere', async () => {

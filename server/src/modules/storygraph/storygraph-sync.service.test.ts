@@ -205,6 +205,15 @@ describe('StorygraphSyncService', () => {
       warnSpy.mockRestore();
     });
 
+    it('keeps how a saved match was first found', async () => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.findSyncableBook.mockResolvedValue(readingBook);
+      mockMatchService.matchBook.mockResolvedValue({ storygraphBookId: 'abc-123', matchMethod: 'cached' });
+      await makeService().syncBook(1, 1);
+      expect(mockRepo.upsertBookState).toHaveBeenCalled();
+      for (const [saved] of mockRepo.upsertBookState.mock.calls) expect(saved.matchMethod).toBeUndefined();
+    });
+
     it('skips books with no status mapping', async () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
       mockRepo.findSyncableBook.mockResolvedValue({ ...readingBook, status: 'invalid_status' });

@@ -20,7 +20,7 @@ import { distinctUntilChanged, filter, map, merge, Observable, of, Subject } fro
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import type { RequestUser } from '../../common/types/request-user';
 import { LibraryService } from '../library/library.service';
-import { StorygraphBookMatchService, type StorygraphSearchFailure } from './storygraph-book-match.service';
+import { StorygraphBookMatchService, type StorygraphBookMatch, type StorygraphSearchFailure } from './storygraph-book-match.service';
 import { StorygraphClientService, type StorygraphCookies } from './storygraph-client.service';
 import { StorygraphPendingLinksService } from './storygraph-pending-links.service';
 import { type BookSyncData, type StorygraphBookAccessScope, StorygraphRepository } from './storygraph.repository';
@@ -513,7 +513,7 @@ export class StorygraphSyncService {
         userId,
         bookId: book.bookId,
         storygraphBookId: match.storygraphBookId,
-        matchMethod: match.matchMethod,
+        matchMethod: foundMethod(match),
         matchError: null,
         syncError: null,
         lastSyncedAt: new Date(),
@@ -535,7 +535,7 @@ export class StorygraphSyncService {
         userId,
         bookId: book.bookId,
         storygraphBookId: match.storygraphBookId,
-        matchMethod: match.matchMethod,
+        matchMethod: foundMethod(match),
         syncError: error,
       });
       return 'failed';
@@ -729,4 +729,9 @@ export class StorygraphSyncService {
       contentFilters: userOrId.isSuperuser ? undefined : userOrId.contentFilters,
     };
   }
+}
+
+/** Fork: undefined for a saved match, which leaves how it was first found on record. */
+function foundMethod(match: StorygraphBookMatch): 'isbn' | 'title' | undefined {
+  return match.matchMethod === 'cached' ? undefined : match.matchMethod;
 }

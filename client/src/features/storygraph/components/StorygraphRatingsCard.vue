@@ -27,6 +27,10 @@ watch(
   },
 )
 
+watch(running, (next, previous) => {
+  if (previous && !next) emit('linksChanged')
+})
+
 const REFUSAL_LABELS: Record<StorygraphRefusal['reason'], string> = {
   bot_check: "Blocked by StoryGraph's bot check",
   refused: 'Refused by StoryGraph',
