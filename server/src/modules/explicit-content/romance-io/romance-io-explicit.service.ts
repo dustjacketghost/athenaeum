@@ -26,7 +26,7 @@ import { HttpProviderClient, HttpProviderError, type HttpProviderTarget } from '
 import { bookUrlFromTemplate } from '../../metadata-http-provider/http-provider-info';
 import { MetadataHttpProviderCatalog } from '../../metadata-http-provider/metadata-http-provider.catalog';
 import { pickRecord, readRecord, searchTitle, type RomanceIoRecord } from './romance-io-match';
-import { RomanceIoChecksRepository, type RomanceIoDueBook } from './romance-io-checks.repository';
+import { RomanceIoChecksRepository, type RomanceIoDueBook, type RomanceIoFlagChange } from './romance-io-checks.repository';
 
 const EVENT = 'explicit.romance_io';
 const BATCH_SIZE = 25;
@@ -192,7 +192,7 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
           const look = await this.look(target, book);
           if (look === 'throttled') return;
           totals.looked += 1;
-          if (await this.record(book.bookId, look)) totals.marked += 1;
+          if ((await this.record(book.bookId, look, book)) === 'marked') totals.marked += 1;
           if (look.outcome === 'failed') {
             totals.failed += 1;
             failuresInARow += 1;
@@ -214,12 +214,12 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
     }
   }
 
-  private async record(bookId: number, look: Look): Promise<boolean> {
+  private async record(bookId: number, look: Look, asked?: RomanceIoDueBook): Promise<RomanceIoFlagChange> {
     // A flag the book's folder came with is taken over first, so Romance.io's cannot stand in for it.
     if (look.outcome === 'level') await this.folderFiles.adoptExplicit(bookId);
-    const marked = await this.oneAtATime(async () => this.repository.record({ bookId, ...look }, levelOrNull(await this.fromLevel())));
-    if (marked) this.announce([bookId]);
-    return marked;
+    const change = await this.oneAtATime(async () => this.repository.record({ bookId, ...look }, levelOrNull(await this.fromLevel()), asked));
+    if (change) this.announce([bookId]);
+    return change;
   }
 
   /** The level in force is read and applied in one turn, so a book cannot be marked by a level just replaced. */

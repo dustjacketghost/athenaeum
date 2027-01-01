@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RomanceIoLinkedBook, RomanceIoLinksPage } from '@bookorbit/types'
+import RomanceIoAgeGroupFilter from '../RomanceIoAgeGroupFilter.vue'
 import RomanceIoLinkedBooks from '../RomanceIoLinkedBooks.vue'
 
 const { api, toast } = vi.hoisted(() => ({
@@ -65,6 +66,34 @@ describe('RomanceIoLinkedBooks', () => {
     await button(wrapper, 'Ignore').trigger('click')
     await flushPromises()
     expect(sent('POST').at(-1)).toEqual([`${BASE}/ignore`, { ignored: true, filter: {} }])
+  })
+
+  it('never ignores more than the list on screen after the search changes', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = await open()
+      const input = wrapper.find('input[type="search"]')
+      await input.setValue('owl')
+      await vi.advanceTimersByTimeAsync(300)
+      await wrapper.find('input[aria-label="Select Owls"]').setValue(true)
+      await input.setValue('')
+      expect(wrapper.find('[data-testid="romance-io-selection"]').exists()).toBe(false)
+      await wrapper.find('input[aria-label="Select Owls"]').setValue(true)
+      await button(wrapper, 'Select all 40').trigger('click')
+      await button(wrapper, 'Ignore').trigger('click')
+      expect(sent('POST')).toEqual([[`${BASE}/ignore`, { ignored: true, filter: { q: 'owl' } }]])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the age group filter when nothing fits it', async () => {
+    const wrapper = await open()
+    page = { ...page, items: [], counts: { review: 0, linked: 0, ignored: 0 } }
+    wrapper.findComponent(RomanceIoAgeGroupFilter).vm.$emit('update:modelValue', 2)
+    await flushPromises()
+    expect(listCalls().at(-1)).toContain('ageGroupId=2')
+    expect(wrapper.findComponent(RomanceIoAgeGroupFilter).exists()).toBe(true)
   })
 
   it('keeps the ticks when saving fails', async () => {

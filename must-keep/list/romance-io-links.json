@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "Explicit books",
   "what": "Tools > Linked Books has a Romance.io side for people who manage metadata settings: books Romance.io couldn't match, which can be matched by search or by pasting a link, or ignored several at a time and by age group. Ignored books are not looked up again.",
-  "prs": [],
+  "prs": [349],
   "since": "2027-01-01",
   "files": [
     "client/src/features/romance-io-links/api/romance-io-links.api.ts",

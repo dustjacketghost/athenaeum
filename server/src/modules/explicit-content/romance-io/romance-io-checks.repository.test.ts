@@ -27,8 +27,12 @@ describe('RomanceIoChecksRepository', () => {
   });
 
   it('maps the due books and the counts', async () => {
-    execute.mockResolvedValueOnce({ rows: [{ book_id: '5', title: 'Bound', authors: ['Mara Quill'], chosen_id: null, found_id: 'rio1' }] });
-    await expect(repository.findDue(10)).resolves.toEqual([{ bookId: 5, title: 'Bound', authors: ['Mara Quill'], chosenId: null, foundId: 'rio1' }]);
+    execute.mockResolvedValueOnce({
+      rows: [{ book_id: '5', title: 'Bound', authors: ['Mara Quill'], chosen_id: null, found_id: 'rio1', seen: '1/' }],
+    });
+    await expect(repository.findDue(10)).resolves.toEqual([
+      { bookId: 5, title: 'Bound', authors: ['Mara Quill'], chosenId: null, foundId: 'rio1', seen: '1/' },
+    ]);
     execute.mockResolvedValueOnce({ rows: [{ checked: '1', total: '2', marked: '0' }] }).mockResolvedValueOnce({ rows: [] });
     await expect(repository.counts()).resolves.toEqual({ checked: 1, total: 2, marked: 0 });
     await expect(repository.counts()).resolves.toEqual({ checked: 0, total: 0, marked: 0 });
@@ -36,7 +40,7 @@ describe('RomanceIoChecksRepository', () => {
 
   it('keeps the level read earlier when a look failed, and marks nothing', async () => {
     execute.mockResolvedValue({ rows: [{ book_id: 5 }] });
-    await expect(repository.record({ bookId: 5, outcome: 'failed' }, 4)).resolves.toBe(false);
+    await expect(repository.record({ bookId: 5, outcome: 'failed' }, 4)).resolves.toBeNull();
     expect(execute).toHaveBeenCalledTimes(1);
     await repository.record({ bookId: 5, outcome: 'no_match' }, null);
     expect(statement(0)).not.toContain('level = excluded.level');
@@ -50,10 +54,13 @@ describe('RomanceIoChecksRepository', () => {
     await expect(repository.applyLevel(4)).resolves.toEqual({ marked: [6], cleared: [] });
   });
 
-  it('says whether a book was newly marked', async () => {
-    execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ book_id: 5 }] });
-    await expect(repository.record({ bookId: 5, outcome: 'level', level: 4 }, 4)).resolves.toBe(true);
-    execute.mockResolvedValue({ rows: [] });
-    await expect(repository.record({ bookId: 5, outcome: 'level', level: 2 }, 4)).resolves.toBe(false);
+  it('says what became of the flag', async () => {
+    const [none, one] = [{ rows: [] }, { rows: [{ book_id: 5 }] }];
+    execute.mockResolvedValueOnce(one).mockResolvedValueOnce(one);
+    await expect(repository.record({ bookId: 5, outcome: 'level', level: 4 }, 4)).resolves.toBe('marked');
+    execute.mockResolvedValueOnce(one).mockResolvedValueOnce(none).mockResolvedValueOnce(one);
+    await expect(repository.record({ bookId: 5, outcome: 'level', level: 2 }, 4)).resolves.toBe('cleared');
+    execute.mockResolvedValueOnce(one).mockResolvedValue(none);
+    await expect(repository.record({ bookId: 5, outcome: 'level', level: 2 }, 4)).resolves.toBeNull();
   });
 });

@@ -104,6 +104,10 @@ describe('RomanceIoLinksService', () => {
     await expect(errors({ ignored: true, filter: {} })).resolves.toBe(0);
     await expect(errors({ ignored: true, filter: null })).resolves.toBeGreaterThan(0);
     await expect(errors({ ignored: true })).resolves.toBeGreaterThan(0);
+    await expect(errors({ ignored: true, bookIds: null, filter: null })).resolves.toBeGreaterThan(0);
+    await expect(errors({ ignored: true, filter: [] })).resolves.toBeGreaterThan(0);
+    await expect(errors({ ignored: true, filter: [{ q: 'owl' }] })).resolves.toBeGreaterThan(0);
+    await expect(errors({ ignored: true, filter: {}, bookIds: ['x'] })).resolves.toBeGreaterThan(0);
     await expect(errors({ ignored: true, bookIds: [] })).resolves.toBeGreaterThan(0);
     await expect(validate(plainToInstance(ListRomanceIoLinksDto, { view: 'review', page: '2', ageGroupId: '3' }))).resolves.toHaveLength(0);
   });

@@ -16,6 +16,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -76,7 +77,7 @@ export class IgnoreRomanceIoBooksDto implements IgnoreRomanceIoBooksRequest {
   @IsBoolean()
   ignored!: boolean;
 
-  @ValidateIf((dto: IgnoreRomanceIoBooksDto) => dto.filter === undefined)
+  @ValidateIf((dto: IgnoreRomanceIoBooksDto) => dto.filter == null || dto.bookIds != null)
   @IsArray()
   @ArrayNotEmpty()
   @ArrayMaxSize(ROMANCE_IO_LINKS_MAX_SELECTION)
@@ -85,8 +86,9 @@ export class IgnoreRomanceIoBooksDto implements IgnoreRomanceIoBooksRequest {
   @Max(MAX_ID, { each: true })
   bookIds?: number[];
 
-  @ValidateIf((dto: IgnoreRomanceIoBooksDto) => dto.bookIds === undefined)
+  @ValidateIf((dto: IgnoreRomanceIoBooksDto) => dto.bookIds == null || dto.filter != null)
   @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => RomanceIoLinksFilterDto)
   filter?: RomanceIoLinksFilterDto;

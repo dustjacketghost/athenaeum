@@ -36,6 +36,8 @@ export function useRomanceIoLinks() {
   const selected = ref<ReadonlySet<number>>(new Set())
   /** Everything that fits the filter is ticked, on other pages too. */
   const everything = ref(false)
+  /** What the books on screen were narrowed to, which trails what was typed or picked since. */
+  let listed: RomanceIoLinksFilter = {}
 
   const total = computed(() => counts.value?.[view.value] ?? 0)
   const selectedCount = computed(() => (everything.value ? total.value : selected.value.size))
@@ -54,6 +56,8 @@ export function useRomanceIoLinks() {
       const result = await fetchRomanceIoLinks(view.value, narrowed, page.value)
       if (mine !== request) return
       if (Object.keys(narrowed).length === 0) romanceIoReviewCount.value = result.counts.review
+      if (narrowed.q !== listed.q || narrowed.ageGroupId !== listed.ageGroupId) clearSelection()
+      listed = narrowed
       books.value = result.items
       counts.value = result.counts
       page.value = result.page
@@ -89,6 +93,7 @@ export function useRomanceIoLinks() {
 
   function setSearch(next: string): void {
     search.value = next
+    clearSelection()
     clearTimeout(timer)
     timer = setTimeout(restart, SEARCH_DELAY_MS)
   }
@@ -121,7 +126,7 @@ export function useRomanceIoLinks() {
 
   /** How many books changed. The ticks stay when it fails. */
   async function setIgnored(ignored: boolean, bookIds?: number[]): Promise<number> {
-    const which = bookIds ? { bookIds } : everything.value ? { filter: filter() } : { bookIds: [...selected.value] }
+    const which = bookIds ? { bookIds } : everything.value ? { filter: listed } : { bookIds: [...selected.value] }
     const { changed } = await ignoreRomanceIoBooks({ ignored, ...which })
     clearSelection()
     await load()

@@ -13,9 +13,10 @@ vi.mock('@/lib/api', () => ({
 describe('useMetadataProviderLabels', () => {
   it('asks again after an outage, and picks up providers added later on refresh', async () => {
     responses.push({ status: 503 })
-    const { labels } = useMetadataProviderLabels()
+    const { labels, settled } = useMetadataProviderLabels()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(labels.value).toEqual({})
+    expect(settled.value).toBe(true)
 
     responses.push({ status: 200, body: [{ key: 'fantlab', label: 'FantLab' }] })
     useMetadataProviderLabels()

@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 import { registerProviderAppearance } from '@/lib/provider-appearance'
 
 const labels = ref<Partial<Record<string, string>>>({})
+const settled = ref(false)
 let loading: Promise<void> | null = null
 
 function load(): Promise<void> {
@@ -19,6 +20,8 @@ function load(): Promise<void> {
     } catch {
       // Non-fatal: callers fall back to the provider key. The next caller tries again.
       loading = null
+    } finally {
+      settled.value = true
     }
   })()
 }
@@ -39,5 +42,5 @@ export function refreshMetadataProviderLabels(): Promise<void> {
  */
 export function useMetadataProviderLabels() {
   if (!loading) loading = load()
-  return { labels }
+  return { labels, settled }
 }

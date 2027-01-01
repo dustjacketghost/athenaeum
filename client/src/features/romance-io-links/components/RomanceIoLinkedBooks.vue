@@ -133,6 +133,7 @@ function handleIgnoreSelected() {
       :tabs="tabs"
       :view="view"
       :search="search"
+      :filtered="ageGroupId !== null"
       :counts="counts"
       @update:view="handleView"
       @update:search="setSearch"

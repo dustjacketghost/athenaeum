@@ -10,13 +10,15 @@ const props = defineProps<{
   tabs: ReadonlyArray<{ value: View; label: string }>
   view: View
   search: string
+  /** Something in the `filter` slot narrows the list, so the slot has to stay to undo it. */
+  filtered?: boolean
   counts: Record<View, number> | null
 }>()
 
 const emit = defineEmits<{ 'update:view': [view: View]; 'update:search': [search: string] }>()
 
 const options = computed(() => props.tabs.map((tab) => ({ ...tab, count: props.counts?.[tab.value] ?? null })))
-const searchable = computed(() => Boolean(props.search || options.value.some((option) => option.count)))
+const searchable = computed(() => Boolean(props.search || props.filtered || options.value.some((option) => option.count)))
 
 function handleView(view: View) {
   emit('update:view', view)

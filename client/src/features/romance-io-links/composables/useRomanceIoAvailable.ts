@@ -7,9 +7,9 @@ import { useMetadataProviderLabels } from '@/features/book/composables/useMetada
 export function useRomanceIoAvailable() {
   const { hasPermission } = usePermissions()
   const allowed = computed(() => hasPermission(Permission.ManageMetadataConfig))
-  const labels = computed(() => (allowed.value ? useMetadataProviderLabels().labels.value : {}))
+  const providers = computed(() => (allowed.value ? useMetadataProviderLabels() : null))
 
-  const available = computed(() => Boolean(labels.value[ROMANCE_IO_PROVIDER_KEY]))
-  const ready = computed(() => !allowed.value || Object.keys(labels.value).length > 0)
+  const available = computed(() => Boolean(providers.value?.labels.value[ROMANCE_IO_PROVIDER_KEY]))
+  const ready = computed(() => providers.value?.settled.value ?? true)
   return { available, ready }
 }
