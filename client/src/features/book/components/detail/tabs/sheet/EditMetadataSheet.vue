@@ -10,6 +10,7 @@ import IssueDateInput from '../IssueDateInput.vue'
 import IsbnCandidatesPopover from '../IsbnCandidatesPopover.vue'
 import MetadataSourceCard from '../MetadataSourceCard.vue'
 import RichDescriptionEditor from '../RichDescriptionEditor.vue'
+import RomanceIoResult from '../RomanceIoResult.vue'
 import SeriesMembershipEditor from '../SeriesMembershipEditor.vue'
 import SheetComicRows from './SheetComicRows.vue'
 import SheetCustomFields from './SheetCustomFields.vue'
@@ -242,6 +243,7 @@ function handleTitleLockToggle() {
                 :disabled="explicitSaving || explicitInfo === null"
                 data-testid="explicit-checkbox"
               />
+              <RomanceIoResult class="ml-3" :result="explicitInfo?.romanceIo" />
               <span v-if="explicitLoadFailed" class="ml-3 flex items-center gap-2 text-xs text-destructive">
                 {{ t('book.detail.editMetadata.explicitLoadFailed') }}
                 <button type="button" class="font-semibold underline" @click="handleExplicitRetry">

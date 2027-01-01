@@ -15,13 +15,19 @@ export const ROMANCE_IO_EXPLICIT_LEVEL_KEY = "romance_io_explicit_from";
 /** How a lookup went: a level was read, the book has none, Romance.io does not have the book, or it did not answer. */
 export type RomanceIoCheckOutcome = "level" | "no_level" | "no_match" | "failed";
 
-/** What Romance.io says about the book it marked. */
-export interface RomanceIoSpice {
-  /** From 0 to 5. */
-  level: number;
-  /** Romance.io's own words for the level, such as "Explicit open door". */
-  label: string;
-}
+/** What is known about one book from Romance.io. "unchecked" also covers a look that got no answer. */
+export type RomanceIoBookResult =
+  | {
+      state: "level";
+      /** From 0 to 5. */
+      level: number;
+      /** Romance.io's own words for the level, such as "Explicit open door". */
+      label: string;
+      /** Null when the last look got no answer, so the level is from an earlier one. */
+      checkedAt: string | null;
+    }
+  | { state: "no_level" | "no_match"; checkedAt: string }
+  | { state: "unchecked" };
 
 export interface RomanceIoExplicitStatus {
   fromLevel: RomanceIoExplicitLevel;
@@ -44,8 +50,8 @@ export interface BookExplicitInfo {
   /** Null when nothing has marked the book either way. */
   source: ExplicitSource | null;
   updatedAt: string | null;
-  /** Why Romance.io marked the book; null when something else decided. */
-  romanceIo: RomanceIoSpice | null;
+  /** Null when Romance.io is off and never looked at the book. */
+  romanceIo: RomanceIoBookResult | null;
 }
 
 export interface SetBookExplicitRequest {

@@ -23,7 +23,7 @@ const answer = (spice: string | null, over: Record<string, unknown> = {}) => ({
 const EXPLICIT = 'Spice: 4/5 - Explicit open door';
 
 describe('RomanceIoExplicitService', () => {
-  const repository = { findDue: vi.fn(), record: vi.fn(), applyLevel: vi.fn(), counts: vi.fn() };
+  const repository = { find: vi.fn(), findDue: vi.fn(), record: vi.fn(), applyLevel: vi.fn(), counts: vi.fn() };
   const client = { search: vi.fn(), lookup: vi.fn() };
   const settings = { getValue: vi.fn(), setValue: vi.fn() };
   const folderFiles = { schedule: vi.fn(), adoptExplicit: vi.fn() };
@@ -66,6 +66,24 @@ describe('RomanceIoExplicitService', () => {
     service.runScheduled();
     await service.whenIdle();
   }
+
+  it('tells for one book what the last look found', async () => {
+    const checkedAt = new Date('2026-12-31T10:00:00Z');
+    const at = checkedAt.toISOString();
+    const result = (row: object | null) => {
+      repository.find.mockResolvedValue(row && { level: null, label: null, checkedAt, ...row });
+      return service.resultFor(5);
+    };
+    const level = { state: 'level', level: 2, label: 'Behind closed doors' };
+    await expect(result({ ...level, outcome: 'level' })).resolves.toEqual({ ...level, checkedAt: at });
+    await expect(result({ ...level, outcome: 'failed' })).resolves.toEqual({ ...level, checkedAt: null });
+    await expect(result({ outcome: 'no_match' })).resolves.toEqual({ state: 'no_match', checkedAt: at });
+    await expect(result({ outcome: 'no_level' })).resolves.toEqual({ state: 'no_level', checkedAt: at });
+    await expect(result({ outcome: 'failed' })).resolves.toEqual({ state: 'unchecked' });
+    await expect(result(null)).resolves.toEqual({ state: 'unchecked' });
+    active = [];
+    await expect(result(null)).resolves.toBeNull();
+  });
 
   it('marks a book at the default level and passes the change on', async () => {
     client.search.mockResolvedValue(answer(EXPLICIT));

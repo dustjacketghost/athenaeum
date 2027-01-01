@@ -9371,6 +9371,22 @@
           "notFound": "Not found in this file",
           "retry": "Try again"
         },
+        "romanceIoResult": {
+          "outOfFive": "{level}/5",
+          "withDate": "{text} · {date}",
+          "no_level": {
+            "short": "No level",
+            "full": "No spice level on Romance.io"
+          },
+          "no_match": {
+            "short": "Not found",
+            "full": "Not found on Romance.io"
+          },
+          "unchecked": {
+            "short": "Not checked",
+            "full": "Not checked on Romance.io"
+          }
+        },
         "providerIds": "Provider IDs",
         "externalProviderUnavailable": "{provider} is no longer registered, so this id is kept but not used",
         "clearExternalProviderId": "Clear the {provider} id",

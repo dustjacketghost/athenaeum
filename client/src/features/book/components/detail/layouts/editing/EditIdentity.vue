@@ -4,6 +4,7 @@ import ChipInput from '@/components/ui/ChipInput.vue'
 import TaxonomyPicker from '@/features/taxonomy-lists/components/TaxonomyPicker.vue'
 import AgeGroupPicker from '@/features/age-groups/components/AgeGroupPicker.vue'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
+import RomanceIoResult from '../../tabs/RomanceIoResult.vue'
 import SeriesMembershipEditor from '../../tabs/SeriesMembershipEditor.vue'
 import SheetLockButton from '../../tabs/sheet/SheetLockButton.vue'
 import { useEditMetadataSheet } from '../../tabs/sheet/edit-metadata-sheet'
@@ -170,6 +171,7 @@ function handleSubtitleLockToggle() {
           />
           {{ t('book.detail.editMetadata.explicitLabel') }}
         </label>
+        <RomanceIoResult :result="explicitInfo?.romanceIo" />
         <span v-if="explicitLoadFailed" class="flex items-center gap-2 text-xs text-destructive">
           {{ t('book.detail.editMetadata.explicitLoadFailed') }}
           <button type="button" class="font-semibold underline" @click="handleExplicitRetry">
