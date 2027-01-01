@@ -235,11 +235,9 @@ const { idOf: ageGroupIdOf } = useAgeGroups()
 const {
   info: explicitInfo,
   draft: explicitDraft,
-  passages: explicitPassages,
   saving: explicitSaving,
   needsReview: explicitNeedsReview,
   loadFailed: explicitLoadFailed,
-  passagesFailed: explicitPassagesFailed,
 } = explicit
 const {
   lockedFields,
@@ -1399,14 +1397,10 @@ provide(EDIT_METADATA_SHEET, {
 
       <ExplicitReviewPanel
         v-if="explicitNeedsReview"
-        :book-id="book.id"
         :info="explicitInfo"
-        :passages="explicitPassages"
         :saving="explicitSaving"
-        :failed="explicitPassagesFailed"
         @keep="handleExplicitKeep"
         @remove="handleExplicitRemove"
-        @retry="handleExplicitRetry"
       />
 
       <WriteAndRenameResultPanel

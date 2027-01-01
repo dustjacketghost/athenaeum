@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import type { BookExplicitInfo } from '@bookorbit/types'
 import ExplicitReviewPanel from '../ExplicitReviewPanel.vue'
 
-function mountPanel(info: BookExplicitInfo) {
-  return mount(ExplicitReviewPanel, { props: { bookId: 3, info, passages: null, saving: false, failed: false } })
+function mountPanel(info: BookExplicitInfo, saving = false) {
+  return mount(ExplicitReviewPanel, { props: { info, saving } })
 }
 
 describe('ExplicitReviewPanel', () => {
@@ -18,9 +18,8 @@ describe('ExplicitReviewPanel', () => {
     expect(wrapper.emitted()).toMatchObject({ keep: [[]], remove: [[]] })
   })
 
-  it('waits for the scenes before a Scene skip flag can be reviewed', () => {
-    const wrapper = mountPanel({ explicit: true, source: 'scene_skip', updatedAt: null, romanceIo: null })
-    expect(wrapper.text()).toContain('Marked explicit by Scene skip')
-    expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+  it('holds both buttons while a choice saves', () => {
+    const wrapper = mountPanel({ explicit: true, source: 'romance_io', updatedAt: null, romanceIo: null }, true)
+    for (const button of wrapper.findAll('button')) expect(button.attributes('disabled')).toBeDefined()
   })
 })

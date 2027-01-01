@@ -1,0 +1,19 @@
+{
+  "id": "scene-skip-no-edit-alert",
+  "name": "No Scene skip alert in Edit Metadata",
+  "kind": "decision",
+  "area": "Explicit books",
+  "what": "A book Scene skip marked explicit shows no review box in Edit Metadata. The Explicit tick box stays, and so does the box for books Romance.io marked.",
+  "prs": [],
+  "since": "2027-01-01",
+  "absent": [
+    {
+      "file": "client/src/features/book/composables/useBookExplicit.ts",
+      "text": ["=== 'scene_skip'", "scene-skip/passages"]
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/ExplicitReviewPanel.vue",
+      "text": ["ScenePassageList"]
+    }
+  ]
+}
