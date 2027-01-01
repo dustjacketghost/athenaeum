@@ -3,9 +3,7 @@ import type { BookExplicitInfo, SetBookExplicitRequest } from '@bookorbit/types'
 import { api } from '@/lib/api'
 
 /**
- * Fork: a book's explicit flag in Edit Metadata. The tick box saves with the form; the review buttons
- * save at once. A flag from Romance.io asks for a review. One from scene skip doesn't: its scenes are
- * on the book page and in Jobs.
+ * Fork: a book's explicit flag in Edit Metadata. The tick box saves with the form, whoever set the flag.
  */
 export function useBookExplicit(bookId: Ref<number>) {
   const info = ref<BookExplicitInfo | null>(null)
@@ -15,7 +13,6 @@ export function useBookExplicit(bookId: Ref<number>) {
   const loadFailed = ref(false)
 
   const dirty = computed(() => info.value !== null && draft.value !== info.value.explicit)
-  const needsReview = computed(() => info.value?.explicit === true && info.value.source === 'romance_io')
 
   async function load(id: number) {
     info.value = null
@@ -70,5 +67,5 @@ export function useBookExplicit(bookId: Ref<number>) {
     draft.value = info.value?.explicit ?? false
   }
 
-  return { info, draft, saving, failed, loadFailed, dirty, needsReview, set, saveDraft, resetDraft, retry }
+  return { info, draft, saving, failed, loadFailed, dirty, saveDraft, resetDraft, retry }
 }

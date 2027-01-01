@@ -9369,12 +9369,7 @@
           "percentIn": "{percent}% in",
           "open": "Open",
           "notFound": "Not found in this file",
-          "keep": "Reviewed: keep Explicit",
-          "remove": "Not explicit: remove flag",
-          "retry": "Try again",
-          "romanceIoTitle": "Marked explicit by Romance.io",
-          "romanceIoSpice": "Spice {level}/5: {label}",
-          "romanceIoHint": "Either choice sticks, even if the book is checked again."
+          "retry": "Try again"
         },
         "providerIds": "Provider IDs",
         "externalProviderUnavailable": "{provider} is no longer registered, so this id is kept but not used",

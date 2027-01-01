@@ -7,7 +7,6 @@
   "prs": [274, 277, 279],
   "since": "2026-12-21",
   "files": [
-    "client/src/features/book/components/detail/tabs/ExplicitReviewPanel.vue",
     "client/src/features/scene-skip/__tests__/SceneSkipJobsView.spec.ts",
     "client/src/features/scene-skip/__tests__/SceneSkipScenesPanel.spec.ts",
     "client/src/features/scene-skip/api/scene-skip.api.ts",
@@ -25,5 +24,8 @@
       "file": "client/src/locales/en.json",
       "text": ["notExplicit", "bySceneSkip"]
     }
+  ],
+  "history": [
+    "2027-01-01: no longer checks the review box in Edit Metadata, which Hads asked to remove (#345)"
   ]
 }

@@ -24,10 +24,6 @@
       "text": ["RomanceIoExplicitSetting"]
     },
     {
-      "file": "client/src/features/book/components/detail/tabs/ExplicitReviewPanel.vue",
-      "text": ["romanceIoTitle"]
-    },
-    {
       "file": "server/src/modules/metadata-fetch/providers/http/http-metadata-provider.ts",
       "text": ["withoutSpiceGenres"]
     },
@@ -39,5 +35,8 @@
       "file": "server/src/modules/book-consolidation/book-merge-rules.ts",
       "text": ["romance_io_checks.book_id"]
     }
+  ],
+  "history": [
+    "2027-01-01: no longer checks the review box in Edit Metadata, which Hads asked to remove (#345)"
   ]
 }

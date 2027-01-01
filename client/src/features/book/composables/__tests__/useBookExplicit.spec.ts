@@ -29,20 +29,21 @@ describe('useBookExplicit', () => {
     expect(explicit.info.value).toEqual(flagged)
   })
 
-  it('asks for no review of a Scene skip flag and loads no scenes', async () => {
-    api.mockReturnValueOnce(reply(200, flagged))
+  it.each(['scene_skip', 'romance_io'])('ticks the box for a %s flag and asks for nothing else', async (source) => {
+    api.mockReturnValueOnce(reply(200, { ...flagged, source }))
     const explicit = useBookExplicit(ref(1))
     await flushPromises()
     expect(explicit.draft.value).toBe(true)
-    expect(explicit.needsReview.value).toBe(false)
     expect(api).toHaveBeenCalledTimes(1)
   })
 
-  it('asks for a review of a Romance.io flag', async () => {
-    api.mockReturnValueOnce(reply(200, { ...flagged, source: 'romance_io', romanceIo: { level: 4, label: 'Explicit open door' } }))
+  it("saves an unticked box as the person's own choice", async () => {
+    api.mockReturnValueOnce(reply(200, flagged)).mockReturnValueOnce(reply(200, { ...flagged, explicit: false, source: 'manual' }))
     const explicit = useBookExplicit(ref(1))
     await flushPromises()
-    expect(explicit.needsReview.value).toBe(true)
-    expect(api).toHaveBeenCalledTimes(1)
+    explicit.draft.value = false
+    await expect(explicit.saveDraft()).resolves.toBe(true)
+    expect(api).toHaveBeenLastCalledWith('/api/v1/books/1/explicit', expect.objectContaining({ method: 'PUT', body: '{"explicit":false}' }))
+    expect(explicit.dirty.value).toBe(false)
   })
 })

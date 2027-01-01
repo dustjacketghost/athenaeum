@@ -1,0 +1,24 @@
+{
+  "id": "no-explicit-alerts-in-edit",
+  "name": "No explicit alerts in Edit Metadata",
+  "kind": "decision",
+  "area": "Explicit books",
+  "what": "A book marked explicit by Scene skip or Romance.io shows no red review box in Edit Metadata. Only the Explicit tick box stays.",
+  "prs": [345],
+  "since": "2027-01-01",
+  "contains": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["explicit-checkbox"]
+    }
+  ],
+  "absent": [
+    {
+      "file": "client/src/features/book/components/detail/tabs/ExplicitReviewPanel.vue"
+    },
+    {
+      "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
+      "text": ["ExplicitReviewPanel", "explicitNeedsReview"]
+    }
+  ]
+}

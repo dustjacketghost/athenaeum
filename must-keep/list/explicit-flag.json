@@ -8,7 +8,6 @@
   "since": "2026-12-11",
   "files": [
     "client/src/features/admin/components/UserExplicitContentCard.vue",
-    "client/src/features/book/components/detail/tabs/ExplicitReviewPanel.vue",
     "client/src/features/book/composables/useBookExplicit.ts",
     "packages/types/src/explicit-content.ts",
     "server/src/modules/explicit-content/dto/bulk-set-explicit.dto.ts",
@@ -43,7 +42,7 @@
     },
     {
       "file": "client/src/features/book/components/detail/tabs/EditMetadataTab.vue",
-      "text": ["ExplicitReviewPanel", "handleExplicitRetry"]
+      "text": ["handleExplicitRetry"]
     },
     {
       "file": "client/src/features/book/lib/filter-fields.ts",
@@ -77,5 +76,8 @@
       "file": "packages/types/src/query.ts",
       "text": ["explicit"]
     }
+  ],
+  "history": [
+    "2027-01-01: no longer checks the review box in Edit Metadata, which Hads asked to remove (#345)"
   ]
 }
