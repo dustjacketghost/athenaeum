@@ -11,6 +11,9 @@ import { StorygraphClientService } from './storygraph-client.service';
 import { StorygraphController } from './storygraph.controller';
 import { StorygraphEventListener } from './storygraph-event-listener.service';
 import { StorygraphLinkRetryService } from './storygraph-link-retry.service';
+import { StorygraphLinksController } from './storygraph-links.controller';
+import { StorygraphLinksRepository } from './storygraph-links.repository';
+import { StorygraphLinksService } from './storygraph-links.service';
 import { StorygraphPendingLinksService } from './storygraph-pending-links.service';
 import { StorygraphQueueService } from './storygraph-queue.service';
 import { StorygraphRatingsController } from './storygraph-ratings.controller';
@@ -23,7 +26,7 @@ import { StorygraphSyncService } from './storygraph-sync.service';
 
 @Module({
   imports: [AchievementModule, BookModule, LibraryModule, UserModule],
-  controllers: [StorygraphController, StorygraphRatingsController],
+  controllers: [StorygraphController, StorygraphRatingsController, StorygraphLinksController],
   providers: [
     StorygraphQueueService,
     StorygraphClientService,
@@ -39,6 +42,8 @@ import { StorygraphSyncService } from './storygraph-sync.service';
     StorygraphAccessService,
     StorygraphPendingLinksService,
     StorygraphLinkRetryService,
+    StorygraphLinksRepository,
+    StorygraphLinksService,
   ],
   exports: [StorygraphSyncService, StorygraphSettingsService],
 })

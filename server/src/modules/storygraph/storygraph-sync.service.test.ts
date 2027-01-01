@@ -205,6 +205,15 @@ describe('StorygraphSyncService', () => {
       warnSpy.mockRestore();
     });
 
+    it.each(['cached', 'title'])('leaves how a link was found alone, as it may have been confirmed since: %s', async (matchMethod) => {
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.findSyncableBook.mockResolvedValue(readingBook);
+      mockMatchService.matchBook.mockResolvedValue({ storygraphBookId: 'abc-123', matchMethod });
+      await makeService().syncBook(1, 1);
+      expect(mockRepo.upsertBookState).toHaveBeenCalled();
+      for (const [saved] of mockRepo.upsertBookState.mock.calls) expect(saved.matchMethod).toBeUndefined();
+    });
+
     it('skips books with no status mapping', async () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
       mockRepo.findSyncableBook.mockResolvedValue({ ...readingBook, status: 'invalid_status' });
@@ -584,6 +593,7 @@ describe('StorygraphSyncService', () => {
     it('clears the cached match before delegating to syncBook', async () => {
       mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
       mockRepo.findSyncableBook.mockResolvedValue(readingBook);
+      mockRepo.findBookSyncData.mockResolvedValue(readingBook);
       // clearBookMatch (tested separately on the repository) resets lastSyncedAt to null in the
       // real DB, which is what makes hasChanges() treat this as a fresh, never-synced book here.
       mockRepo.findBookState.mockResolvedValue(null);
@@ -604,6 +614,21 @@ describe('StorygraphSyncService', () => {
 
       expect(mockRepo.clearBookMatch).not.toHaveBeenCalled();
       expect(result).toBe('not_connected');
+    });
+
+    it('only searches for a book that sync passes over, so its link is not lost', async () => {
+      const previous = { storygraphBookId: 'old-id', matchMethod: 'manual', matchError: null, lastSyncedAt: null };
+      mockSettingsService.getCookiesForUser.mockResolvedValue(cookies);
+      mockRepo.findBookSyncData.mockResolvedValue({ ...readingBook, status: 'unread' });
+      mockRepo.findBookState.mockResolvedValue(previous);
+      mockMatchService.matchBook.mockImplementation((_userId, _cookies, _book, onSearchFailure) => {
+        onSearchFailure('unavailable');
+        return Promise.resolve(null);
+      });
+
+      expect(await makeService().rematchBook(1, 1)).toBe('unavailable');
+      expect(mockRepo.upsertBookState).toHaveBeenCalledWith({ userId: 1, bookId: 1, ...previous });
+      expect(mockClient.post).not.toHaveBeenCalled();
     });
 
     describe('with sync off', () => {

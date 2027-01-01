@@ -1797,6 +1797,32 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/storygraph/storygraph-links.controller.ts",
+    "className": "StorygraphLinksController",
+    "methodName": "list",
+    "httpMethod": "GET",
+    "path": "/storygraph/links",
+    "permissions": ["Permission.StorygraphSync"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/storygraph/storygraph-links.controller.ts",
+    "className": "StorygraphLinksController",
+    "methodName": "confirm",
+    "httpMethod": "POST",
+    "path": "/storygraph/links/:bookId/confirm",
+    "permissions": ["Permission.StorygraphSync"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/taxonomy-lists/taxonomy-lists.controller.ts",
     "className": "TaxonomyListsController",
     "methodName": "overview",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted } from 'vue'
 import { AlertCircle, Clock, Loader2, RefreshCw, Star, XCircle } from '@lucide/vue'
 import type { StorygraphRefusal } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
@@ -7,9 +7,6 @@ import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { useStorygraphRatings } from '../composables/useStorygraphRatings'
 
 const { status, busy, error, load, setEnabled, start, cancel } = useStorygraphRatings()
-
-const emit = defineEmits<{ linksChanged: [] }>()
-defineExpose({ reload: load })
 
 onMounted(load)
 
@@ -19,13 +16,6 @@ const run = computed(() => status.value?.run ?? null)
 
 const refusal = computed(() => status.value?.refusal ?? null)
 const waitingLinks = computed(() => status.value?.waitingLinks ?? 0)
-
-watch(
-  () => status.value?.waitingLinks,
-  (next, previous) => {
-    if (previous !== undefined && next !== previous) emit('linksChanged')
-  },
-)
 
 const REFUSAL_LABELS: Record<StorygraphRefusal['reason'], string> = {
   bot_check: "Blocked by StoryGraph's bot check",

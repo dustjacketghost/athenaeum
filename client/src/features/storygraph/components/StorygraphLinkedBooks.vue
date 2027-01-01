@@ -1,22 +1,31 @@
 <script setup lang="ts">
+import LinkedBooksPager from '@/components/linked-books/LinkedBooksPager.vue'
+import LinkedBooksToolbar from '@/components/linked-books/LinkedBooksToolbar.vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { onMounted, reactive, ref, watch } from 'vue'
+import { onActivated, onMounted, reactive, ref, watch } from 'vue'
 import { ChevronDown, ChevronUp, CheckCircle2, AlertCircle, Clock, ExternalLink, HelpCircle, Loader2, RefreshCw, Link2, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-import type { StorygraphEdition, StorygraphLinkedBook, StorygraphLookupFailure } from '@bookorbit/types'
+import type { StorygraphEdition, StorygraphLinkedBook, StorygraphLinkView, StorygraphLookupFailure } from '@bookorbit/types'
 import {
   cancelStorygraphPendingLink,
   fetchStorygraphEditions,
-  fetchStorygraphLinkedBooks,
   linkStorygraphBook,
   rematchStorygraphBook,
   setStorygraphEdition,
 } from '../api/storygraph.api'
 import { refreshStorygraphBookRating } from '../api/storygraph-ratings.api'
+import { isStorygraphGuess, useStorygraphLinks } from '../composables/useStorygraphLinks'
 import { useStorygraphSync } from '../composables/useStorygraphSync'
+import StorygraphGuessActions from './StorygraphGuessActions.vue'
 
-const emit = defineEmits<{ pendingChanged: [] }>()
+defineProps<{ showSite?: boolean }>()
+const emit = defineEmits<{ paged: [] }>()
+
+const TABS: Array<{ value: StorygraphLinkView; label: string }> = [
+  { value: 'review', label: 'Needs a look' },
+  { value: 'linked', label: 'Linked' },
+]
 
 function storygraphBookUrl(id: string): string {
   return `https://app.thestorygraph.com/books/${id}`
@@ -34,8 +43,25 @@ const loadingEditions = reactive<Record<number, boolean>>({})
 const cancelling = reactive<Record<number, boolean>>({})
 const settingEdition = reactive<Record<number, boolean>>({})
 
+const { view, search, page, pageSize, counts, total, emptyLabel, setView, setSearch, setPage, fetchPage, accept } = useStorygraphLinks(() => {
+  expandedBookId.value = null
+  void reload()
+})
+
+function handlePage(next: number) {
+  setPage(next)
+  emit('paged')
+}
+
 onMounted(async () => {
   await loadBooks()
+})
+
+// Tools keeps the page between visits, and a ratings check may have linked books meanwhile.
+let opened = false
+onActivated(() => {
+  if (opened) void reload()
+  opened = true
 })
 
 // A bulk sync can link books after this list was fetched, leaving rows stuck on
@@ -57,19 +83,18 @@ async function loadBooks(options?: { silent?: boolean }): Promise<void> {
   if (!options?.silent) loading.value = true
   loadError.value = false
   try {
-    const rows = await fetchStorygraphLinkedBooks()
-    if (requestId === loadRequestId) books.value = rows
+    const result = await fetchPage()
+    if (requestId === loadRequestId) books.value = accept(result)
   } catch {
     if (requestId === loadRequestId) loadError.value = true
   } finally {
-    if (requestId === loadRequestId && !options?.silent) loading.value = false
+    if (requestId === loadRequestId) loading.value = false
   }
 }
 
 function reload(): Promise<void> {
   return loadBooks({ silent: true })
 }
-defineExpose({ reload })
 
 async function handleRetryLoadBooks(): Promise<void> {
   await loadBooks()
@@ -102,11 +127,14 @@ function hasProblem(book: StorygraphLinkedBook): boolean {
 
 function statusClass(book: StorygraphLinkedBook): string {
   if (hasProblem(book)) return 'text-destructive'
+  if (isStorygraphGuess(book)) return 'text-warning'
   return book.storygraphBookId && !book.pendingLink ? 'text-green-600' : 'text-muted-foreground'
 }
 
 function statusLabel(book: StorygraphLinkedBook): string {
   if (book.pendingLink) return book.pendingLink.status === 'waiting' ? 'Link waiting' : 'Link not found'
+  if (book.matchError === 'no_match') return 'Not found'
+  if (isStorygraphGuess(book)) return 'Best guess'
   if (book.matchError) return `Error: ${book.matchError}`
   if (book.storygraphBookId) return `Linked${book.matchMethod ? ` (${matchMethodLabel(book.matchMethod)})` : ''}`
   return 'Not linked yet'
@@ -114,7 +142,7 @@ function statusLabel(book: StorygraphLinkedBook): string {
 
 const FAILURE_MESSAGES: Record<StorygraphLookupFailure, string> = {
   not_connected: 'Connect StoryGraph first',
-  session_expired: 'StoryGraph signed you out. Paste fresh cookies above.',
+  session_expired: 'StoryGraph signed you out. Paste fresh cookies in Settings.',
   unavailable: 'StoryGraph is turning requests away right now. Try again later.',
   not_found: 'Could not find that StoryGraph book',
 }
@@ -143,7 +171,6 @@ async function handleLink(book: StorygraphLinkedBook) {
     } else if (result.saved) {
       toast.info(result.reason === 'session_expired' ? 'Link saved. StoryGraph cookies expired.' : 'Link saved, waiting for StoryGraph')
       linkInputs[book.bookId] = ''
-      emit('pendingChanged')
       await reload()
     } else {
       toast.error(FAILURE_MESSAGES[result.reason ?? 'not_found'])
@@ -159,7 +186,6 @@ async function handleCancelLink(book: StorygraphLinkedBook) {
   cancelling[book.bookId] = true
   try {
     await cancelStorygraphPendingLink(book.bookId)
-    emit('pendingChanged')
     await reload()
   } catch {
     toast.error('Failed to forget the link')
@@ -220,13 +246,16 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
 
 <template>
   <div class="border border-border rounded-lg bg-card px-4 py-4 md:px-5 md:py-5 shadow-xs space-y-4">
-    <div>
-      <p class="font-medium text-sm">Linked books</p>
-      <p class="text-xs text-muted-foreground mt-0.5">
-        Shows books you're currently reading. StoryGraph has no public API, so matching is sometimes wrong. Fix a book here by pasting its correct
-        StoryGraph URL, or pick a different edition (paperback, ebook, audiobook) once it's linked.
-      </p>
-    </div>
+    <LinkedBooksToolbar
+      site="StoryGraph"
+      :show-site="showSite"
+      :tabs="TABS"
+      :view="view"
+      :search="search"
+      :counts="counts"
+      @update:view="setView"
+      @update:search="setSearch"
+    />
 
     <div v-if="loading" class="flex items-center gap-2 text-xs text-muted-foreground py-4">
       <Loader2 class="size-3.5 animate-spin" />
@@ -239,7 +268,7 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
       <Button variant="link" size="sm" type="button" class="h-auto p-0" @click="handleRetryLoadBooks">Retry</Button>
     </div>
 
-    <div v-else-if="books.length === 0" class="text-xs text-muted-foreground py-2">No books currently being read.</div>
+    <div v-else-if="books.length === 0" class="text-xs text-muted-foreground py-2">{{ emptyLabel }}</div>
 
     <div v-else class="divide-y divide-border/60">
       <div v-for="book in books" :key="book.bookId" class="py-2.5">
@@ -252,6 +281,7 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
             <span class="flex items-center gap-1 text-xs" :class="statusClass(book)">
               <AlertCircle v-if="hasProblem(book)" class="size-3.5" />
               <Clock v-else-if="book.pendingLink" class="size-3.5" />
+              <HelpCircle v-else-if="isStorygraphGuess(book)" class="size-3.5" />
               <CheckCircle2 v-else-if="book.storygraphBookId" class="size-3.5" />
               <HelpCircle v-else class="size-3.5" />
               {{ statusLabel(book) }}
@@ -287,14 +317,14 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
               <TooltipContent>Forget this link</TooltipContent>
             </Tooltip>
           </div>
-          <p v-else-if="!book.storygraphBookId" class="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-relaxed">
-            <HelpCircle class="size-3.5 shrink-0 mt-0.5" />
-            <span>
-              This book couldn't be matched to StoryGraph automatically. Use "Try auto-match" to search again, or paste the book's StoryGraph URL, or
-              its StoryGraph book ID (the code after <code class="px-1 rounded-xs bg-muted">/books/</code> in the URL, not an ISBN), below for an
-              exact link.
-            </span>
-          </p>
+          <StorygraphGuessActions
+            v-else-if="isStorygraphGuess(book)"
+            :book-id="book.bookId"
+            :storygraph-book-id="book.storygraphBookId!"
+            :url="storygraphBookUrl(book.storygraphBookId!)"
+            :disabled="isMatching(book.bookId)"
+            @changed="reload"
+          />
           <div class="flex gap-2">
             <input
               v-model="linkInputs[book.bookId]"
@@ -302,20 +332,33 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
               placeholder="Paste a StoryGraph URL or book ID"
               class="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/50"
             />
-            <Button size="sm" type="button" :disabled="isMatching(book.bookId)" @click="handleLink(book)">
+            <Button
+              size="sm"
+              type="button"
+              :variant="isStorygraphGuess(book) ? 'outline' : 'default'"
+              :disabled="isMatching(book.bookId)"
+              @click="handleLink(book)"
+            >
               <Loader2 v-if="linking[book.bookId]" class="size-3 animate-spin" />
               <Link2 v-else class="size-3" />
               Link
             </Button>
           </div>
 
-          <Button variant="outline" size="sm" type="button" :disabled="isMatching(book.bookId)" @click="handleRematch(book)">
+          <Button
+            v-if="!isStorygraphGuess(book)"
+            variant="outline"
+            size="sm"
+            type="button"
+            :disabled="isMatching(book.bookId)"
+            @click="handleRematch(book)"
+          >
             <Loader2 v-if="rematching[book.bookId]" class="size-3 animate-spin" />
             <RefreshCw v-else class="size-3" />
             Try auto-match
           </Button>
 
-          <div v-if="book.storygraphBookId">
+          <div v-if="book.storygraphBookId && !isStorygraphGuess(book)">
             <Button
               variant="outline"
               size="sm"
@@ -386,5 +429,6 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
         </div>
       </div>
     </div>
+    <LinkedBooksPager v-if="!loading && !loadError" :page="page" :page-size="pageSize" :total="total" @update:page="handlePage" />
   </div>
 </template>

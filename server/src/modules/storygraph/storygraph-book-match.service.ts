@@ -57,17 +57,22 @@ export class StorygraphBookMatchService {
     }
 
     let match: StorygraphBookMatch | null = null;
+    let unanswered = false;
+    const noteFailure = (failure: StorygraphSearchFailure) => {
+      unanswered = true;
+      onSearchFailure?.(failure);
+    };
 
     if (book.isbn13) {
-      match = await this.searchForBook(userId, cookies, book.isbn13, book, 'isbn', onSearchFailure);
+      match = await this.searchForBook(userId, cookies, book.isbn13, book, 'isbn', noteFailure);
     }
 
     if (!match && book.isbn10) {
-      match = await this.searchForBook(userId, cookies, book.isbn10, book, 'isbn', onSearchFailure);
+      match = await this.searchForBook(userId, cookies, book.isbn10, book, 'isbn', noteFailure);
     }
 
     if (!match && book.title && book.authorName) {
-      match = await this.searchForBook(userId, cookies, `${book.title} ${book.authorName}`, book, 'title', onSearchFailure);
+      match = await this.searchForBook(userId, cookies, `${book.title} ${book.authorName}`, book, 'title', noteFailure);
     }
 
     if (match) {
@@ -78,7 +83,8 @@ export class StorygraphBookMatchService {
         matchMethod: match.matchMethod,
         matchError: null,
       });
-    } else {
+      // Fork: only an answer from StoryGraph can say that it has no such book.
+    } else if (!unanswered) {
       await this.repo.upsertBookState({
         userId,
         bookId: book.bookId,

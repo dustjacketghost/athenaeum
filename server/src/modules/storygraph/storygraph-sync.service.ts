@@ -117,14 +117,26 @@ export class StorygraphSyncService {
   // Clears a (possibly wrong) cached match and forces a fresh match + sync attempt, even if
   // status/progress haven't changed since the last sync.
   async rematchBook(userId: number, bookId: number): Promise<StorygraphRematchResult> {
-    if (!(await this.settingsService.getCookiesForUser(userId))) {
+    const cookies = await this.settingsService.getCookiesForUser(userId);
+    if (!cookies) {
       const stored = await this.settingsService.getStoredCookies(userId);
       return stored ? this.rematchWithSyncOff(userId, stored, bookId) : 'not_connected';
     }
+    // Fork: sync passes some books over, and clearing their link first would lose it.
+    if (!(await this.maySync(userId, bookId))) return this.rematchWithSyncOff(userId, cookies, bookId);
     await this.repo.clearBookMatch(userId, bookId);
     const result = await this.syncBook(userId, bookId);
     if (result === 'synced') await this.pendingLinks.discard(userId, bookId);
     return result;
+  }
+
+  private async maySync(userId: number, bookId: number): Promise<boolean> {
+    const [settings, book, state] = await Promise.all([
+      this.settingsService.getSettings(userId),
+      this.repo.findBookSyncData(userId, bookId),
+      this.repo.findBookState(userId, bookId),
+    ]);
+    return book !== null && this.resolveBookSyncDecision(settings, book, state, true).syncEnabled;
   }
 
   /** Fork: searches again without sending anything to StoryGraph. A search that gets no answer keeps the match there was. */
@@ -513,7 +525,7 @@ export class StorygraphSyncService {
         userId,
         bookId: book.bookId,
         storygraphBookId: match.storygraphBookId,
-        matchMethod: match.matchMethod,
+        // Fork: matchBook keeps how the link was found, and it may have been confirmed since.
         matchError: null,
         syncError: null,
         lastSyncedAt: new Date(),
@@ -535,7 +547,6 @@ export class StorygraphSyncService {
         userId,
         bookId: book.bookId,
         storygraphBookId: match.storygraphBookId,
-        matchMethod: match.matchMethod,
         syncError: error,
       });
       return 'failed';
