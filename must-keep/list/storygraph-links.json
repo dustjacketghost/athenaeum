@@ -1,0 +1,43 @@
+{
+  "id": "storygraph-links",
+  "name": "StoryGraph links in two tabs",
+  "kind": "feature",
+  "area": "Ratings",
+  "what": "Settings > StoryGraph lists every book of the library in two tabs, Needs a look and Linked, with search and pages. Matches made by title are best guesses to confirm.",
+  "prs": [],
+  "since": "2027-01-01",
+  "files": [
+    "client/src/features/storygraph/components/StorygraphGuessActions.vue",
+    "client/src/features/storygraph/components/StorygraphLinksPager.vue",
+    "client/src/features/storygraph/components/StorygraphLinksToolbar.vue",
+    "client/src/features/storygraph/composables/useStorygraphLinks.ts",
+    "server/src/modules/storygraph/storygraph-links.controller.ts",
+    "server/src/modules/storygraph/storygraph-links.repository.ts",
+    "server/src/modules/storygraph/storygraph-links.service.test.ts",
+    "server/src/modules/storygraph/storygraph-links.service.ts",
+    "server/test/storygraph-links.e2e-spec.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/storygraph/components/StorygraphLinkedBooks.vue",
+      "text": [
+        "StorygraphGuessActions",
+        "StorygraphLinksPager",
+        "StorygraphLinksToolbar",
+        "fetchPage"
+      ]
+    },
+    {
+      "file": "server/src/modules/storygraph/storygraph-book-match.service.ts",
+      "text": ["noteFailure", "unanswered"]
+    },
+    {
+      "file": "server/src/modules/storygraph/storygraph-sync.service.ts",
+      "text": ["foundMethod"]
+    },
+    {
+      "file": "server/src/modules/storygraph/storygraph.module.ts",
+      "text": ["StorygraphLinksController"]
+    }
+  ]
+}

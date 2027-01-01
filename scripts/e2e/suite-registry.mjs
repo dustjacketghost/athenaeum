@@ -697,6 +697,23 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "storygraph-links": {
+    id: "storygraph-links",
+    name: "StoryGraph Links",
+    timeout: 30,
+    lane: "full",
+    description: "StoryGraph links that need a look and settled ones across the library",
+    vitestTarget: "test/storygraph-links.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/storygraph-links-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/storygraph/**",
+      "server/test/storygraph-links.e2e-spec.ts",
+      "server/test/e2e/authorization-matrix/authorization-matrix-harness.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "dashboard-continue-listening": {
     id: "dashboard-continue-listening",
     name: "Dashboard Continue Listening",
