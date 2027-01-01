@@ -1,0 +1,32 @@
+{
+  "id": "amazon-dates-from-search",
+  "name": "Amazon release dates from its search page",
+  "kind": "feature",
+  "area": "Book requests",
+  "what": "Release date checks read Amazon's search page, open at most one book page, and match an unnamed book by its stand-in title.",
+  "prs": [],
+  "since": "2027-01-01",
+  "files": [
+    "server/src/common/text-match/same-book-title.test.ts",
+    "server/src/common/text-match/same-book-title.ts",
+    "server/src/modules/metadata-fetch/providers/amazon/amazon-listings.test.ts",
+    "server/src/modules/metadata-fetch/providers/amazon/amazon-listings.ts"
+  ],
+  "contains": [
+    {
+      "file": "server/src/modules/metadata-fetch/providers/amazon/amazon.provider.ts",
+      "text": [
+        "findListing(html, params, domain, cookie)",
+        "releaseDateOnly: true"
+      ]
+    },
+    {
+      "file": "server/src/modules/metadata-fetch/providers/metadata-search-params.ts",
+      "text": ["releaseDateOnly"]
+    },
+    {
+      "file": "server/src/modules/book-request/fulfillment/release-date-site-lookup.service.ts",
+      "text": ["releaseDateOnly: true", "isSamePlaceholderTitle"]
+    }
+  ]
+}
