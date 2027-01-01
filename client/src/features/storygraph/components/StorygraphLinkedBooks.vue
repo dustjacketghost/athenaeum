@@ -88,7 +88,7 @@ async function loadBooks(options?: { silent?: boolean }): Promise<void> {
   } catch {
     if (requestId === loadRequestId) loadError.value = true
   } finally {
-    if (requestId === loadRequestId && !options?.silent) loading.value = false
+    if (requestId === loadRequestId) loading.value = false
   }
 }
 

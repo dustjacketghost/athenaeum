@@ -149,6 +149,21 @@ describe('StorygraphLinkedBooks', () => {
     expect(linkedTab.attributes('aria-selected')).toBe('true')
   })
 
+  it('shows the books when the tab is changed before the first answer', async () => {
+    const answers: Array<() => void> = []
+    links.fetchStorygraphLinks.mockImplementation(
+      (_view, _search, page) =>
+        new Promise((resolve) => answers.push(() => resolve({ items: [makeBook()], page, pageSize: 25, counts: { ...counts } }))),
+    )
+    const wrapper = mountList()
+    await wrapper.findAll('[role="tab"]')[1]!.trigger('click')
+    for (const answer of answers) answer()
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Loading books')
+    expect(wrapper.text()).toContain('A Parade of Horribles')
+  })
+
   it('searches once typing pauses', async () => {
     vi.useFakeTimers()
     try {

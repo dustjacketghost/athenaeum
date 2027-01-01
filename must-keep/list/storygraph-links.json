@@ -54,11 +54,17 @@
     },
     {
       "file": "server/src/modules/storygraph/storygraph-sync.service.ts",
-      "text": ["foundMethod"]
+      "text": ["maySync"]
     },
     {
       "file": "server/src/modules/storygraph/storygraph.module.ts",
       "text": ["StorygraphLinksController"]
+    }
+  ],
+  "absent": [
+    {
+      "file": "server/src/modules/storygraph/storygraph-sync.service.ts",
+      "text": ["matchMethod: match.matchMethod"]
     }
   ]
 }
