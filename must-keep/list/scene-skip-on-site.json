@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "Explicit books",
   "what": "The book page's Scene skip card folds open to list the scenes a scan found, each opening in the reader without moving the reading position. An optional cover icon shows a flame when a scan found scenes and a shield when it found none.",
-  "prs": [],
+  "prs": [344],
   "since": "2027-01-01",
   "files": [
     "client/src/features/scene-skip/__tests__/SceneSkipCardBody.spec.ts",
