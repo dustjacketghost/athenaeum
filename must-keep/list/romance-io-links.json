@@ -1,0 +1,42 @@
+{
+  "id": "romance-io-links",
+  "name": "Romance.io in Tools > Linked Books",
+  "kind": "feature",
+  "area": "Explicit books",
+  "what": "Tools > Linked Books has a Romance.io side for people who manage metadata settings: books Romance.io couldn't match, which can be matched by search or by pasting a link, or ignored several at a time and by age group. Ignored books are not looked up again.",
+  "prs": [],
+  "since": "2027-01-01",
+  "files": [
+    "client/src/features/romance-io-links/api/romance-io-links.api.ts",
+    "client/src/features/romance-io-links/components/RomanceIoAgeGroupFilter.vue",
+    "client/src/features/romance-io-links/components/RomanceIoLinkedBooks.vue",
+    "client/src/features/romance-io-links/components/RomanceIoMatchPanel.vue",
+    "client/src/features/romance-io-links/components/__tests__/RomanceIoLinkedBooks.spec.ts",
+    "client/src/features/romance-io-links/composables/useRomanceIoAvailable.ts",
+    "client/src/features/romance-io-links/composables/useRomanceIoLinks.ts",
+    "packages/types/src/romance-io-links.ts",
+    "server/src/modules/explicit-content/dto/romance-io-links.dto.ts",
+    "server/src/modules/explicit-content/romance-io/romance-io-links.controller.ts",
+    "server/src/modules/explicit-content/romance-io/romance-io-links.repository.ts",
+    "server/src/modules/explicit-content/romance-io/romance-io-links.service.test.ts",
+    "server/src/modules/explicit-content/romance-io/romance-io-links.service.ts"
+  ],
+  "contains": [
+    {
+      "file": "client/src/features/tools/linked-books/composables/useLinkedBookSites.ts",
+      "text": ["id: 'romance-io'"]
+    },
+    {
+      "file": "client/src/features/tools/linked-books/lib/linked-book-lists.ts",
+      "text": ["RomanceIoLinkedBooks"]
+    },
+    {
+      "file": "server/src/modules/explicit-content/explicit-content.module.ts",
+      "text": ["RomanceIoLinksController"]
+    },
+    {
+      "file": "server/src/db/schema/romance-io-checks.ts",
+      "text": ["ignored_at"]
+    }
+  ]
+}

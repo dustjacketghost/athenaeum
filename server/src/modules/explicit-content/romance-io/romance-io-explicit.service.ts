@@ -1,4 +1,11 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import {
   DEFAULT_ROMANCE_IO_EXPLICIT_LEVEL,
@@ -12,10 +19,11 @@ import {
 
 import { BookChangesService } from '../../../common/book-changes/book-changes.service';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
-import type { NewRomanceIoCheckRow } from '../../../db/schema';
+import type { NewRomanceIoCheckRow, RomanceIoCheckRow } from '../../../db/schema';
 import { AppSettingsService } from '../../app-settings/app-settings.service';
 import { BookFolderFilesService } from '../../file-write/folder-files/book-folder-files.service';
 import { HttpProviderClient, HttpProviderError, type HttpProviderTarget } from '../../metadata-http-provider/http-provider.client';
+import { bookUrlFromTemplate } from '../../metadata-http-provider/http-provider-info';
 import { MetadataHttpProviderCatalog } from '../../metadata-http-provider/metadata-http-provider.catalog';
 import { pickRecord, readRecord, searchTitle, type RomanceIoRecord } from './romance-io-match';
 import { RomanceIoChecksRepository, type RomanceIoDueBook } from './romance-io-checks.repository';
@@ -26,6 +34,8 @@ const BATCH_SIZE = 25;
 const PAUSE_BETWEEN_BOOKS_MS = 2_000;
 /** Each result costs Romance.io one more page, and the book is almost always among the first. */
 const RESULTS_PER_BOOK = 2;
+/** A person looking for a book the strict match missed wants a few to choose from. */
+const RESULTS_TO_CHOOSE_FROM = 5;
 const MIN_TIMEOUT_MS = 20_000;
 /** After this many books in a row without an answer, wait before asking again. */
 const FAILURES_BEFORE_WAIT = 5;
@@ -83,15 +93,39 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
     return { fromLevel, active, waiting: active && Date.now() < this.waitUntil, ...counts };
   }
 
-  /** What Edit Metadata shows for one book. A look that got no answer keeps an earlier level, without its date. */
+  /** What Edit Metadata shows for one book. */
   async resultFor(bookId: number): Promise<RomanceIoBookResult | null> {
     const check = await this.repository.find(bookId);
-    if (!check) return this.target() ? { state: 'unchecked' } : null;
-    const checkedAt = check.checkedAt.toISOString();
-    if (check.level !== null) {
-      return { state: 'level', level: check.level, label: check.label ?? '', checkedAt: check.outcome === 'failed' ? null : checkedAt };
-    }
-    return check.outcome === 'no_level' || check.outcome === 'no_match' ? { state: check.outcome, checkedAt } : { state: 'unchecked' };
+    if (check) return resultOf(check);
+    return this.active ? { state: 'unchecked' } : null;
+  }
+
+  get active(): boolean {
+    return this.target() !== null;
+  }
+
+  /** The book's page on Romance.io. */
+  urlOf(id: string): string | null {
+    const info = this.catalog.findRegistered(ROMANCE_IO_PROVIDER_KEY)?.info;
+    return (info && bookUrlFromTemplate(info, id)) ?? null;
+  }
+
+  /** What Romance.io's own search finds, for a person to choose from. */
+  async search(title: string, author: string): Promise<RomanceIoRecord[]> {
+    return this.ask((target) => this.searchRecords(target, title, author, RESULTS_TO_CHOOSE_FROM)).then(({ records }) => records);
+  }
+
+  /** One book as Romance.io has it. Throws when it has no such book. */
+  async read(id: string): Promise<RomanceIoRecord> {
+    const record = readRecord(await this.ask((target) => this.client.lookup(target, id)));
+    if (!record) throw new NotFoundException('Romance.io has no such book');
+    return record;
+  }
+
+  /** Keeps what Romance.io says about the book a person chose, however little the titles agree. */
+  async saveChosen(bookId: number, record: RomanceIoRecord): Promise<RomanceIoBookResult> {
+    await this.record(bookId, found(record, false));
+    return (await this.resultFor(bookId)) ?? { state: 'unchecked' };
   }
 
   /** Saves the level and applies it to every book already looked up. */
@@ -203,29 +237,49 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
         const known = readRecord(await this.client.lookup(target, knownId));
         if (known && (book.chosenId || pickRecord(book, [known]))) return found(known, false);
       }
-      const query = new URLSearchParams({
-        query: searchTitle(book.title),
-        author: book.authors[0] ?? '',
-        limit: String(RESULTS_PER_BOOK),
-        mediaType: 'book',
-      });
-      const body = (await this.client.search(target, query)) as { matches?: unknown; partial?: unknown } | null;
-      if (!Array.isArray(body?.matches)) throw new HttpProviderError('failed', 'search answer has no matches list');
-      const records = body.matches.map(readRecord).filter((record): record is RomanceIoRecord => record !== null);
+      const { records, partial } = await this.searchRecords(target, searchTitle(book.title), book.authors[0] ?? '', RESULTS_PER_BOOK);
       const match = pickRecord(book, records);
-      const partial = body.partial === true;
       if (match) return found(match, partial);
       return { outcome: partial ? 'failed' : 'no_match' };
     } catch (error) {
       this.logger.warn(
         `[${EVENT}_book] [fail] bookId=${book.bookId} durationMs=${Date.now() - startedAt} ${errorFields(error)} - spice level not read`,
       );
-      if (error instanceof HttpProviderError && error.kind === 'throttled') {
-        this.waitUntil = Date.now() + Math.max((error.retryAfterSeconds ?? 0) * 1000, WAIT_AFTER_THROTTLE_MS);
-        return 'throttled';
-      }
-      return { outcome: 'failed' };
+      return this.noteThrottle(error) ? 'throttled' : { outcome: 'failed' };
     }
+  }
+
+  private async searchRecords(
+    target: HttpProviderTarget,
+    title: string,
+    author: string,
+    limit: number,
+  ): Promise<{ records: RomanceIoRecord[]; partial: boolean }> {
+    const query = new URLSearchParams({ query: title, author, limit: String(limit), mediaType: 'book' });
+    const body = (await this.client.search(target, query)) as { matches?: unknown; partial?: unknown } | null;
+    if (!Array.isArray(body?.matches)) throw new HttpProviderError('failed', 'search answer has no matches list');
+    return { records: body.matches.map(readRecord).filter((record): record is RomanceIoRecord => record !== null), partial: body.partial === true };
+  }
+
+  /** A question a person is waiting on, with an error they can act on when it gets no answer. */
+  private async ask<T>(question: (target: HttpProviderTarget) => Promise<T>): Promise<T> {
+    const startedAt = Date.now();
+    const target = this.target();
+    if (!target) throw new ServiceUnavailableException('Romance.io is switched off');
+    try {
+      return await question(target);
+    } catch (error) {
+      this.noteThrottle(error);
+      this.logger.warn(`[${EVENT}_ask] [fail] durationMs=${Date.now() - startedAt} ${errorFields(error)} - Romance.io did not answer`);
+      throw new ServiceUnavailableException('Romance.io is not answering. Try again later.');
+    }
+  }
+
+  /** Romance.io asked for fewer requests: the background pass keeps away for a while. */
+  private noteThrottle(error: unknown): boolean {
+    if (!(error instanceof HttpProviderError) || error.kind !== 'throttled') return false;
+    this.waitUntil = Date.now() + Math.max((error.retryAfterSeconds ?? 0) * 1000, WAIT_AFTER_THROTTLE_MS);
+    return true;
   }
 
   private target(): HttpProviderTarget | null {
@@ -243,6 +297,15 @@ export class RomanceIoExplicitService implements OnApplicationBootstrap, OnModul
     for (const bookId of bookIds) this.folderFiles.schedule(bookId);
     this.bookChanges.notify({ bookIds });
   }
+}
+
+/** What a saved look says. One that got no answer keeps an earlier level, without its date. */
+export function resultOf(check: RomanceIoCheckRow): RomanceIoBookResult {
+  const checkedAt = check.checkedAt.toISOString();
+  if (check.level !== null) {
+    return { state: 'level', level: check.level, label: check.label ?? '', checkedAt: check.outcome === 'failed' ? null : checkedAt };
+  }
+  return check.outcome === 'no_level' || check.outcome === 'no_match' ? { state: check.outcome, checkedAt } : { state: 'unchecked' };
 }
 
 function levelOrNull(level: RomanceIoExplicitLevel): number | null {

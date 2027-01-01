@@ -697,6 +697,23 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "romance-io": {
+    id: "romance-io",
+    name: "Romance.io Explicit Flags",
+    timeout: 30,
+    lane: "full",
+    description: "Explicit flags from Romance.io spice levels, and the list of books it had no match for",
+    vitestTarget: "test/romance-io-explicit.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/romance-io-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/explicit-content/**",
+      "server/test/romance-io-explicit.e2e-spec.ts",
+      "server/test/e2e/authorization-matrix/authorization-matrix-harness.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "storygraph-links": {
     id: "storygraph-links",
     name: "StoryGraph Links",

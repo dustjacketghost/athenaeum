@@ -780,6 +780,58 @@
     "apiKey": "write"
   },
   {
+    "file": "server/src/modules/explicit-content/romance-io/romance-io-links.controller.ts",
+    "className": "RomanceIoLinksController",
+    "methodName": "list",
+    "httpMethod": "GET",
+    "path": "/explicit-content/romance-io/links",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/explicit-content/romance-io/romance-io-links.controller.ts",
+    "className": "RomanceIoLinksController",
+    "methodName": "search",
+    "httpMethod": "GET",
+    "path": "/explicit-content/romance-io/links/search",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/explicit-content/romance-io/romance-io-links.controller.ts",
+    "className": "RomanceIoLinksController",
+    "methodName": "setIgnored",
+    "httpMethod": "POST",
+    "path": "/explicit-content/romance-io/links/ignore",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
+    "file": "server/src/modules/explicit-content/romance-io/romance-io-links.controller.ts",
+    "className": "RomanceIoLinksController",
+    "methodName": "link",
+    "httpMethod": "PUT",
+    "path": "/explicit-content/romance-io/links/:bookId",
+    "permissions": ["Permission.ManageMetadataConfig"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "write"
+  },
+  {
     "file": "server/src/modules/genre-policy/genre-policy.controller.ts",
     "className": "GenrePolicyController",
     "methodName": "get",

@@ -48,12 +48,12 @@ export class RomanceIoChecksRepository {
 
   /** The next books to look up, those never looked up first, newest first. */
   async findDue(limit: number): Promise<RomanceIoDueBook[]> {
-    const stale = sql.join(
+    const stale = sql`(${sql.join(
       Object.entries(RECHECK_AFTER_DAYS).map(
         ([outcome, days]) => sql`(c.outcome = ${outcome} and c.checked_at < now() - make_interval(days => ${days}::int))`,
       ),
       sql` or `,
-    );
+    )})`;
     // An id someone chose since the last look is asked for straight away, whatever that look found.
     const newlyChosen = sql`(p.external_id is distinct from c.romance_io_id and p.updated_at > c.checked_at)`;
     const result = await this.db.execute<{
@@ -70,7 +70,7 @@ export class RomanceIoChecksRepository {
       left join book_explicit_flags e on e.book_id = b.id
       left join romance_io_checks c on c.book_id = b.id
       left join book_provider_ids p on p.book_id = b.id and p.provider = ${ROMANCE_IO_PROVIDER_KEY}
-      where ${undecided(false)} and (c.book_id is null or ${stale} or ${newlyChosen})
+      where ${undecided(false)} and (c.book_id is null or (c.ignored_at is null and ${stale}) or ${newlyChosen})
       order by c.checked_at asc nulls first, b.id desc
       limit ${limit}
     `);
@@ -111,7 +111,8 @@ export class RomanceIoChecksRepository {
       from books b where b.id = ${row.bookId}
       on conflict (book_id) do update set
         outcome = excluded.outcome,
-        checked_at = excluded.checked_at
+        checked_at = excluded.checked_at,
+        ignored_at = case when excluded.romance_io_id is null then romance_io_checks.ignored_at end
         ${failed ? sql`` : sql`, romance_io_id = excluded.romance_io_id, level = excluded.level, label = excluded.label`}
     `;
     return this.db.transaction(async (tx) => {

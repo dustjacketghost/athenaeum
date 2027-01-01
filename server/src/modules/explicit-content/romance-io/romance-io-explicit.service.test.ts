@@ -43,6 +43,7 @@ describe('RomanceIoExplicitService', () => {
     const unsubscribe = vi.fn();
     const catalog = {
       active: () => active,
+      findRegistered: () => ({ info: { bookUrlTemplate: 'https://www.romance.io/books/{id}' } }),
       onChange: (listener: () => void) => {
         changed = listener;
         return unsubscribe;
@@ -83,6 +84,26 @@ describe('RomanceIoExplicitService', () => {
     await expect(result(null)).resolves.toEqual({ state: 'unchecked' });
     active = [];
     await expect(result(null)).resolves.toBeNull();
+  });
+
+  it('lets a person search, and trusts the book they choose whatever its title', async () => {
+    client.search.mockResolvedValue(answer(EXPLICIT));
+    await expect(service.search('Velvet', '')).resolves.toMatchObject([{ id: 'rio1', spice: { level: 4 } }]);
+    expect(Object.fromEntries((client.search.mock.calls[0] as [unknown, URLSearchParams])[1])).toMatchObject({ query: 'Velvet', limit: '5' });
+    expect(service.urlOf('rio1')).toBe('https://www.romance.io/books/rio1');
+
+    client.lookup.mockResolvedValueOnce({ providerId: 'rio2', title: 'Another Name', authors: [], genres: [EXPLICIT] }).mockResolvedValueOnce(null);
+    await service.saveChosen(5, await service.read('rio2'));
+    expect(repository.record).toHaveBeenCalledWith(expect.objectContaining({ bookId: 5, outcome: 'level', romanceIoId: 'rio2' }), 4);
+    await expect(service.read('rio3')).rejects.toThrow('no such book');
+  });
+
+  it('says so when Romance.io does not answer a person, and keeps the background pass away after a throttle', async () => {
+    client.search.mockRejectedValue(new HttpProviderError('throttled', 'slow down'));
+    await expect(service.search('Velvet', '')).rejects.toThrow('not answering');
+    await expect(service.status()).resolves.toMatchObject({ waiting: true });
+    active = [];
+    await expect(service.search('Velvet', '')).rejects.toThrow('switched off');
   });
 
   it('marks a book at the default level and passes the change on', async () => {

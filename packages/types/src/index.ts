@@ -132,6 +132,7 @@ export * from "./reading-help";
 export * from "./scene-skip";
 export * from "./how-it-ends";
 export * from "./explicit-content";
+export * from "./romance-io-links";
 export * from "./age-group";
 export * from "./taxonomy-lists";
 export * from "./story-edits";

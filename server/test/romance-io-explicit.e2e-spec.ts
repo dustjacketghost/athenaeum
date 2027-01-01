@@ -6,6 +6,7 @@ import * as schema from '../src/db/schema';
 import { BookConsolidationRepository } from '../src/modules/book-consolidation/book-consolidation.repository';
 import { ExplicitContentRepository } from '../src/modules/explicit-content/explicit-content.repository';
 import { RomanceIoChecksRepository } from '../src/modules/explicit-content/romance-io/romance-io-checks.repository';
+import { RomanceIoLinksRepository } from '../src/modules/explicit-content/romance-io/romance-io-links.repository';
 import {
   closeAuthorizationMatrixE2EContext,
   createAuthorizationMatrixE2EContext,
@@ -94,6 +95,50 @@ describe('Romance.io explicit flags (e2e)', { timeout: 60_000 }, () => {
     ]);
     expect(await due()).toEqual([0]);
     await ctx.db.delete(schema.bookProviderIds).where(inArray(schema.bookProviderIds.bookId, ids));
+  });
+
+  it('lists the books without a match, and leaves those set aside alone', async () => {
+    const links = ctx.app.get(RomanceIoLinksRepository, { strict: false });
+    const [{ libraryId }] = await ctx.db
+      .select({ libraryId: schema.books.libraryId })
+      .from(schema.books)
+      .where(inArray(schema.books.id, [ids[0]]));
+    const [group] = await ctx.db
+      .insert(schema.ageGroups)
+      .values({ name: `Middle Grade ${randomUUID()}` })
+      .returning({ id: schema.ageGroups.id });
+    await ctx.db.insert(schema.bookAgeGroups).values({ bookId: ids[1], ageGroupId: group.id });
+    await ctx.db
+      .insert(schema.romanceIoChecks)
+      .values([
+        ...[0, 1, 2].map((index) => ({ bookId: ids[index], outcome: 'no_match' as const, checkedAt: daysAgo(90) })),
+        { bookId: ids[3], outcome: 'level', romanceIoId: 'rio1', level: 2 },
+      ]);
+    await ctx.db.insert(schema.bookExplicitFlags).values({ bookId: ids[2], explicit: false, source: 'manual' });
+    const scope = { libraryIds: [libraryId], contentFilters: undefined };
+    const shown = async (view: 'review' | 'linked' | 'ignored', filter = {}) =>
+      (await links.find(scope, view, filter, 25, 0)).map((row) => ids.indexOf(row.bookId));
+
+    await expect(links.count(scope, {})).resolves.toEqual({ review: 2, linked: 1, ignored: 0 });
+    expect(await shown('review')).toEqual([0, 1]);
+    expect(await shown('review', { ageGroupId: group.id })).toEqual([1]);
+    expect(await shown('review', { q: 'mára quill' })).toEqual([0, 1]);
+    expect(await shown('linked')).toEqual([3]);
+    await expect(links.find({ ...scope, libraryIds: [] }, 'review', {}, 25, 0)).resolves.toEqual([]);
+
+    await expect(links.setIgnored({ ...scope, libraryIds: [] }, true, { filter: {} })).resolves.toBe(0);
+    await expect(links.setIgnored(scope, true, { filter: { ageGroupId: group.id } })).resolves.toBe(1);
+    await expect(links.setIgnored(scope, true, { bookIds: [ids[3]] })).resolves.toBe(0);
+    expect(await shown('ignored')).toEqual([1]);
+    expect((await due()).sort()).toEqual([0, 4]);
+    // Linking a book set aside brings it back.
+    await checks.record({ bookId: ids[1], outcome: 'failed' }, 4);
+    expect(await shown('ignored')).toEqual([1]);
+    await checks.record({ bookId: ids[1], outcome: 'no_level', romanceIoId: 'rio2' }, 4);
+    expect((await shown('linked')).sort()).toEqual([1, 3]);
+    await expect(links.setIgnored(scope, true, { bookIds: [ids[0]] })).resolves.toBe(1);
+    await expect(links.setIgnored(scope, false, { bookIds: [ids[0]] })).resolves.toBe(1);
+    expect(await shown('review')).toEqual([0]);
   });
 
   it('follows the level, and never touches a decision someone else made', async () => {
