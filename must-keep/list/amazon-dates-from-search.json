@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "Book requests",
   "what": "Release date checks read Amazon's search page, open at most one book page, and match an unnamed book by its stand-in title.",
-  "prs": [],
+  "prs": [343],
   "since": "2027-01-01",
   "files": [
     "server/src/common/text-match/same-book-title.test.ts",
