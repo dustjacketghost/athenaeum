@@ -1,0 +1,1 @@
+ALTER TABLE "romance_io_checks" ADD COLUMN "ignored_at" timestamp with time zone;

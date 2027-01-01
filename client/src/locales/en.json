@@ -25555,5 +25555,45 @@
       "minimize": "Minimize the player",
       "help": "Show shortcuts"
     }
+  },
+  "romanceIoLinks": {
+    "tabs": {
+      "review": "Needs a look",
+      "linked": "Linked",
+      "ignored": "Ignored"
+    },
+    "empty": {
+      "review": "Nothing needs a look",
+      "linked": "No linked books",
+      "ignored": "No ignored books",
+      "filtered": "No matches"
+    },
+    "anyAgeGroup": "Any age group",
+    "unknownAuthor": "Unknown author",
+    "untitled": "Untitled",
+    "select": "Select {title}",
+    "selected": "{count, plural, one {# selected} other {# selected}}",
+    "selectAll": "Select all {count}",
+    "clear": "Clear",
+    "ignore": "Ignore",
+    "stopIgnoring": "Stop ignoring",
+    "ignoredCount": "{count, plural, one {# book ignored} other {# books ignored}}",
+    "restoredCount": "{count, plural, one {# book no longer ignored} other {# books no longer ignored}}",
+    "search": "Search",
+    "searchLabel": "Title to search Romance.io for",
+    "noResults": "Nothing found",
+    "paste": "Paste a Romance.io URL or book ID",
+    "link": "Link",
+    "linked": "Linked: {title}",
+    "open": "Open on Romance.io",
+    "retry": "Retry",
+    "errors": {
+      "load": "Failed to load books.",
+      "search": "Search failed",
+      "link": "Failed to link the book",
+      "ignore": "Failed to save",
+      "noSuchBook": "Could not find that Romance.io book",
+      "unavailable": "Romance.io is not answering right now. Try again later."
+    }
   }
 }
