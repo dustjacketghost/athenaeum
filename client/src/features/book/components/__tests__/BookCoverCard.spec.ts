@@ -667,6 +667,36 @@ describe('BookCoverCard - story guide mark', () => {
   })
 })
 
+describe('BookCoverCard - scene skip mark', () => {
+  afterEach(() => {
+    cardOverlays.value = ['progress-bar', 'format', 'rating', 'read-status']
+  })
+
+  const resultOn = (book: BookCard) => {
+    const mark = mountCard(book).find('[data-testid="card-scene-skip"]')
+    return mark.exists() ? mark.attributes('data-result') : null
+  }
+
+  it('marks every scanned book by what its scan found, and no book without a finished scan', () => {
+    cardOverlays.value = ['scene-skip']
+    expect(resultOn({ ...presentBook, sceneSkip: 'found' })).toBe('found')
+    expect(resultOn({ ...presentBook, sceneSkip: 'none' })).toBe('none')
+    expect(resultOn(presentBook)).toBeNull()
+  })
+
+  it('says what it means to a screen reader, and sits beside the story guide mark', () => {
+    cardOverlays.value = ['scene-skip', 'story-guide']
+    const wrapper = mountCard({ ...presentBook, sceneSkip: 'found', hasStoryGuide: true })
+    const mark = wrapper.get('[data-testid="card-scene-skip"]')
+    expect(mark.attributes('aria-label')).toBe('Scene skip found scenes')
+    expect(mark.element.parentElement?.querySelector('[data-testid="card-story-guide"]')).not.toBeNull()
+  })
+
+  it('is off unless the person turned it on', () => {
+    expect(resultOn({ ...presentBook, sceneSkip: 'found' })).toBeNull()
+  })
+})
+
 describe('BookCoverCard — cover style preferences', () => {
   it('applies the reusable cover surface class to the main cover container', () => {
     const wrapper = mountCard(presentBook)

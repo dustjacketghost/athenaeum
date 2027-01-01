@@ -667,6 +667,10 @@
           "storyGuide": {
             "label": "Story guide",
             "hint": "Galaxy icon at bottom-left on books with a story guide ready in the apps"
+          },
+          "sceneSkip": {
+            "label": "Scene skip",
+            "hint": "Flame at bottom-left when a scan found scenes, shield when it found none"
           }
         },
         "formatBadgeStyle": {
@@ -25014,6 +25018,10 @@
     }
   },
   "sceneSkip": {
+    "cover": {
+      "found": "Scene skip found scenes",
+      "none": "Scene skip found no scenes"
+    },
     "card": {
       "title": "Scene skip",
       "notScanned": "Not scanned yet",
@@ -25023,7 +25031,10 @@
       "failed": "Scan failed: {error}",
       "noReason": "no reason given",
       "scan": "Scan for scenes",
-      "scanAgain": "Scan again"
+      "scanAgain": "Scan again",
+      "showScenes": "Show scenes",
+      "hideScenes": "Hide scenes",
+      "peek": "Peek in the reader"
     },
     "estimate": {
       "working": "Working out the cost...",
