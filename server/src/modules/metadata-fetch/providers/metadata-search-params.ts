@@ -43,6 +43,9 @@ export interface MetadataSearchParams {
   // Interactive result lists can afford bounded cover checks. Bulk metadata pipelines must not
   // multiply one provider lookup into many thumbnail requests.
   validateCoverPlaceholders?: boolean;
+  // Fork: the caller only wants to know when the book comes out. A provider whose search results already
+  // say so can answer from them alone, without opening a page per book.
+  releaseDateOnly?: boolean;
   // Internal-only signal used by orchestration timeout/cancellation.
   signal?: AbortSignal;
 }

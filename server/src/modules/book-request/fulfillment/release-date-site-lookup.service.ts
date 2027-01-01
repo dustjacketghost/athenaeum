@@ -4,7 +4,7 @@ import { languageSubtagOf, MetadataProviderKey } from '@bookorbit/types';
 import type { BookRequestReleaseCheckSite, MetadataCandidate, MetadataProviderProblem, MetadataProviderSearchOutcome } from '@bookorbit/types';
 
 import type { CacheDirective } from '../../../common/provider-cache/provider-cache-spec';
-import { foldTextForComparison, mainTitlePart, symmetricTitleSimilarity } from '../../../common/text-match/title-match';
+import { authorNameKey, isSameMainTitle, isSamePlaceholderTitle } from '../../../common/text-match/same-book-title';
 import { sanitizeLogValue } from '../../../common/utils/log-sanitize.utils';
 import { parsePublishedDateKey } from '../../../common/utils/published-date.utils';
 import { MetadataFetchService } from '../../metadata-fetch/metadata-fetch.service';
@@ -51,8 +51,6 @@ const SITE_LABELS: Partial<Record<MetadataProviderKey, string>> = { [MetadataPro
 /** Above the slowest site's own deadline (Kobo, 30 s), so a slow site ends by its own rules first. */
 const SITE_TIMEOUT_MS = 35_000;
 const HARDCOVER_EDITIONS_TIMEOUT_MS = 15_000;
-/** Below this the result is likely another book with a similar name. */
-const MIN_TITLE_SIMILARITY = 0.85;
 /** The point of a re-check is a newer answer, so go live, but fall back to a stored answer if the site fails. */
 const LIVE_DIRECTIVE: CacheDirective = { policy: 'refresh', allowFallback: true };
 
@@ -105,6 +103,7 @@ export class ReleaseDateSiteLookup {
             mediaKind: kind,
             ...(audio ? { includeAudiobookProviders: true } : {}),
             maxCandidatesPerProvider: 5,
+            releaseDateOnly: true,
           },
           [site.provider],
           ...(live ? [{ directive: LIVE_DIRECTIVE }] : []),
@@ -149,7 +148,7 @@ export class ReleaseDateSiteLookup {
     const { editions, trouble } = await this.hardcover.findEbookEditions(candidate.providerId, AbortSignal.timeout(HARDCOVER_EDITIONS_TIMEOUT_MS));
     const wantedLanguage = languageSubtagOf(request.language);
     const own = editions.filter(
-      (edition) => sameTitle(request.title, edition.title) && (!wantedLanguage || !edition.language || edition.language === wantedLanguage),
+      (edition) => isSameMainTitle(request.title, edition.title) && (!wantedLanguage || !edition.language || edition.language === wantedLanguage),
     );
     const [date] = own.flatMap((edition) => parsePublishedDateKey(edition.releaseDate) ?? []).sort();
     return { date, listed: own.length > 0, trouble };
@@ -166,18 +165,11 @@ function outcomeOf(error: unknown): MetadataProviderSearchOutcome {
  * author can match on the title alone, except when that would replace a date it already has.
  */
 function matches(request: RequestForDate, candidate: MetadataCandidate, authorRequired: boolean): boolean {
-  if (!candidate.title || !sameTitle(request.title, candidate.title)) return false;
-  if (request.authors.length === 0) return !authorRequired;
-  const wanted = new Set(request.authors.map(authorKey));
-  return (candidate.authors ?? []).some((author) => wanted.has(authorKey(author)));
-}
-
-function sameTitle(left: string, right: string): boolean {
-  return symmetricTitleSimilarity(mainTitlePart(left), mainTitlePart(right)) >= MIN_TITLE_SIMILARITY;
-}
-
-function authorKey(name: string): string {
-  return foldTextForComparison(name).replace(/[^a-z0-9]/g, '');
+  if (!candidate.title) return false;
+  const wanted = new Set(request.authors.map(authorNameKey));
+  const authorMatches = (candidate.authors ?? []).some((author) => wanted.has(authorNameKey(author)));
+  if (isSameMainTitle(request.title, candidate.title)) return request.authors.length === 0 ? !authorRequired : authorMatches;
+  return authorMatches && isSamePlaceholderTitle(request.title, candidate.displayTitle ?? candidate.title, candidate.seriesName);
 }
 
 function isWebAddress(value: string | undefined): value is string {

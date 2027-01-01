@@ -15,6 +15,7 @@ import { MetadataSearchParams } from '../metadata-search-params';
 import { pickSearchInputs, providerCacheContext, requestedMax } from '../provider-cache';
 import { buildRequestSignal, normalizeMaxCandidates, rethrowWithPartialCandidates, sleep } from '../provider-utils';
 import { amazonLocaleCookies } from './amazon-locale-cookies';
+import { isListingOf, readListings, type AmazonListing } from './amazon-listings';
 import { extractAsins, parseBookPage } from './amazon.scraper';
 
 @Injectable()
@@ -35,7 +36,10 @@ export class AmazonProvider implements IdentifiableProvider {
     },
     // The ISBN alone forms the query whenever one is given; title and author only matter without it.
     describeSearch: (params) => ({
-      inputs: params.isbn ? { isbn: params.isbn } : pickSearchInputs(params, ['title', 'author']),
+      inputs: {
+        ...(params.isbn ? { isbn: params.isbn } : pickSearchInputs(params, ['title', 'author'])),
+        ...(params.releaseDateOnly ? { releaseDateOnly: true } : {}),
+      },
       maxCandidates: requestedMax(params),
     }),
     describeLookup: (providerId) => ({ inputs: { id: providerId } }),
@@ -48,11 +52,14 @@ export class AmazonProvider implements IdentifiableProvider {
     if (!enabled) return [];
 
     const maxCandidates = normalizeMaxCandidates(params.maxCandidatesPerProvider, PROVIDER_LIMITS.AMAZON_MAX_RESULTS);
-    const asins = await this.searchAsins(params, domain, cookie, maxCandidates, params.signal);
+    const html = await this.fetchResults(params, domain, cookie, params.signal);
+    if (html === null) return [];
+    if (params.releaseDateOnly && params.title) return this.findListing(html, params, domain, cookie);
+    const asins = extractAsins(html, maxCandidates);
 
     const results: MetadataCandidate[] = [];
     try {
-      for (const asin of asins.slice(0, maxCandidates)) {
+      for (const asin of asins) {
         if (results.length > 0) {
           await sleep(PROVIDER_DELAYS_MS.AMAZON_BETWEEN_REQUESTS, params.signal);
         }
@@ -72,17 +79,31 @@ export class AmazonProvider implements IdentifiableProvider {
     return this.fetchByAsin(providerId, domain, cookie, signal, true);
   }
 
-  private async searchAsins(params: MetadataSearchParams, domain: string, cookie: string, limit: number, signal?: AbortSignal): Promise<string[]> {
+  /**
+   * Fork: Amazon stops sending book pages to a server that opens many of them, while its results
+   * page keeps working. That page already dates the edition on show, so the book page is opened only
+   * when the Kindle edition is not the one on show or has no date.
+   */
+  private async findListing(html: string, params: MetadataSearchParams, domain: string, cookie: string): Promise<MetadataCandidate[]> {
+    const matching = readListings(html).filter((listing) => isListingOf(listing, params.title!, params.author));
+    const best = matching.find((listing) => listing.kindleAsin) ?? matching[0];
+    if (!best) return [];
+    const listed = listingCandidate(best, domain);
+    if (listed.publishedDate) return [listed];
+    const opened = await this.fetchByAsin(listed.providerId, domain, cookie, params.signal);
+    return [opened ? { ...opened, displayTitle: best.fullTitle } : listed];
+  }
+
+  private async fetchResults(params: MetadataSearchParams, domain: string, cookie: string, signal?: AbortSignal): Promise<string | null> {
     const query = params.isbn?.trim() || [params.title, params.author].filter(Boolean).join(' ');
-    if (!query) return [];
+    if (!query) return null;
     const url = `${amazonOrigin(domain)}/gp/aw/s?k=${encodeURIComponent(query)}&i=stripbooks`;
     const html = await this.fetchHtml(url, cookie, 'search', query, undefined, signal);
-    if (html === null) return [];
-    if (!isSearchResultsPage(html)) {
+    if (html !== null && !isSearchResultsPage(html)) {
       markProviderDegraded('amazon.search: not a results page');
       this.reportUnreadablePage('search', html);
     }
-    return extractAsins(html, limit);
+    return html;
   }
 
   private async fetchByAsin(
@@ -189,4 +210,20 @@ export class AmazonProvider implements IdentifiableProvider {
       return null;
     }
   }
+}
+
+function listingCandidate(listing: AmazonListing, domain: string): MetadataCandidate {
+  const onShow = !listing.kindleAsin || listing.kindleAsin === listing.asin;
+  const asin = listing.kindleAsin ?? listing.asin;
+  return {
+    provider: MetadataProviderKey.AMAZON,
+    providerId: asin,
+    title: listing.fullTitle.split(':')[0]!.trim(),
+    displayTitle: listing.fullTitle,
+    authors: listing.authors,
+    seriesName: listing.seriesName,
+    publishedDate: onShow ? listing.publishedDate : undefined,
+    coverUrl: listing.coverUrl,
+    sourceUrl: new URL(`/dp/${encodeURIComponent(asin)}`, amazonOrigin(domain)).toString(),
+  };
 }

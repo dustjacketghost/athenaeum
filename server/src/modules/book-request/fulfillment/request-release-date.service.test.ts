@@ -90,6 +90,17 @@ describe('RequestReleaseDateService', () => {
     expect(metadata.search).toHaveBeenCalledWith(expect.objectContaining({ mediaKind: 'ebook', isAudiobook: false }), ['amazon']);
   });
 
+  it('knows an unnamed book by the stand-in title another shop gave it', async () => {
+    const listing = { title: 'Untitled TTMC 6', displayTitle: 'Untitled TTMC 6: A Thursday Murder Club Mystery', publishedDate: '2027-09-14' };
+    const unnamed = { mediaKind: 'ebook', title: 'Untitled Thursday Murder Club 6', authors: ['Richard Osman'], publishedDate: null };
+    const { service, repo } = makeService({ amazon: [{ ...listing, authors: ['Richard Osman'] }] }, unnamed);
+    await expect(service.enrich(7)).resolves.toBe(true);
+    expect(repo.setPublishedDate).toHaveBeenCalledWith(7, '2027-09-14', 2027);
+
+    const other = makeService({ amazon: [{ ...listing, authors: ['Someone Else'] }] }, unnamed);
+    await expect(other.service.enrich(7)).resolves.toBe(false);
+  });
+
   it('falls back to the other sites, in order, for an ebook', async () => {
     const { service, repo } = makeService(
       {
