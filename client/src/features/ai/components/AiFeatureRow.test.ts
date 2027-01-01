@@ -92,7 +92,7 @@ describe('AiFeatureRow', () => {
     expect(wrapper.find('[data-testid="ai-feature-budget"]').exists()).toBe(false)
 
     await wrapper.find('[data-testid="ai-feature-max-words"]').setValue('5000')
-    expect(wrapper.text()).toContain('Enter a whole number from 10,000 to 2,000,000.')
+    expect(wrapper.text()).toContain('Enter a whole number from 10,000 to 5,000,000.')
     expect(save().disabled).toBe(true)
 
     await wrapper.find('[data-testid="ai-feature-max-words"]').setValue('250000')
