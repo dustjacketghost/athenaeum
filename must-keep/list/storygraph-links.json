@@ -4,7 +4,7 @@
   "kind": "feature",
   "area": "Ratings",
   "what": "Settings > StoryGraph lists every book of the library in two tabs, Needs a look and Linked, with search and pages. Matches made by title are best guesses to confirm.",
-  "prs": [],
+  "prs": [347],
   "since": "2027-01-01",
   "files": [
     "client/src/features/storygraph/components/StorygraphGuessActions.vue",
