@@ -12,13 +12,12 @@ function reply(status: number, body: unknown = {}) {
 }
 
 const flagged = { explicit: true, source: 'scene_skip', updatedAt: '2026-12-11T12:00:00Z' }
-const passages = { fileId: 4, scannedAt: null, passages: [] }
 
 describe('useBookExplicit', () => {
   beforeEach(() => api.mockReset())
 
   it('reports a failed status load and loads again on retry', async () => {
-    api.mockReturnValueOnce(reply(500)).mockReturnValueOnce(reply(200, flagged)).mockReturnValueOnce(reply(200, passages))
+    api.mockReturnValueOnce(reply(500)).mockReturnValueOnce(reply(200, flagged))
     const explicit = useBookExplicit(ref(1))
     await flushPromises()
     expect(explicit.loadFailed.value).toBe(true)
@@ -28,26 +27,23 @@ describe('useBookExplicit', () => {
     await flushPromises()
     expect(explicit.loadFailed.value).toBe(false)
     expect(explicit.info.value).toEqual(flagged)
-    expect(explicit.passages.value).toEqual(passages)
   })
 
-  it('tells a failed passage load apart from a scan with no scenes', async () => {
-    api.mockReturnValueOnce(reply(200, flagged)).mockReturnValueOnce(reply(500)).mockReturnValueOnce(reply(200, passages))
+  it.each(['scene_skip', 'romance_io'])('ticks the box for a %s flag and asks for nothing else', async (source) => {
+    api.mockReturnValueOnce(reply(200, { ...flagged, source }))
     const explicit = useBookExplicit(ref(1))
     await flushPromises()
-    expect(explicit.passagesFailed.value).toBe(true)
-    expect(explicit.passages.value).toBeNull()
-
-    await explicit.retry()
-    expect(explicit.passagesFailed.value).toBe(false)
-    expect(explicit.passages.value).toEqual(passages)
-  })
-
-  it('asks for a review of a Romance.io flag without loading scenes', async () => {
-    api.mockReturnValueOnce(reply(200, { ...flagged, source: 'romance_io', romanceIo: { level: 4, label: 'Explicit open door' } }))
-    const explicit = useBookExplicit(ref(1))
-    await flushPromises()
-    expect(explicit.needsReview.value).toBe(true)
+    expect(explicit.draft.value).toBe(true)
     expect(api).toHaveBeenCalledTimes(1)
+  })
+
+  it("saves an unticked box as the person's own choice", async () => {
+    api.mockReturnValueOnce(reply(200, flagged)).mockReturnValueOnce(reply(200, { ...flagged, explicit: false, source: 'manual' }))
+    const explicit = useBookExplicit(ref(1))
+    await flushPromises()
+    explicit.draft.value = false
+    await expect(explicit.saveDraft()).resolves.toBe(true)
+    expect(api).toHaveBeenLastCalledWith('/api/v1/books/1/explicit', expect.objectContaining({ method: 'PUT', body: '{"explicit":false}' }))
+    expect(explicit.dirty.value).toBe(false)
   })
 })

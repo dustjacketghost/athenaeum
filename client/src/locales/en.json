@@ -9365,22 +9365,11 @@
         "explicitFailed": "The explicit flag could not be saved.",
         "explicitLoadFailed": "The explicit flag could not be loaded.",
         "explicitReview": {
-          "title": "Marked explicit by Scene skip",
-          "summary": "{count, plural, one {The scan found # scene. Open it in the reader to check it.} other {The scan found # scenes. Open each one in the reader to check it.}}",
-          "summaryOn": "{count, plural, one {The scan on {date} found # scene. Open it in the reader to check it.} other {The scan on {date} found # scenes. Open each one in the reader to check it.}}",
           "noChapter": "Untitled section",
           "percentIn": "{percent}% in",
           "open": "Open",
           "notFound": "Not found in this file",
-          "keep": "Reviewed: keep Explicit",
-          "remove": "Not explicit: remove flag",
-          "hint": "Either choice sticks, even if the book is scanned again.",
-          "loading": "Loading the flagged scenes...",
-          "loadFailed": "The flagged scenes could not be loaded.",
-          "retry": "Try again",
-          "romanceIoTitle": "Marked explicit by Romance.io",
-          "romanceIoSpice": "Spice {level}/5: {label}",
-          "romanceIoHint": "Either choice sticks, even if the book is checked again."
+          "retry": "Try again"
         },
         "providerIds": "Provider IDs",
         "externalProviderUnavailable": "{provider} is no longer registered, so this id is kept but not used",

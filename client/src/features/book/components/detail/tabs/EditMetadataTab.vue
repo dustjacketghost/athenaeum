@@ -79,7 +79,6 @@ import { missingMetadataFields } from '@/features/metadata-reminders/lib/missing
 import MetadataReminderSheet from '@/features/metadata-reminders/components/MetadataReminderSheet.vue'
 import MetadataSourceCard from './MetadataSourceCard.vue'
 import CustomMetadataValueInput from '../../CustomMetadataValueInput.vue'
-import ExplicitReviewPanel from './ExplicitReviewPanel.vue'
 import { useFirstPublishedFill } from '@/features/book/composables/useFirstPublishedFill'
 import { useBookExplicit } from '@/features/book/composables/useBookExplicit'
 import AgeGroupPicker from '@/features/age-groups/components/AgeGroupPicker.vue'
@@ -232,15 +231,7 @@ const explicit = useBookExplicit(computed(() => props.book.id))
 const ageGroup = useBookAgeGroup(computed(() => props.book))
 const { draft: ageGroupDraft, saving: ageGroupSaving } = ageGroup
 const { idOf: ageGroupIdOf } = useAgeGroups()
-const {
-  info: explicitInfo,
-  draft: explicitDraft,
-  passages: explicitPassages,
-  saving: explicitSaving,
-  needsReview: explicitNeedsReview,
-  loadFailed: explicitLoadFailed,
-  passagesFailed: explicitPassagesFailed,
-} = explicit
+const { info: explicitInfo, draft: explicitDraft, saving: explicitSaving, loadFailed: explicitLoadFailed } = explicit
 const {
   lockedFields,
   updating: updatingLocks,
@@ -573,14 +564,6 @@ async function saveAgeGroup() {
     return
   }
   emit('saved', { ...props.book, ageGroupId: ageGroup.saved.value })
-}
-
-async function handleExplicitKeep() {
-  await saveExplicit(explicit.set(true))
-}
-
-async function handleExplicitRemove() {
-  await saveExplicit(explicit.set(false))
 }
 
 async function handleExplicitRetry() {
@@ -1396,18 +1379,6 @@ provide(EDIT_METADATA_SHEET, {
 
     <div data-shadow-room class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
       <p v-if="combinedError" role="alert" class="flex-none text-sm text-destructive">{{ combinedError }}</p>
-
-      <ExplicitReviewPanel
-        v-if="explicitNeedsReview"
-        :book-id="book.id"
-        :info="explicitInfo"
-        :passages="explicitPassages"
-        :saving="explicitSaving"
-        :failed="explicitPassagesFailed"
-        @keep="handleExplicitKeep"
-        @remove="handleExplicitRemove"
-        @retry="handleExplicitRetry"
-      />
 
       <WriteAndRenameResultPanel
         v-if="writeAndRenameResult || writeAndRenameError"
