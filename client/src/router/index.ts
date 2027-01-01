@@ -920,6 +920,12 @@ export const routes: RouteRecordRaw[] = [
             meta: { title: () => t('titles.communityRatings') },
           },
           {
+            path: 'linked-books',
+            name: 'tools-linked-books',
+            component: () => import('@/features/tools/linked-books/views/LinkedBooksView.vue'),
+            meta: { title: () => t('titles.linkedBooks') },
+          },
+          {
             path: 'series-check',
             name: 'tools-series-check',
             component: () => import('@/features/tools/series-check/views/SeriesCheckView.vue'),

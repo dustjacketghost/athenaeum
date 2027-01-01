@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import LinkedBooksPager from '@/components/linked-books/LinkedBooksPager.vue'
+import LinkedBooksToolbar from '@/components/linked-books/LinkedBooksToolbar.vue'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { onActivated, onMounted, reactive, ref, watch } from 'vue'
 import { ChevronDown, ChevronUp, CheckCircle2, AlertCircle, Clock, ExternalLink, HelpCircle, Loader2, RefreshCw, Link2, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
-import type { StorygraphEdition, StorygraphLinkedBook, StorygraphLookupFailure } from '@bookorbit/types'
+import type { StorygraphEdition, StorygraphLinkedBook, StorygraphLinkView, StorygraphLookupFailure } from '@bookorbit/types'
 import {
   cancelStorygraphPendingLink,
   fetchStorygraphEditions,
@@ -16,10 +18,14 @@ import { refreshStorygraphBookRating } from '../api/storygraph-ratings.api'
 import { isStorygraphGuess, useStorygraphLinks } from '../composables/useStorygraphLinks'
 import { useStorygraphSync } from '../composables/useStorygraphSync'
 import StorygraphGuessActions from './StorygraphGuessActions.vue'
-import StorygraphLinksPager from './StorygraphLinksPager.vue'
-import StorygraphLinksToolbar from './StorygraphLinksToolbar.vue'
 
-const emit = defineEmits<{ pendingChanged: [] }>()
+defineProps<{ showSite?: boolean }>()
+const emit = defineEmits<{ paged: [] }>()
+
+const TABS: Array<{ value: StorygraphLinkView; label: string }> = [
+  { value: 'review', label: 'Needs a look' },
+  { value: 'linked', label: 'Linked' },
+]
 
 function storygraphBookUrl(id: string): string {
   return `https://app.thestorygraph.com/books/${id}`
@@ -41,15 +47,21 @@ const { view, search, page, pageSize, counts, total, emptyLabel, setView, setSea
   expandedBookId.value = null
   void reload()
 })
-const card = useTemplateRef('card')
 
 function handlePage(next: number) {
   setPage(next)
-  card.value?.scrollIntoView?.({ block: 'start' })
+  emit('paged')
 }
 
 onMounted(async () => {
   await loadBooks()
+})
+
+// Tools keeps the page between visits, and a ratings check may have linked books meanwhile.
+let opened = false
+onActivated(() => {
+  if (opened) void reload()
+  opened = true
 })
 
 // A bulk sync can link books after this list was fetched, leaving rows stuck on
@@ -83,7 +95,6 @@ async function loadBooks(options?: { silent?: boolean }): Promise<void> {
 function reload(): Promise<void> {
   return loadBooks({ silent: true })
 }
-defineExpose({ reload })
 
 async function handleRetryLoadBooks(): Promise<void> {
   await loadBooks()
@@ -131,7 +142,7 @@ function statusLabel(book: StorygraphLinkedBook): string {
 
 const FAILURE_MESSAGES: Record<StorygraphLookupFailure, string> = {
   not_connected: 'Connect StoryGraph first',
-  session_expired: 'StoryGraph signed you out. Paste fresh cookies above.',
+  session_expired: 'StoryGraph signed you out. Paste fresh cookies in Settings.',
   unavailable: 'StoryGraph is turning requests away right now. Try again later.',
   not_found: 'Could not find that StoryGraph book',
 }
@@ -160,7 +171,6 @@ async function handleLink(book: StorygraphLinkedBook) {
     } else if (result.saved) {
       toast.info(result.reason === 'session_expired' ? 'Link saved. StoryGraph cookies expired.' : 'Link saved, waiting for StoryGraph')
       linkInputs[book.bookId] = ''
-      emit('pendingChanged')
       await reload()
     } else {
       toast.error(FAILURE_MESSAGES[result.reason ?? 'not_found'])
@@ -176,7 +186,6 @@ async function handleCancelLink(book: StorygraphLinkedBook) {
   cancelling[book.bookId] = true
   try {
     await cancelStorygraphPendingLink(book.bookId)
-    emit('pendingChanged')
     await reload()
   } catch {
     toast.error('Failed to forget the link')
@@ -236,8 +245,17 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
 </script>
 
 <template>
-  <div ref="card" class="scroll-mt-24 border border-border rounded-lg bg-card px-4 py-4 md:px-5 md:py-5 shadow-xs space-y-4">
-    <StorygraphLinksToolbar :view="view" :search="search" :counts="counts" @update:view="setView" @update:search="setSearch" />
+  <div class="border border-border rounded-lg bg-card px-4 py-4 md:px-5 md:py-5 shadow-xs space-y-4">
+    <LinkedBooksToolbar
+      site="StoryGraph"
+      :show-site="showSite"
+      :tabs="TABS"
+      :view="view"
+      :search="search"
+      :counts="counts"
+      @update:view="setView"
+      @update:search="setSearch"
+    />
 
     <div v-if="loading" class="flex items-center gap-2 text-xs text-muted-foreground py-4">
       <Loader2 class="size-3.5 animate-spin" />
@@ -411,6 +429,6 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
         </div>
       </div>
     </div>
-    <StorygraphLinksPager v-if="!loading && !loadError" :page="page" :page-size="pageSize" :total="total" @update:page="handlePage" />
+    <LinkedBooksPager v-if="!loading && !loadError" :page="page" :page-size="pageSize" :total="total" @update:page="handlePage" />
   </div>
 </template>

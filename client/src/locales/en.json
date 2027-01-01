@@ -21153,6 +21153,7 @@
       "chapterHealth": "Chapter Health",
       "nameCleanup": "Name Cleanup",
       "communityRatings": "Community Ratings",
+      "linkedBooks": "Linked Books",
       "seriesCheck": "Series Check",
       "recycleBin": "Recycle Bin"
     },
@@ -23182,6 +23183,7 @@
     "tts": "Text-to-Speech",
     "chapterHealth": "Chapter Health",
     "communityRatings": "Community Ratings",
+    "linkedBooks": "Linked Books",
     "seriesCheck": "Series Check",
     "recycleBin": "Recycle Bin",
     "readingHistory": "Reading History",

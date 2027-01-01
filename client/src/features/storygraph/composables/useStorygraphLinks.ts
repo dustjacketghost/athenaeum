@@ -10,6 +10,17 @@ import { fetchStorygraphLinks } from '../api/storygraph-links.api'
 
 const SEARCH_DELAY_MS = 300
 
+/** Fork: how many books need a look, whatever the list is searching for. */
+export const storygraphReviewCount = ref<number | null>(null)
+
+export async function loadStorygraphReviewCount(): Promise<void> {
+  try {
+    storygraphReviewCount.value = (await fetchStorygraphLinks('review', '', 1)).counts.review
+  } catch {
+    // The switch shows no number until the list itself has loaded.
+  }
+}
+
 /** Fork: a match StoryGraph's search came up with that nobody has looked at. */
 export function isStorygraphGuess(book: StorygraphLinkedBook): boolean {
   return Boolean(book.storygraphBookId) && book.matchMethod === STORYGRAPH_GUESS_METHOD && !book.matchError && !book.pendingLink
@@ -59,6 +70,7 @@ export function useStorygraphLinks(onChange: () => void) {
     page.value = result.page
     pageSize.value = result.pageSize
     counts.value = result.counts
+    if (!search.value.trim()) storygraphReviewCount.value = result.counts.review
     return result.items
   }
 

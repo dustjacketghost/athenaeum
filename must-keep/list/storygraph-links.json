@@ -1,16 +1,21 @@
 {
   "id": "storygraph-links",
-  "name": "StoryGraph links in two tabs",
+  "name": "Tools > Linked Books with the StoryGraph list",
   "kind": "feature",
   "area": "Ratings",
-  "what": "Settings > StoryGraph lists every book of the library in two tabs, Needs a look and Linked, with search and pages. Matches made by title are best guesses to confirm.",
+  "what": "Tools > Linked Books lists every book of the library by its StoryGraph link in two tabs, Needs a look and Linked, with search and pages. It is made to switch between sites, and shows to anyone with StoryGraph connected, without any other Tools permission. Settings > StoryGraph only links to it. Matches made by title are best guesses to confirm.",
   "prs": [347],
   "since": "2027-01-01",
   "files": [
+    "client/src/components/linked-books/LinkedBooksPager.vue",
+    "client/src/components/linked-books/LinkedBooksSegments.vue",
+    "client/src/components/linked-books/LinkedBooksToolbar.vue",
     "client/src/features/storygraph/components/StorygraphGuessActions.vue",
-    "client/src/features/storygraph/components/StorygraphLinksPager.vue",
-    "client/src/features/storygraph/components/StorygraphLinksToolbar.vue",
+    "client/src/features/storygraph/composables/useStorygraphConnected.ts",
     "client/src/features/storygraph/composables/useStorygraphLinks.ts",
+    "client/src/features/tools/linked-books/composables/useLinkedBookSites.ts",
+    "client/src/features/tools/linked-books/lib/linked-book-lists.ts",
+    "client/src/features/tools/linked-books/views/LinkedBooksView.vue",
     "server/src/modules/storygraph/storygraph-links.controller.ts",
     "server/src/modules/storygraph/storygraph-links.repository.ts",
     "server/src/modules/storygraph/storygraph-links.service.test.ts",
@@ -19,11 +24,27 @@
   ],
   "contains": [
     {
+      "file": "client/src/router/index.ts",
+      "text": ["tools-linked-books"]
+    },
+    {
+      "file": "client/src/composables/useSidebarNav.ts",
+      "text": ["hasLinkedBookSites", "tools-linked-books"]
+    },
+    {
+      "file": "client/src/features/tools/components/ToolsHeader.vue",
+      "text": ["useLinkedBookSites", "tools-linked-books"]
+    },
+    {
+      "file": "client/src/features/storygraph/components/StorygraphSettings.vue",
+      "text": ["tools-linked-books"]
+    },
+    {
       "file": "client/src/features/storygraph/components/StorygraphLinkedBooks.vue",
       "text": [
         "StorygraphGuessActions",
-        "StorygraphLinksPager",
-        "StorygraphLinksToolbar",
+        "LinkedBooksPager",
+        "LinkedBooksToolbar",
         "fetchPage"
       ]
     },

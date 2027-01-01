@@ -75,15 +75,4 @@ describe('StorygraphRatingsCard', () => {
   it('shows nothing extra while StoryGraph answers', () => {
     expect(mount(StorygraphRatingsCard).text()).not.toMatch(/Since|waiting/)
   })
-
-  it('tells the page when a waiting link went through', async () => {
-    status.value = makeStatus({ waitingLinks: 1 })
-    const wrapper = mount(StorygraphRatingsCard)
-    await flushPromises()
-    expect(wrapper.emitted('linksChanged')).toBeUndefined()
-
-    status.value = makeStatus()
-    await nextTick()
-    expect(wrapper.emitted('linksChanged')).toHaveLength(1)
-  })
 })

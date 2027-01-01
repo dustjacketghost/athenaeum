@@ -30,6 +30,7 @@ import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { useJobsSummary } from '@/features/jobs/composables/useJobsSummary'
 import { useDiscoveryAccess } from '@/features/discover/composables/useDiscovery'
 import { usePublicDemo } from '@/composables/usePublicDemo'
+import { useLinkedBookSites } from '@/features/tools/linked-books/composables/useLinkedBookSites'
 import { formatList } from '@/i18n/formatters'
 
 /** `primary` is pinned on top; useSidebarLayout places the others among the list sections in the user's order. */
@@ -52,6 +53,8 @@ interface NavContext {
   jobs?: JobsNavState | null
   /** An admin has turned Discover on; its entry stays away otherwise. */
   discoverEnabled?: boolean
+  /** Fork: Tools > Linked Books has a site to check. */
+  hasLinkedBookSites?: boolean
   /** The server is a public demo: only the entries in PUBLIC_DEMO_NAV_IDS show. */
   publicDemo?: boolean
 }
@@ -166,6 +169,8 @@ function countBadge(total: number | undefined): SidebarNavBadge | null {
   return total ? { value: total } : null
 }
 
+const TOOLS_PERMISSIONS = ['manage_libraries', 'library_delete_books', 'library_merge_books', 'library_edit_metadata']
+
 export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
   {
     id: 'dashboard',
@@ -256,10 +261,13 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
           : 'tools-bulk-rename'
         : context.hasPermission('library_delete_books') || context.hasPermission('library_merge_books')
           ? 'tools-duplicate-books'
-          : 'tools-chapter-health',
+          : context.hasPermission('library_edit_metadata')
+            ? 'tools-chapter-health'
+            : 'tools-linked-books',
     }),
     isActive: (route) => routeNameStartsWith(route, 'tools-'),
-    permission: ['manage_libraries', 'library_delete_books', 'library_merge_books', 'library_edit_metadata'],
+    // Fork: Linked Books needs no Tools permission, only a site to check.
+    visible: (context) => context.hasLinkedBookSites === true || TOOLS_PERMISSIONS.some(context.hasPermission),
   },
   {
     id: 'jobs',
@@ -394,6 +402,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
   const { summary: jobsSummary } = useJobsSummary()
   const discoverEnabled = useDiscoveryAccess('page', false)
   const { publicDemo } = usePublicDemo()
+  const { sites: linkedBookSites } = useLinkedBookSites()
 
   /** A type this build does not know yet still reads as a job. */
   function jobTypeLabel(type: string): string {
@@ -441,6 +450,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
       jobs: jobs.value,
       discoverEnabled: discoverEnabled.value,
       publicDemo: publicDemo.value,
+      hasLinkedBookSites: linkedBookSites.value.length > 0,
     }
   })
 

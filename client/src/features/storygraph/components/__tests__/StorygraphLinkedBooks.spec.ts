@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { ref } from 'vue'
+import { h, KeepAlive, ref } from 'vue'
 import type { StorygraphActiveSyncStatus, StorygraphLinkedBook, StorygraphLinkResult } from '@bookorbit/types'
 import StorygraphLinkedBooks from '../StorygraphLinkedBooks.vue'
 
@@ -139,6 +139,7 @@ describe('StorygraphLinkedBooks', () => {
     await wrapper.find('button[aria-label="Next page"]').trigger('click')
     await flushPromises()
     expect(links.fetchStorygraphLinks).toHaveBeenLastCalledWith('review', '', 2)
+    expect(wrapper.emitted('paged')).toHaveLength(1)
 
     const linkedTab = wrapper.findAll('[role="tab"]')[1]!
     expect(linkedTab.text()).toContain('4,136')
@@ -320,6 +321,21 @@ describe('StorygraphLinkedBooks', () => {
     expect(link.attributes('target')).toBe('_blank')
   })
 
+  it('reads the list again when the kept page is opened again', async () => {
+    const shown = ref(true)
+    const wrapper = mount({ setup: () => () => h(KeepAlive, () => (shown.value ? h(StorygraphLinkedBooks) : h('p'))) })
+    wrappers.push(wrapper)
+    await flushPromises()
+    expect(links.fetchStorygraphLinks).toHaveBeenCalledTimes(1)
+
+    shown.value = false
+    await flushPromises()
+    shown.value = true
+    await flushPromises()
+
+    expect(links.fetchStorygraphLinks).toHaveBeenCalledTimes(2)
+  })
+
   it('does not misattribute a reload failure to a successful link action', async () => {
     const wrapper = mountList()
     await flushPromises()
@@ -354,7 +370,7 @@ describe('StorygraphLinkedBooks', () => {
   }
 
   it.each([
-    ['session_expired', 'StoryGraph signed you out. Paste fresh cookies above.'],
+    ['session_expired', 'StoryGraph signed you out. Paste fresh cookies in Settings.'],
     ['unavailable', 'StoryGraph is turning requests away right now. Try again later.'],
     ['not_connected', 'Connect StoryGraph first'],
     ['not_found', 'Could not find that StoryGraph book'],
@@ -387,7 +403,6 @@ describe('StorygraphLinkedBooks', () => {
     await flushPromises()
 
     expect(mocks.cancelStorygraphPendingLink).toHaveBeenCalledWith(12)
-    expect(wrapper.emitted('pendingChanged')).toHaveLength(1)
     expect(wrapper.text()).toContain('Linked (Cached)')
   })
 

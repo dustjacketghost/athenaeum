@@ -11,6 +11,9 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (name: string) => granted.has(name), isSuperuser: superuser }),
 }))
 
+const linkedBookSites = vi.hoisted(() => ({ value: [] as unknown[] }))
+vi.mock('../../linked-books/composables/useLinkedBookSites', () => ({ useLinkedBookSites: () => ({ sites: linkedBookSites }) }))
+
 vi.mock('vue-router', () => ({
   useRoute: () => ({ name: 'tools-duplicate-books' }),
   useRouter: () => ({ push: vi.fn<(location: unknown) => void>() }),
@@ -26,6 +29,7 @@ describe('ToolsHeader', () => {
   beforeEach(() => {
     granted.clear()
     superuser.value = false
+    linkedBookSites.value = []
   })
 
   it('offers Duplicate Books to a user who may only merge books, without Missing Resources', () => {
@@ -49,6 +53,13 @@ describe('ToolsHeader', () => {
     const t = i18n.global.t
 
     expect(sectionLabels()).toEqual([t('tools.header.duplicateBooks'), t('tools.header.missingResources')])
+  })
+
+  it('offers Linked Books to anyone with a site to check, whatever their permissions', () => {
+    expect(sectionLabels()).toEqual([])
+
+    linkedBookSites.value = [{ id: 'storygraph', label: 'StoryGraph' }]
+    expect(sectionLabels()).toEqual([i18n.global.t('tools.header.linkedBooks')])
   })
 
   it('offers the Recycle Bin to a superuser only', () => {

@@ -50,6 +50,7 @@ function makeContext(
     hasMagazines: boolean
     storyGuidesBuilding: boolean
     discoverEnabled: boolean
+    hasLinkedBookSites: boolean
     publicDemo: boolean
   }> = {},
 ) {
@@ -63,6 +64,7 @@ function makeContext(
     outstandingRequestLabel: overrides.outstandingRequestLabel ?? '',
     browseCounts: overrides.browseCounts ?? null,
     hasMagazines: overrides.hasMagazines,
+    hasLinkedBookSites: overrides.hasLinkedBookSites,
     storyGuidesBuilding: overrides.storyGuidesBuilding,
     discoverEnabled: overrides.discoverEnabled,
     publicDemo: overrides.publicDemo,
@@ -256,6 +258,13 @@ describe('sidebar nav registry', () => {
     const resolved = resolveNavEntry(entry('tools'), context, makeRoute('dashboard'), 'Tools')
 
     expect(resolved.to).toEqual({ name: 'tools-duplicate-books' })
+  })
+
+  it('shows Tools, opening on Linked Books, to someone who only has a site to check', () => {
+    const context = makeContext({ hasLinkedBookSites: true })
+
+    expect(allowedIds(context)).toContain('tools')
+    expect(resolveNavEntry(entry('tools'), context, makeRoute('dashboard'), 'Tools').to).toEqual({ name: 'tools-linked-books' })
   })
 
   it('marks Tools active on any tools- route', () => {
